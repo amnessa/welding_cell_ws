@@ -24,6 +24,21 @@ capture), and a cut list made for what was delivered.*
   then all carbon steel and every other scene all stainless, so each scene stays one stock, as
   the renderer's `materials-1.1` assumes. Its tier-2 twin uses the renderer's `mild_steel`
   (iron F0), the nearest of its seven alloys.
+- **All sheet parts are 2 mm high-carbon steel** (reported 2026-11-10, after cutting): the
+  "3 mm stainless sheet" turned out to be aluminium and was not used. Wherever this plan says
+  3 mm for a sheet part, read the measured thickness, about 2 mm. What that changes:
+  - the plate strata draw 1–12 mm, so T line, corner, butt square and lap stay in range;
+  - the butt arc draws 3–10 mm, so the R200 pair is now a flagged extension;
+  - the base under the pipe, tube and stiffener scenes draws 4–12 mm: an extension at 3 mm
+    already, and still one;
+  - the edge joint's limit is 2.0 mm, so the measured thickness decides its flag;
+  - **scenes on B2 now mix two stocks** (stainless tube on a carbon-steel base). The
+    renderer's `materials-1.1` assumes one stock per scene, so their tier-2 twins need
+    per-part materials, and `provenance.real` records the alloy per part;
+  - the corner and lap spacers are 2 mm, not 3;
+  - magnets hold B1 and B2 to the table;
+  - 2 mm sheet bends more easily: check each plate for rocking (Risks), and wipe off rust
+    before capture.
 - **Everything is cut by hand with power tools** (2026-11-05): the lab's router may not cut
   steel. The flat parts are cut along 1:1 printed templates and the pipes along wrap-around
   templates (both below). Hand-cutting risks are under Risks.
