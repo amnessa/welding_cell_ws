@@ -1,0 +1,199 @@
+{
+  "config": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30
+  },
+  "depth_scale_m_per_unit": 0.0010000000474974513,
+  "color_intrinsics": {
+    "width": 1280,
+    "height": 720,
+    "fx": 919.46923828125,
+    "fy": 918.9381103515625,
+    "ppx": 650.8524169921875,
+    "ppy": 350.6199951171875,
+    "model": "inverse_brown_conrady",
+    "coeffs": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "depth_intrinsics": {
+    "width": 1280,
+    "height": 720,
+    "fx": 632.8125610351562,
+    "fy": 632.8125610351562,
+    "ppx": 640.1271362304688,
+    "ppy": 362.0084228515625,
+    "model": "brown_conrady",
+    "coeffs": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "depth_to_color": {
+    "rotation_column_major": [
+      0.9999646544456482,
+      -0.00839387346059084,
+      0.0005090598715469241,
+      0.008396115154027939,
+      0.9999542832374573,
+      -0.004573510494083166,
+      -0.0004706471227109432,
+      0.004577622748911381,
+      0.99998939037323
+    ],
+    "translation_m": [
+      0.01482632476836443,
+      -0.00022690152400173247,
+      -0.00017981902055907995
+    ]
+  },
+  "timestamp_domain": {
+    "color": "global_time",
+    "depth": "global_time"
+  },
+  "metadata_last_frame": {
+    "color": {
+      "frame_counter": 136,
+      "frame_timestamp": 115761130,
+      "sensor_timestamp": 115761047,
+      "auto_exposure": 1,
+      "time_of_arrival": 1795619194363,
+      "backend_timestamp": 1795619194331,
+      "actual_fps": 29973,
+      "brightness": 0,
+      "contrast": 50,
+      "saturation": 64,
+      "sharpness": 50,
+      "auto_white_balance_temperature": 1,
+      "backlight_compensation": 0,
+      "hue": 0,
+      "gamma": 300,
+      "manual_white_balance": 4600,
+      "power_line_frequency": 3,
+      "low_light_compensation": 0,
+      "raw_frame_size": 1843200
+    },
+    "depth": {
+      "frame_counter": 133,
+      "frame_timestamp": 115761106,
+      "sensor_timestamp": 115755404,
+      "actual_exposure": 11404,
+      "gain_level": 16,
+      "auto_exposure": 1,
+      "time_of_arrival": 1795619194347,
+      "backend_timestamp": 1795619194333,
+      "actual_fps": 29973,
+      "frame_laser_power": 150,
+      "frame_laser_power_mode": 1,
+      "exposure_priority": 1,
+      "exposure_roi_left": 160,
+      "exposure_roi_right": 1120,
+      "exposure_roi_top": 90,
+      "exposure_roi_bottom": 630,
+      "frame_emitter_mode": 1,
+      "raw_frame_size": 1843200,
+      "gpio_input_data": 0,
+      "sequence_name": 0,
+      "sequence_id": 0,
+      "sequence_size": 0
+    }
+  },
+  "timing": {
+    "color": {
+      "frames": 90,
+      "fps_mean": 29.992804241301616,
+      "dt_ms_min_max": [
+        33.2294921875,
+        33.36572265625
+      ],
+      "dropped": 0
+    },
+    "depth": {
+      "frames": 90,
+      "fps_mean": 29.992804241301616,
+      "dt_ms_min_max": [
+        33.2294921875,
+        33.365478515625
+      ],
+      "dropped": 0
+    },
+    "color_minus_depth_ms_mean_absmax": [
+      0.023990885416666666,
+      0.024169921875
+    ]
+  },
+  "depth_native": {
+    "fill_rate_mean": 0.9026899233217592,
+    "always_valid_fraction": 0.8357400173611111,
+    "depth_mm_p5_p50_p95": [
+      438.0000208038837,
+      794.0000377129763,
+      1219.0000578993931
+    ],
+    "temporal_std_mm_p50_p90": [
+      2.2924730310310535,
+      6.8142247342941955
+    ],
+    "temporal_std_by_range": {
+      "200-400mm": {
+        "pixels": 13714,
+        "std_mm_p50": 0.7437808340467842
+      },
+      "400-600mm": {
+        "pixels": 91939,
+        "std_mm_p50": 1.0852547579534797
+      },
+      "600-900mm": {
+        "pixels": 391083,
+        "std_mm_p50": 1.8352179737849157
+      },
+      "900-1500mm": {
+        "pixels": 267610,
+        "std_mm_p50": 4.898526088019853
+      },
+      "1500-3000mm": {
+        "pixels": 5872,
+        "std_mm_p50": 12.341314193582761
+      }
+    }
+  },
+  "depth_aligned_to_color": {
+    "fill_rate_mean": 0.9345417751736111,
+    "always_valid_fraction": 0.9016655815972222,
+    "depth_mm_p5_p50_p95": [
+      595.0000282609835,
+      772.0000366680324,
+      1098.0000521522015
+    ],
+    "temporal_std_mm_p50_p90": [
+      2.0957335667157455,
+      4.869948389286897
+    ],
+    "temporal_std_by_range": {
+      "200-400mm": {
+        "pixels": 11303,
+        "std_mm_p50": 0.5352973352228535
+      },
+      "400-600mm": {
+        "pixels": 35810,
+        "std_mm_p50": 1.6401220245872847
+      },
+      "600-900mm": {
+        "pixels": 577552,
+        "std_mm_p50": 1.8000000854954126
+      },
+      "900-1500mm": {
+        "pixels": 206310,
+        "std_mm_p50": 3.917372068990748
+      }
+    }
+  }
+}

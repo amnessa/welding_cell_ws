@@ -1,0 +1,35 @@
+{
+  "captured_utc": "2026-11-25T15:09:20+00:00",
+  "speed": "slow",
+  "runs": [
+    {
+      "scan": "intrinsic",
+      "health": [
+        0.0167618989944458,
+        0.0
+      ],
+      "candidate_table_sha256": "20dc393f5812d496f7f9491911c914199a9131ccf5251aff158652ff20701e08",
+      "candidate_differs_from_stored": true
+    },
+    {
+      "scan": "intrinsic",
+      "health": [
+        0.024969113990664482,
+        0.0
+      ],
+      "candidate_table_sha256": "5f914979c927a90d72be03c9ebfaaa7b8bd3228587af7de40e4a944b111fd4f0",
+      "candidate_differs_from_stored": true
+    },
+    {
+      "scan": "extrinsic",
+      "error": "Not enough depth pixels! - low fill factor)\nPlease retry in different lighting conditions"
+    },
+    {
+      "scan": "extrinsic",
+      "error": "Not enough depth pixels! - low fill factor)\nPlease retry in different lighting conditions"
+    }
+  ],
+  "table_sha256_before": "22b38b585052953f6c0451e30575c591c6d7a9398a499c0d5aee7d977cc3ea6e",
+  "table_sha256_after": "22b38b585052953f6c0451e30575c591c6d7a9398a499c0d5aee7d977cc3ea6e",
+  "stored_table_unchanged": true
+}
