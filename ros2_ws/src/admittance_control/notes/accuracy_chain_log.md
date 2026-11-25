@@ -18,7 +18,7 @@ inherited by everything after it, so they are checked in this order too.
 | 4 | depth camera | noise | static scene, per-pixel median | 0.7 mm at 0.2–0.4 m, 1.1 mm at 0.4–0.6 m, 1.8 mm at 0.6–0.9 m | checked 2026-11-25 | `camera_calibration/README.md` §3 |
 | 5 | depth camera | absolute scale at the working distance | the table's distance from the robot (kinematics, hand-eye, touched plane) against depth; then depth on a board of measured size | within 1.5 mm at 0.63–0.79 m, −5.7 mm at 0.88 m (2026-11-25); 1.2–2.5 mm at 0.46 m (2026-10-02) | checked against the robot; board check pending | this file, `notebooks/extrinsic_check.json` |
 | 6 | depth → colour | registration of the two images | the same views (RGB-D registration error in px) | factory extrinsics (14.83 mm baseline, 0.549°) | **unverified** | `camera_calibration/README.md` §2 |
-| 7 | camera on the wrist | hand-eye extrinsic `T_tcp_to_cam` | 33 board views, Park–Martin; then the camera's view of the touched table | board-in-base spread 1.2 / 1.1 / 3.0 mm, rotation spread 1.8°; table seen 1.2–2.5 mm off at 0.46 m | measured 2026-09-28, tilt refined 2026-10-02 | `notebooks/T_tcp_to_cam_unrefined.json`, `notebooks/extrinsic_check.json` |
+| 7 | camera on the wrist | hand-eye extrinsic `T_tcp_to_cam` | 33 board views, Park–Martin; then the camera's view of the touched table | board-in-base spread 1.2 / 1.1 / 3.0 mm, rotation spread 1.8°; table seen 1.2–2.5 mm off at 0.46 m; a steady (0, +3, −4) mm multi-view correction | **to be redone:** its paper board was unevenly stretched (2026-11-25) | `notebooks/T_tcp_to_cam_unrefined.json`, `notebooks/extrinsic_check.json`, `notebooks/selfcal_history.json` |
 | 8 | robot | kinematics | the controller's factory-calibrated chain, loaded by every node | about 3 mm at the tip against the nominal chain, removed 2026-09-29 | removed | `config/ur5e_calibration.yaml`, README §14 |
 | 9 | tool | pen tip offset | the pendant's 4-point TCP calibration | (1.07, −1.35, 180.91) mm | measured 2026-09-28 | `config/pen_tool.json` |
 | 10 | table | plane height and tilt | pen touches | tilt 1.70° | measured 2026-10-02 | `notebooks/table_plane.json` |
@@ -42,6 +42,43 @@ inherited by everything after it, so they are checked in this order too.
 - Each entry below gives the symptom, the numbers and what was decided, newest first.
 
 ## Log
+
+### 2026-11-25: the paper board behind the hand-eye calibration was unevenly stretched
+
+**What was found.** After the engraved board turned out 3 % small, the old paper board was
+measured with calipers. It is not one size: squares run from about 29 to about 31 mm, and
+the two directions differ (one marker 21.6 × 21.9 mm, its neighbour 22.6 × 22.0 mm, where
+the file says 22.0). The hand-eye calibration of 2026-09-28 (row 7) was solved on this board
+with 30.0 mm squares assumed.
+
+**What that can cost**, measured on the 33 saved samples (`notebooks/handeye_samples.npz`,
+board 253–449 mm from the camera, re-solved with `helper/calibration/resolve_handeye.py`):
+- a board whose scale is off by 1 % moves the camera's solved position by 2.2 mm, almost all
+  of it along the viewing axis; 3 % moves it 6.6 mm;
+- board-pose errors that change from view to view (1 % of the distance and 0.3°, at random)
+  move it by 0.5–0.9 mm per axis and the rotation by 0.07°.
+
+An unevenly stretched board does both: its average scale shifts the result, and its
+unevenness makes the error depend on the view.
+
+**A symptom that fits.** Every multi-view refinement since 2026-10-02 has estimated nearly
+the same correction to the camera's position: a median of (−0.2, +2.9, −4.2) mm in the camera
+frame over 26 runs with the current extrinsic file, about 5 mm in all, with a spread of
+1.4–1.9 mm per axis (`notebooks/selfcal_history.json`). The pipeline
+absorbs it at each run, so marks still land, but a correction that never changes is a
+calibration error, not noise. Its part along the viewing axis is the size a 2 % board
+error would give.
+
+**What does not fit yet.** The table check of this same day puts the camera within 1.5 mm
+along the viewing axis at 0.63–0.79 m, and the one of 2026-10-02 within 1.2–2.5 mm at
+0.46 m. So the table checks and the multi-view correction disagree by a few millimetres on
+that axis. Depth error at close range, the hand-eye and the board are mixed in both numbers;
+only a new hand-eye on a measured board separates them.
+
+**Decided.** Redo the hand-eye on a measured, rigid, engraved board. This is no longer
+conditional on the camera check changing K. Order: camera check on the 7×5 board, then the
+hand-eye with the same K and distortion, then the table check and a multi-view refinement.
+The test of success is that the multi-view correction falls toward zero.
 
 ### 2026-11-25: the laser-engraved 4×4 board reads well, but its size has to be measured
 
@@ -111,8 +148,7 @@ is still the proper test.
 This board is used with `--square-length 0.0291 --marker-length 0.02134`.
 
 **Still open.**
-- Whether the paper board used for the hand-eye of 2026-09-28 was measured. If its squares
-  were not 30.0 mm, the hand-eye translation carries the same percentage.
+- Answered the same day: the paper board was unevenly stretched (entry above).
 
 ### 2026-11-25: camera baseline (host session)
 
