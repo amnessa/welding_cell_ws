@@ -12,6 +12,47 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-11-26: Checking the camera before trusting anything built on it
+
+**What happened.** Before the multi-view experiments, the camera's calibration was checked
+link by link. Four things that had been taken as given were wrong, and one that was
+doubted turned out right. The full record, with every number and file, is
+`notes/accuracy_chain_log.md`; this is the story.
+
+**Evidence.**
+- *The calibration board.* The paper board used for the hand-eye in September was unevenly
+  stretched (squares from about 29 to 31 mm, the two directions different). A board 1 %
+  off in scale moves the solved camera position by 2.2 mm, almost all along the viewing
+  axis. New boards were laser-engraved on aluminium composite panel; the first came out at
+  97.0 % of its file, the next two at 99.7 %, uniform.
+- *Measuring a board.* The size of one square under-read the spacing by 0.7 %, because the
+  laser widens the engraved areas by 0.1 mm per edge. A ratio read from images was biased by
+  bright areas blooming. Only calipers between like edges of two squares gave the spacing.
+- *The colour lens.* The camera stores zero distortion for it. Two capture sets and the
+  infrared camera as an independent witness show it is not zero (k1 +0.11, k2 −0.22): the
+  colour and infrared images agree on the board's position to 0.6 mm with the distortion
+  modelled and to 2.6 mm without, the difference scattering by 3 mm from view to view.
+- *The factory values are a matched set.* Adding the measured distortion to the factory
+  focal length and camera position made the depth-to-colour mapping worse (1.46 → 2.6 px).
+- *The depth scale, which was doubted, is right:* within 0.2 % by three routes (the robot's
+  own distance to the touched table, the board's pose, the board's pose in the infrared
+  image).
+- *A symptom that had been in the data since October:* every multi-view refinement applied
+  nearly the same 5 mm correction to the camera's position. A correction that never
+  changes is a calibration error.
+- *The capture tool itself:* its first version saved the colour and infrared images half a
+  second apart, and a hand-guided arm drifts 2 mm in that time.
+
+**What we learned.**
+- Calibrate in the camera that is a pinhole. The hand-eye moved to the left infrared
+  image, which shares its pixel grid with depth, and the colour frame follows through the
+  camera's own values.
+- A calibration target is an instrument: measure it, and measure it the right way.
+- An independent second sensor is worth more than a smaller residual. The fit inside the
+  colour image alone could not tell whether the distortion was real; the infrared camera
+  could.
+- A steady correction in a refinement step is a finding, not a convenience.
+
 ## 2026-11-03: Three orders on three assemblies: the sequenced one won only where two seams sit side by side
 
 **What happened.** Each visit order (seam by seam, the rule's, the sequenced one) marked SP3

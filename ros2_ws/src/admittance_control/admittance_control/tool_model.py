@@ -25,6 +25,7 @@ hierarchy: `{"type": "capsule", "p0", "p1", "radius"}` and
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -79,6 +80,20 @@ class ToolModel:
 
     def tip_in(self, T_frame_tool0: np.ndarray) -> np.ndarray:
         return T_frame_tool0[:3, :3] @ self.tip_tool0 + T_frame_tool0[:3, 3]
+
+    def with_tip(self, tip_tool0, tip_source: str) -> "ToolModel":
+        """The same tool with its tip at `tip_tool0` (the TCP active on the robot,
+        `active_tcp.py`). The pen's capsule follows it: its round cap ends AT the tip, so
+        its far end sits one radius short of it along the pen (tool0 +z)."""
+        tip = np.asarray(tip_tool0, float).copy()
+        prims = []
+        for p in self.primitives:
+            q = dict(p)
+            if p["type"] == "capsule" and p["name"] == "pen":
+                q["p1"] = tip - np.array([0.0, 0.0, float(p["radius"])])
+            prims.append(q)
+        return dataclasses.replace(self, tip_tool0=tip, primitives=prims,
+                                   source={**self.source, "tip_source": tip_source})
 
     def T_tool0_for_tip(self, tip_frame: np.ndarray, axis_frame: np.ndarray,
                         roll_rad: float = 0.0) -> np.ndarray:
@@ -138,8 +153,14 @@ def solve_tip_offset(T_tool0_list) -> tuple[np.ndarray, np.ndarray, float]:
 
 
 def load_tool_model(path: str | Path | None = None,
-                    extrinsic_path: str | Path | None = None) -> ToolModel:
+                    extrinsic_path: str | Path | None = None,
+                    active_tcp: bool | str | Path | None = None) -> ToolModel:
     """Read `pen_tool.json` (+ the calibration it names) into a `ToolModel`.
+
+    `active_tcp`: True (or a file) puts the tip at the TCP the last real session read from
+    the robot (`active_tcp.py`, notebooks/active_tcp.json) instead of the typed
+    `pen_tip_m`; the nodes and scripts that plan or draw ask for it. The default leaves the
+    config alone, so a test does not depend on what a robot last reported.
 
     `extrinsic_path` overrides the config's `camera.extrinsic_path` (the launch file
     resolves the calibration the same way for the TF publisher). A missing calibration
@@ -172,11 +193,19 @@ def load_tool_model(path: str | Path | None = None,
             ep = (cfg_path.parent.parent / ep)
         if ep.exists():
             T_cam = np.asarray(np.load(ep), float).reshape(4, 4)
-    return ToolModel(version=str(cfg.get("version", "pen_tool")),
+    tool = ToolModel(version=str(cfg.get("version", "pen_tool")),
                      parent_frame=str(cfg.get("parent_frame", "tool0")),
                      tip_tool0=np.asarray(cfg["pen_tip_m"], float),
                      touch_force_n=float(cfg.get("touch_force_n", 1.5)),
                      standoff_m=float(cfg.get("standoff_m", 0.035)),
                      primitives=prims, T_tool0_cam=T_cam, camera_frame=cam_frame,
                      source={"config": str(cfg_path),
-                             "extrinsic": None if T_cam is None else str(ep)})
+                             "extrinsic": None if T_cam is None else str(ep),
+                             "tip_source": f"pen_tip_m of {cfg_path.name} (typed)"})
+    if active_tcp:
+        from .active_tcp import load_active_tcp
+        stored = load_active_tcp(None if active_tcp is True else active_tcp)
+        if stored is not None:
+            tool = tool.with_tip(stored["tip_tool0_m"],
+                                 f"the robot's TCP read {stored.get('read', '?')} ({Path(stored['file']).name})")
+    return tool

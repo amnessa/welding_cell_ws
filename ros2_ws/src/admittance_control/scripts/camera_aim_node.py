@@ -115,7 +115,8 @@ class CameraAimNode(Node):
         self.get_logger().info('kinematics: ' + use_kinematics(
             str(self.get_parameter('kinematics_file').value) or None))
         self._mcfg = load_marking_config(str(self.get_parameter('marking_config').value) or None)
-        tool = load_tool_model(extrinsic_path=str(self.get_parameter('extrinsic_path').value) or None)
+        tool = load_tool_model(extrinsic_path=str(self.get_parameter('extrinsic_path').value) or None,
+                               active_tcp=True)
         if tool.T_tool0_cam is None:
             raise RuntimeError('the tool model has no camera extrinsic (T_tcp_to_cam.npy)')
         self._T_tool0_cam = tool.T_tool0_cam

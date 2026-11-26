@@ -62,11 +62,11 @@ from pathlib import Path
 
 import numpy as np
 import rclpy
-from geometry_msgs.msg import Point
+from geometry_msgs.msg import Point, PoseStamped
 from rclpy.callback_groups import MutuallyExclusiveCallbackGroup, ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile
+from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from std_msgs.msg import String
 from std_srvs.srv import Trigger
 from visualization_msgs.msg import Marker
@@ -76,7 +76,9 @@ sys.path.insert(0, str(PKG))
 sys.path.insert(0, str(PKG.parents[2] / "weld_generator"))
 
 from admittance_control import seam_from_registration as sfr  # noqa: E402
+from admittance_control import active_tcp as atcp  # noqa: E402
 from admittance_control.collision import CollisionModel, boxes_from_parts  # noqa: E402
+from admittance_control.geometry import quat_to_rotmat  # noqa: E402
 from admittance_control.kinematics import active_kinematics, ur5e_fk, use_kinematics  # noqa: E402
 from admittance_control.marking import (TACK_ORDERS, build_marking_plan,  # noqa: E402
                                         contact_depth_m, fast_is_valid, line_chain,
@@ -104,6 +106,13 @@ class TackMarkingNode(Node):
         p('tool_config', '')
         p('marking_config', '')
         p('extrinsic_path', '')
+        # the pen tip is the TCP ACTIVE on the robot (set on the pendant at every pen change):
+        # read from the UR driver when it runs, else the one the last real session stored
+        # ('' = notebooks/active_tcp.json). `tcp_tolerance_m`: how far the tip a reach
+        # report was solved with may be from the tip in use.
+        p('tcp_pose_topic', '/tcp_pose_broadcaster/pose')
+        p('active_tcp_file', '')
+        p('tcp_tolerance_m', 0.0003)
         # dry_run, action, wrench_topic, joint_states_topic, abort_force_n,
         # release_abort_force_n, bias_window_s, max_joint_jump_rad: declared by the
         # TrajectoryExecutor below (admittance_control/motion.py), same names and defaults
@@ -148,8 +157,13 @@ class TackMarkingNode(Node):
         p('tack_order_step_s', 15.0)       # time per tack for the heat model (until measured)
 
         self._save_dir = Path(str(self.get_parameter('save_dir').value))
+        self._tcp_file = str(self.get_parameter('active_tcp_file').value) or None
         self._tool = load_tool_model(str(self.get_parameter('tool_config').value) or None,
-                                     str(self.get_parameter('extrinsic_path').value) or None)
+                                     str(self.get_parameter('extrinsic_path').value) or None,
+                                     active_tcp=self._tcp_file or True)
+        self._tcp_samples: list[np.ndarray] = []
+        self._tcp_time = 0.0
+        self._tcp_said = ''
         self._cfg = load_marking_config(str(self.get_parameter('marking_config').value) or None)
         self._touch_force = float(self._tool.touch_force_n)
         self._model = None
@@ -173,8 +187,13 @@ class TackMarkingNode(Node):
                          ('~/all', self._srv_all), ('~/home', self._srv_home),
                          ('~/abort', self._srv_abort)):
             self.create_service(Trigger, name, cb, callback_group=self._srv_cbg)
+        self.create_subscription(PoseStamped, str(self.get_parameter('tcp_pose_topic').value),
+                                 self._on_tcp_pose, qos_profile_sensor_data, callback_group=sub_cbg)
         self.get_logger().info(f"dry_run={self.dry_run}; touch {self._touch_force} N; "
                                f"action {self.get_parameter('action').value}")
+        self.get_logger().info(f"pen tip {atcp.describe(self._tool.tip_tool0)} in tool0, from "
+                               f"{self._tool.source['tip_source']}; the robot's active TCP replaces it "
+                               f"at ~/plan when the UR driver publishes one")
 
     # ---------------------------------------------------------------- state ---------
     @property
@@ -258,6 +277,74 @@ class TackMarkingNode(Node):
         self.get_logger().info(text)
         self._status_pub.publish(String(data=text))
 
+    # ---------------------------------------------------------------- the pen tip ---
+    def _on_tcp_pose(self, msg: PoseStamped) -> None:
+        """The UR driver's TCP pose (the pendant's active TCP), taken back to tool0 through
+        the flange pose from the joints. Ten readings a second are plenty."""
+        now = time.time()
+        if now - self._tcp_time < 0.1:
+            return
+        q = self._current_q()
+        if q is None:
+            return
+        pos, o = msg.pose.position, msg.pose.orientation
+        T = np.eye(4)
+        T[:3, :3] = quat_to_rotmat([o.x, o.y, o.z, o.w])
+        T[:3, 3] = [pos.x, pos.y, pos.z]
+        self._tcp_samples = (self._tcp_samples + [atcp.tcp_in_tool0(ur5e_fk(q), T, msg.header.frame_id)])[-10:]
+        self._tcp_time = now
+
+    def _sync_tcp(self) -> str | None:
+        """Put the pen tip at the robot's active TCP when the UR driver reports one (and
+        store it for the sessions that run without the robot); otherwise say which tip is
+        in use. Returns a refusal, or None."""
+        tip, src = self._tool.tip_tool0, self._tool.source.get('tip_source', '?')
+        fresh = time.time() - self._tcp_time < 1.0 and len(self._tcp_samples) >= 5
+        if not fresh:
+            text = (f"no TCP from the robot (simulation only, or the UR driver's tcp_pose_broadcaster "
+                    f"is not running): pen tip {atcp.describe(tip)} from {src}")
+            if text != self._tcp_said:
+                self._say(text)
+                self._tcp_said = text
+            return None
+        s = atcp.summarise(self._tcp_samples)
+        if s['spread_mm'] > 0.3:
+            return (f"the robot's active TCP cannot be read while the arm moves (readings "
+                    f"{s['spread_mm']:.1f} mm apart): call ~/plan with the arm still")
+        if s['rotation_deg'] > 0.5:
+            self._say(f"WARNING: the pendant's TCP is rotated {s['rotation_deg']:.1f} deg against tool0; "
+                      f"the pen model uses its position only")
+        d = atcp.difference_mm(s['tip_tool0_m'], tip)
+        if d > atcp.SAME_TCP_M * 1000.0:
+            self._say(f"pen tip: the robot's active TCP is {atcp.describe(s['tip_tool0_m'])}, {d:.2f} mm from "
+                      f"the one in use {atcp.describe(tip)} ({src}): using the robot's")
+            self._tool = self._tool.with_tip(s['tip_tool0_m'], "the robot's TCP, read from the UR driver now")
+        else:
+            text = f"pen tip = the robot's active TCP {atcp.describe(s['tip_tool0_m'])}"
+            if text != self._tcp_said:
+                self._say(text)
+                self._tcp_said = text
+        stored = atcp.load_active_tcp(self._tcp_file)
+        if stored is None or atcp.difference_mm(stored['tip_tool0_m'], s['tip_tool0_m']) > atcp.SAME_TCP_M * 1000.0:
+            atcp.save_active_tcp(s['tip_tool0_m'], self._tcp_file, source='UR driver tcp_pose_broadcaster, '
+                                 'through the flange pose from the joints', kinematics=active_kinematics(),
+                                 rotation_deg=s['rotation_deg'], spread_mm=s['spread_mm'])
+        return None
+
+    def _report_tip_error(self) -> str | None:
+        """A reach report's joint solutions put ITS pen tip on the tacks: refuse one solved
+        with another tip than the one in use."""
+        rep = (self._report or {}).get('tool') or {}
+        if 'tip_tool0_m' not in rep:
+            self._say('tack_reach.json does not say which pen tip it was solved with (made before '
+                      '2026-11-26): not checked against the tip in use')
+            return None
+        d = atcp.difference_mm(rep['tip_tool0_m'], self._tool.tip_tool0)
+        if d > float(self.get_parameter('tcp_tolerance_m').value) * 1000.0:
+            return (f"tack_reach.json was solved with the pen tip at {atcp.describe(rep['tip_tool0_m'])}; the tip "
+                    f"in use is {atcp.describe(self._tool.tip_tool0)}, {d:.2f} mm away - re-run tack_reachability.py")
+        return None
+
     # ---------------------------------------------------------------- scene ---------
     def _load_scene(self) -> str | None:
         try:
@@ -298,7 +385,7 @@ class TackMarkingNode(Node):
 
     # ---------------------------------------------------------------- services ------
     def _srv_plan(self, request, response):
-        err = self._load_scene()
+        err = self._sync_tcp() or self._load_scene() or self._report_tip_error()
         q = self._current_q()
         if err or q is None:
             response.success = False

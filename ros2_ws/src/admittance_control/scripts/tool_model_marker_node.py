@@ -42,7 +42,7 @@ class ToolModelMarkerNode(Node):
         self.declare_parameter('alpha', 0.45)
         cfg = str(self.get_parameter('config').value) or None
         ext = str(self.get_parameter('extrinsic_path').value) or None
-        self._tool = load_tool_model(cfg, ext)
+        self._tool = load_tool_model(cfg, ext, active_tcp=True)
         self.get_logger().info(self._tool.describe())
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self._pub = self.create_publisher(MarkerArray, str(self.get_parameter('topic').value), latched)

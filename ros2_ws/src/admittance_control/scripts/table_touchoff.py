@@ -133,7 +133,7 @@ class TableTouchoff(Node):
         p('max_joint_speed_rad_s', 0.3)     # rotation-only moves are timed by this
         p('check_out', str(PKG / 'notebooks' / 'tcp_check.json'))
 
-        self._tool = load_tool_model(str(self.get_parameter('tool_config').value) or None)
+        self._tool = load_tool_model(str(self.get_parameter('tool_config').value) or None, active_tcp=True)
         self._touch = float(self._tool.touch_force_n)
         self._lock = threading.Lock()
         self._q = None

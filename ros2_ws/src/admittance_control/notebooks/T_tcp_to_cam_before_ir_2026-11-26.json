@@ -1,0 +1,37 @@
+{
+ "written": "2026-10-02 13:06:52",
+ "base_extrinsic": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/notebooks/T_tcp_to_cam.npy",
+ "check": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/notebooks/extrinsic_check.json",
+ "plane": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/notebooks/table_plane.json",
+ "correction": {
+  "w_camera_deg": [
+   -0.4799735887990811,
+   0.08602007799126873,
+   0.0
+  ],
+  "w_deg": 0.4876208565702388,
+  "world_tilt_deg": 0.4413447427839296,
+  "residual_deg": 0.07075277450282878,
+  "conditioning": 0.9997321776236975,
+  "Rc": [
+   [
+    0.9999988730055375,
+    -6.288387424778917e-06,
+    0.0015013154602037857
+   ],
+   [
+    -6.288387424778917e-06,
+    0.9999649121466696,
+    0.008377018321544617
+   ],
+   [
+    -0.0015013154602037857,
+    -0.008377018321544617,
+    0.9999637851522071
+   ]
+  ],
+  "n_views": 4
+ },
+ "frame": "tool0",
+ "note": "tilt refined from table views; translation and rotation about the optical axis unchanged"
+}

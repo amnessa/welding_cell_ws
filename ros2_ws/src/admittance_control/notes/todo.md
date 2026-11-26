@@ -601,6 +601,25 @@ measured gap pick the first tack.
   - **Thesis:** a short HRI section. Measure time-to-aim, overshoot, and the hand-lost
     stops.
 
+## OPEN — accuracy chain (`accuracy_chain_log.md`, 2026-11-26)
+
+- [x] Camera check on a measured engraved board; hand-eye redone in the left infrared image
+  and installed (`notebooks/T_tcp_to_cam.json`).
+- [x] **Pen tip from the controller** (2026-11-26, `active_tcp.py`): the marking node reads the
+  robot's active TCP from the UR driver at every `~/plan`, uses it, stores it in
+  `notebooks/active_tcp.json`; a session without the robot (simulation) uses the stored one.
+  A reach report solved with another tip is refused.
+  - [ ] See it once on the real driver (the first `~/plan` prints the tip and its source).
+  - [ ] The torch will need more than a tip: its own envelope in the tool model, and a TCP
+    with a rotation, which the pen model ignores (the node warns above 0.5°).
+- [ ] **Touch the table again** with the current pen and its TCP, then repeat the table
+  check and one multi-view refinement. The refinement still asks for 3.6 mm, mostly along
+  the viewing direction, and the plane it leans on dates from 2026-10-02.
+- [ ] Thesis and notes say D435i; the camera is a D435 (`camera_calibration/README.md`).
+- [ ] Colour-to-depth mapping is 1.5 px off with the factory values; a full re-fit reaches
+  0.6 px but needs our own alignment in place of `rs.align`. Not planned unless mask edges
+  turn out to matter.
+
 ## OPEN — parts, data, paper
 
 - **Phase 9 real subset** (the metal arrived 2026-10-27; build plan

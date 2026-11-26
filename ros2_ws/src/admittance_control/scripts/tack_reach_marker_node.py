@@ -53,7 +53,8 @@ class TackReachMarkerNode(Node):
         self._report = json.loads(Path(path).read_text())
         self._frame = str(self.get_parameter('frame').value)
         self._tool = load_tool_model(str(self.get_parameter('tool_config').value) or None,
-                                     str(self.get_parameter('extrinsic_path').value) or None)
+                                     str(self.get_parameter('extrinsic_path').value) or None,
+                                     active_tcp=True)
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self._pub = self.create_publisher(MarkerArray, str(self.get_parameter('topic').value), latched)
         self._publish()

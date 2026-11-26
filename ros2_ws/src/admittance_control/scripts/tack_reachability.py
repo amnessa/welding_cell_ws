@@ -41,6 +41,9 @@ def main() -> int:
     ap.add_argument("--save-dir", default=str(PKG / "scripts" / "foundationpose_results"))
     ap.add_argument("--registry", default=str(PKG / "models" / "weldgen_objects.json"))
     ap.add_argument("--tool", default=None, help="pen_tool.json (default: config/)")
+    ap.add_argument("--active-tcp", action=argparse.BooleanOptionalAction, default=True,
+                    help="use the TCP last read from the robot instead of pen_tool.json's typed tip")
+    ap.add_argument("--active-tcp-file", default=None, help="default: notebooks/active_tcp.json")
     ap.add_argument("--marking", default=None, help="marking.json (default: config/)")
     ap.add_argument("--extrinsic", default=None, help="T_tcp_to_cam.npy for the camera reference")
     ap.add_argument("--table-z", type=float, default=None,
@@ -76,7 +79,12 @@ def main() -> int:
         cfg.roll_list_deg = (float(args.roll),)
     if args.tilt is not None:
         cfg.work_angles_deg = (float(args.tilt),)
-    tool = load_tool_model(args.tool, args.extrinsic)
+    # the pen tip: the TCP the last real session read from the robot (notebooks/active_tcp.json),
+    # else the typed one of pen_tool.json. The marking node refuses a report whose tip is
+    # not the one in use.
+    tool = load_tool_model(args.tool, args.extrinsic,
+                           active_tcp=(args.active_tcp_file or True) if args.active_tcp else None)
+    print(f"pen tip {np.round(tool.tip_tool0 * 1000, 2).tolist()} mm in tool0, from {tool.source['tip_source']}")
     model = CollisionModel(tool=tool, scene_boxes=boxes_from_parts(parts) + cfg.fixture_boxes(),
                            clearance=cfg.clearance_m, **cfg.collision_kwargs())
     print(f"{len(tacks)} tacks, {len(parts)} parts, {cfg.describe_table()}, "
@@ -88,6 +96,7 @@ def main() -> int:
     out = save_dir / "tack_reach.json" if not args.out else (
         Path(args.out) if Path(args.out).is_absolute() else save_dir / args.out)
     report["kinematics"] = active_kinematics()
+    report["tool"] = {"tip_tool0_m": tool.tip_tool0.tolist(), "tip_source": tool.source["tip_source"]}
     report["source"] = {"tacks": str(save_dir / "welding_tacks.json"),
                         "assembly": str(save_dir / "assembly.json"), "frame": assembly.get("static_frame", "base_link")}
     out.write_text(json.dumps(report, indent=1))

@@ -244,7 +244,7 @@ class MultiviewRefiner:
         self.exec.clear_abort()
         vcfg, rcfg, pcfg = self._configs()
         mcfg = load_marking_config(str(self.p("marking_config")) or None)
-        tool = load_tool_model(str(self.p("tool_config")) or None, str(self.p("extrinsic_path")))
+        tool = load_tool_model(str(self.p("tool_config")) or None, str(self.p("extrinsic_path")), active_tcp=True)
         if tool.T_tool0_cam is None:
             return False, f"no extrinsic at mv_extrinsic_path={self.p('extrinsic_path')}"
         err = self._check_extrinsic(tool)

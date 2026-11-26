@@ -18,9 +18,9 @@ inherited by everything after it, so they are checked in this order too.
 | 4 | depth camera | noise | static scene, per-pixel median | 0.7 mm at 0.2–0.4 m, 1.1 mm at 0.4–0.6 m, 1.8 mm at 0.6–0.9 m | checked 2026-11-25 | `camera_calibration/README.md` §3 |
 | 5 | depth camera | absolute scale at the working distance | depth against the robot's table distance; depth against a board of measured size | −0.09 % against the board (44 views, −1.6 to +1.0 mm, 2026-11-26); within 1.5 mm of the robot at 0.63–0.79 m (2026-11-25) | checked three ways | this file, `camera_calibration/d435_022422070965/charuco_result_set_b.json` |
 | 6 | depth → colour | registration of the two images | depth at an infrared corner carried to the colour image, against the corner there | 1.46 px with the factory values (0.7 mm at 0.45 m); 0.6 px possible with a full re-fit | measured 2026-11-26 | `camera_calibration/d435_022422070965/charuco_result_set_b.json` |
-| 7 | camera on the wrist | hand-eye extrinsic `T_tcp_to_cam` | 33 board views, Park–Martin; then the camera's view of the touched table | board-in-base spread 1.2 / 1.1 / 3.0 mm, rotation spread 1.8°; table seen 1.2–2.5 mm off at 0.46 m; a steady (0, +3, −4) mm multi-view correction | **to be redone:** its paper board was unevenly stretched (2026-11-25) | `notebooks/T_tcp_to_cam_unrefined.json`, `notebooks/extrinsic_check.json`, `notebooks/selfcal_history.json` |
-| 8 | robot | kinematics | the controller's factory-calibrated chain, loaded by every node | about 3 mm at the tip against the nominal chain, removed 2026-09-29 | removed | `config/ur5e_calibration.yaml`, README §14 |
-| 9 | tool | pen tip offset | the pendant's 4-point TCP calibration | (1.07, −1.35, 180.91) mm | measured 2026-09-28 | `config/pen_tool.json` |
+| 7 | camera on the wrist | hand-eye extrinsic `T_tcp_to_cam` | 54 views in the left infrared image, flange from the joints, every corner re-projected; checked against the touched table and by replaying 26 multi-view captures | board predicted to 1.4 px (1.0 mm at 0.43 m), also on held-out views; two halves agree to 1.0 mm and 0.16°; steady multi-view correction 5.3 → 3.6 mm | **redone 2026-11-26** (the 2026-09-28 one used a stretched paper board and the colour image) | `notebooks/T_tcp_to_cam.json`, `notebooks/handeye_ir_20261126-150813/` |
+| 8 | robot | kinematics | the controller's factory-calibrated chain, loaded by every node; residual seen in the hand-eye views | about 3 mm at the tip against the nominal chain, removed 2026-09-29; what is left: about 1 mm, following the shoulder lift joint (2026-11-26) | removed; residual measured | `config/ur5e_calibration.yaml`, README §14, this file |
+| 9 | tool | pen tip offset | the pendant's 4-point TCP calibration, redone at every pen change; read from the UR driver at every `~/plan` | the robot's active TCP, (0.64, −0.90, 180.63) mm on 2026-11-26; the typed copy in `pen_tool.json` was 0.7 mm from it | read from the robot since 2026-11-26; its own accuracy (the 4-point calibration) not measured here | `admittance_control/active_tcp.py`, `notebooks/active_tcp.json` |
 | 10 | table | plane height and tilt | pen touches | tilt 1.70° | measured 2026-10-02 | `notebooks/table_plane.json` |
 | 11 | part pose | registration (FoundationPose → ICP → multi-view refinement) | pen touches on registered parts; repeat captures | marks land about 2.5 mm from the root, vision only (2026-10-02) | measured | README §14 |
 | 12 | part model | the model's shape against the real part | calipers; 3-D scans as a second check | **not started for the metal parts** | **open** | `weld_generator/notes/phase9_real_set_plan.md` |
@@ -42,6 +42,106 @@ inherited by everything after it, so they are checked in this order too.
 - Each entry below gives the symptom, the numbers and what was decided, newest first.
 
 ## Log
+
+### 2026-11-26: the pen tip is read from the robot
+
+**Why.** The pen tip is the TCP set on the pendant with its own calibration, at every pen
+change, and later for the torch. `config/pen_tool.json` held a typed copy, 0.7 mm stale that
+day. The project also runs in simulation without the robot.
+
+**Changed** (`admittance_control/active_tcp.py`, `test/test_active_tcp.py`).
+- *With the real robot:* the marking node listens to the UR driver's TCP pose, takes it back
+  through the flange pose from the joints, and at every `~/plan` puts the pen tip there. It
+  says so when the tip differs from the one in use, and stores it in
+  `notebooks/active_tcp.json`.
+- *With only the simulation:* nothing publishes a TCP, so the node uses the stored one, the
+  TCP of the last real session, and says which it is using.
+- *Every tool that plans or draws with the pen* (reach report, reach and tool markers, table
+  touch-off, camera aim, multi-view service) loads the stored TCP, not the typed one.
+- *The reach report records the tip it was solved with*, and the marking node refuses a
+  report whose tip is more than 0.3 mm from the one in use: its joint solutions put the old
+  tip on the tacks.
+- The pen's collision capsule follows the tip.
+- A reading taken while the arm moves is refused (the pose and the joints are two messages).
+- Tests do not see a stored TCP, so they do not depend on what a robot last reported.
+
+**Checked.** Unit tests (the TCP is recovered at any arm pose; forgetting the half turn
+between the controller's base and `base_link` is caught; the tool moves by exactly the
+tip's change). The real node against a fake driver on an isolated ROS domain: it adopts a
+TCP 0.68 mm from the typed one and stores it; with no driver it uses the stored one; it
+refuses a report solved with the typed tip; it plans after the report is solved again.
+Not yet seen on the real driver: the first `~/plan` on the robot prints the line.
+
+**Row 9** now reads: the tip is the robot's own, read at every plan.
+
+### 2026-11-26: the new hand-eye is in use; a third of the steady correction is gone
+
+**What was done.** 54 views of the 6×5 board with `handeye_ir.py`
+(`notebooks/handeye_ir_20261126-150813`): 0.30–0.64 m, viewing directions up to 79° apart.
+The result replaced `notebooks/T_tcp_to_cam.npy`; the previous file is
+`notebooks/T_tcp_to_cam_before_ir_2026-11-26.npy`.
+
+**The result.** The camera moves by (1.68, 0.42, 1.16) mm in its own frame and turns by
+0.29° against the previous extrinsic.
+
+**Three checks, the previous extrinsic against the new one:**
+
+| check | previous | new |
+|---|---|---|
+| where the board appears, predicted from the robot's joints (54 views; the new one also on views it was not solved on: 1.39 and 1.54 px) | 3.21 px | 1.40 px, about 1.0 mm at 0.43 m |
+| depth against the robot's distance to the touched table, one view from home, four patches at 0.63–0.88 m | +1.1, +1.5, −1.5, −5.7 mm | +2.2, +3.0, +1.6, −0.8 mm |
+| the correction the multi-view refinement asks for, 26 saved captures replayed (median, camera frame) | (−0.8, +3.2, −4.2) mm, 5.3 mm | (+0.6, +1.7, −3.1) mm, 3.6 mm |
+
+**What limits it now.**
+- *The robot (row 8).* The fit is 1.4 px where the camera alone gives 0.2 px. What is left
+  is not noise: the board's height as seen through the robot follows the shoulder lift
+  joint (correlation −0.77) and scatters by 1.1 mm vertically, 0.6 mm sideways. That is the
+  arm's own absolute accuracy over 60–80° of joint travel. Two halves of the views give
+  camera positions 1.0 mm and 0.16° apart, so that is the hand-eye's real uncertainty; the
+  leave-one-out figure (0.4–0.7 mm, 0.10°) is too kind, because the errors are not random.
+- Leaving out the four worst views moves the camera by 0.3 mm.
+
+**What is still unexplained.** The multi-view refinement still asks for 3.6 mm, most of it
+along the viewing direction (−3.1 mm). The hand-eye is no longer a likely cause. Next in the
+chain are the table plane (row 10) and the pen tip it was touched with (row 9): the
+refinement leans on that plane, the table check above shows depth 1.5 mm farther than the
+plane on average, and the pendant's active TCP differs from `config/pen_tool.json` by
+0.7 mm today. The part models (row 12) come after.
+
+**Decided.**
+- The hand-eye does not use the tool centre point at all: the camera is on the flange, so
+  changing the pen, or fitting a torch, does not touch it.
+- The pen tip is whatever TCP is active on the pendant; a typed copy in `pen_tool.json`
+  goes stale at every pen change. Reading it from the controller is the next change.
+
+### 2026-11-26: a hand-eye tool for the infrared camera
+
+**Built.** `helper/calibration/handeye_ir.py`, with `test/test_handeye_ir.py`. It differs from
+the colour script (`extract_extrinsics.py`, kept) in five ways:
+
+| | colour script (2026-09) | infrared tool |
+|---|---|---|
+| image | colour, factory pinhole with no distortion | left infrared, a true pinhole |
+| flange pose | the controller's TCP pose, minus a TCP offset typed by hand | the joints through the calibrated kinematics, the chain every node uses |
+| solve | closed form on board poses (Park–Martin) | the same as a start, then every corner of every view re-projected (12 unknowns: the camera in tool0, the board in base) |
+| stillness | a key press | image not drifted for 15 frames, joints still, and a view rejected if either moved while it was taken |
+| output | overwrote `T_tcp_to_cam.npy` | a candidate in its own folder, with the fit, the board's spread, a leave-one-out uncertainty and the change against the file in use |
+
+**Checked before use.**
+- The calibrated chain reproduces the controller's flange orientation to 0.0007° and its
+  position to 0.7 mm; the 0.7 mm is the pendant's active TCP differing from
+  `config/pen_tool.json` (seen through the chain: 0.64, −0.90, 180.63 mm against 1.07,
+  −1.35, 180.91). The joints route does not depend on it. Row 9 has to be looked at.
+- On a simulated cell (25 views, 0.1 px of corner noise) the camera's pose is recovered to
+  0.03 mm and 0.03°.
+- A board entered 1 % small moves the camera along its viewing axis by more than 2 mm.
+- Tilt matters more than expected for direction: with 13° between viewing directions,
+  where 62° gives 0.007°, the camera's direction is off by 0.23° (1.8 mm at 0.45 m), even
+  though the camera was spun through a full turn about its own axis. The tool reports the
+  spread of viewing directions and warns under 40°.
+- A fault found on the real camera: at rest the detector returns all 20 corners in only 25
+  of 45 frames, so a stillness counter that compared whole detections never filled. It now
+  compares the corners two frames share. Joint readings jitter by 1.2e-4 rad at rest.
 
 ### 2026-11-26: second camera check: the distortion is real, the factory focal stands, and the hand-eye moves to the infrared camera
 
