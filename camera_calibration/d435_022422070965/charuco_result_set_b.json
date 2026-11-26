@@ -1,0 +1,992 @@
+{
+ "device": {
+  "name": "Intel RealSense D435",
+  "serial": "022422070965",
+  "firmware": "5.17.3.10"
+ },
+ "board": {
+  "squares_x": 6,
+  "squares_y": 5,
+  "square_length": 0.0349,
+  "marker_length": 0.0259,
+  "dictionary": "DICT_4X4_250",
+  "legacy_pattern": true
+ },
+ "views": 47,
+ "warnings": [],
+ "data": {
+  "color_views": 47,
+  "corners": 909,
+  "coverage_fraction": 1.0,
+  "coverage_grid": [
+   [
+    1,
+    3,
+    6,
+    16,
+    5,
+    18,
+    13,
+    2
+   ],
+   [
+    2,
+    10,
+    13,
+    31,
+    30,
+    53,
+    29,
+    5
+   ],
+   [
+    5,
+    25,
+    33,
+    112,
+    54,
+    43,
+    30,
+    10
+   ],
+   [
+    8,
+    24,
+    38,
+    70,
+    39,
+    40,
+    45,
+    11
+   ],
+   [
+    3,
+    7,
+    14,
+    18,
+    12,
+    13,
+    13,
+    5
+   ]
+  ],
+  "tilt_deg_min_median_max": [
+   1.9153602114615382,
+   20.90098773520938,
+   47.97331674335428
+  ],
+  "distance_m_min_max": [
+   0.2794407928160383,
+   0.8438213720181712
+  ]
+ },
+ "color": {
+  "factory": {
+   "K": [
+    [
+     919.46923828125,
+     0.0,
+     650.8524169921875
+    ],
+    [
+     0.0,
+     918.9381103515625,
+     350.6199951171875
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "D": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "pnp_reprojection_rms_px": 0.397076535629628
+  },
+  "fits": {
+   "pinhole": {
+    "rms_px": 0.374870697307117,
+    "K": [
+     [
+      904.86610946201,
+      0.0,
+      655.0494611254674
+     ],
+     [
+      0.0,
+      900.8412324517972,
+      347.303988311575
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "D": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "std": {
+     "fx": 2.1278229403042013,
+     "fy": 2.0882278435543418,
+     "cx": 1.0654692388538052,
+     "cy": 1.0576346426874923,
+     "k1": 0.0,
+     "k2": 0.0,
+     "p1": 0.0,
+     "p2": 0.0,
+     "k3": 0.0
+    }
+   },
+   "radial_k1k2": {
+    "rms_px": 0.22407257713386627,
+    "K": [
+     [
+      919.1128874144978,
+      0.0,
+      652.0151731425
+     ],
+     [
+      0.0,
+      918.8402555091552,
+      352.674610897432
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "D": [
+     0.09704061540185438,
+     -0.19479809949897461,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "std": {
+     "fx": 1.6905293185700685,
+     "fy": 1.7163051173266062,
+     "cx": 0.6310322801612526,
+     "cy": 0.598674605061482,
+     "k1": 0.002527050989377267,
+     "k2": 0.004428033703600918,
+     "p1": 0.0,
+     "p2": 0.0,
+     "k3": 0.0
+    }
+   },
+   "plumb_bob": {
+    "rms_px": 0.17751870881594364,
+    "K": [
+     [
+      919.192642199668,
+      0.0,
+      652.0701584027164
+     ],
+     [
+      0.0,
+      919.7001540507305,
+      357.26215388311675
+     ],
+     [
+      0.0,
+      0.0,
+      1.0
+     ]
+    ],
+    "D": [
+     0.17411059060809686,
+     -0.5847745210948793,
+     0.001742921572266101,
+     -0.0004380627915818912,
+     0.5712111375913629
+    ],
+    "std": {
+     "fx": 1.3499810682905773,
+     "fy": 1.370915027809525,
+     "cx": 1.0205064776609747,
+     "cy": 1.058526773819559,
+     "k1": 0.0034902834104982975,
+     "k2": 0.014877328936758378,
+     "p1": 0.000392316219581964,
+     "p2": 0.0003413099118954726,
+     "k3": 0.02131282943127993
+    }
+   }
+  },
+  "chosen_model": "plumb_bob",
+  "calibrated": {
+   "K": [
+    [
+     919.192642199668,
+     0.0,
+     652.0701584027164
+    ],
+    [
+     0.0,
+     919.7001540507305,
+     357.26215388311675
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "D_k1_k2_p1_p2_k3": [
+    0.17411059060809686,
+    -0.5847745210948793,
+    0.001742921572266101,
+    -0.0004380627915818912,
+    0.5712111375913629
+   ],
+   "rms_px": 0.17751870881594364,
+   "std": {
+    "fx": 1.3499810682905773,
+    "fy": 1.370915027809525,
+    "cx": 1.0205064776609747,
+    "cy": 1.058526773819559,
+    "k1": 0.0034902834104982975,
+    "k2": 0.014877328936758378,
+    "p1": 0.000392316219581964,
+    "p2": 0.0003413099118954726,
+    "k3": 0.02131282943127993
+   }
+  },
+  "calibrated_minus_factory": {
+   "fx": -0.2765960815820563,
+   "fy": 0.7620436991679753,
+   "cx": 1.2177414105289017,
+   "cy": 6.642158765929253
+  },
+  "calibrated_minus_factory_in_sigma": {
+   "fx": 0.20488885961363737,
+   "fy": 0.555865012571628,
+   "cx": 1.193271612856387,
+   "cy": 6.274908609030143
+  },
+  "focal_difference_percent": -0.030082146315095128,
+  "split_half_difference": {
+   "fx": -6.19240880611585,
+   "fy": -6.262531763239167,
+   "cx": -0.41512357292378965,
+   "cy": 1.8883757818311437,
+   "k1": -0.016769340490026097
+  },
+  "distortion_displacement": {
+   "corner_px_max": 20.21766269751614,
+   "edge_mid_px_max": 8.691434078140647
+  },
+  "factory_vs_calibrated_rays": {
+   "at_distance_m": 0.45,
+   "raw_mm_median_max": [
+    3.6444134328280127,
+    6.336462076234159
+   ],
+   "after_common_rotation_mm_median_max": [
+    2.420304701978629,
+    4.847159914035164
+   ],
+   "common_rotation_deg": 0.4260694526257256
+  }
+ },
+ "ir_left": {
+  "factory_K": [
+   [
+    632.8125610351562,
+    0.0,
+    640.1271362304688
+   ],
+   [
+    0.0,
+    632.8125610351562,
+    362.0084228515625
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ]
+  ],
+  "factory_pnp_reprojection_rms_px": 0.20277315670638452,
+  "refit_model": "pinhole",
+  "pinhole_holds": true,
+  "refit": {
+   "rms_px": 0.1956368421136435,
+   "K": [
+    [
+     637.669646955907,
+     0.0,
+     643.019569526942
+    ],
+    [
+     0.0,
+     638.6059459286112,
+     360.5637040507319
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "D": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "std": {
+    "fx": 1.2043339323032924,
+    "fy": 1.1864337955544788,
+    "cx": 0.589530026538302,
+    "cy": 0.5935667121924173,
+    "k1": 0.0,
+    "k2": 0.0,
+    "p1": 0.0,
+    "p2": 0.0,
+    "k3": 0.0
+   }
+  },
+  "refit_focal_difference_percent": 0.7675394294963857,
+  "refit_focal_difference_in_sigma": 4.033005954969244,
+  "refit_distortion_displacement": {
+   "corner_px_max": 0.0,
+   "edge_mid_px_max": 0.0
+  }
+ },
+ "ir_right": {
+  "factory_K": [
+   [
+    632.8125610351562,
+    0.0,
+    640.1271362304688
+   ],
+   [
+    0.0,
+    632.8125610351562,
+    362.0084228515625
+   ],
+   [
+    0.0,
+    0.0,
+    1.0
+   ]
+  ],
+  "factory_pnp_reprojection_rms_px": 0.19486688283430567,
+  "refit_model": "pinhole",
+  "pinhole_holds": true,
+  "refit": {
+   "rms_px": 0.18853820989444994,
+   "K": [
+    [
+     637.2696696952066,
+     0.0,
+     644.1635438276659
+    ],
+    [
+     0.0,
+     638.4818833993868,
+     361.7556684115575
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "D": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "std": {
+    "fx": 1.3652253452048593,
+    "fy": 1.3360801142153436,
+    "cx": 0.6697595899505913,
+    "cy": 0.5876149178430223,
+    "k1": 0.0,
+    "k2": 0.0,
+    "p1": 0.0,
+    "p2": 0.0,
+    "k3": 0.0
+   }
+  },
+  "refit_focal_difference_percent": 0.7043331524202731,
+  "refit_focal_difference_in_sigma": 3.264742099687263,
+  "refit_distortion_displacement": {
+   "corner_px_max": 0.0,
+   "edge_mid_px_max": 0.0
+  }
+ },
+ "extrinsics": {
+  "ir_left_to_color": {
+   "with_factory_color_intrinsics": {
+    "views": 44,
+    "rms_px": 0.4450685015345033,
+    "R": [
+     [
+      0.9999656001399997,
+      0.008274972586631691,
+      0.0005686522141869309
+     ],
+     [
+      -0.008277233984547003,
+      0.9999573514563227,
+      0.004096665231791439
+     ],
+     [
+      -0.0005347281695084193,
+      -0.004101231174513658,
+      0.9999914469477416
+     ]
+    ],
+    "t_m": [
+     0.014755424965411771,
+     -0.00016723871526522365,
+     -0.0010940281873628014
+    ],
+    "factory_t_m": [
+     0.01482632476836443,
+     -0.00022690152400173247,
+     -0.00017981902055907995
+    ],
+    "rotation_difference_deg": 0.066430926196893,
+    "translation_difference_mm": [
+     -0.07089980295265849,
+     0.05966280873650882,
+     -0.9142091668037214
+    ],
+    "translation_difference_norm_mm": 0.9188932655499276
+   },
+   "with_calibrated_color_intrinsics": {
+    "views": 44,
+    "rms_px": 0.3513160917888934,
+    "R": [
+     [
+      0.9999654761803057,
+      0.008262009146857699,
+      -0.0008863703242493956
+     ],
+     [
+      -0.00826515237224147,
+      0.9999593514816113,
+      -0.0036031431749056876
+     ],
+     [
+      0.0008565650927404528,
+      0.003610344766428541,
+      0.9999931158297588
+     ]
+    ],
+    "t_m": [
+     0.014929009229393532,
+     2.3505406002461603e-05,
+     0.005230066855491836
+    ],
+    "factory_t_m": [
+     0.01482632476836443,
+     -0.00022690152400173247,
+     -0.00017981902055907995
+    ],
+    "rotation_difference_deg": 0.46945080033621484,
+    "translation_difference_mm": [
+     0.1026844610291025,
+     0.2504069300041941,
+     5.409885876050915
+    ],
+    "translation_difference_norm_mm": 5.416651449098986
+   }
+  },
+  "ir_left_to_ir_right": {
+   "views": 43,
+   "rms_px": 0.2008424840882798,
+   "R": [
+    [
+     0.9999999886950344,
+     3.787033029397771e-05,
+     0.00014551896552144272
+    ],
+    [
+     -3.784804481238018e-05,
+     0.9999999875571342,
+     -0.00015314456238097878
+    ],
+    [
+     -0.00014552476334591947,
+     0.00015313905304136654,
+     0.9999999776854867
+    ]
+   ],
+   "t_m": [
+    -0.049915701862427865,
+    9.29884024490898e-05,
+    -6.611952226266514e-05
+   ],
+   "factory_t_m": [
+    -0.04989141225814819,
+    0.0,
+    0.0
+   ],
+   "rotation_difference_deg": 0.01229690039826419,
+   "translation_difference_mm": [
+    -0.024289604279671695,
+    0.0929884024490898,
+    -0.06611952226266514
+   ],
+   "translation_difference_norm_mm": 0.11665598608875588,
+   "baseline_mm_measured_vs_factory": [
+    49.91583226845966,
+    49.89141225814819
+   ]
+  }
+ },
+ "depth": {
+  "note": "depth minus the board's distance from PnP in the left IR image (factory IR intrinsics, board size as given). Positive = depth reads too far. A board-size error of x% shows up as x% here.",
+  "views": 44,
+  "error_mm_median_min_max": [
+   -0.48846928825113656,
+   -1.5745226761137987,
+   1.0310856430467696
+  ],
+  "error_percent_median": -0.09256093506036667,
+  "error_mm_per_m_slope_and_offset": [
+   -1.017754424774899,
+   0.10966266346697248
+  ],
+  "board_plane_rms_mm_median": 1.4253565568345787,
+  "plane_normal_vs_board_deg_median": 0.40804031023244236,
+  "per_view": [
+   {
+    "view": 0,
+    "distance_m": 0.7421500663736779,
+    "depth_minus_board_mm_median": -1.1496223843812103,
+    "depth_minus_board_percent": -0.15490430257569596,
+    "board_plane_rms_mm": 2.2140945234572573,
+    "plane_normal_vs_board_deg": 0.7288540122027295,
+    "valid_fraction": 1.0
+   },
+   {
+    "view": 1,
+    "distance_m": 0.7425610959191172,
+    "depth_minus_board_mm_median": -0.8091787868702571,
+    "depth_minus_board_percent": -0.10897134139093062,
+    "board_plane_rms_mm": 2.1826034218616375,
+    "plane_normal_vs_board_deg": 0.8055638111819172,
+    "valid_fraction": 1.0
+   },
+   {
+    "view": 3,
+    "distance_m": 0.6665966289349479,
+    "depth_minus_board_mm_median": -1.0025312536853237,
+    "depth_minus_board_percent": -0.1503954880910685,
+    "board_plane_rms_mm": 1.8992843073282888,
+    "plane_normal_vs_board_deg": 1.0362541724205905,
+    "valid_fraction": 1.0
+   },
+   {
+    "view": 4,
+    "distance_m": 0.6982670796096523,
+    "depth_minus_board_mm_median": -0.4485984898336959,
+    "depth_minus_board_percent": -0.06424454237259374,
+    "board_plane_rms_mm": 1.9724972095189257,
+    "plane_normal_vs_board_deg": 0.7717720589797114,
+    "valid_fraction": 1.0
+   },
+   {
+    "view": 5,
+    "distance_m": 0.6979381620152134,
+    "depth_minus_board_mm_median": -0.06424584459885363,
+    "depth_minus_board_percent": -0.009205091238076364,
+    "board_plane_rms_mm": 1.8444984980625698,
+    "plane_normal_vs_board_deg": 0.4736516874719733,
+    "valid_fraction": 1.0
+   },
+   {
+    "view": 7,
+    "distance_m": 0.6189223024171309,
+    "depth_minus_board_mm_median": -0.6295973835965807,
+    "depth_minus_board_percent": -0.10172478534668399,
+    "board_plane_rms_mm": 1.5225043939127578,
+    "plane_normal_vs_board_deg": 0.4920638044051506,
+    "valid_fraction": 1.0
+   },
+   {
+    "view": 8,
+    "distance_m": 0.58452973259509,
+    "depth_minus_board_mm_median": -0.21689177367445467,
+    "depth_minus_board_percent": -0.037105344960219146,
+    "board_plane_rms_mm": 1.836000237769594,
+    "plane_normal_vs_board_deg": 0.5317382793015224,
+    "valid_fraction": 0.9977324263038548
+   },
+   {
+    "view": 9,
+    "distance_m": 0.5843312975438055,
+    "depth_minus_board_mm_median": 0.06312919251993954,
+    "depth_minus_board_percent": 0.010803664425523423,
+    "board_plane_rms_mm": 1.9066154615152466,
+    "plane_normal_vs_board_deg": 0.7134534170603702,
+    "valid_fraction": 0.9954648526077098
+   },
+   {
+    "view": 10,
+    "distance_m": 0.5952489257611601,
+    "depth_minus_board_mm_median": 0.47581096038629145,
+    "depth_minus_board_percent": 0.0799347869091674,
+    "board_plane_rms_mm": 1.7401604707170286,
+    "plane_normal_vs_board_deg": 0.5960326965998197,
+    "valid_fraction": 1.0
+   },
+   {
+    "view": 11,
+    "distance_m": 0.5999985249846574,
+    "depth_minus_board_mm_median": 1.0310856430467696,
+    "depth_minus_board_percent": 0.17184802963859544,
+    "board_plane_rms_mm": 1.4744108725546874,
+    "plane_normal_vs_board_deg": 0.21290912316050178,
+    "valid_fraction": 1.0
+   },
+   {
+    "view": 12,
+    "distance_m": 0.6820706103412733,
+    "depth_minus_board_mm_median": -0.9823067527978679,
+    "depth_minus_board_percent": -0.14401833738392156,
+    "board_plane_rms_mm": 1.8236996446627363,
+    "plane_normal_vs_board_deg": 0.39567978872863846,
+    "valid_fraction": 1.0
+   },
+   {
+    "view": 13,
+    "distance_m": 0.6945853247304778,
+    "depth_minus_board_mm_median": -0.8582580262705974,
+    "depth_minus_board_percent": -0.12356408863139025,
+    "board_plane_rms_mm": 1.4707677934663674,
+    "plane_normal_vs_board_deg": 0.6802892129078664,
+    "valid_fraction": 1.0
+   },
+   {
+    "view": 14,
+    "distance_m": 0.6481329563444208,
+    "depth_minus_board_mm_median": 0.3720586395954406,
+    "depth_minus_board_percent": 0.05740467846194924,
+    "board_plane_rms_mm": 1.689539567274102,
+    "plane_normal_vs_board_deg": 0.45472319168064196,
+    "valid_fraction": 1.0
+   },
+   {
+    "view": 15,
+    "distance_m": 0.6489420817239292,
+    "depth_minus_board_mm_median": -0.3477869546714141,
+    "depth_minus_board_percent": -0.05359291136545039,
+    "board_plane_rms_mm": 1.707027013028822,
+    "plane_normal_vs_board_deg": 0.46663935325102324,
+    "valid_fraction": 1.0
+   },
+   {
+    "view": 17,
+    "distance_m": 0.5621515242950801,
+    "depth_minus_board_mm_median": -0.72197400048013,
+    "depth_minus_board_percent": -0.1284304976999684,
+    "board_plane_rms_mm": 1.3677171925297933,
+    "plane_normal_vs_board_deg": 0.4436536647063844,
+    "valid_fraction": 1.0
+   },
+   {
+    "view": 18,
+    "distance_m": 0.5185276734003462,
+    "depth_minus_board_mm_median": -0.4324369633625924,
+    "depth_minus_board_percent": -0.08339708477404933,
+    "board_plane_rms_mm": 1.4091189031787006,
+    "plane_normal_vs_board_deg": 0.17937203659961737,
+    "valid_fraction": 0.9727891156462585
+   },
+   {
+    "view": 19,
+    "distance_m": 0.5267292604657452,
+    "depth_minus_board_mm_median": -1.5745226761137987,
+    "depth_minus_board_percent": -0.29892447492314594,
+    "board_plane_rms_mm": 1.5232440992174974,
+    "plane_normal_vs_board_deg": 0.22127900027483763,
+    "valid_fraction": 0.873015873015873
+   },
+   {
+    "view": 20,
+    "distance_m": 0.5268670218075344,
+    "depth_minus_board_mm_median": -1.2546452524704876,
+    "depth_minus_board_percent": -0.23813319121135126,
+    "board_plane_rms_mm": 5.767211666389618,
+    "plane_normal_vs_board_deg": 0.7519657414020495,
+    "valid_fraction": 0.8707482993197279
+   },
+   {
+    "view": 21,
+    "distance_m": 0.5722311015847196,
+    "depth_minus_board_mm_median": -1.3419669902391407,
+    "depth_minus_board_percent": -0.2345148641034606,
+    "board_plane_rms_mm": 1.686377374284453,
+    "plane_normal_vs_board_deg": 0.17486803790267594,
+    "valid_fraction": 0.9909297052154195
+   },
+   {
+    "view": 22,
+    "distance_m": 0.5317073278254905,
+    "depth_minus_board_mm_median": -1.041908264110547,
+    "depth_minus_board_percent": -0.19595522002143773,
+    "board_plane_rms_mm": 1.2546945835776606,
+    "plane_normal_vs_board_deg": 0.13757120322880234,
+    "valid_fraction": 0.9909297052154195
+   },
+   {
+    "view": 23,
+    "distance_m": 0.47876809114943486,
+    "depth_minus_board_mm_median": -0.5283400866685772,
+    "depth_minus_board_percent": -0.11035407255319149,
+    "board_plane_rms_mm": 1.095599407386992,
+    "plane_normal_vs_board_deg": 0.1971155146809545,
+    "valid_fraction": 0.9773242630385488
+   },
+   {
+    "view": 24,
+    "distance_m": 0.49821144337197437,
+    "depth_minus_board_mm_median": -1.2317139316611048,
+    "depth_minus_board_percent": -0.2472271458328353,
+    "board_plane_rms_mm": 1.0850494276051668,
+    "plane_normal_vs_board_deg": 0.40131394666858233,
+    "valid_fraction": 1.0
+   },
+   {
+    "view": 25,
+    "distance_m": 0.5098469412002424,
+    "depth_minus_board_mm_median": -0.9244426691817909,
+    "depth_minus_board_percent": -0.18131768467719725,
+    "board_plane_rms_mm": 1.1473656317899557,
+    "plane_normal_vs_board_deg": 0.20974721735924687,
+    "valid_fraction": 1.0
+   },
+   {
+    "view": 26,
+    "distance_m": 0.488163523086868,
+    "depth_minus_board_mm_median": -0.380859689637969,
+    "depth_minus_board_percent": -0.07801887515675676,
+    "board_plane_rms_mm": 1.1177642609250906,
+    "plane_normal_vs_board_deg": 0.19735916071736612,
+    "valid_fraction": 1.0
+   },
+   {
+    "view": 27,
+    "distance_m": 0.5204018787439942,
+    "depth_minus_board_mm_median": -1.2122414222406341,
+    "depth_minus_board_percent": -0.23294332164334527,
+    "board_plane_rms_mm": 1.0127384707479914,
+    "plane_normal_vs_board_deg": 0.5707756758584223,
+    "valid_fraction": 0.9863945578231292
+   },
+   {
+    "view": 28,
+    "distance_m": 0.49031219239192936,
+    "depth_minus_board_mm_median": -0.924510181242455,
+    "depth_minus_board_percent": -0.18855541338516235,
+    "board_plane_rms_mm": 1.133302914197654,
+    "plane_normal_vs_board_deg": 0.24391521450273843,
+    "valid_fraction": 1.0
+   },
+   {
+    "view": 29,
+    "distance_m": 0.46328198005259774,
+    "depth_minus_board_mm_median": -0.9885116819909889,
+    "depth_minus_board_percent": -0.21337149393955715,
+    "board_plane_rms_mm": 1.1212044188060986,
+    "plane_normal_vs_board_deg": 0.23006453392962956,
+    "valid_fraction": 1.0
+   },
+   {
+    "view": 30,
+    "distance_m": 0.4425911573810567,
+    "depth_minus_board_mm_median": -1.2662109390198517,
+    "depth_minus_board_percent": -0.28609042858253153,
+    "board_plane_rms_mm": 1.0018597303858774,
+    "plane_normal_vs_board_deg": 0.27693366301899247,
+    "valid_fraction": 0.9977324263038548
+   },
+   {
+    "view": 31,
+    "distance_m": 0.4783612260028248,
+    "depth_minus_board_mm_median": -1.2196318983173637,
+    "depth_minus_board_percent": -0.2549604424481849,
+    "board_plane_rms_mm": 1.1922023700695208,
+    "plane_normal_vs_board_deg": 0.3189655971710317,
+    "valid_fraction": 0.9863945578231292
+   },
+   {
+    "view": 32,
+    "distance_m": 0.4527482914302947,
+    "depth_minus_board_mm_median": 0.3160341672976963,
+    "depth_minus_board_percent": 0.06980350302356757,
+    "board_plane_rms_mm": 1.711635623543863,
+    "plane_normal_vs_board_deg": 0.42718789769567544,
+    "valid_fraction": 0.8775510204081632
+   },
+   {
+    "view": 33,
+    "distance_m": 0.44282207780359706,
+    "depth_minus_board_mm_median": 0.7341131731819495,
+    "depth_minus_board_percent": 0.16578061708737735,
+    "board_plane_rms_mm": 1.4415942104904567,
+    "plane_normal_vs_board_deg": 0.06284893856434437,
+    "valid_fraction": 0.9977324263038548
+   },
+   {
+    "view": 34,
+    "distance_m": 0.47113170662809223,
+    "depth_minus_board_mm_median": 0.6791256280012647,
+    "depth_minus_board_percent": 0.1441477231201001,
+    "board_plane_rms_mm": 1.0808709239145096,
+    "plane_normal_vs_board_deg": 0.4432307220976639,
+    "valid_fraction": 1.0
+   },
+   {
+    "view": 35,
+    "distance_m": 0.46801185707964404,
+    "depth_minus_board_mm_median": 0.7275894817572182,
+    "depth_minus_board_percent": 0.15546389920488712,
+    "board_plane_rms_mm": 1.1544274331569213,
+    "plane_normal_vs_board_deg": 0.1752928756911695,
+    "valid_fraction": 1.0
+   },
+   {
+    "view": 36,
+    "distance_m": 0.4018575907259295,
+    "depth_minus_board_mm_median": 0.3393517995305684,
+    "depth_minus_board_percent": 0.08444578561214969,
+    "board_plane_rms_mm": 1.029039671573359,
+    "plane_normal_vs_board_deg": 0.48254833320675067,
+    "valid_fraction": 0.9977324263038548
+   },
+   {
+    "view": 37,
+    "distance_m": 0.4318595511101064,
+    "depth_minus_board_mm_median": 0.1371718022929458,
+    "depth_minus_board_percent": 0.03176305860095997,
+    "board_plane_rms_mm": 1.0015937585620067,
+    "plane_normal_vs_board_deg": 0.29232367653805424,
+    "valid_fraction": 1.0
+   },
+   {
+    "view": 38,
+    "distance_m": 0.42015300573641323,
+    "depth_minus_board_mm_median": 0.37382014143405584,
+    "depth_minus_board_percent": 0.08897238299624953,
+    "board_plane_rms_mm": 8.863173810512503,
+    "plane_normal_vs_board_deg": 0.9886267174127769,
+    "valid_fraction": 0.8458049886621315
+   },
+   {
+    "view": 39,
+    "distance_m": 0.4255351300654001,
+    "depth_minus_board_mm_median": -0.11929965148932409,
+    "depth_minus_board_percent": -0.028035206275681405,
+    "board_plane_rms_mm": 0.8784102174409093,
+    "plane_normal_vs_board_deg": 0.249954981662917,
+    "valid_fraction": 1.0
+   },
+   {
+    "view": 40,
+    "distance_m": 0.41244013630481235,
+    "depth_minus_board_mm_median": 0.018810393451751395,
+    "depth_minus_board_percent": 0.004560757258078696,
+    "board_plane_rms_mm": 0.9972763123345496,
+    "plane_normal_vs_board_deg": 0.014570771783854602,
+    "valid_fraction": 0.9546485260770975
+   },
+   {
+    "view": 41,
+    "distance_m": 0.3451112012551904,
+    "depth_minus_board_mm_median": -0.1232691136517916,
+    "depth_minus_board_percent": -0.03571866494146071,
+    "board_plane_rms_mm": 10.56129355214844,
+    "plane_normal_vs_board_deg": 1.4017367162466614,
+    "valid_fraction": 0.8956916099773242
+   },
+   {
+    "view": 42,
+    "distance_m": 0.32398707670296123,
+    "depth_minus_board_mm_median": -0.2168812507622464,
+    "depth_minus_board_percent": -0.0669413277126137,
+    "board_plane_rms_mm": 0.8707901776248833,
+    "plane_normal_vs_board_deg": 0.19018542417653145,
+    "valid_fraction": 0.9795918367346939
+   },
+   {
+    "view": 43,
+    "distance_m": 0.35548794138260625,
+    "depth_minus_board_mm_median": -0.7075692362491504,
+    "depth_minus_board_percent": -0.19904169843207264,
+    "board_plane_rms_mm": 0.8009770226468294,
+    "plane_normal_vs_board_deg": 0.11246258159344176,
+    "valid_fraction": 0.9909297052154195
+   },
+   {
+    "view": 44,
+    "distance_m": 0.34181173932806797,
+    "depth_minus_board_mm_median": -0.5438939641919383,
+    "depth_minus_board_percent": -0.15912091412106635,
+    "board_plane_rms_mm": 0.7289019501865056,
+    "plane_normal_vs_board_deg": 0.2855654983903875,
+    "valid_fraction": 0.8752834467120182
+   },
+   {
+    "view": 45,
+    "distance_m": 0.46872628236114633,
+    "depth_minus_board_mm_median": -0.8792649283684284,
+    "depth_minus_board_percent": -0.1875860094593476,
+    "board_plane_rms_mm": 1.2304019243567612,
+    "plane_normal_vs_board_deg": 0.41476667379630233,
+    "valid_fraction": 0.9455782312925171
+   },
+   {
+    "view": 46,
+    "distance_m": 0.599796914140711,
+    "depth_minus_board_mm_median": 0.11482157794184822,
+    "depth_minus_board_percent": 0.01914340924983674,
+    "board_plane_rms_mm": 1.6717336836007337,
+    "plane_normal_vs_board_deg": 0.5456672042857379,
+    "valid_fraction": 0.9863945578231292
+   }
+  ]
+ },
+ "rgbd_registration": {
+  "note": "left-IR corner + its depth -> 3D -> colour pixel, minus where the corner really is in colour. 'factory' is exactly what rs.align / the camera node deliver; 'calibrated' uses the re-fitted colour K, D together with the re-fitted depth->colour extrinsics.",
+  "factory": {
+   "points": 765,
+   "rms_px": 1.4647552062258171,
+   "mean_px": [
+    -0.9512726907439163,
+    0.30904590610891125
+   ],
+   "rms_mm_at_working_distance": 0.7168699238201138
+  },
+  "calibrated": {
+   "points": 765,
+   "rms_px": 0.7944227367030878,
+   "mean_px": [
+    0.025541335035558957,
+    0.010110213927076036
+   ],
+   "rms_mm_at_working_distance": 0.3888006434936754
+  }
+ }
+}

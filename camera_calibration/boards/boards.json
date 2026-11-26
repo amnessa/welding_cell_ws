@@ -1,0 +1,35 @@
+{
+ "_comment": [
+  "The measured ChArUco boards. Every calibration tool takes its board from here (--board NAME);",
+  "explicit size flags still override. Sizes are metres, measured with calipers between LIKE",
+  "edges of squares (left edge to left edge), which cancels the width the laser adds to the",
+  "white areas. Never enter a file's nominal size: see notes/accuracy_chain_log.md."
+ ],
+ "default": "4x4",
+ "boards": {
+  "4x4": {
+   "squares_x": 4, "squares_y": 4,
+   "square_length": 0.02992, "marker_length": 0.0218,
+   "dictionary": "DICT_4X4_250", "legacy_pattern": true,
+   "nominal": {"square_length": 0.030, "marker_length": 0.022},
+   "measured": "2026-11-26: 59.8 mm over 2 squares, 89.8-89.9 mm over 3; marker 21.8 mm",
+   "note": "second engraved board, black aluminium composite panel (99.7 % of the file)"
+  },
+  "6x5": {
+   "squares_x": 6, "squares_y": 5,
+   "square_length": 0.03490, "marker_length": 0.0259,
+   "dictionary": "DICT_4X4_250", "legacy_pattern": true,
+   "nominal": {"square_length": 0.035, "marker_length": 0.026},
+   "measured": "2026-11-26: 69.8 mm over 2 squares in 4 readings (both directions, middle and edge); marker 25.9 mm",
+   "note": "engraved 210 x 175 mm board for the camera check and the hand-eye (99.7 % of the file)"
+  },
+  "4x4_first": {
+   "squares_x": 4, "squares_y": 4,
+   "square_length": 0.02910, "marker_length": 0.02134,
+   "dictionary": "DICT_4X4_250", "legacy_pattern": true,
+   "nominal": {"square_length": 0.030, "marker_length": 0.022},
+   "measured": "2026-11-25: 58.2 mm over 2 squares; marker 21 mm",
+   "note": "RETIRED: first engraved board, 97.0 % of the file. Same markers as 4x4: do not mix them up."
+  }
+ }
+}

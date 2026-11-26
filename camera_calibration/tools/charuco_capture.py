@@ -68,6 +68,10 @@ def main():
     ap.add_argument("--fps", type=int, default=30)
     ap.add_argument("--min-corners", type=int, default=6)
     ap.add_argument("--depth-frames", type=int, default=7, help="depth frames medianed per view")
+    ap.add_argument("--steady-frames", type=int, default=15,
+                    help="frames (30 per s) without drift before an automatic capture")
+    ap.add_argument("--max-shift-px", type=float, default=0.7,
+                    help="a view is rejected when a corner moved more than this while it was taken")
     ap.add_argument("--auto", action=argparse.BooleanOptionalAction, default=True,
                     help="capture by itself when the board is steady and the view is new")
     add_board_args(ap)
@@ -115,12 +119,16 @@ def main():
         raise SystemExit(f"{args.out} already holds {len(existing)} views - use a new folder")
 
     coverage = np.zeros((GRID[1], GRID[0]), int)
-    poses, steady, prev_pts, auto, flash = [], 0, None, args.auto, 0.0
+    poses, steady, prev_pts, ref_pts, auto, flash = [], 0, None, None, args.auto, 0.0
     win = "charuco capture  [SPACE capture | a auto | u undo | q finish]"
     cv2.namedWindow(win, cv2.WINDOW_NORMAL)
     cv2.resizeWindow(win, W, H)
 
-    def capture(color_bgr):
+    def capture(trigger_det):
+        """One view, or None when the camera moved while it was being taken. The colour image
+        saved is the one exposed WITH the infrared pair (the same frameset), not the earlier
+        frame that triggered the capture: on 2026-11-26 the two were 0.3-0.6 s apart, the arm
+        drifted in between, and colour and IR saw the board 2.3 mm apart (median of 87 views)."""
         n = len(meta["views"])
         stack = []
         for _ in range(args.depth_frames):
@@ -131,9 +139,29 @@ def main():
             depth = np.nan_to_num(np.nanmedian(stack, axis=0), nan=0.0).astype(np.uint16)
         depth_sensor.set_option(rs.option.emitter_enabled, 0)
         fs = wait_emitter(pipe, want_on=False)
+        while not fs.get_color_frame():                 # the colour frame of the same instant
+            fs = pipe.wait_for_frames()
         irl = np.asanyarray(fs.get_infrared_frame(1).get_data()).copy()
         irr = np.asanyarray(fs.get_infrared_frame(2).get_data()).copy()
+        color_bgr = np.asanyarray(fs.get_color_frame().get_data()).copy()
         depth_sensor.set_option(rs.option.emitter_enabled, 1)
+        # did the camera move between the trigger and now (depth frames, projector switch)?
+        end = detect(cv2.cvtColor(color_bgr, cv2.COLOR_BGR2GRAY), board, detector, args.min_corners)
+        moved = None
+        if end is None:
+            moved = "board lost"
+        else:
+            common, ia, ib = np.intersect1d(trigger_det[0], end[0], return_indices=True)
+            if len(common) < args.min_corners:
+                moved = "board lost"
+            else:
+                shift = float(np.abs(trigger_det[2][ia] - end[2][ib]).max())
+                if shift > args.max_shift_px:
+                    moved = f"moved {shift:.1f} px"
+        if moved:
+            wait_emitter(pipe, want_on=True)
+            print(f"view rejected: {moved} during the capture - hold the camera still")
+            return None
         cv2.imwrite(str(args.out / f"color_{n:03d}.png"), color_bgr)
         cv2.imwrite(str(args.out / f"irl_{n:03d}.png"), irl)
         cv2.imwrite(str(args.out / f"irr_{n:03d}.png"), irr)
@@ -178,16 +206,18 @@ def main():
                     new_view = all(np.linalg.norm(pose[1] - t) > 0.04 or
                                    np.degrees(np.arccos(np.clip((np.trace(pose[0].T @ R) - 1) / 2, -1, 1))) > 8
                                    for R, t in poses)
-                if prev_pts is not None and len(prev_pts) == len(img):
-                    steady = steady + 1 if np.abs(prev_pts - img).max() < 0.4 else 0
+                # steady = no drift since the run began (a frame-to-frame test lets a slow
+                # drift through: 0.3 px per frame is 5 mm/s at 0.5 m)
+                if ref_pts is not None and len(ref_pts) == len(img) and np.abs(ref_pts - img).max() < 0.4:
+                    steady += 1
                 else:
-                    steady = 0
+                    steady, ref_pts = 0, img
                 prev_pts = img
                 dist = f"{pose[1][2] * 1000:.0f} mm" if pose else "?"
                 status = (f"{len(ids)} corners  {dist}  "
-                          f"{'steady' if steady >= 8 else 'moving'}  {'NEW view' if new_view else 'seen already'}")
+                          f"{'steady' if steady >= args.steady_frames else 'moving'}  {'NEW view' if new_view else 'seen already'}")
             else:
-                prev_pts, steady = None, 0
+                prev_pts, ref_pts, steady = None, None, 0
 
             cv2.putText(view, f"views {len(meta['views'])}   auto {'ON' if auto else 'off'}   {status}",
                         (10, H - 14), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 0, 0), 4, cv2.LINE_AA)
@@ -198,9 +228,12 @@ def main():
             cv2.imshow(win, view)
             key = cv2.waitKey(1) & 0xFF
 
-            want = key == ord(" ") or (auto and det is not None and new_view and steady >= 8)
+            want = key == ord(" ") or (auto and det is not None and new_view and steady >= args.steady_frames)
             if want and det is not None:
-                n = capture(color)
+                n = capture(det)
+                if n is None:
+                    steady, prev_pts, ref_pts = 0, None, None
+                    continue
                 ids, obj, img = det
                 for (u, v) in img:
                     coverage[min(int(v / ch), GRID[1] - 1), min(int(u / cw), GRID[0] - 1)] += 1
@@ -212,7 +245,7 @@ def main():
                                                 for (u, v) in img]})
                 (args.out / "meta.json").write_text(json.dumps(meta, indent=1))
                 print(f"view {n}: {len(ids)} corners, {meta['views'][-1]['distance_m']}")
-                flash, steady, prev_pts = time.time(), 0, None
+                flash, steady, prev_pts, ref_pts = time.time(), 0, None, None
             elif key == ord("a"):
                 auto = not auto
             elif key == ord("u") and meta["views"]:

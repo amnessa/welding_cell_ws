@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import time
 from pathlib import Path
@@ -25,6 +26,14 @@ DEFAULT_SAMPLES_PATH = NOTEBOOKS_DIR / "handeye_samples.npz"
 DEFAULT_REFERENCE_BOARD_PATH = NOTEBOOKS_DIR / "charuco_reference.png"
 DEFAULT_DEBUG_FRAME_PATH = NOTEBOOKS_DIR / "handeye_debug_latest.png"
 DEFAULT_ARUCO_DICTIONARY = "DICT_4X4_250"
+# The measured boards (calipers, like edge to like edge), shared with camera_calibration/tools.
+# A board's size is never its file's nominal size: notes/accuracy_chain_log.md.
+BOARDS_FILE = next(
+    (parent / "camera_calibration" / "boards" / "boards.json" for parent in SCRIPT_PATH.parents
+     if (parent / "camera_calibration" / "boards" / "boards.json").is_file()),
+    None,
+)
+BOARD_KEYS = ("squares_x", "squares_y", "square_length", "marker_length", "dictionary", "legacy_pattern")
 DEFAULT_CALIBRATION_SETUP = "eye-in-hand"
 
 # The solved extrinsic lives in a different frame depending on the setup:
@@ -52,16 +61,46 @@ def resolve_aruco_dictionary(dictionary_name: str):
     return cv2.aruco.getPredefinedDictionary(getattr(cv2.aruco, dictionary_name))
 
 
+def resolve_board_args(args: argparse.Namespace) -> argparse.Namespace:
+    """Fill the board fields of `args` from the measured board `args.board` (boards.json's
+    default when None); a field given on the command line wins. Without the file every
+    size has to be given: there is no nominal fallback, on purpose."""
+    spec: dict = {}
+    name = args.board
+    if BOARDS_FILE is not None:
+        doc = json.loads(BOARDS_FILE.read_text())
+        name = name or doc["default"]
+        if name not in doc["boards"]:
+            raise SystemExit(f"unknown board '{name}': {BOARDS_FILE} has {', '.join(doc['boards'])}")
+        spec = {k: doc["boards"][name][k] for k in BOARD_KEYS}
+    for key in BOARD_KEYS:
+        if getattr(args, key, None) is None:
+            if key not in spec:
+                raise SystemExit(f"no boards.json found: give --{key.replace('_', '-')} explicitly")
+            setattr(args, key, spec[key])
+    args.legacy_pattern = bool(args.legacy_pattern)
+    args.board = name
+    print(f"Board '{name}': {args.squares_x}x{args.squares_y}, square {args.square_length * 1000:.2f} mm, "
+          f"marker {args.marker_length * 1000:.2f} mm, {args.dictionary}")
+    return args
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Capture ChArUco samples from a RealSense RGB stream and solve for camera extrinsics."
     )
     parser.add_argument("--robot-ip", default=DEFAULT_ROBOT_IP, help="UR robot IP address.")
     parser.add_argument(
+        "--board",
+        default=None,
+        help="A measured board from camera_calibration/boards/boards.json (default: its 'default' "
+             "entry). The size flags below override it.",
+    )
+    parser.add_argument(
         "--dictionary",
-        default=DEFAULT_ARUCO_DICTIONARY,
+        default=None,
         choices=available_dictionary_names(),
-        help="ArUco dictionary used by the printed ChArUco board.",
+        help="ArUco dictionary used by the ChArUco board (overrides --board).",
     )
     parser.add_argument(
         "--intrinsics-path",
@@ -136,34 +175,35 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--squares-x",
         type=int,
-        default=4,
-        help="Number of chessboard squares along x for the ChArUco board.",
+        default=None,
+        help="Number of chessboard squares along x (overrides --board).",
     )
     parser.add_argument(
         "--squares-y",
         type=int,
-        default=4,
-        help="Number of chessboard squares along y for the ChArUco board.",
+        default=None,
+        help="Number of chessboard squares along y (overrides --board).",
     )
     parser.add_argument(
         "--square-length",
         type=float,
-        default=0.030,
-        help="ChArUco square length in meters.",
+        default=None,
+        help="MEASURED ChArUco square spacing in meters (overrides --board).",
     )
     parser.add_argument(
         "--marker-length",
         type=float,
-        default=0.022,
-        help="ChArUco marker length in meters.",
+        default=None,
+        help="ChArUco marker length in meters (overrides --board).",
     )
     parser.add_argument(
         "--legacy-pattern",
         action=argparse.BooleanOptionalAction,
-        default=True,
-        help="Use the legacy OpenCV ChArUco square parity. Enable this when the generated reference starts with the opposite square pattern from the printed board.",
+        default=None,
+        help="Use the legacy OpenCV ChArUco square parity (overrides --board).",
     )
     args = parser.parse_args()
+    resolve_board_args(args)
     if args.output_path is None:
         args.output_path = DEFAULT_OUTPUT_PATHS[args.calibration_setup]
     return args

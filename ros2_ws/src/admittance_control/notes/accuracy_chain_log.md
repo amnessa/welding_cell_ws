@@ -12,12 +12,12 @@ inherited by everything after it, so they are checked in this order too.
 
 | # | link | error source | how it is measured | current number | state | evidence |
 |---|---|---|---|---|---|---|
-| 1 | colour camera | focal length, principal point | ChArUco views, camera only | factory K (fx 919.47, fy 918.94, cx 650.85, cy 350.62 at 1280×720) | **unverified** | `camera_calibration/README.md` §2, §4 |
-| 2 | colour camera | lens distortion | the same views | factory stores exactly 0 for all five terms | **unverified** | same |
+| 1 | colour camera | focal length, principal point | ChArUco views, camera only, two sets | factory K (fx 919.47, fy 918.94, cx 650.85, cy 350.62 at 1280×720); the sets say −0.36 % and −0.03 % | checked 2026-11-26: no difference from the factory shown | `camera_calibration/d435_022422070965/charuco_result_set_*.json` |
+| 2 | colour camera | lens distortion | the same views; agreement with the infrared camera | factory stores 0; real: k1 +0.106, k2 −0.224 (0.36 → 0.20 px; board position against infrared 2.6 → 0.6 mm) | measured 2026-11-26; **not applied** (the factory K, D and position are a matched set) | `camera_calibration/d435_022422070965/color_model_comparison.json` |
 | 3 | depth camera | stereo rectification | the camera's on-chip self-check, report only | health 0.017 and 0.025 (good < 0.25) | checked 2026-11-25 | `camera_calibration/d435_022422070965/onchip_health.json` |
 | 4 | depth camera | noise | static scene, per-pixel median | 0.7 mm at 0.2–0.4 m, 1.1 mm at 0.4–0.6 m, 1.8 mm at 0.6–0.9 m | checked 2026-11-25 | `camera_calibration/README.md` §3 |
-| 5 | depth camera | absolute scale at the working distance | the table's distance from the robot (kinematics, hand-eye, touched plane) against depth; then depth on a board of measured size | within 1.5 mm at 0.63–0.79 m, −5.7 mm at 0.88 m (2026-11-25); 1.2–2.5 mm at 0.46 m (2026-10-02) | checked against the robot; board check pending | this file, `notebooks/extrinsic_check.json` |
-| 6 | depth → colour | registration of the two images | the same views (RGB-D registration error in px) | factory extrinsics (14.83 mm baseline, 0.549°) | **unverified** | `camera_calibration/README.md` §2 |
+| 5 | depth camera | absolute scale at the working distance | depth against the robot's table distance; depth against a board of measured size | −0.09 % against the board (44 views, −1.6 to +1.0 mm, 2026-11-26); within 1.5 mm of the robot at 0.63–0.79 m (2026-11-25) | checked three ways | this file, `camera_calibration/d435_022422070965/charuco_result_set_b.json` |
+| 6 | depth → colour | registration of the two images | depth at an infrared corner carried to the colour image, against the corner there | 1.46 px with the factory values (0.7 mm at 0.45 m); 0.6 px possible with a full re-fit | measured 2026-11-26 | `camera_calibration/d435_022422070965/charuco_result_set_b.json` |
 | 7 | camera on the wrist | hand-eye extrinsic `T_tcp_to_cam` | 33 board views, Park–Martin; then the camera's view of the touched table | board-in-base spread 1.2 / 1.1 / 3.0 mm, rotation spread 1.8°; table seen 1.2–2.5 mm off at 0.46 m; a steady (0, +3, −4) mm multi-view correction | **to be redone:** its paper board was unevenly stretched (2026-11-25) | `notebooks/T_tcp_to_cam_unrefined.json`, `notebooks/extrinsic_check.json`, `notebooks/selfcal_history.json` |
 | 8 | robot | kinematics | the controller's factory-calibrated chain, loaded by every node | about 3 mm at the tip against the nominal chain, removed 2026-09-29 | removed | `config/ur5e_calibration.yaml`, README §14 |
 | 9 | tool | pen tip offset | the pendant's 4-point TCP calibration | (1.07, −1.35, 180.91) mm | measured 2026-09-28 | `config/pen_tool.json` |
@@ -42,6 +42,152 @@ inherited by everything after it, so they are checked in this order too.
 - Each entry below gives the symptom, the numbers and what was decided, newest first.
 
 ## Log
+
+### 2026-11-26: second camera check: the distortion is real, the factory focal stands, and the hand-eye moves to the infrared camera
+
+**What was done.** A second set of 47 views (`charuco_6x5_b`) with the fixed capture tool: the
+camera let go for each view, every cell of the image covered, 0.28–0.84 m. Then each colour
+model was fitted on one set and judged on the other, and judged against the infrared camera
+(`camera_calibration/tools/compare_color_models.py`, results in
+`camera_calibration/d435_022422070965/color_model_comparison.json`).
+
+**The capture fix worked.** Colour against infrared in one view: 0.45 px, where the first set
+gave 2.3 px.
+
+**Numbers** (set B, the still one, unless said otherwise):
+
+| question | factory colour model | with two radial terms (k1 +0.106, k2 −0.224, fitted on both sets) |
+|---|---|---|
+| fit inside the colour image, on the set it was not fitted to | 0.36 and 0.40 px | 0.20 and 0.31 px |
+| board position, colour image against infrared image | 2.6 mm apart (median), scattering by 3.2 mm along the view axis from view to view | 0.6 mm apart, scattering by 0.9 mm (after re-fitting the colour camera's position) |
+| depth carried to a colour pixel, against the corner in the colour image | 1.46 px (0.7 mm at 0.45 m) | 0.6 px on held-out views (after the same re-fit) |
+| the same, with the factory's colour-camera position kept | 1.46 px | 2.6 px: worse |
+
+- **The distortion is real.** The infrared camera is a second, independent camera, and it
+  agrees with the colour camera on where the board is only when the distortion is modelled.
+- **The factory values are a matched set.** Adding the distortion to the factory mapping
+  makes it worse: the factory focal length and camera position already absorb the average
+  of the distortion. A change is all three together (K, D and depth-to-colour) or nothing.
+- **The colour focal length is not shown to differ from the factory's.** The first set said
+  −0.36 %, the second −0.03 %. The support quoted for −0.36 % in the entry below came from
+  the views in which the camera had moved; it is withdrawn.
+- **Depth scale (row 5):** −0.49 mm (−0.09 %) against the board over 44 views, range
+  −1.6 to +1.0 mm. Three checks now agree to about 0.2 %.
+- **What a hand-eye solved in the colour image inherits:** the board's solved position
+  moves by 3.8 mm (median, up to 14 mm, mostly along the view axis) between the two colour
+  models, and with the factory model it scatters by 3 mm from view to view against the
+  infrared camera. That is the same size and axis as the steady multi-view correction
+  (entry of 2026-11-25).
+
+**Decided.**
+- The colour camera is not re-modelled in the pipeline for now. Geometry comes from depth,
+  and depth is right; colour decides only which pixels belong to a part, and there the
+  factory mapping is 1.5 px off.
+- **The hand-eye is solved in the left infrared image, not in colour.** That camera is a
+  true pinhole (0.19 px with the factory values, no distortion found), depth is the same
+  pixel grid, and the board's distance in it agrees with depth to 0.1 %. The camera's
+  position for the pipeline then follows through the factory depth-to-colour values, which
+  is the same step `rs.align` takes, so the clouds and the hand-eye share one frame.
+
+### 2026-11-26: first camera check on the 6×5 board: the colour lens is not distortion-free
+
+**What was done.** 89 views of the 6×5 board (0.32–0.72 m, tilts 7–51°), solved with
+`camera_calibration/tools/charuco_calibrate.py`. Results in
+`camera_calibration/d435_022422070965/charuco_result.json`.
+
+**What holds** (each uses one camera at one instant, so it does not depend on the camera
+standing still):
+- *Colour distortion (row 2).* The factory stores zero. A fit with two radial terms halves
+  the residual (0.33 → 0.17 px) and gives k1 = +0.126, k2 = −0.293; the two halves of the
+  views agree on k1 to 0.003. A pinhole fit without distortion drives the focal length to
+  897 px, which is what unmodelled distortion does. Inside the area the views covered, the
+  lens moves pixels by up to about 5 px, 2.4 mm at 0.45 m.
+- *Colour focal length (row 1).* 916.1 px against the factory's 919.5 (−0.36 %), principal
+  point within 2 px. Supported from outside the fit: with the factory value the colour camera
+  sits 2.6 mm off its factory position along the view axis, with the re-fitted value 0.03 mm;
+  and the board's distance from the colour image read 0.27 % longer than depth on 2026-11-26.
+- *Infrared cameras.* No distortion worth modelling; residual 0.19 px with the factory values.
+- *Depth scale (row 5).* Depth against the board over 87 views: median +0.36 mm (+0.08 %),
+  within ±3.9 mm. This agrees with the robot check of 2026-11-25.
+
+**What does not hold yet.**
+- *Colour-to-depth registration (row 6).* The solver reports 6 px, against 0.2 px inside each
+  camera. Cause: the capture tool saved the colour frame that triggered a view, then the
+  depth frames, then the infrared pair 0.3–0.6 s later, and the arm drifted in between. Per
+  view, colour and infrared put the board 2.3 mm apart (median; up to 20 mm), in random
+  directions, while the two infrared cameras, exposed together, agree to 0.24 mm. The tool's
+  stillness test compared consecutive frames, which a slow drift passes.
+- *The edges of the image.* Corners reached the outer columns of the image in 12 of 89
+  views. Outside the covered area the distortion is extrapolated (35 px at the corners is
+  not a measurement).
+- *One still view after the fix* (camera at home, 0.71 m): colour and infrared still put the
+  board 3.7 mm apart, nearly all of it along the view axis (0.5 %), with either colour model.
+  A scale difference of that size between the two cameras is not explained yet.
+
+**Changed.** `charuco_capture.py` now saves the colour frame exposed with the infrared pair,
+waits for 15 frames without drift from the start of the run (not frame to frame), and rejects
+a view whose corners moved more than 0.7 px while it was taken.
+
+**Decided.** Nothing is applied to the pipeline from this set. A second set is captured with
+the fixed tool, the camera let go and still for each view, and the board pushed into the
+image's edges and corners. If it repeats the distortion, the colour model is adopted, and
+the hand-eye is redone with it.
+
+### 2026-11-26: the 6×5 board is engraved and measured; one file now holds every board's size
+
+**Measured.** The 6×5 board: 69.8 mm between like edges two squares apart (file 70.0),
+markers 25.9 mm (file 26.0). So the square spacing is **34.90 mm**, a scale of 0.997, the
+same as the second 4×4 board. Three more readings (both directions, near the middle and near
+an edge) all gave 69.8 mm, so the board is uniform to the calipers' resolution.
+
+**First look through the camera** (8 frames from the home pose, 0.72 m away, tilted 30°):
+all 20 corners in every frame; the corners fit the measured board to 0.21 px RMS with the
+factory intrinsics and no distortion; the board's pose and the depth camera agree at the
+corners to +2.0 mm (+0.27 %, sd 1.8 mm).
+
+**Changed.** Until now each calibration script carried its own board size as a default, at
+the file's nominal 30.0 / 22.0 mm, which no real board has had. Both the camera tools and
+the hand-eye script now take the board from `camera_calibration/boards/boards.json` with
+`--board`:
+
+| name | squares | square spacing | marker | state |
+|---|---|---|---|---|
+| `4x4` (default) | 4 × 4 | 29.92 mm | 21.8 mm | second engraved board |
+| `6x5` | 6 × 5 | 34.90 mm | 25.9 mm | for the camera check and the hand-eye |
+| `4x4_first` | 4 × 4 | 29.10 mm | 21.3 mm | retired (97 %); same markers as `4x4` |
+
+A size flag on the command line still overrides the file. Without the file there is no
+nominal fallback: the script stops and asks for the sizes.
+
+**Why one file.** The camera check and the hand-eye must agree on the board's size, or a
+depth-scale result from the first is carried wrongly into the second.
+
+### 2026-11-26: second engraved board at 99.7 %; the large board becomes 6×5
+
+**What was measured.** A second 4×4 board, engraved after adjusting the engraver's settings:
+markers 21.8 mm (file 22.0) and black squares 29.7 mm (file 30.0), uniform across the board.
+
+**First reading, wrong.** Both ratios are 0.990–0.991, which looked like a board 1 % small
+as a whole with no line growth (square 29.70 mm).
+
+**Like-edge measurements, the same day.** 59.8 mm over two squares (repeated; not 59.4) and
+89.8–89.9 mm over three. So the square spacing is **29.92 ± 0.03 mm**, a scale of 0.997, and
+the laser widens the white areas by about 0.1 mm per edge. That is why one black square
+reads 29.7 and a marker 21.8: both lose two edges' worth. Sizes for this board:
+`--square-length 0.02992 --marker-length 0.0218`.
+
+**What it shows.** The size of a single square under-reads the spacing by twice the line
+growth, here 0.7 %, which would have been 1.6 mm in the hand-eye (2.2 mm per 1 %, entry of
+2026-11-25). Only like-edge distances measure the spacing.
+
+**The large board.** The engraver's field does not take the 7×5 board (245 mm). In a
+corner-level simulation the focal length's spread is 0.07 % for 7×5, 0.08 % for 6×6, 0.10 %
+for 6×5 and 0.43 % for the 4×4 board (`camera_calibration/README.md`,
+`camera_calibration/tools/board_sim.py`). **Chosen: 6×5 with 35 mm squares** (210 × 175 mm,
+20 inner corners).
+
+**Decided.** No board is re-engraved to hit its nominal size: a uniform board of known size
+is as good as a perfect one. The scripts take the measured sizes.
 
 ### 2026-11-25: the paper board behind the hand-eye calibration was unevenly stretched
 

@@ -78,14 +78,47 @@ only honest conclusion. For intrinsics use `boards/charuco_7x5_35mm_A4_landscape
 print at 100 %, check the 200 mm line, glue it flat on something rigid, measure the squares with calipers.
 It shares marker ids 0-7 with the small board, so never have both in view.
 
+### The board that fits the engraver (2026-11-26)
+
+The boards are laser-engraved on black aluminium composite panel, and the engraver's field
+does not take 245 mm. A 6x6 board does. `tools/board_sim.py` compares the candidates at
+corner level (a camera 0.4 % off the factory focal length with k1 = 0.10, k2 = -0.22;
+0.15 px corner noise; 40 views at 0.30-0.60 m tilted 20-40 deg; 40 trials each; the
+`radial_k1k2` model). It is cruder than the rendered-image test above, so read it as a
+ranking:
+
+| Board | Inner corners | Focal error, spread over trials | Principal point error |
+|---|---|---|---|
+| 4x4, 30 mm (120 x 120) | 9 | 0.43 % | 2.3 px |
+| 7x5, 35 mm (245 x 175) | 24 | 0.07 % | 0.4 px |
+| 6x5, 35 mm (210 x 175) | 20 | 0.10 % | 0.4 px |
+| **6x6, 35 mm (210 x 210)** | 25 | 0.08 % | 0.4 px |
+| 6x6, 33 mm (198 x 198) | 25 | 0.08 % | 0.5 px |
+
+So 6x6 is as good as 7x5, and 6x5 is close behind. **Chosen: 6x5 with 35 mm squares**
+(210 x 175 mm, 15 markers, 20 inner corners), engrave file
+`boards/charuco_6x5_35mm_engrave_white.svg` (marker 26 mm). The 6x6 files stay beside it
+(35 mm, and 33 mm for a tighter field). As engraved it measures 34.90 mm per square
+(69.8 mm over two) and 25.9 mm per marker: `--board 6x5`.
+
+An engraved board's size is never taken from the file: the first one came out at 97.0 % and
+the second at 99.7 %. Measure between like edges of two squares with calipers: the size of
+one black square reads small by the width the laser adds to the white areas. A uniform
+scale error does not change K or the distortion (it only scales the board's distances), but
+it goes straight into the depth-scale check and into the hand-eye.
+
 ### Capture (host or container, needs a display)
 
     cd camera_calibration/tools
-    # A4 board:
-    python charuco_capture.py --out ../d435_022422070965/charuco_a4 \
-        --squares-x 7 --squares-y 5 --square-length 0.035 --marker-length 0.026
-    # existing 120 mm board (defaults):
-    python charuco_capture.py --out ../d435_022422070965/charuco_120mm
+    # the engraved 6x5 board (210 x 175 mm):
+    python charuco_capture.py --board 6x5 --out ../d435_022422070965/charuco_6x5
+    # the engraved 4x4 board (120 mm), the default:
+    python charuco_capture.py --out ../d435_022422070965/charuco_4x4
+
+`--board` takes a measured board from `boards/boards.json` (square spacing and marker size from
+calipers, not from the file). The hand-eye script
+(`admittance_control/helper/calibration/extract_extrinsics.py`) reads the same file with the same
+flag, so the camera check and the hand-eye cannot disagree about a board's size.
 
 Board fixed on the table, camera moved by the robot. Each view stores colour, both IR images with the
 projector off, and depth with the projector on, so there is no manual switching between RGB and depth.
@@ -98,7 +131,10 @@ The camera must stand still for about half a second per view; auto-capture waits
 
 ### Solve
 
-    python charuco_calibrate.py --views ../d435_022422070965/charuco_a4 --square-length <measured>
+    python charuco_calibrate.py --views ../d435_022422070965/charuco_6x5
+
+The board's measured size was stored with the views at capture; `--square-length` re-solves
+with another value if the board is measured again.
 
 Writes `charuco_result.json` (everything) and `color_calibrated.json` (K, D, depth-to-colour) next to the views folder.
 
@@ -164,3 +200,4 @@ accuracy of the colour K, the depth-to-colour extrinsics and the depth value its
 | `tools/onchip_health_check.py` | on-chip calibration health, nothing kept, hash-verified | read only |
 | `tools/charuco_capture.py` | capture colour / IR / depth views of a board | toggles the projector, restores it |
 | `tools/charuco_calibrate.py` | solve the views against factory values | offline |
+| `tools/board_sim.py` | which board size recovers a known camera best (corner-level simulation) | offline |
