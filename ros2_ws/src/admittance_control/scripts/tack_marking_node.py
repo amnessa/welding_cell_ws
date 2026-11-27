@@ -335,13 +335,16 @@ class TackMarkingNode(Node):
         """A reach report's joint solutions put ITS pen tip on the tacks: refuse one solved
         with another tip than the one in use."""
         rep = (self._report or {}).get('tool') or {}
-        if 'tip_tool0_m' not in rep:
-            self._say('tack_reach.json does not say which pen tip it was solved with (made before '
-                      '2026-11-26): not checked against the tip in use')
-            return None
-        d = atcp.difference_mm(rep['tip_tool0_m'], self._tool.tip_tool0)
+        if 'tip_tool0_m' in rep:
+            rep_tip, how = np.asarray(rep['tip_tool0_m'], float), ''
+        else:
+            # a report from before 2026-11-26 names no tip: it was solved with the typed one
+            # of pen_tool.json (2026-11-27: such a report was planned with a pen 5 mm longer)
+            rep_tip = load_tool_model(str(self.get_parameter('tool_config').value) or None).tip_tool0
+            how = " (it names no tip, so pen_tool.json's typed one)"
+        d = atcp.difference_mm(rep_tip, self._tool.tip_tool0)
         if d > float(self.get_parameter('tcp_tolerance_m').value) * 1000.0:
-            return (f"tack_reach.json was solved with the pen tip at {atcp.describe(rep['tip_tool0_m'])}; the tip "
+            return (f"tack_reach.json was solved with the pen tip at {atcp.describe(rep_tip)}{how}; the tip "
                     f"in use is {atcp.describe(self._tool.tip_tool0)}, {d:.2f} mm away - re-run tack_reachability.py")
         return None
 

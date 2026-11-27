@@ -86,7 +86,7 @@ sys.path.insert(0, str(PKG))
 from admittance_control.kinematics import ur5e_fk, use_kinematics  # noqa: E402
 from admittance_control.marking import time_descent  # noqa: E402
 from admittance_control.table_probe import (check_orientations, fit_plane, repeatability,  # noqa: E402
-                                            slerp_R, solve_tcp_error, touch_pattern)
+                                            slerp_R, solve_tcp_error_robust, touch_pattern)
 from admittance_control.geometry import quat_to_rotmat  # noqa: E402
 from admittance_control.tack_reach import (UR_ORDER, MarkingConfig, _unwrap_to,  # noqa: E402
                                            joint_state_to_ur_order, solve_on_branch)
@@ -605,7 +605,15 @@ class TableTouchoff(Node):
         if len(tips) < 5:
             response.success, response.message = False, f'only {len(tips)} touches: ' + ' | '.join(log)
             return response
-        sol = solve_tcp_error(np.array(tips), np.array(Rs), nrm, p0)
+        # one touch that stopped in the air (a cable pulling, the camera touching something)
+        # is found by the fit and left out, and said so
+        sol = solve_tcp_error_robust(np.array(tips), np.array(Rs), nrm, p0)
+        left_out = ''
+        if sol['excluded'] is not None:
+            left_out = (f"LEFT OUT '{labels[sol['excluded']]}': it reported contact {sol['excluded_height_mm']:+.1f} mm "
+                        f"off the plane, a false contact (with it the fit is {sol['fit_with_all_mm']:.2f} mm). "
+                        f"Look at what touches or pulls at that orientation. ")
+            log.append(left_out.strip())
         out = Path(str(self.get_parameter('check_out').value))
         out.write_text(json.dumps({'written': time.strftime('%Y-%m-%d %H:%M:%S'), 'spot_m': spot.tolist(),
                                    'touches': [{'label': l, 'tip_m': p.tolist(), 'R': R.tolist()}
@@ -615,7 +623,7 @@ class TableTouchoff(Node):
         verdict = ('LATERAL TCP OK' if sol['lateral_mm'] < 1.0 else 'LATERAL TCP ERROR') \
             if sol['well_conditioned'] else 'lateral NOT observable (add tilted touches)'
         response.success = True
-        response.message = (f"{verdict}: TCP error in the pen frame ({e[0]:+.2f}, {e[1]:+.2f}, {e[2]:+.2f}) mm, "
+        response.message = (f"{left_out}{verdict}: TCP error in the pen frame ({e[0]:+.2f}, {e[1]:+.2f}, {e[2]:+.2f}) mm, "
                             f"lateral {sol['lateral_mm']:.2f} mm (conditioning {sol['lateral_conditioning']:.2f}); "
                             f"along the pen {sol['along_pen_mm']:+.2f} mm ({'ok' if sol['along_pen_conditioned'] else 'weakly observed at this tilt'}); "
                             f"fit residual {sol['residual_rmse_mm']:.2f} mm over {sol['n_touches']} touches. "

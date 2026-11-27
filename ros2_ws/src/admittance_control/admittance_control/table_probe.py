@@ -175,6 +175,38 @@ def solve_tcp_error(tips_reported: np.ndarray, R_tcp: np.ndarray, plane_normal: 
             "n_touches": int(len(P))}
 
 
+def solve_tcp_error_robust(tips_reported, R_tcp, plane_normal, plane_point,
+                           bad_fit_mm: float = 0.5, good_fit_mm: float = 0.3) -> dict[str, Any]:
+    """`solve_tcp_error`, with ONE false contact found and left out.
+
+    A touch that stops in the air (2026-11-27: the 45 deg touch toward azimuth 180
+    reported contact 8 mm above the table, twice) is a point that is not on the plane, and
+    the least squares turns it into a TCP error: 6.0 mm sideways and 8.6 mm along the pen,
+    where the other seven touches say 1.1 and 0.65. It shows in the fit, 1.5 mm against
+    0.03. So when the fit of all touches is worse than `bad_fit_mm`, each touch is left out
+    in turn; if one of them brings the fit under `good_fit_mm` with the sideways error
+    still observable, the solution without it is returned, with `excluded` (its index),
+    `excluded_height_mm` and `fit_with_all_mm`. Otherwise the full solution, `excluded`
+    None: a poor fit that no single touch explains is reported as it is."""
+    P = np.asarray(tips_reported, float).reshape(-1, 3)
+    Rs = np.asarray(R_tcp, float).reshape(-1, 3, 3)
+    full = solve_tcp_error(P, Rs, plane_normal, plane_point)
+    full["excluded"] = None
+    if full["residual_rmse_mm"] <= bad_fit_mm or len(P) < 7:
+        return full
+    best, k_best = None, None
+    for k in range(len(P)):
+        keep = [i for i in range(len(P)) if i != k]
+        cand = solve_tcp_error(P[keep], Rs[keep], plane_normal, plane_point)
+        if best is None or cand["residual_rmse_mm"] < best["residual_rmse_mm"]:
+            best, k_best = cand, k
+    if best["residual_rmse_mm"] < good_fit_mm and best["well_conditioned"]:
+        best.update(excluded=int(k_best), excluded_height_mm=float(full["heights_mm"][k_best]),
+                    fit_with_all_mm=float(full["residual_rmse_mm"]))
+        return best
+    return full
+
+
 # --------------------------------------------------------------------------- extrinsic check
 def surface_vs_plane(pts: np.ndarray, normal: np.ndarray, p0: np.ndarray,
                      search_m: float = 0.25, band_m: float = 0.008, radius_m: float = 0.0,

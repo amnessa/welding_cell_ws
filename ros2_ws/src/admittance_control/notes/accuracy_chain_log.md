@@ -20,8 +20,8 @@ inherited by everything after it, so they are checked in this order too.
 | 6 | depth → colour | registration of the two images | depth at an infrared corner carried to the colour image, against the corner there | 1.46 px with the factory values (0.7 mm at 0.45 m); 0.6 px possible with a full re-fit | measured 2026-11-26 | `camera_calibration/d435_022422070965/charuco_result_set_b.json` |
 | 7 | camera on the wrist | hand-eye extrinsic `T_tcp_to_cam` | 54 views in the left infrared image, flange from the joints, every corner re-projected; checked against the touched table and by replaying 26 multi-view captures | board predicted to 1.4 px (1.0 mm at 0.43 m), also on held-out views; two halves agree to 1.0 mm and 0.16°; steady multi-view correction 5.3 → 3.6 mm | **redone 2026-11-26** (the 2026-09-28 one used a stretched paper board and the colour image) | `notebooks/T_tcp_to_cam.json`, `notebooks/handeye_ir_20261126-150813/` |
 | 8 | robot | kinematics | the controller's factory-calibrated chain, loaded by every node; residual seen in the hand-eye views | about 3 mm at the tip against the nominal chain, removed 2026-09-29; what is left: about 1 mm, following the shoulder lift joint (2026-11-26) | removed; residual measured | `config/ur5e_calibration.yaml`, README §14, this file |
-| 9 | tool | pen tip offset | the pendant's 4-point TCP calibration, redone at every pen change; read from the UR driver at every `~/plan` | the robot's active TCP, (0.64, −0.90, 180.63) mm on 2026-11-26; the typed copy in `pen_tool.json` was 0.7 mm from it | read from the robot since 2026-11-26; its own accuracy (the 4-point calibration) not measured here | `admittance_control/active_tcp.py`, `notebooks/active_tcp.json` |
-| 10 | table | plane height and tilt | pen touches | tilt 1.70° | measured 2026-10-02 | `notebooks/table_plane.json` |
+| 9 | tool | pen tip offset | the pendant's 4-point TCP calibration, redone at every pen change; read from the UR driver at every `~/plan`; its accuracy from the touch-off's TCP check | the robot's active TCP, (0.71, −0.41, 185.89) mm on 2026-11-27; the real tip is 0.6–1.1 mm to the side of it and 0.65 mm shorter (checks at 30° and 45°) | read from the robot since 2026-11-26; its accuracy measured 2026-11-27 | `admittance_control/active_tcp.py`, `notebooks/active_tcp.json`, `notebooks/tcp_check.json` |
+| 10 | table | plane height and tilt | pen touches where the parts stand; the camera's surface against it | 2026-11-27: tilt 2.01°, fit 0.27 mm, a spot repeats to 0.02 mm; the camera sees the surface about 2 mm above it; not one plane over the whole table | measured again 2026-11-27 (the 2026-10-02 plane was extrapolated 40–50 cm and 3.6–5.4 mm higher there) | `notebooks/table_plane.json`, this file |
 | 11 | part pose | registration (FoundationPose → ICP → multi-view refinement) | pen touches on registered parts; repeat captures | marks land about 2.5 mm from the root, vision only (2026-10-02) | measured | README §14 |
 | 12 | part model | the model's shape against the real part | calipers; 3-D scans as a second check | **not started for the metal parts** | **open** | `weld_generator/notes/phase9_real_set_plan.md` |
 | 13 | force sensor | payload (mass, centre of gravity) | sensor at rest in several orientations | under 1.3 N at rest; largest change over 12 poses 3.46 N | set 2026-11-03 | `thesis_notes.md` |
@@ -42,6 +42,104 @@ inherited by everything after it, so they are checked in this order too.
 - Each entry below gives the symptom, the numbers and what was decided, newest first.
 
 ## Log
+
+### 2026-11-27: the TCP check at 45°: one touch stopped in the air, and the pen is 0.65 mm short
+
+**What happened.** The TCP check was repeated with tilts of 45° to pin down the pen's
+length. Twice, the tilted touch toward azimuth 180° stopped in the air. The tool reported
+"LATERAL TCP ERROR: 6.02 mm sideways, −8.57 mm along the pen".
+
+**Evidence.** That touch reported contact at 1.53 N with the tip 8.15 mm above the plane;
+the other seven lie within 0.7 mm of it. The fit was 1.52 mm, where the 30° run had 0.06.
+
+| | sideways | along the pen | fit |
+|---|---|---|---|
+| 30° run, 8 touches | 0.62 mm | −1.36 mm (weakly observed) | 0.06 mm |
+| 45° run, all 8 touches, as reported | 6.02 mm | −8.57 mm | 1.52 mm |
+| 45° run without the touch in the air | 1.07 mm | −0.65 mm (observable at 45°) | 0.03 mm |
+
+**Reading.**
+- The pen tip is about 0.65 mm shorter than the pendant's TCP, and 0.6–1.1 mm to the side
+  (+x in the pen's frame in both runs). That is what a 4-point TCP calibration gives.
+- The camera's 2 mm above the touched plane is therefore only a third explained by the
+  pen's length. The rest, 1.3 mm, is the size of the hand-eye's own uncertainty.
+- The cause of the touch in the air is not known: a descent is a pure translation, so the
+  payload cannot change the force; something pulled or touched at that orientation (the
+  camera's cable from the overhead profile, or the camera side of the tool reaching
+  something).
+
+**Changed.** `table_probe.solve_tcp_error_robust`: when the fit of all touches is worse than
+0.5 mm, each touch is left out in turn; if one brings the fit under 0.3 mm, the solution
+without it is reported and the touch is named with its height. A TCP that is simply several
+millimetres wrong is not taken for one (every touch fits). `notebooks/tcp_check.json` holds
+the corrected solution; the run as reported is kept in it and in
+`tcp_check_45deg_false_contact_2026-11-27.json`.
+
+### 2026-11-27: the table touched where the parts stand; it does not explain the remaining correction
+
+**What was done.** With the new pen and its TCP read from the robot, `table_touchoff.py`
+touched a hexagon of 15 cm radius around (−0.52, 0.18) m, where the parts stand, each of the
+seven spots twice; then its TCP check at one spot (four rolls, four tilts of 30°). The plane
+of 2026-10-02 is kept as `notebooks/table_plane_2026-10-02.json`.
+
+**Numbers.**
+
+| | plane of 2026-10-02 | plane of 2026-11-27 |
+|---|---|---|
+| touched around | (−0.14, 0.43) m, 40–50 cm from the parts | (−0.52, 0.18) m, under the parts |
+| fit over the touches | 0.2 mm | 0.27 mm over 14 touches; a spot repeats to 0.02 mm |
+| tilt | 1.70° | 2.01°; the two planes are 0.62° apart |
+| height under the parts | — | 3.6–5.4 mm lower than the old plane there |
+| the camera's table surface minus the plane, under the parts (one view from home, new hand-eye) | −0.1 to −3.2 mm | +1.3 to +3.6 mm |
+
+- **The table is not one plane.** Towards the robot the camera's surface rises 5–14 mm above
+  today's plane, and the old touches sit 7–9.5 mm above it. A plane is good where it was
+  touched; the old one was an extrapolation over 40–50 cm.
+- **The camera puts the surface between the two planes**, about 2 mm above today's.
+- **TCP check (row 9):** sideways error 0.62 mm (fit 0.06 mm over 8 touches), so the
+  pendant's calibration is good sideways. Along the pen it reads −1.36 mm, weakly observed at
+  30° of tilt (0.18 mm of data, amplified). The camera agrees in sign and size: a pen tip
+  1.4–2 mm shorter than its TCP would put today's plane that much too low. Two weak
+  witnesses, not a measurement; a TCP check at 45° of tilt would decide.
+- **The multi-view correction does not move with the plane.** Twelve captures replayed with
+  the new hand-eye against the old plane, today's, and today's raised by 1.4, 2.5 and 4.0 mm:
+  the median correction stays at (0.7 to 0.8, 1.6 to 1.7, −3.0) mm, 3.5 mm, in all five.
+
+**Reading.** The plane was a wrong suspect for the remaining 3.5 mm. The camera chain is
+consistent on the engraved board to about 1 mm (54 hand-eye views 79° apart; depth against
+the board −0.09 %), so what is left belongs to the parts: their models, or how depth reads
+their surfaces. Every capture replayed is of MDF and printed parts with drawn, not
+measured, dimensions. That is row 12, and it is the measuring that the Phase 9 metal parts
+need anyway.
+
+**Decided.**
+- Today's plane stays in use: it is where the parts stand, and it was touched with the pen
+  and TCP that will mark, so pen and plane agree by construction.
+- A table plane is touched where the work is, never extrapolated.
+- `tack_reachability.py` is run again (the table is in its collision model).
+
+### 2026-11-27: first real run of the TCP reading; a gap in its own check
+
+**Seen on the real driver.** The marking node read the robot's TCP at `~/plan`:
+(0.71, −0.41, 185.89) mm, the readings 0.02 mm apart, rotation 0.0007°; the driver's pose is
+in frame `base`, as assumed; a direct read of the controller gives the same three numbers.
+The tip is 5.1 mm from yesterday's (a new pen), and the node stored it.
+
+**The gap.** The reach report on disk dated from 2026-11-03. It named no tip, the node
+could not compare, and it planned: PLAN OK, with joint solutions that put the OLD pen's tip
+on the tacks. With the new pen the tip would arrive 4.0–4.7 mm early along the pen and
+about 1 mm to the side. The descent stops at the touch force, so nothing would have been
+hit, but every contact depth of that run would have carried the 4–5 mm, and those depths
+are what the registration is judged by.
+
+**Fixed.** A report that names no tip was solved with the typed one of `pen_tool.json`; the
+node now compares against that, and refuses beyond 0.3 mm. Checked on the fake cell: today's
+situation is refused with both tips and their distance in the message; the same old report
+still plans when the robot reports the typed tip; and it plans after the report is solved
+again with today's tip (which the new report then records).
+
+**The rule that follows.** After a pen change: set the TCP on the pendant, then run
+`tack_reachability.py` again before `~/plan`. The node now enforces the second half.
 
 ### 2026-11-26: the pen tip is read from the robot
 

@@ -609,12 +609,19 @@ measured gap pick the first tack.
   robot's active TCP from the UR driver at every `~/plan`, uses it, stores it in
   `notebooks/active_tcp.json`; a session without the robot (simulation) uses the stored one.
   A reach report solved with another tip is refused.
-  - [ ] See it once on the real driver (the first `~/plan` prints the tip and its source).
+  - [x] Seen on the real driver 2026-11-27: (0.71, −0.41, 185.89) mm, frame `base`. A report
+    from before 2026-11-26 (no tip named) is now checked against the typed tip and refused.
   - [ ] The torch will need more than a tip: its own envelope in the tool model, and a TCP
     with a rotation, which the pen model ignores (the node warns above 0.5°).
-- [ ] **Touch the table again** with the current pen and its TCP, then repeat the table
-  check and one multi-view refinement. The refinement still asks for 3.6 mm, mostly along
-  the viewing direction, and the plane it leans on dates from 2026-10-02.
+- [x] **Table touched again** where the parts stand (2026-11-27). It is 3.6–5.4 mm lower
+  there than the extrapolated 2026-10-02 plane, and the table is not one plane. It does NOT
+  explain the remaining multi-view correction: 3.5 mm with either plane.
+- [x] **TCP length** (2026-11-27, check at 45°): the tip is 0.65 mm shorter than the
+  pendant's TCP and 0.6–1.1 mm to the side. One touch stopped in the air and wrecked the
+  first result; the tool now finds and leaves out such a touch.
+  - [ ] What stops the tilted touch toward azimuth 180° in the air (cable, camera side)?
+- [ ] **The remaining 3.5 mm belongs to the parts** (models, or depth on their surfaces):
+  run one multi-view refinement on a metal part modelled from caliper measurements.
 - [ ] Thesis and notes say D435i; the camera is a D435 (`camera_calibration/README.md`).
 - [ ] Colour-to-depth mapping is 1.5 px off with the factory values; a full re-fit reaches
   0.6 px but needs our own alignment in place of `rs.align`. Not planned unless mask edges

@@ -138,3 +138,30 @@ def test_refine_camera_rotation_recovers_a_known_tilt_error():
     # tilt_to_normal inverts the reported (tilt, azimuth)
     n = tilt_to_normal(n0, 0.7, 110.0)
     assert np.degrees(np.arccos(n @ n0)) == pytest.approx(0.7, abs=1e-9)
+
+
+def test_a_touch_that_stopped_in_the_air_is_found_and_left_out():
+    """2026-11-27: at 45 deg of tilt one touch reported contact 8 mm above the table (the
+    pen hung in the air). The solve turned it into a 6 mm TCP error; the fit showed it."""
+    from admittance_control.table_probe import check_orientations, solve_tcp_error, solve_tcp_error_robust
+    rng = np.random.default_rng(2)
+    n = np.array([0.0258, -0.0239, 1.0]); n /= np.linalg.norm(n)
+    p0 = np.array([-0.5233, 0.1762, -0.1008])
+    e_true = np.array([0.0010, 0.0002, -0.0007])
+    P, Rs = [], []
+    for tilt, az, axis, xh in check_orientations((0.0, 45.0)):
+        z = axis / np.linalg.norm(axis)
+        x = xh - (xh @ z) * z; x /= np.linalg.norm(x)
+        R = np.column_stack([x, np.cross(z, x), z])
+        P.append(p0 - R @ e_true + rng.normal(scale=3e-5, size=3)); Rs.append(R)
+    P, Rs = np.array(P), np.array(Rs)
+    clean = solve_tcp_error_robust(P, Rs, n, p0)
+    assert clean["excluded"] is None and np.allclose(clean["e_tcp_mm"], [1.0, 0.2, -0.7], atol=0.15)
+    bad = P.copy(); bad[6] -= 0.0115 * Rs[6][:, 2]            # stopped 11.5 mm short along the pen
+    assert solve_tcp_error(bad, Rs, n, p0)["lateral_mm"] > 4.0          # what the plain solve reports
+    out = solve_tcp_error_robust(bad, Rs, n, p0)
+    assert out["excluded"] == 6 and out["excluded_height_mm"] > 7.0 and out["n_touches"] == 7
+    assert np.allclose(out["e_tcp_mm"], [1.0, 0.2, -0.7], atol=0.2) and out["fit_with_all_mm"] > 1.0
+    # a TCP that is simply wrong by several mm is NOT a false contact: every touch fits
+    big = np.array([p0 - R @ np.array([0.004, -0.003, 0.002]) for R in Rs])
+    assert solve_tcp_error_robust(big, Rs, n, p0)["excluded"] is None
