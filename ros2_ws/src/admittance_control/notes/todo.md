@@ -613,6 +613,14 @@ measured gap pick the first tack.
     from before 2026-11-26 (no tip named) is now checked against the typed tip and refused.
   - [ ] The torch will need more than a tip: its own envelope in the tool model, and a TCP
     with a rotation, which the pen model ignores (the node warns above 0.5°).
+- [ ] **View study** (2026-11-27, `scripts/multiview_view_study.py`): planned against random
+  view directions, and the number of views, on the printed grey parts first. Per assembly:
+  TCP check and table touch of the day; `refine_pose` with `mv_n_views:=8
+  mv_n_random_views:=8`; two marking runs in `stroke_mode:=dot`; the script on that capture.
+  - [ ] First question it must settle: is the camera self-correction (d about 3 mm) right?
+    The 2026-11-03 contacts say no, the 2026-11-27 table says yes, and the old contacts are
+    not a usable truth (pen tip and table of that day unknown).
+  - [ ] Then set `mv_n_views` for Phase 9 from the curve (the plan says 5).
 - [x] **Table touched again** where the parts stand (2026-11-27). It is 3.6–5.4 mm lower
   there than the extrapolated 2026-10-02 plane, and the table is not one plane. It does NOT
   explain the remaining multi-view correction: 3.5 mm with either plane.

@@ -143,3 +143,27 @@ def test_too_few_views_fails_cleanly(scene):
     vcfg = mv.ViewConfig(min_depth_m=0.9)                     # every target closer than the minimum
     p = mv.plan_views(surfaces, boxes, tool, model, cfg, cfg.home_q, vcfg, plan_paths=False)
     assert not p.ok and "usable view" in p.reason and not p.views
+
+
+def test_random_views_are_added_after_the_planned_ones(plan, scene):
+    """The view study (2026-11-27): `n_random_views` more views at random directions. The
+    planned picks must stay exactly what they are without it, and the same seed must give
+    the same random views (a capture has to be repeatable)."""
+    surfaces, boxes, cfg, tool, model = scene
+    vcfg = mv.ViewConfig(n_random_views=3, random_seed=5)
+    p = mv.plan_views(surfaces, boxes, tool, model, cfg, cfg.home_q, vcfg, plan_paths=False)
+    planned = sorted((v for v in p.views if v.kind == "planned"), key=lambda v: v.rank)
+    rand = [v for v in p.views if v.kind == "random"]
+    assert [v.rank for v in planned] == list(range(len(planned)))
+    base = {(v.azimuth_deg, v.elevation_deg, v.roll_deg) for v in plan.views}
+    assert {(v.azimuth_deg, v.elevation_deg, v.roll_deg) for v in planned} == base
+    assert all(v.kind == "planned" and v.rank >= 0 for v in plan.views)       # the normal run: none
+    assert len(rand) == 3
+    for v in rand:
+        assert 30.0 <= v.elevation_deg <= 75.0 and v.q is not None and v.seen.any() and v.rank == -1
+        others = [u for u in p.views if u is not v]
+        assert max(float(v.direction @ u.direction) for u in others) <= np.cos(np.radians(10.0)) + 1e-9
+    again = mv.plan_views(surfaces, boxes, tool, model, cfg, cfg.home_q, vcfg, plan_paths=False)
+    key = lambda vs: sorted((round(v.azimuth_deg, 6), round(v.elevation_deg, 6)) for v in vs if v.kind == "random")
+    assert key(again.views) == key(p.views)
+    assert "RANDOM" in p.summary() and "pick 1" in p.summary()

@@ -12,6 +12,36 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-11-27: Old pen contacts looked like a verdict on the camera correction, and were not
+
+**What happened.** To ask how many views the refinement needs, the three captures of
+2026-11-03 were replayed and scored against that day's pen contacts. The contacts agreed
+with the result that had the camera self-correction switched off, and disagreed by 2.5 mm
+with the one that had it on. It looked like the correction was the error.
+
+**Evidence.**
+- All four views, correction on: contacts +2.38 mm (SP3) and +2.53 mm (E2) outside the
+  registered parts. Correction off: +0.18 and −0.46 mm.
+- The records had been computed with a typed pen length of 180.91 mm. The robot's TCP is
+  185.89 mm today, and no record says which pen was mounted on 2026-11-03.
+- The contacts sit 12–14 mm above today's touched table (7.5–10.7 mm with today's tip),
+  where the top of a 5.5 mm plate should be. Neither tip explains that.
+- Recomputed with today's tip, the same contacts favour the correction on SP3 (median 0.22
+  against 1.30 mm) and not on E2 (2.01 against 1.30 mm).
+- On 2026-11-27 the camera saw the table 2 mm above the touched plane, which supports the
+  correction.
+- Without any truth: one view gives a result 4–7 mm from the four-view result, three views
+  1.3–2.6 mm.
+
+**What we learned.**
+- A contact is a truth point only together with the tip it was computed with and the day's
+  table. The marks record now stores the tip.
+- Two numbers that agree are not a check when both could share one unknown offset.
+- Four views are not yet a settled answer. The fresh run takes 8 planned and 8 random views
+  per assembly and cuts them into subsets offline (`scripts/multiview_view_study.py`).
+
+---
+
 ## 2026-11-26: Checking the camera before trusting anything built on it
 
 **What happened.** Before the multi-view experiments, the camera's calibration was checked

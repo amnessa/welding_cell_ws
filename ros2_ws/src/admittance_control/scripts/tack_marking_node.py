@@ -643,6 +643,10 @@ class TackMarkingNode(Node):
     def _write_marks(self) -> None:
         seq = getattr(self, '_sequence', None) or {'sequence': 'seam by seam, tack_no ascending'}
         doc = {'touch_force_n': self._touch_force, 'overshoot_m': float(self.get_parameter('overshoot_m').value),
+               # the pen tip every tip_contact_m was computed with: a contact is a truth point
+               # only as far as this is the real tip (the 2026-11-03 records name none)
+               'tool': {'tip_tool0_m': [float(v) for v in self._tool.tip_tool0],
+                        'tip_source': self._tool.source.get('tip_source', '?')},
                'sequence': seq['sequence'], 'sequence_detail': seq, 'marks': self._marks}
         (self._save_dir / 'tack_marks.json').write_text(json.dumps(doc, indent=1))
         # every run kept, with the assembly it was planned on: the contacts are a measurement

@@ -73,6 +73,15 @@ class ViewConfig:
     repeat_weights: tuple[float, ...] = (1.0, 0.5, 0.25)
     occlusion_margin_m: float = 0.002     # the ray stops this short of its own surface
     n_surface_points: int = 6000          # per part, for the targets
+    # the view study (2026-11-27; scripts/multiview_view_study.py): after the planned views,
+    # this many more at RANDOM directions - azimuth anywhere, elevation anywhere in
+    # random_elevation_range_deg, a random roll step, the same distance, no seam scoring.
+    # They only have to see some part surface, be reachable, and stand at least
+    # random_min_separation_deg from every other view. 0: none (the normal run).
+    n_random_views: int = 0
+    random_elevation_range_deg: tuple[float, float] = (30.0, 75.0)
+    random_min_separation_deg: float = 10.0
+    random_seed: int = 0
 
 
 # ---------------------------------------------------------------- geometry ------------
@@ -210,6 +219,8 @@ class View:
     seen: Optional[np.ndarray] = None     # bool over the targets
     clearance_m: float = np.inf
     gain: float = 0.0                     # what it added in the greedy pick
+    kind: str = "planned"                 # or "random" (ViewConfig.n_random_views)
+    rank: int = -1                        # a planned view's place in the greedy pick, 0 first
 
     @property
     def direction(self) -> np.ndarray:
@@ -230,15 +241,16 @@ class ViewPlan:
     coverage: dict[str, float] = field(default_factory=dict)
 
     def summary(self) -> str:
-        els = [v.elevation_deg for v in self.views]
+        els = [round(v.elevation_deg, 1) for v in self.views]
         lines = [f"{'VIEWS OK' if self.ok else 'VIEWS FAILED: ' + self.reason}: {len(self.views)} views "
                  f"(elevations {sorted(set(els))}) "
                  f"of {self.n_feasible} feasible / {self.n_candidates} candidates, target "
                  f"{np.round(self.target_m * 1000).astype(int).tolist()} mm"]
         for k, v in enumerate(self.views):
+            what = f"gain {v.gain:.0f} (pick {v.rank + 1})" if v.kind == "planned" else "RANDOM"
             lines.append(f"  view {k + 1}: azimuth {v.azimuth_deg:5.0f}, elevation {v.elevation_deg:3.0f}, "
                          f"roll {v.roll_deg:4.0f} deg; sees {int(v.seen.sum()) if v.seen is not None else 0} "
-                         f"targets, gain {v.gain:.0f}; clearance {v.clearance_m * 1000:.0f} mm")
+                         f"targets, {what}; clearance {v.clearance_m * 1000:.0f} mm")
         if self.coverage:
             lines.append("  of the seam region any candidate can see ({:.0%} of it): >=1 view {:.0%}, "
                          ">=2 views {:.0%}".format(self.coverage.get("seeable", 0.0),
@@ -310,24 +322,26 @@ def plan_views(surfaces, boxes, tool, model: CollisionModel, mcfg: MarkingConfig
 
     feasibility: dict[int, bool] = {}
 
+    def reachable(v: View, tag: str = "") -> bool:
+        q = solve_on_branch(v.T_tool0, [q_start, mcfg.home_q], mcfg, rng)
+        if q is None:
+            _reject(plan.rejected, tag + "no IK on the elbow-up branch")
+        elif abs(np.sin(q[4])) < sing:
+            _reject(plan.rejected, tag + "wrist_2 near its singularity")
+        elif abs(np.sin(q[2])) < sing:
+            _reject(plan.rejected, tag + "elbow nearly straight (workspace edge)")
+        else:
+            d, a_name, b_name = free.min_distance(q)
+            if d < free.clearance:
+                _reject(plan.rejected, tag + f"collision ({a_name} x {b_name})")
+            else:
+                v.q, v.clearance_m = q, d
+                return True
+        return False
+
     def feasible(k: int) -> bool:
         if k not in feasibility:
-            v = cands[k]
-            ok = False
-            q = solve_on_branch(v.T_tool0, [q_start, mcfg.home_q], mcfg, rng)
-            if q is None:
-                _reject(plan.rejected, "no IK on the elbow-up branch")
-            elif abs(np.sin(q[4])) < sing:
-                _reject(plan.rejected, "wrist_2 near its singularity")
-            elif abs(np.sin(q[2])) < sing:
-                _reject(plan.rejected, "elbow nearly straight (workspace edge)")
-            else:
-                d, a_name, b_name = free.min_distance(q)
-                if d < free.clearance:
-                    _reject(plan.rejected, f"collision ({a_name} x {b_name})")
-                else:
-                    v.q, v.clearance_m, ok = q, d, True
-            feasibility[k] = ok
+            feasibility[k] = reachable(cands[k])
         return feasibility[k]
 
     # 2. lazy greedy pick: a point's repeated sightings are worth less (repeat_weights),
@@ -378,6 +392,33 @@ def plan_views(surfaces, boxes, tool, model: CollisionModel, mcfg: MarkingConfig
         else:
             _reject(plan.rejected, "no feasible view widens the elevation spread")
     plan.n_feasible = sum(feasibility.values())
+    for i, v in enumerate(picked):
+        v.rank = i
+
+    # 2b. the view study's random views: drawn, not scored (ViewConfig.n_random_views)
+    if vcfg.n_random_views > 0:
+        rrng = np.random.default_rng(vcfg.random_seed)
+        lo, hi = (np.radians(e) for e in vcfg.random_elevation_range_deg)
+        cos_rsep = np.cos(np.radians(vcfg.random_min_separation_deg))
+        rolls = np.arange(0.0, 360.0, vcfg.roll_step_deg)
+        n_random = 0
+        for _ in range(40 * vcfg.n_random_views):
+            if n_random >= vcfg.n_random_views:
+                break
+            a, e, roll = rrng.uniform(0.0, 2 * np.pi), rrng.uniform(lo, hi), float(rrng.choice(rolls))
+            cam = target + vcfg.distance_m * np.array([np.cos(e) * np.cos(a), np.cos(e) * np.sin(a), np.sin(e)])
+            T_cam = look_at(cam, target, np.radians(roll))
+            v = View(float(np.degrees(a)), float(np.degrees(e)), roll, T_cam, T_cam @ T_cam_tool0, None,
+                     visible(T_cam, pts, nrm, boxes, vcfg), kind="random")
+            if not v.seen.any():
+                _reject(plan.rejected, "random: sees no part surface")
+            elif any(v.direction @ p.direction > cos_rsep for p in picked):
+                _reject(plan.rejected, "random: too close to another view")
+            elif reachable(v, "random: "):
+                picked.append(v)
+                n_random += 1
+        if n_random < vcfg.n_random_views:
+            _reject(plan.rejected, f"random: only {n_random} of {vcfg.n_random_views} found")
 
     # 3. visiting order: nearest neighbour in joint space, each q the 2*pi-equivalent
     # nearest the previous one inside the joint limits
@@ -409,7 +450,8 @@ def plan_views(surfaces, boxes, tool, model: CollisionModel, mcfg: MarkingConfig
                                           transit_model(model, mcfg, q_prev, mcfg.home_q), unwrap=False)
 
     plan.views = order
-    counts = np.sum([v.seen for v in order], axis=0) if order else np.zeros(len(pts), int)
+    planned = [v for v in order if v.kind == "planned"]
+    counts = np.sum([v.seen for v in planned], axis=0) if planned else np.zeros(len(pts), int)
     # coverage of the seam region that ANY candidate could see (the underside of a
     # plate is in the seam band too, and no camera above the table ever sees it)
     reach = seam & seeable

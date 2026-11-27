@@ -163,6 +163,7 @@ install(PROGRAMS
   scripts/touch_probe.py
   scripts/selfcal_extrinsic.py
   scripts/multiview_refine_offline.py
+  scripts/multiview_view_study.py
   scripts/tare_distance.py
   scripts/contact_error.py
   scripts/aim_bag_report.py

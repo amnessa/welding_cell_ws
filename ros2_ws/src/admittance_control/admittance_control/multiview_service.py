@@ -65,6 +65,11 @@ PARAMS: dict[str, Any] = {
     "elevations_deg": [45.0, 60.0],
     "azimuth_step_deg": 30.0,
     "max_incidence_deg": 60.0,
+    # the view study (scripts/multiview_view_study.py): this many more views at random
+    # directions after the planned ones (multiview.ViewConfig.n_random_views). 0: none
+    "n_random_views": 0,
+    "random_elevation_range_deg": [30.0, 75.0],
+    "random_seed": 0,
     "n_frames": 16,                  # 8 until 2026-10-02 (the user: more frames, they are cheap)
     "settle_s": 0.5,
     "frame_timeout_s": 8.0,          # the cloud arrives at ~6 Hz: 16 frames take ~2.7 s
@@ -121,7 +126,10 @@ class MultiviewRefiner:
         vcfg = mv.ViewConfig(distance_m=float(self.p("view_distance_m")), n_views=int(self.p("n_views")),
                              elevations_deg=tuple(float(e) for e in self.p("elevations_deg")),
                              azimuth_step_deg=float(self.p("azimuth_step_deg")),
-                             max_incidence_deg=float(self.p("max_incidence_deg")))
+                             max_incidence_deg=float(self.p("max_incidence_deg")),
+                             n_random_views=int(self.p("n_random_views")),
+                             random_elevation_range_deg=tuple(float(e) for e in self.p("random_elevation_range_deg")),
+                             random_seed=int(self.p("random_seed")))
         rcfg = mr.RefineConfig(online_selfcal=bool(self.p("online_selfcal")),
                                max_correction_mm=float(self.p("max_correction_mm")),
                                max_correction_deg=float(self.p("max_correction_deg")),
@@ -284,7 +292,8 @@ class MultiviewRefiner:
                     return False, f"stopped at view {k + 1}: {msg} (the arm stays where it is)"
                 time.sleep(float(self.p("settle_s")))
                 raw = self._capture_view({"azimuth_deg": view.azimuth_deg, "elevation_deg": view.elevation_deg,
-                                          "roll_deg": view.roll_deg,
+                                          "roll_deg": view.roll_deg, "kind": view.kind,
+                                          "rank": int(view.rank), "gain": float(view.gain),
                                           "q": np.asarray(self.exec.current_q()).tolist()})
                 if isinstance(raw, str):
                     return False, f"view {k + 1}: {raw}"

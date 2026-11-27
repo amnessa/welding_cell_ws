@@ -22,7 +22,7 @@ inherited by everything after it, so they are checked in this order too.
 | 8 | robot | kinematics | the controller's factory-calibrated chain, loaded by every node; residual seen in the hand-eye views | about 3 mm at the tip against the nominal chain, removed 2026-09-29; what is left: about 1 mm, following the shoulder lift joint (2026-11-26) | removed; residual measured | `config/ur5e_calibration.yaml`, README §14, this file |
 | 9 | tool | pen tip offset | the pendant's 4-point TCP calibration, redone at every pen change; read from the UR driver at every `~/plan`; its accuracy from the touch-off's TCP check | the robot's active TCP, (0.71, −0.41, 185.89) mm on 2026-11-27; the real tip is 0.6–1.1 mm to the side of it and 0.65 mm shorter (checks at 30° and 45°) | read from the robot since 2026-11-26; its accuracy measured 2026-11-27 | `admittance_control/active_tcp.py`, `notebooks/active_tcp.json`, `notebooks/tcp_check.json` |
 | 10 | table | plane height and tilt | pen touches where the parts stand; the camera's surface against it | 2026-11-27: tilt 2.01°, fit 0.27 mm, a spot repeats to 0.02 mm; the camera sees the surface about 2 mm above it; not one plane over the whole table | measured again 2026-11-27 (the 2026-10-02 plane was extrapolated 40–50 cm and 3.6–5.4 mm higher there) | `notebooks/table_plane.json`, this file |
-| 11 | part pose | registration (FoundationPose → ICP → multi-view refinement) | pen touches on registered parts; repeat captures | marks land about 2.5 mm from the root, vision only (2026-10-02) | measured | README §14 |
+| 11 | part pose | registration (FoundationPose → ICP → multi-view refinement) | pen touches on registered parts; repeat captures; the view study (which views, how many) | marks land about 2.5 mm from the root, vision only (2026-10-02); one view is 4–7 mm from the four-view result, three views 1.3–2.6 mm (2026-11-27, no truth in it) | measured; **view study open** | README §14, this file, `scripts/multiview_view_study.py` |
 | 12 | part model | the model's shape against the real part | calipers; 3-D scans as a second check | **not started for the metal parts** | **open** | `weld_generator/notes/phase9_real_set_plan.md` |
 | 13 | force sensor | payload (mass, centre of gravity) | sensor at rest in several orientations | under 1.3 N at rest; largest change over 12 poses 3.46 N | set 2026-11-03 | `thesis_notes.md` |
 | 14 | planner's arm model | forearm and wrist housings | the pose where the camera hit the arm | corrected 2026-11-03 | removed | `thesis_notes.md` |
@@ -42,6 +42,77 @@ inherited by everything after it, so they are checked in this order too.
 - Each entry below gives the symptom, the numbers and what was decided, newest first.
 
 ## Log
+
+### 2026-11-27: the view study is prepared; the 2026-11-03 pen contacts are not a usable truth
+
+**The question.** Before the Phase 9 scans: how much error is lost (1) by taking the views
+the planner chooses for the seams against views at random directions, and (2) by the number
+of views. First on the 3-D printed, grey-painted parts, whose shape matches their CAD.
+
+**What counts as the measurement.** Hand measurements with a ruler are not read by any
+program and no file defines where to measure; the few in `thesis_notes.md` (2026-10-14) were
+typed in as evidence. What the pipeline records is the pen's contact: the TCP at the 1.5 N
+touch (`tip_contact_m` in `marks_history/tack_marks_<stamp>.json`). The study uses that.
+
+**A pilot on old data.** The three captures of 2026-11-03 (SP3, C1, E2: 4 views each, 43
+contacts) were replayed with the new hand-eye, every subset of their views refined again,
+and each result scored by how far the contacts lie from the parts' surfaces
+(+ outside the registered parts, − inside):
+
+| all 4 views | camera self-correction ON | OFF | the views ask for d (camera frame) |
+|---|---|---|---|
+| SP3 | +2.38 mm (median 2.75) | +0.18 mm (median 0.74) | (0.9, 2.6, −3.0) mm |
+| E2 | +2.53 mm (median 2.28) | −0.46 mm (median 1.96) | (−0.3, 3.0, −3.1) mm |
+| C1 | refused in the replay (the saved pose was registered with the old hand-eye) | same | (0.2, 1.8, −3.1) mm |
+
+Read at face value, the self-correction pushes the base plate about 2.5 mm below where the
+pen found it. **It cannot be read at face value**, for three reasons found by checking the
+contacts themselves:
+
+1. The records were computed with the typed tip, 180.91 mm long. The robot's TCP today is
+   185.89 mm (5.08 mm away), and the records do not say which pen was on the robot that day.
+2. The contacts stand 12–14 mm above today's touched table (7.5–10.7 mm with today's tip),
+   where the top of a 5.5 mm plate should be. Neither tip explains that, so the table of
+   that day is not today's plane either.
+3. The pen came down almost vertically, so the contacts test the plate's height and little
+   else; the upright part is hardly tested.
+
+Recomputing the contacts with today's tip (`--retip`) does not rescue them. The verdict
+changes with the assumed pen and with the assembly:
+
+| all 4 views, median distance | recorded tip, ON | recorded tip, OFF | today's tip, ON | today's tip, OFF |
+|---|---|---|---|---|
+| SP3 | 2.75 mm | 0.74 mm | 0.22 mm | 1.30 mm |
+| E2 | 2.28 mm | 1.96 mm | 2.01 mm | 1.30 mm |
+
+And the one other piece of evidence points the other way: on 2026-11-27 the camera saw the
+table about 2 mm ABOVE the touched plane, which is what a correction of d_z = −3 mm would
+remove. So whether the self-correction is right is open, and it is the first thing the
+fresh run has to decide.
+
+**What the pilot does show without any truth.** A result from one view lies 4–7 mm from the
+four-view result; from three views still 1.3–2.6 mm. Four views are not yet a settled
+answer, and no old capture has more than four.
+
+**Built for the fresh run.**
+- `refine_pose` can take random views after the planned ones: `mv_n_random_views` (azimuth
+  anywhere, elevation 30–75°, a random roll step, same distance, no seam scoring; reachable
+  and at least 10° from every other view). 0 by default: the normal run is unchanged. Every
+  view's kind, pick order and gain go into `capture.json`.
+- The marks record now names the pen tip its contacts were computed with (`tool`).
+- `scripts/multiview_view_study.py <capture> --marks <records>`: refines the planner's first
+  K picks, random K-subsets of the random views, and all the planned views with random ones
+  added, with the self-correction on and off, and scores each against the contacts and
+  against the all-views result.
+- Planned offline on the E2 placement with `mv_n_views:=8 mv_n_random_views:=8`: 13 views.
+  The planner stops at 5 by itself (a sixth adds nothing to its seam score), and the 8
+  random ones follow. Planning took 98 s.
+
+**The run, per assembly (the parts must not be touched between the steps).**
+1. TCP check and table touch-off of the day (the truth is only as good as the pen tip).
+2. Register, then `refine_pose` with `mv_n_views:=8 mv_n_random_views:=8`.
+3. Mark in `stroke_mode:=dot`, twice, with tacks on every side of the joint.
+4. Offline: the study script on that capture and those two records.
 
 ### 2026-11-27: the TCP check at 45°: one touch stopped in the air, and the pen is 0.65 mm short
 
