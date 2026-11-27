@@ -17,6 +17,7 @@ inherited by everything after it, so they are checked in this order too.
 | 3 | depth camera | stereo rectification | the camera's on-chip self-check, report only | health 0.017 and 0.025 (good < 0.25) | checked 2026-11-25 | `camera_calibration/d435_022422070965/onchip_health.json` |
 | 4 | depth camera | noise | static scene, per-pixel median | 0.7 mm at 0.2–0.4 m, 1.1 mm at 0.4–0.6 m, 1.8 mm at 0.6–0.9 m | checked 2026-11-25 | `camera_calibration/README.md` §3 |
 | 5 | depth camera | absolute scale at the working distance | depth against the robot's table distance; depth against a board of measured size | −0.09 % against the board (44 views, −1.6 to +1.0 mm, 2026-11-26); within 1.5 mm of the robot at 0.63–0.79 m (2026-11-25) | checked three ways | this file, `camera_calibration/d435_022422070965/charuco_result_set_b.json` |
+| 5b | depth camera | flatness of the depth field away from the image centre | depth against the measured board, by image position | centre −0.41 mm, at 0.5–0.75 of the way to the corner +0.23 mm (at 0.40 m; view-to-view 0.6 mm); the pipeline uses only the central 69 % | checked 2026-11-27 | `camera_calibration/d435_022422070965/depth_field_charuco_6x5_b.json` |
 | 6 | depth → colour | registration of the two images | depth at an infrared corner carried to the colour image, against the corner there | 1.46 px with the factory values (0.7 mm at 0.45 m); 0.6 px possible with a full re-fit | measured 2026-11-26 | `camera_calibration/d435_022422070965/charuco_result_set_b.json` |
 | 7 | camera on the wrist | hand-eye extrinsic `T_tcp_to_cam` | 54 views in the left infrared image, flange from the joints, every corner re-projected; checked against the touched table and by replaying 26 multi-view captures | board predicted to 1.4 px (1.0 mm at 0.43 m), also on held-out views; two halves agree to 1.0 mm and 0.16°; steady multi-view correction 5.3 → 3.6 mm | **redone 2026-11-26** (the 2026-09-28 one used a stretched paper board and the colour image) | `notebooks/T_tcp_to_cam.json`, `notebooks/handeye_ir_20261126-150813/` |
 | 8 | robot | kinematics | the controller's factory-calibrated chain, loaded by every node; residual seen in the hand-eye views | about 3 mm at the tip against the nominal chain, removed 2026-09-29; what is left: about 1 mm, following the shoulder lift joint (2026-11-26) | removed; residual measured | `config/ur5e_calibration.yaml`, README §14, this file |
@@ -42,6 +43,91 @@ inherited by everything after it, so they are checked in this order too.
 - Each entry below gives the symptom, the numbers and what was decided, newest first.
 
 ## Log
+
+### 2026-11-27: what a pen contact cannot see, and the ruler and angle gauge that close it
+
+**The gap (the user's point).** A tack descent stops on the first surface it meets. If the
+wall is nearer than registered the pen hits it early and the error is measured. If it lands
+on the plate, the contact gives the plate's height and, for the wall, only "not nearer than
+registered". A part that stands farther away is not seen by that dot, and a standing part's
+lean is seen by no dot at all, because every dot is at the root, the pivot of a lean.
+
+**The measurement that closes it.** At every dot: which part the dot is on, and the distance
+from the dot's centre to the seam root along that surface, square to the seam. The dot is
+then a real point on one part and the root beside it a real point on both. An angle gauge,
+zeroed on one part and laid on the other, gives the joint's open angle and so the lean.
+Where to measure: `notes/hand_measurement_guide.md`.
+
+**What the dots determine.**
+
+| quantity | from the dots and the ruler | needs |
+|---|---|---|
+| plate height and tilt | yes | dots spread over the plate |
+| standing part's sideways shift | yes, both directions | dots on two walls that are square to each other |
+| turn about the vertical | yes | two dots on one straight wall, far apart; a dot in the middle of each wall does not give it |
+| lean of the standing part | no | the angle gauge, on two sides square to each other |
+| spin of a round tube | no | nothing: it does not move the seam |
+
+Resolution: with readings good to 0.5 mm, eight dots 15 mm either side of a 40 mm post give
+the turn to ±0.7°; the same dots 50 mm apart would give ±0.2°.
+
+**The floor.** The dot is where the pen tip was, the record holds where the TCP was. The pen
+tip's own error (0.6–1.1 mm to the side on 2026-11-27) is in every one of these numbers.
+
+**A mistake avoided.** The first formulation took "the distance from the dot to the other
+part" from the part's solid. For a dot on the plate UNDER the registered post (the very case
+of a wall that is farther away) the nearest face of the solid is the post's bottom, and a
+3 mm error came out as 1.5 mm. The measurement is now defined at the seam root, against the
+two surfaces that meet there.
+
+**Built.** `admittance_control/hand_check.py`, `scripts/hand_sheet.py` (`make` writes the
+empty sheet beside the marks record, without any predicted number; `report` prints the
+errors and, per part, shift, turn and tilt with a ±), 9 tests. The view study uses a filled
+sheet by itself.
+
+**A mistake made and found the same day.** The view study was reported as using a filled
+sheet although it had never been run with one: only `hand_sheet.py report` had been. Run
+with one, it crashed. Its results table had taken the variable name of the sheet's rows, so
+the hand measurements were gone before the first score. The scoring is now one function
+(`truth_scorer`) with a test, and the script was run end to end on an old capture with
+made-up readings (8 distances, 3 angles). Rule kept from it: a tool counts as working when
+it has been run on the input it was built for, not when its parts pass their tests.
+
+**One view against many (the user's comparison).** The view study now prints, before
+anything else, the SAVED pose scored on the same truth points: the pose the capture started
+from, which is the tracker's pose refined by ICP on five clouds from the one scan pose. The
+line "all views" below it is the multi-view result. The difference between the two lines is
+what the multi-view gained, measured against the ruler and not against itself. The angle
+gauge's readings are compared with the joint angle of both poses in the same lines.
+
+### 2026-11-27: the depth image away from its centre
+
+**The question.** The Tare sets the depth scale with a target at the image centre. How does
+the depth behave toward the edges?
+
+**Evidence.** No new capture was needed: the 47 still board views of 2026-11-26 hold the
+depth image and the board's true distance (its corners in the left infrared image). 34 views
+within 0.6 m, 14 542 points, by position in the image:
+
+| distance from the image centre (0 centre, 1 corner) | depth minus board, at 0.40 m | view-to-view sd | points / views |
+|---|---|---|---|
+| 0.00–0.25 | −0.41 mm | 0.54 mm | 6119 / 31 |
+| 0.25–0.50 | −0.28 mm | 0.59 mm | 7553 / 33 |
+| 0.50–0.75 | +0.23 mm | 0.64 mm | 870 / 13 |
+| beyond 0.75 | no data | | |
+
+**What it means.** From the centre to three quarters of the way out the depth changes by
+0.6 mm at 0.40 m, the size of the view-to-view scatter: no bowl or dome is shown. The
+pipeline uses the depth only where the colour image is, and the colour image covers the
+central 69 % of the depth image in each direction (focal lengths 919 against 633 px), which
+ends at 0.69 on this scale. The outer band of the depth image is never used.
+
+**Decided.** No new Tare. The Tare of 2026-10-02 (against a distance computed from the
+robot, `scripts/tare_distance.py`) was checked on 2026-11-26 against the measured board,
+independently of the robot and the hand-eye: −0.09 %. A Tare writes into the camera and
+would put the depth scale back on the robot's chain. Tool:
+`camera_calibration/tools/depth_field_check.py`; result
+`camera_calibration/d435_022422070965/depth_field_charuco_6x5_b.json`.
 
 ### 2026-11-27: the view study is prepared; the 2026-11-03 pen contacts are not a usable truth
 

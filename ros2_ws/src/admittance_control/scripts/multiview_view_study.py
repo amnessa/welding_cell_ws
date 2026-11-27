@@ -28,9 +28,17 @@ every result two ways:
               parts, - inside). It sees an error ACROSS the touched surface only, so the
               contacts should come from several sides of the joint. It is the truth only as
               far as the pen tip is the robot's TCP (notebooks/tcp_check.json).
+              A record with a filled hand sheet beside it (scripts/hand_sheet.py: the ruler
+              from each dot to the seam root) is scored on both parts at every dot instead -
+              that also sees a part that stands farther away than registered.
     to all    how far each part's seam-side points are from where the refinement of ALL the
               capture's views puts them (mm). No truth in it: it shows when adding views
               stops changing the answer.
+
+With truth points it also prints, first, the SAVED pose scored the same way: the pose the
+capture started from, which is what the one view of the save gave (the tracker's pose refined
+by ICP from the scan pose). Saved pose against all views is the gain of the multi-view itself.
+A filled sheet's angle-gauge readings are compared with the joint angle of both.
 
 Evaluation only: nothing is fed back and no file of the cell is written.
 """
@@ -48,6 +56,7 @@ HERE = Path(__file__).resolve().parent
 PKG = HERE.parent
 sys.path.insert(0, str(PKG))
 
+from admittance_control import hand_check as hc  # noqa: E402
 from admittance_control import multiview_capture as mc  # noqa: E402
 from admittance_control.kinematics import ur5e_fk, use_kinematics  # noqa: E402
 from admittance_control.multiview_refine import RefineConfig, refine_assembly  # noqa: E402
@@ -71,6 +80,27 @@ def contact_points(marks_files, retip=None) -> np.ndarray:
     return np.asarray(out, float).reshape(-1, 3)
 
 
+def hand_rows(marks_files, parts) -> tuple[list[dict], list[np.ndarray]]:
+    """(the rows - distances and angles - of every record that has a filled hand sheet, the
+    contacts of the records that have none). A sheet's distance rows replace its record's
+    contacts: the dot on the part it is on is one of the rows."""
+    rows, loose = [], []
+    for f in marks_files:
+        f = Path(f)
+        doc = json.loads(f.read_text())
+        sheet_file = f.with_name(f.stem + "_hand.json")
+        got = []
+        if sheet_file.is_file() and doc.get("assembly"):
+            poses = [np.asarray(o["pose_static"], float).reshape(4, 4) for o in doc["assembly"]["objects"]]
+            got = hc.evaluate(json.loads(sheet_file.read_text()), doc, parts, poses)
+        if any(r["kind"] == "distance" for r in got):
+            rows += got
+        else:
+            rows += got                      # a sheet with angles only: the contacts still count
+            loose.append(contact_points([f]))
+    return rows, loose
+
+
 def contact_residuals_mm(parts, poses, contacts: np.ndarray) -> np.ndarray:
     """Each contact's signed distance from the surface of the parts taken together (mm):
     the smallest part distance, which is negative as soon as the point is inside one."""
@@ -82,6 +112,29 @@ def contact_residuals_mm(parts, poses, contacts: np.ndarray) -> np.ndarray:
         local = contacts @ Ti[:3, :3].T + Ti[:3, 3]
         sd.append(np.asarray(p.shape.sdf(local)[0], float))
     return np.min(sd, axis=0) * 1000.0
+
+
+def truth_scorer(parts, contacts: np.ndarray, hand: list[dict]):
+    """(distance(poses) -> mm, angle(poses) -> deg, how many distances): every truth point
+    scored for one set of poses - the contacts that have no sheet against the parts' surfaces,
+    then the sheets' distances; and the sheets' angles."""
+    contacts = np.asarray(contacts, float).reshape(-1, 3)
+    hand = list(hand)
+
+    def distance(poses) -> np.ndarray:
+        return np.r_[contact_residuals_mm(parts, poses, contacts), hc.score_mm(hand, poses)]
+
+    def angle(poses) -> np.ndarray:
+        return hc.score_deg(hand, poses)
+    return distance, angle, len(contacts) + sum(r["kind"] == "distance" for r in hand)
+
+
+def _truth_text(e: np.ndarray, a: np.ndarray) -> str:
+    out = (f"distances median |e| {np.median(np.abs(e)):.2f} mm, mean signed {e.mean():+.2f}, "
+           f"worst {np.abs(e).max():.2f}") if len(e) else "no distances"
+    if len(a):
+        out += f"; {len(a)} angles mean |e| {np.abs(a).mean():.2f} deg, worst {np.abs(a).max():.2f}"
+    return out
 
 
 def pose_shift_mm(parts, poses, ref) -> float:
@@ -184,7 +237,12 @@ def main() -> int:
     retip = None
     if args.retip:
         retip = np.asarray(json.loads(Path(args.retip).read_text())["tip_tool0_m"], float)
-    C = contact_points(args.marks, retip)
+    hand, loose = hand_rows(args.marks, parts) if retip is None else ([], [])
+    C = contact_points(args.marks, retip) if retip is not None else (
+        np.vstack(loose) if loose else np.zeros((0, 3)))
+    residuals, angles, n_truth = truth_scorer(parts, C, hand)
+    n_hand = n_truth - len(C)
+    n_angles = sum(r["kind"] == "angle" for r in hand)
     meta = [v.meta for v in cap.views]
     subs, note = subsets(meta, args.draws, np.random.default_rng(args.seed), args.max_k)
     modes = ("on", "off") if args.selfcal == "both" else (args.selfcal,)
@@ -192,7 +250,8 @@ def main() -> int:
     jobs = [(m, everything) for m in modes] + [(m, s) for m in modes for _, _, s in subs]
     uniq = list(dict.fromkeys(jobs))
     print(f"capture {cap.path.name}: {[o['model'] for o in cap.assembly['objects']]}, {len(views)} views "
-          f"({sum(m.get('kind') == 'random' for m in meta)} random), {len(C)} contacts from {len(args.marks)} mark "
+          f"({sum(m.get('kind') == 'random' for m in meta)} random), {len(C)} contacts"
+          + (f", {n_hand} hand-sheet distances and {n_angles} angles" if hand else "") + f" from {len(args.marks)} mark "
           f"record(s); {len(uniq)} refinements")
     if note:
         print("  NOTE: " + note)
@@ -208,19 +267,36 @@ def main() -> int:
         done = [_run(j) for j in uniq]
     by = {(r["mode"], tuple(r["views"])): r for r in done}
 
-    rows = []
+    # the pose the capture started from: what the ONE view of the save gave (the tracker's pose
+    # refined by ICP from the scan pose) - unless refine_pose had already run on this placement
+    saved = [np.asarray(p.T_saved, float) for p in parts]
+    saved_row = None
+    if n_truth or n_angles:
+        e, a = residuals(saved), angles(saved)
+        print(f"\nsaved pose (before the multi-view, as the capture found it): {_truth_text(e, a)}")
+        saved_row = {"distance_median_abs_mm": float(np.median(np.abs(e))) if len(e) else None,
+                     "distance_signed_mm": float(e.mean()) if len(e) else None,
+                     "distance_worst_mm": float(np.abs(e).max()) if len(e) else None,
+                     "angle_mean_abs_deg": float(np.abs(a).mean()) if len(a) else None}
+
+    out_rows, all_views = [], {}
     for mode in modes:
         ref = by[(mode, everything)]
         if "error" in ref:
             print(f"  self-correction {mode}: all views failed: {ref['error']}")
             continue
         ref_poses = [np.asarray(T) for T in ref["poses"]]
-        e = contact_residuals_mm(parts, ref_poses, C)
+        e, a = residuals(ref_poses), angles(ref_poses)
         dtxt = "" if ref["d_mm"] is None else f"; the views ask for d = {np.round(ref['d_mm'], 2).tolist()} mm"
         print(f"\ncamera self-correction {mode.upper()}{dtxt}")
-        if len(C):
-            print(f"  all {len(views)} views: contacts median |e| {np.median(np.abs(e)):.2f} mm, mean signed "
-                  f"{e.mean():+.2f}, worst {np.abs(e).max():.2f}; accepted {ref['accepted']}")
+        if n_truth or n_angles:
+            print(f"  all {len(views)} views: {_truth_text(e, a)}; accepted {ref['accepted']}")
+            print(f"  moved from the saved pose by {pose_shift_mm(parts, ref_poses, saved):.2f} mm (the part that moved most)")
+            all_views[mode] = {"distance_median_abs_mm": float(np.median(np.abs(e))) if len(e) else None,
+                               "distance_signed_mm": float(e.mean()) if len(e) else None,
+                               "distance_worst_mm": float(np.abs(e).max()) if len(e) else None,
+                               "angle_mean_abs_deg": float(np.abs(a).mean()) if len(a) else None,
+                               "accepted": ref["accepted"], "d_mm": ref["d_mm"]}
         for part, why in zip(parts, ref["reasons"]):
             if why:                          # a rejected part stays at its saved pose: every row then scores THAT
                 print(f"  {part.name} KEPT AS SAVED with all views: {why}")
@@ -237,27 +313,28 @@ def main() -> int:
                     if "error" in r:
                         continue
                     poses = [np.asarray(T) for T in r["poses"]]
-                    ee = contact_residuals_mm(parts, poses, C)
+                    ee = residuals(poses)
                     sh = pose_shift_mm(parts, poses, ref_poses)
                     ok = all(r["accepted"])
                     acc += ok
                     med.append(float(np.median(np.abs(ee))) if len(ee) else float("nan"))
                     sig.append(float(ee.mean()) if len(ee) else float("nan"))
                     shift.append(sh)
-                    rows.append({"selfcal": mode, "policy": policy, "K": K, "views": list(s),
+                    out_rows.append({"selfcal": mode, "policy": policy, "K": K, "views": list(s),
                                  "contact_median_abs_mm": med[-1], "contact_signed_mm": sig[-1],
                                  "contact_worst_mm": float(np.abs(ee).max()) if len(ee) else float("nan"),
                                  "to_all_views_mm": sh, "accepted": ok, "d_mm": r["d_mm"]})
                 if not med:
                     print(f"  {policy:<8} {K:>2} {n:>3}   every subset failed")
                     continue
-                ctxt = f"{np.mean(med):5.2f}  ({np.min(med):.2f} .. {np.max(med):.2f})" if len(C) else "no contacts"
+                ctxt = f"{np.mean(med):5.2f}  ({np.min(med):.2f} .. {np.max(med):.2f})" if n_truth else "no contacts"
                 print(f"  {policy:<8} {K:>2} {n:>3}   {ctxt:<42} {np.mean(sig):+7.2f}   "
                       f"{np.mean(shift):5.2f}  ({np.max(shift):.2f})".ljust(100) + f" {acc}/{n}")
     if args.json:
-        Path(args.json).write_text(json.dumps({"capture": str(cap.path), "marks": args.marks, "n_contacts": len(C),
+        Path(args.json).write_text(json.dumps({"capture": str(cap.path), "marks": args.marks, "n_contacts": len(C), "n_hand_distances": n_hand, "n_hand_angles": n_angles,
+                                               "saved_pose": saved_row, "all_views": all_views,
                                                "view_meta": [{k: v for k, v in m.items() if k != "q"} for m in meta],
-                                               "rows": rows}, indent=1))
+                                               "rows": out_rows}, indent=1))
         print(f"\nrows written to {args.json}")
     return 0
 

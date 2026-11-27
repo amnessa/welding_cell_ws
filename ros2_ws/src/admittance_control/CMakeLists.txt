@@ -124,6 +124,7 @@ install(
     admittance_control/fp_stream.py
     admittance_control/frame_stamp.py
     admittance_control/active_tcp.py
+    admittance_control/hand_check.py
     admittance_control/tack_order.py
   DESTINATION ${PYTHON_INSTALL_DIR}/${PROJECT_NAME}
 )
@@ -164,6 +165,7 @@ install(PROGRAMS
   scripts/selfcal_extrinsic.py
   scripts/multiview_refine_offline.py
   scripts/multiview_view_study.py
+  scripts/hand_sheet.py
   scripts/tare_distance.py
   scripts/contact_error.py
   scripts/aim_bag_report.py

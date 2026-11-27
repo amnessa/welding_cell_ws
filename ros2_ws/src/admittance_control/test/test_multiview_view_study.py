@@ -104,3 +104,29 @@ def test_contacts_are_read_from_the_records_and_can_be_recomputed_with_another_t
     assert again.shape == (1, 3)
     assert np.linalg.norm(again[0] - rec) * 1000 == pytest.approx(np.linalg.norm(tip - [0.00107, -0.00135, 0.18091]) * 1000, abs=1e-6)
     assert vs.contact_points([]).shape == (0, 3)
+
+
+def test_the_scorer_keeps_contacts_sheet_distances_and_angles_apart():
+    """A filled hand sheet's rows and the loose contacts are scored together for any poses
+    (2026-11-27: the study crashed on its first filled sheet - the table's own list had
+    taken the name of the sheet's rows)."""
+    parts, poses = _parts()
+    C = np.array([[0.05, 0.05, 0.005]])                                 # a loose contact on the plate top
+    Tp = np.linalg.inv(poses[1])
+    wall = np.array([0.09, 0.10, 0.030])                                # a real point on the post's -x wall
+    hand = [{"kind": "distance", "part_index": 1, "point_m": wall, "normal_local": np.array([-1.0, 0, 0]),
+             "plane_point_local": Tp[:3, :3] @ wall + Tp[:3, 3]},
+            {"kind": "angle", "part_indices": [0, 1], "measured_deg": 90.0,
+             "normals_local": [np.array([0, 0, 1.0]), np.array([-1.0, 0, 0])]}]
+    distance, angle, n = vs.truth_scorer(parts, C, hand)
+    assert n == 2
+    assert distance(poses) == pytest.approx([0.0, 0.0], abs=1e-9) and angle(poses) == pytest.approx([0.0])
+    hand.clear()                                                        # the caller's list is not the scorer's
+    moved = [poses[0], poses[1].copy()]; moved[1][0, 3] += 0.002        # the post registered 2 mm in +x
+    assert distance(moved) == pytest.approx([0.0, +2.0], abs=1e-9)      # the real -x wall is 2 mm farther out (-x) than registered
+    lean = np.radians(1.5)
+    tilted = [poses[0], poses[1].copy()]
+    tilted[1][:3, :3] = np.array([[np.cos(lean), 0, np.sin(lean)], [0, 1, 0], [-np.sin(lean), 0, np.cos(lean)]])
+    assert abs(angle(tilted)[0]) == pytest.approx(1.5, abs=1e-6)
+    d0, a0, n0 = vs.truth_scorer(parts, np.zeros((0, 3)), [])
+    assert n0 == 0 and d0(poses).shape == (0,) and a0(poses).shape == (0,)

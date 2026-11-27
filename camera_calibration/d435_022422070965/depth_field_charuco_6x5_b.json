@@ -1,0 +1,135 @@
+{
+ "views_dir": "../d435_022422070965/charuco_6x5_b",
+ "board": {
+  "squares_x": 6,
+  "squares_y": 5,
+  "square_length": 0.0349,
+  "marker_length": 0.0259,
+  "dictionary": "DICT_4X4_250",
+  "legacy_pattern": true
+ },
+ "working_distance_m": 0.4,
+ "max_distance_m": 0.6,
+ "points": 14542,
+ "median_percent": -0.075700674050097,
+ "cells": [
+  {
+   "col": 1,
+   "row": 0,
+   "median_mm_at_wd": -0.2446749192877545,
+   "median_percent": -0.06116872982193862,
+   "points": 403,
+   "views": 6
+  },
+  {
+   "col": 2,
+   "row": 0,
+   "median_mm_at_wd": 0.06415915503715419,
+   "median_percent": 0.016039788759288548,
+   "points": 984,
+   "views": 15
+  },
+  {
+   "col": 3,
+   "row": 0,
+   "median_mm_at_wd": -0.1411379920828883,
+   "median_percent": -0.035284498020722074,
+   "points": 972,
+   "views": 13
+  },
+  {
+   "col": 0,
+   "row": 1,
+   "median_mm_at_wd": 0.11929806452250344,
+   "median_percent": 0.02982451613062586,
+   "points": 152,
+   "views": 6
+  },
+  {
+   "col": 1,
+   "row": 1,
+   "median_mm_at_wd": -0.5529934923047901,
+   "median_percent": -0.13824837307619753,
+   "points": 2560,
+   "views": 15
+  },
+  {
+   "col": 2,
+   "row": 1,
+   "median_mm_at_wd": -0.40663794018617105,
+   "median_percent": -0.10165948504654275,
+   "points": 3825,
+   "views": 29
+  },
+  {
+   "col": 3,
+   "row": 1,
+   "median_mm_at_wd": -0.16047962736989035,
+   "median_percent": -0.04011990684247258,
+   "points": 2901,
+   "views": 19
+  },
+  {
+   "col": 0,
+   "row": 2,
+   "median_mm_at_wd": 0.2689460383373634,
+   "median_percent": 0.06723650958434085,
+   "points": 82,
+   "views": 3
+  },
+  {
+   "col": 1,
+   "row": 2,
+   "median_mm_at_wd": -0.18506410198550105,
+   "median_percent": -0.04626602549637526,
+   "points": 900,
+   "views": 11
+  },
+  {
+   "col": 2,
+   "row": 2,
+   "median_mm_at_wd": -0.6595386973435238,
+   "median_percent": -0.16488467433588094,
+   "points": 1129,
+   "views": 15
+  },
+  {
+   "col": 3,
+   "row": 2,
+   "median_mm_at_wd": -0.001110619176724437,
+   "median_percent": -0.00027765479418110923,
+   "points": 573,
+   "views": 9
+  }
+ ],
+ "rings": [
+  {
+   "from": 0,
+   "to": 0.25,
+   "median_percent": -0.10306405707531564,
+   "median_mm_at_wd": -0.41225622830126263,
+   "view_sd_mm_at_wd": 0.5440484419721403,
+   "points": 6119,
+   "views": 31
+  },
+  {
+   "from": 0.25,
+   "to": 0.5,
+   "median_percent": -0.06894844179450159,
+   "median_mm_at_wd": -0.27579376717800635,
+   "view_sd_mm_at_wd": 0.5868969724745908,
+   "points": 7553,
+   "views": 33
+  },
+  {
+   "from": 0.5,
+   "to": 0.75,
+   "median_percent": 0.058280384527097835,
+   "median_mm_at_wd": 0.23312153810839134,
+   "view_sd_mm_at_wd": 0.6383235703139133,
+   "points": 870,
+   "views": 13
+  }
+ ],
+ "note": "depth minus the board's distance (PnP in the left infrared image), by image position. Positive = depth reads too far."
+}

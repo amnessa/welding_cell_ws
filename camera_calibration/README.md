@@ -201,3 +201,4 @@ accuracy of the colour K, the depth-to-colour extrinsics and the depth value its
 | `tools/charuco_capture.py` | capture colour / IR / depth views of a board | toggles the projector, restores it |
 | `tools/charuco_calibrate.py` | solve the views against factory values | offline |
 | `tools/board_sim.py` | which board size recovers a known camera best (corner-level simulation) | offline |
+| `tools/depth_field_check.py` | depth against the board by position in the image: how the depth behaves away from the centre (2026-11-27: flat to 0.6 mm at 0.40 m out to 0.75 of the way to the corner) | offline |

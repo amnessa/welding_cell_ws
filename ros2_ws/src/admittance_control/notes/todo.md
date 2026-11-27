@@ -617,6 +617,10 @@ measured gap pick the first tack.
   view directions, and the number of views, on the printed grey parts first. Per assembly:
   TCP check and table touch of the day; `refine_pose` with `mv_n_views:=8
   mv_n_random_views:=8`; two marking runs in `stroke_mode:=dot`; the script on that capture.
+  - [ ] After each marking run: `hand_sheet.py make`, ruler and angle gauge at every dot
+    (`notes/hand_measurement_guide.md`), `hand_sheet.py report`. The contact alone misses a
+    part that stands farther away than registered, and every lean. Ask for two tacks on one
+    straight wall where the seam allows it (the turn about the vertical).
   - [ ] First question it must settle: is the camera self-correction (d about 3 mm) right?
     The 2026-11-03 contacts say no, the 2026-11-27 table says yes, and the old contacts are
     not a usable truth (pen tip and table of that day unknown).

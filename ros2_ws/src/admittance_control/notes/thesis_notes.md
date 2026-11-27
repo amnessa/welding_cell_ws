@@ -12,6 +12,69 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-11-27: What the multi-view can correct by itself, and what needs a ruler
+
+**What happened.** The user asked whether the camera correction of about 3.5 mm is just the
+result of finding a more reliable pose from more views. It is not the same thing, and the
+difference decides what a ground truth is still needed for.
+
+**Evidence.**
+- The saved pose comes from one viewpoint: the tracker's pose, refined by ICP on five clouds
+  from the scan pose. The multi-view does not run one ICP per view and average them. It fits
+  each part once to the points of all views together, each view with equal weight, starting
+  from the saved pose (`multiview_refine.refine_assembly`).
+- The camera error d is a second unknown in that same fit: three numbers in the camera
+  frame, the same for every view. A point of view v is taken as seen shifted by R_cam,v · d.
+  Because the camera is turned differently in every view, one d pushes the clouds in
+  different directions in the room, and no movement of a part can imitate that pattern
+  (`estimate_extrinsic`).
+- A direction of d that pushes every view's cloud the same way cannot be told from all the
+  parts standing somewhere else. The code sets that component to zero. For the planned views
+  at 45° and 60° the weakest direction is the vertical one, still known to 0.16 mm.
+- On the bench the median d over twelve captures, replayed with the new hand-eye, is
+  (0.7 to 0.8, 1.6 to 1.7, −3.0) mm, 3.5 mm, whichever table plane is used.
+- d takes up anything that turns with the camera, not only a hand-eye error: depth that
+  reads every surface a little too near, or a model that is smaller than the real part,
+  look the same (mostly along the view direction, where the 3.0 mm is). The camera chain
+  agrees with the engraved board to about 1 mm, so most of the 3.5 mm is not yet explained.
+  Parts that are known to match their CAD take the model out of the list.
+
+**What we learned.** More views remove what differs between views: noise, sides one view
+cannot see, and a camera offset that turns with the camera. They cannot remove an error
+that looks the same from every view, and they cannot say whether the parts' final place is
+right in the room: the views agreeing with each other is consistency, not truth. That is
+what the pen contacts, the ruler and the angle gauge are for. The view study therefore
+prints the saved single-view pose and the multi-view pose against the same hand readings.
+
+## 2026-11-27: A pen contact measures one side of the error; a ruler at the dot measures the other
+
+**What happened.** The view study was going to score every registration by how far the
+pen's contacts lie from the registered surfaces. The user pointed out that this only sees a
+wall the pen hits early. A pen that lands on the plate, because the part really stands
+farther away, reports a correct plate and nothing else.
+
+**Evidence.**
+- Simulated post on a plate, really 3 mm farther in +x: the dot beside its −x wall gives a
+  contact error of 0.00 mm. With the ruler reading from the dot to the wall's foot (1.5 mm)
+  the same dot gives −3.00 mm for the wall.
+- A first formula, "distance from the dot to the other part's solid", returned −1.5 mm for
+  that case: under the registered post the nearest face of the solid is its bottom.
+- Eight dots, 15 mm either side of the middle of each wall of a 40 mm post, recover a 0.5°
+  turn; one dot in the middle of each wall gives the shift and no turn at all.
+- With 0.5 mm per reading the turn from those eight dots is good to ±0.7°.
+- Depth image away from its centre, from the 47 board views of 2026-11-26: −0.41 mm at the
+  centre, +0.23 mm at 0.5–0.75 of the way to the corner (at 0.40 m).
+
+**What we learned.**
+- A touch is a one-sided measurement. The truth for a joint is defined at its root: the dot,
+  and the root beside it, along the surface the dot is on.
+- A lean cannot be seen at the root. It needs a second instrument (an angle gauge) or a
+  touch higher up.
+- The sheet a person fills must not show the registration's numbers.
+- The pen tip's own error (about 1 mm) is the floor of every number measured this way.
+
+---
+
 ## 2026-11-27: Old pen contacts looked like a verdict on the camera correction, and were not
 
 **What happened.** To ask how many views the refinement needs, the three captures of
