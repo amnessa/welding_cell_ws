@@ -44,6 +44,45 @@ inherited by everything after it, so they are checked in this order too.
 
 ## Log
 
+### 2026-11-30: the pen's length from the depth camera: the measurement exists, and why it is not typed in
+
+**The idea (the user's).** Put the camera a known distance from the table by its own depth,
+touch the table with the pen, and take the pen's length from the difference. Can the D435's
+depth not be trusted?
+
+**It is the depth series read the other way round.** `tare_touch.py` already puts the camera
+a robot-known distance from a touched point and reads the depth there:
+
+| distance | camera minus robot |
+|---|---|
+| 300 mm | −1.57 mm |
+| 400 mm | −1.09 mm |
+| 500 mm | −0.48 mm |
+| 600 mm | −1.71 mm |
+
+Mean −1.21 mm, spread between distances 0.55 mm. If the camera were exactly right, the pen
+(the one of this morning, TCP Z 185.89 mm) would be 1.2 mm shorter than its TCP.
+
+**How far the camera can be trusted for this.**
+- Its own reading moves by 0.5–1.2 mm from one distance to the next over the same touched
+  point (the four numbers above).
+- The camera's place on the flange along the view is known to 0.2–0.35 mm (hand-eye:
+  jackknife 0.20 mm, split halves 0.35 mm), and that sits in the same number.
+- The depth scale is good to 0.1 % (0.3–0.6 mm at these distances).
+
+Together about ±0.6 mm on a length error of about 1.2 mm: the camera can say the pen is
+probably too long in the TCP by 0.5–2 mm, not by how much to a tenth.
+
+**Why it is not typed into the pendant.** The pen is the reference the camera is judged by
+(README §14: measure a link against something that does not depend on it). A pen whose
+length was set from the camera agrees with the camera along the view by construction: its
+contacts could then no longer show a camera error in that direction, which is the open
+question about the multi-view correction (−3.0 mm along the view). The number is kept as
+what it is: the offset between camera and pen along the view, 1.2 ± 0.6 mm.
+
+**Changed.** `tare_touch.py --depth` now ends with all readings of the touch and this second
+reading of them ("if the camera were exactly right, the pen tip would be ... shorter").
+
 ### 2026-11-30: decided: the TCP is set by iterating the table TCP check; no reference cube for now
 
 **Decision (the user's).** The reference cube is not built. The pen's TCP is set by running

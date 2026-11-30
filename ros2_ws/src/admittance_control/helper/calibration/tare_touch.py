@@ -413,6 +413,15 @@ def main() -> int:
         h = float((state["tcp_pose"][:3] - p0) @ n / n[2])
         S_guess = state["tcp_pose"][:3] - np.array([0.0, 0.0, h])
         print(f"plan:       the plane file puts the table {h * 1000:.0f} mm below the pen tip")
+        # a check of the pen's LENGTH with calipers, no camera and no motion: the flange face (the
+        # joint between the robot's flange and the tool's adapter plate) is the origin of the TCP
+        flange_mm = tt.height_above_plane_mm(state["T_ur_flange"][:3, 3], p0, n)
+        lean = float(np.degrees(np.arccos(np.clip(-state["T_ur_flange"][:3, 2] @ n, -1.0, 1.0))))
+        print(f"            pen length check: the centre of the flange face is {flange_mm:.2f} mm from the table, measured "
+              f"square to the table - IF the pen is as long as its TCP says.\n"
+              f"            Measure it with calipers or a height gauge on two opposite sides of the flange and take the "
+              f"middle (the flange leans {lean:.1f} deg to the table: {31.5 * np.sin(np.radians(lean)):.1f} mm from side to "
+              f"centre). A reading SMALLER than this by x: the pen is x shorter than its TCP.")
         if not 0.005 < h < args.max_travel - 0.01:
             print(f"            that is outside 5 .. {(args.max_travel - 0.01) * 1000:.0f} mm: jog the pen to 3-8 cm above "
                   f"the table (or the plane file is not of this table)")
@@ -586,7 +595,27 @@ def depth_check(args) -> int:
                                               "error_percent": err / truth * 100, "tcp_moved_mm": moved, **cam})
     args.out.write_text(json.dumps(doc, indent=1))
     print(f"  added to {args.out}")
+    print(camera_vs_touch_summary(doc["depth_checks"]))
     return 0
+
+
+def camera_vs_touch_summary(checks: list) -> str:
+    """All the depth checks of one touch, one line per distance, and the same numbers read the
+    other way round: IF the camera's depth and the hand-eye are taken as right, how much
+    shorter than its TCP the pen is. That is a statement about camera and pen TOGETHER; it
+    cannot say which of the two is off (the pen is the camera's independent check, so its
+    length is not set from the camera)."""
+    by = {}
+    for c in checks:                                     # the last reading at each distance
+        by[round(c["truth_mm"] / 10.0)] = c
+    e = np.array([c["error_mm"] for c in by.values()])
+    lines = ["  this touch, camera minus robot: " + ", ".join(
+        f"{c['error_mm']:+.2f} mm at {c['truth_mm']:.0f}" for _, c in sorted(by.items()))]
+    if len(e) >= 2:
+        lines.append(f"  mean {e.mean():+.2f} mm, spread between distances {e.std(ddof=1):.2f} mm. Read the other way: if the "
+                     f"camera were exactly right, the pen tip would be {-e.mean():.1f} mm shorter than its TCP - known no "
+                     f"better than the spread plus the hand-eye along the view (about 0.3 mm) and the depth scale (0.1 %).")
+    return "\n".join(lines)
 
 
 if __name__ == "__main__":

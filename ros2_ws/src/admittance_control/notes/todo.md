@@ -627,6 +627,14 @@ measured gap pick the first tack.
   - [x] Corrected TCP typed into the pendant (1.18, −0.33, 183.93); check at 17:30: sideways 0.31 mm.
   - [ ] `~/plan` of the marking node to store it (`active_tcp.json` still holds (0.44, 1.03, 183.93)),
     then `tack_reachability.py`.
+  - [ ] The pen's LENGTH, independent of the camera (suggested 2026-11-30, in this order):
+    1. calipers or a height gauge from the table to the robot's flange face, pen straight down:
+       `helper/calibration/tare_touch.py` (no `--go`) prints what it should read; a smaller reading by x
+       means the pen is x shorter than its TCP. About 0.2-0.3 mm with care, five minutes, no motion.
+    2. only if 1 shows more than about 0.3 mm or more is needed: a block of measured width on the
+       table, its two opposite sides touched with the pen tilted toward each, at two tilts (the second
+       tilt separates the tip's flat end from the length). About 0.1 mm; needs a small routine.
+    Daily slip check: the pen's protrusion from the holder's nose with calipers, written down.
   - [-] NOT PURSUED (the user's decision, 2026-11-30: iterating the table TCP check reached 0.07 mm
     sideways without it; it would add the pen's length and a fixed reference).
     Reference cube (50 x 50 x 50 mm): mount it 45–50 cm from the
