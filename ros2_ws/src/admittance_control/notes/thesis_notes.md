@@ -89,6 +89,11 @@ is exceeding the joint velocity limits. Ignoring commands".
   one that runs when something is already wrong, and it had never run.
 - A trajectory has to start where the arm is. A tolerance on the first point (20°) is a
   tolerance on a jump.
+- A fault found in one tool is a fault in the pattern it was copied from. The marking node,
+  whose contacts are the truth points of the view study, read the force the same way and
+  would have left the pen on a part the same way; it descends at 20 mm/s until 6 mm before
+  the registered point, so a surface met early would have been pressed 2 mm deep. It was
+  found by reading the code the evening before the study, not on the bench.
 
 ## 2026-11-30: Four distances told an offset from a depth error
 

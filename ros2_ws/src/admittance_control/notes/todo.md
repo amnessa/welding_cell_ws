@@ -654,6 +654,22 @@ measured gap pick the first tack.
   view directions, and the number of views, on the printed grey parts first. Per assembly:
   TCP check and table touch of the day; `refine_pose` with `mv_n_views:=8
   mv_n_random_views:=8`; two marking runs in `stroke_mode:=dot`; the script on that capture.
+  - [ ] **Bench day 2026-12-01, in this order** (the user's decisions of 2026-11-30: the pen's
+    length is the pendant's; no reference cube; the TCP by iterating the table check):
+    1. Start of day: restart every node (all were rebuilt on 2026-11-30). The pen's protrusion
+       from the holder's nose with calipers, written down. Look at the camera and its plug.
+    2. `table_touchoff.py` plane run, then `mode:=tcp_check` until sideways is under 0.1 mm,
+       then `/tack_marking/plan` once to store the TCP. Both must print "read from the robot
+       over RTDE"; contacts must be seen at 1.5–2 N.
+    3. FIRST marking move of the day with a hand at the stop: `motion.py` and the marking node
+       were changed on 2026-11-30 and have not moved the arm since. One tack on a spare part or
+       the bare table first. The node must say "joints and force are read from the robot over
+       RTDE"; a contact marked "SEEN LATE" is not a truth point and means stop and look.
+    4. Per assembly: register, save; `ros2 param set /icp_pose_refiner mv_n_views 8`,
+       `mv_n_random_views 8`; `refine_pose`; `tack_reachability.py`; `/tack_marking/plan`;
+       marking in `stroke_mode:=dot`; `hand_sheet.py make`, measure, `report`;
+       `multiview_view_study.py <capture> --marks <record>`. Set the two parameters back (4, 0).
+    5. Do not touch or bump the parts between `refine_pose`, the marking and the ruler.
   - [ ] After each marking run: `hand_sheet.py make`, ruler and angle gauge at every dot
     (`notes/hand_measurement_guide.md`), `hand_sheet.py report`. The contact alone misses a
     part that stands farther away than registered, and every lean. Ask for two tacks on one

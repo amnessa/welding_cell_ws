@@ -44,6 +44,53 @@ inherited by everything after it, so they are checked in this order too.
 
 ## Log
 
+### 2026-11-30: the marking node had the touch-off's fault; the shared executor now reads the robot directly
+
+**Why looked at.** The view study starts tomorrow and its truth points are the marking
+node's contacts. That node moves through `admittance_control/motion.py`
+(`TrajectoryExecutor`, also used by the multi-view capture), which was the pattern the table
+touch-off had been built on.
+
+**Found, by reading it.**
+- Joints and force came from the driver's 500 Hz topics into a Python node: the same 140
+  messages a second and up to 120 ms of age measured for the touch-off this afternoon.
+- A descent runs at 20 mm/s until 6 mm before the registered point and at 2 mm/s after it.
+  A surface met EARLY (a registration that is off, which is what the study measures) is met
+  at 20 mm/s: 100 ms of age is 2 mm of pressing into a part, and a recorded contact that
+  much too deep.
+- A force first seen above the 8 N abort limit was "cancelled", not "contact"; the marking
+  step then returned at once, with no retract: the pen would have stayed on the part.
+
+**Changed.**
+- `motion.py`: when the robot answers on `rtde_ip` AND its joints are the ones on
+  /joint_states (so a simulation is never mixed with the real arm), joints and force are
+  read from the controller (the force turned into the TCP frame, as the topic has it) and
+  the two subscriptions are dropped. A force over the touch threshold in a watched move is a
+  contact whatever its size, marked "SEEN LATE" above the abort force. A move that is not
+  `away` is cancelled when the force is older than `max_force_age_s` (0.05 s); a setup with
+  no force topic at all is left alone.
+- `tack_marking_node.py`: a descent that stops without a contact is retracted from where the
+  arm is before the step fails (nothing recorded, the step can be run again); a contact seen
+  late is recorded with `seen_late: true`.
+- `multiview_view_study.py` and `hand_check.py` leave such contacts out of the truth points.
+
+**Checked.** Three new executor tests against a stand-in arm (a force that jumps to 10.3 N in
+a watched move comes back as a contact marked late; the same force stops a move that is not
+watching and does not stop a move away; a force topic that falls silent cancels a move
+toward a surface after 50 ms, not a move away, and not a setup that never had one); the ten
+older ones pass. The changed marking node, started beside the running system in dry-run
+mode, printed "joints and force are read from the robot over RTDE". **Not yet run with
+motion**: the first tack tomorrow is done with a hand at the stop.
+
+### 2026-11-30: decided: the pen's length stays the pendant's for now
+
+The user's decision. The sideways TCP is set by the iterated table check (0.07 mm); the
+length is the value of the pendant's four-point calibration (Z 183.93 mm). Known and
+accepted: the length is not checked independently; it does not move a dot (a descent runs
+along the pen), it does move the recorded contact heights, the table plane and the
+camera-against-touch offset by the same amount. Ways to check it later are in `todo.md`
+(calipers to the flange face; a measured block).
+
 ### 2026-11-30: the pen's length from the depth camera: the measurement exists, and why it is not typed in
 
 **The idea (the user's).** Put the camera a known distance from the table by its own depth,

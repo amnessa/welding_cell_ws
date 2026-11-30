@@ -71,8 +71,8 @@ def contact_points(marks_files, retip=None) -> np.ndarray:
     out = []
     for f in marks_files:
         for m in json.loads(Path(f).read_text())["marks"]:
-            if not (m.get("contact") and m.get("tip_contact_m")):
-                continue
+            if not (m.get("contact") and m.get("tip_contact_m")) or m.get("seen_late"):
+                continue                     # no contact, or one seen late (the pen had pressed in)
             if retip is not None:
                 out.append((ur5e_fk(np.asarray(m["q_contact"], float)) @ np.r_[retip, 1.0])[:3])
             else:

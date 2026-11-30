@@ -511,8 +511,10 @@ class TackMarkingNode(Node):
         k_pt = int(np.argmin([np.linalg.norm(t - step.point_m) for t in tips]))
         ok, msg, contact = self._execute(timed, f'{tag} descent', watch_touch=True, want_contact=True,
                                          sim_fraction=k_pt / max(1, len(timed) - 1))
-        if not ok and contact is None:
-            return False, msg
+        # stopped without a contact (a force over the limit while not watching, late force data,
+        # a controller error): the pen may be ON the part, so it is retracted before anything
+        # else (until 2026-11-30 the step returned here and left the pen where it was)
+        failed = msg if (not ok and contact is None) else None
         record = {'tack_id': step.tack_id, 'seam_id': step.seam_id, 'tack_no': step.tack_no,
                   'point_m': step.point_m.tolist(), 'axis_m': step.axis_m.tolist(),
                   'tack_point_m': None if step.tack_point_m is None else step.tack_point_m.tolist(),
@@ -523,11 +525,15 @@ class TackMarkingNode(Node):
             tip = self._tool.tip_in(ur5e_fk(q_c))
             record.update({'contact': True, 'q_contact': q_c.tolist(), 'tip_contact_m': tip.tolist(),
                            'force_n': f_c, 'contact_depth_m': contact_depth_m(step.point_m, tip, step.axis_m)})
+            # a contact first seen above the abort force was seen LATE: the pen pressed in
+            # before it stopped, so the recorded point is past the surface - kept, but marked
+            record['seen_late'] = bool(f_c > float(self.get_parameter('abort_force_n').value))
             self._say(f"{tag}: contact at {f_c:.2f} N, depth {record['contact_depth_m'] * 1000:+.1f} mm "
-                      f"along the pen axis (+ = surface before the registered point)")
+                      f"along the pen axis (+ = surface before the registered point)"
+                      + (' - SEEN LATE: not a usable truth point' if record['seen_late'] else ''))
         else:
             record.update({'contact': False, 'contact_depth_m': None})
-            self._say(f'{tag}: NO CONTACT within the overshoot')
+            self._say(f'{tag}: ' + ('descent stopped - retracting' if failed else 'NO CONTACT within the overshoot'))
         # 3. the mark: a dot (dwell) or the stroke, contact-referenced
         if step.stroke_points_m is not None and record['contact']:
             if step.stroke_mode == 'seam' and step.seam_id in self._drawn_seams:
@@ -536,7 +542,7 @@ class TackMarkingNode(Node):
                 record['stroke'] = self._stroke(step, contact, record['contact_depth_m'], tag)
                 if step.stroke_mode == 'seam':
                     self._drawn_seams.add(step.seam_id)
-        elif not self.dry_run:
+        elif not self.dry_run and not failed:
             # dwell only if the contact is gentle; a stiff contact is released at once
             if self._force_mag() < 2.0 * self._touch_force:
                 time.sleep(float(self.get_parameter('dwell_s').value))
@@ -558,6 +564,9 @@ class TackMarkingNode(Node):
                                              v_fast=float(self.get_parameter('v_approach_m_s').value),
                                              fast_beyond_m=self._cfg.standoff_m),
                                 f'{tag} retract', watch_touch=False, away=True)
+        if failed:
+            # nothing is recorded and the step is not counted: it can be run again
+            return False, f'{failed} | {msg}'
         record['t_end'] = time.time()          # retracted to the departure point
         self._marks.append(record)
         self._write_marks()

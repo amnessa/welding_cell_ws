@@ -13,6 +13,19 @@ everything one FollowJointTrajectory move needs:
   * the dry run: no goal is sent, and `where()` then follows the end of the last
     pretended move, since /joint_states never will.
 
+Where the joints and the force come from (2026-11-30). The UR driver publishes them at
+500 Hz; a Python node handles about 140 of those messages a second and sees the force up
+to 120 ms late (measured). That day the table touch-off, built like this executor, pressed
+the pen to 17-19 N before it saw the 1.5 N contact. So when the robot answers on `rtde_ip`
+AND its joints are the ones on /joint_states (a simulation's are not), joints and force
+are read from the controller itself (ur_rtde, reading only) and the two subscriptions are
+dropped. Otherwise the topics are used, and a move that is not `away` is cancelled when
+the force is older than `max_force_age_s`.
+
+A force over the touch threshold during a watched move is a CONTACT, whatever its size:
+until 2026-11-30 one first seen above `abort_force_n` was an abort, and the caller, having
+no contact, did not release the pen.
+
 It was the execution half of tack_marking_node.py (2026-09-24 .. 09-29) and moved here
 on 2026-10-01 so the ICP node's multi-view refinement (notes/multiview_refine_plan.md,
 step 1) drives the arm with the same safety gates.
@@ -36,6 +49,7 @@ from rclpy.action import ActionClient
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
+from scipy.spatial.transform import Rotation
 from sensor_msgs.msg import JointState
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 
@@ -79,6 +93,9 @@ PARAMS: dict[str, Any] = {
     'release_abort_force_n': 40.0,     # retract (moving away) is never blocked by abort_force_n
     'bias_window_s': 0.5,
     'max_joint_jump_rad': 0.35,
+    # joints and force straight from the controller (see the module doc); '' = the topics
+    'rtde_ip': '192.168.8.4',
+    'max_force_age_s': 0.05,           # a move toward a surface is cancelled when the force is older
     # time_path: MoveIt's TOTG via the package's C++ service (src/totg_service_node.cpp),
     # the drawing server's timing; a trapezoidal profile when it is not running
     'totg_service': '/compute_totg',
@@ -118,11 +135,27 @@ class TrajectoryExecutor:
         self._goal_handle = None
         self._abort = False
 
+        # the controller itself, when it answers and is the robot on /joint_states
+        self._rtde = None                      # in use (decided in _on_joints)
+        self._rtde_candidate = None            # connected, not yet compared with /joint_states
+        self._rtde_seen = (None, time.monotonic())     # (controller time, when it last changed)
+        self._drop_subs = False
+        self._force_rx = 0.0                   # when the last wrench message arrived
+        ip = str(self.param('rtde_ip') or '')
+        if ip:
+            try:
+                from rtde_receive import RTDEReceiveInterface
+                self._rtde_candidate = RTDEReceiveInterface(ip)
+            except Exception as exc:  # noqa: BLE001
+                self._say(f'RTDE ({ip}) not available ({exc}): joints and force from the topics')
+
         cbg = callback_group or ReentrantCallbackGroup()
-        node.create_subscription(JointState, str(self.param('joint_states_topic')),
-                                 self._on_joints, qos_profile_sensor_data, callback_group=cbg)
-        node.create_subscription(WrenchStamped, str(self.param('wrench_topic')),
-                                 self._on_wrench, qos_profile_sensor_data, callback_group=cbg)
+        self._sub_joints = node.create_subscription(
+            JointState, str(self.param('joint_states_topic')), self._on_joints, qos_profile_sensor_data,
+            callback_group=cbg)
+        self._sub_wrench = node.create_subscription(
+            WrenchStamped, str(self.param('wrench_topic')), self._on_wrench, qos_profile_sensor_data,
+            callback_group=cbg)
         self._client = ActionClient(node, FollowJointTrajectory, str(self.param('action')),
                                     callback_group=cbg)
         self._totg = (node.create_client(ComputeTOTG, str(self.param('totg_service')),
@@ -138,12 +171,86 @@ class TrajectoryExecutor:
 
     # ------------------------------------------------------------- joints -----------
     def _on_joints(self, msg: JointState) -> None:
+        if self._rtde is not None:
+            return
         if all(n in msg.name for n in UR_ORDER):
+            q = joint_state_to_ur_order(msg.name, msg.position)
             with self._q_lock:
-                self._q = joint_state_to_ur_order(msg.name, msg.position)
+                self._q = q
+            if self._rtde_candidate is not None:
+                self._decide_rtde(q)
+
+    def _decide_rtde(self, q_topic: np.ndarray) -> None:
+        """Use the controller only if it is the robot this ROS graph drives: its joints must
+        be the ones on /joint_states (a simulation publishes its own)."""
+        cand, self._rtde_candidate = self._rtde_candidate, None
+        try:
+            q_robot = np.array(cand.getActualQ(), float)
+            same = len(q_robot) == 6 and float(np.abs(q_robot - q_topic).max()) < 0.01
+        except Exception:  # noqa: BLE001
+            same = False
+        if not same:
+            self._say('the robot on RTDE is not the one on /joint_states (a simulation?): joints and force '
+                      'from the topics')
+            try:
+                cand.disconnect()
+            except Exception:  # noqa: BLE001
+                pass
+            return
+        self._rtde = cand
+        self._drop_subs = True                 # done outside this callback, in _read_rtde
+        self._say('joints and force are read from the robot over RTDE')
+
+    def _read_rtde(self) -> None:
+        """The newest joints and force from the controller. The force comes in the base
+        frame and is turned into the TCP's, the frame the wrench topic uses (the stroke reads
+        its z as the pen axis). A reading that fails leaves the old values; `data_age` grows."""
+        r = self._rtde
+        if r is None:
+            return
+        if self._drop_subs:                    # 1000 callbacks a second less for the node's executor
+            self._drop_subs = False
+            for sub in (self._sub_joints, self._sub_wrench):
+                try:
+                    self._node.destroy_subscription(sub)
+                except Exception:  # noqa: BLE001
+                    pass
+        try:
+            q = np.array(r.getActualQ(), float)
+            pose = np.array(r.getActualTCPPose(), float)
+            F = np.array(r.getActualTCPForce(), float)
+            ts = float(r.getTimestamp())
+        except Exception:  # noqa: BLE001
+            return
+        if len(q) != 6 or len(pose) != 6 or len(F) < 3:
+            return
+        f_tool = Rotation.from_rotvec(pose[3:6]).as_matrix().T @ F[:3]
+        now = time.monotonic()
+        with self._q_lock:
+            self._q = q
+        with self._force_lock:
+            self._force = f_tool
+            if ts != self._rtde_seen[0]:
+                self._rtde_seen = (ts, now)
+                if self._force_trace is not None:
+                    self._force_trace.append(self._force - self._force_bias)
+
+    def data_age(self) -> float:
+        """Seconds since the force was last renewed: the controller's clock last advanced
+        (RTDE) or the last wrench message arrived (topics)."""
+        with self._force_lock:
+            t = self._rtde_seen[1] if self._rtde is not None else self._force_rx
+        if self._rtde is None and t == 0.0:
+            return 0.0                         # no force topic at all (a simulation): nothing to be late
+        return time.monotonic() - t
+
+    @property
+    def source(self) -> str:
+        return 'RTDE' if self._rtde is not None else 'topics'
 
     def current_q(self) -> Optional[np.ndarray]:
-        """The real joints from /joint_states (None before the first message)."""
+        """The real joints, from the controller or /joint_states (None before the first reading)."""
+        self._read_rtde()
         with self._q_lock:
             return None if self._q is None else self._q.copy()
 
@@ -160,19 +267,24 @@ class TrajectoryExecutor:
 
     # ------------------------------------------------------------- force ------------
     def _on_wrench(self, msg: WrenchStamped) -> None:
+        if self._rtde is not None:
+            return
         f = msg.wrench.force
         with self._force_lock:
             self._force = np.array([f.x, f.y, f.z])
+            self._force_rx = time.monotonic()
             if self._force_trace is not None:
                 self._force_trace.append(self._force - self._force_bias)
 
     def force_mag(self) -> float:
         """|F| with the bias removed."""
+        self._read_rtde()
         with self._force_lock:
             return float(np.linalg.norm(self._force - self._force_bias))
 
     def force_vector(self) -> np.ndarray:
         """F with the bias removed (sensor frame)."""
+        self._read_rtde()
         with self._force_lock:
             return (self._force - self._force_bias).copy()
 
@@ -182,6 +294,7 @@ class TrajectoryExecutor:
         samples = []
         t_end = time.time() + float(self.param('bias_window_s') if window_s is None else window_s)
         while time.time() < t_end:
+            self._read_rtde()
             with self._force_lock:
                 samples.append(self._force.copy())
             time.sleep(0.005)
@@ -335,16 +448,25 @@ class TrajectoryExecutor:
         # a move AWAY from the surface (retract) must not be cancelled by the force of the
         # contact it is releasing: on a rigid part a stopped pen presses at ~10 N
         abort_force = float(self.param('release_abort_force_n' if away else 'abort_force_n'))
+        max_age = float(self.param('max_force_age_s'))
         while not result_fut.done():
             f = self.force_mag()
-            if self._abort or f > abort_force or (watch_touch and f > self.touch_force_n):
+            age = self.data_age()
+            late_data = (not away) and age > max_age
+            if self._abort or f > abort_force or late_data or (watch_touch and f > self.touch_force_n):
                 q_c = self.current_q()
                 self.cancel()
-                if watch_touch and f > self.touch_force_n and not self._abort and f <= abort_force:
-                    contact = (q_c, f)
-                    break
                 if self._abort:
                     return out(False, f'{label}: cancelled (abort)')
+                if watch_touch and f > self.touch_force_n:
+                    # a contact, whatever its size: the pen IS on the surface, the caller must
+                    # get the contact to release it (2026-11-30: one first seen above the abort
+                    # force was "cancelled", and the pen stayed down)
+                    contact = (q_c, f)
+                    break
+                if late_data and f <= abort_force:
+                    return out(False, f'{label}: cancelled (the force reading is {age * 1000:.0f} ms old, from '
+                                      f'the {self.source}: a contact would be seen too late)')
                 return out(False, f'{label}: cancelled (force {f:.1f} N over the {abort_force:g} N limit, '
                                   f'bias removed). Touching nothing? Then the reading drifts during the '
                                   f'move: check the payload (mass, CoG) on the pendant, zero the sensor '
@@ -358,4 +480,6 @@ class TrajectoryExecutor:
             return out(ok, f'{label}: {"done" if ok else f"controller error {code}"}')
         # no settling pause: the caller releases the pen (a stopped pen on a rigid part
         # keeps pressing; the joints at the cancel are already the contact record)
-        return out(True, f'{label}: contact at {contact[1]:.2f} N', contact)
+        late = contact[1] > float(self.param('abort_force_n'))
+        return out(True, f'{label}: contact at {contact[1]:.2f} N'
+                         + (' - SEEN LATE (already over the abort force)' if late else ''), contact)

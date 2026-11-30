@@ -34,6 +34,12 @@ def ros():
     rclpy.shutdown()
 
 
+@pytest.fixture(autouse=True)
+def _no_robot(monkeypatch):
+    """No test here may reach the robot: the executor's `rtde_ip` default is switched off."""
+    monkeypatch.setitem(PARAMS, "rtde_ip", "")
+
+
 @pytest.fixture
 def ex(ros):
     node = Node("test_motion")
@@ -185,3 +191,111 @@ def test_time_path_without_the_service_is_a_trapezoid(ros):
     timed, src = e.time_path([Q0, Q0 + 0.1], 0.3, 0.5)
     assert src.startswith("trapezoid") and timed[-1][1] > 0
     node.destroy_node()
+
+
+# ------------------------------------------------- real moves against a stand-in arm -----
+class _Arm:
+    """A stand-in for the robot's trajectory controller: it accepts any goal and runs it until
+    it is cancelled or `duration` has passed. The test feeds the joints and the force."""
+
+    def __init__(self, ros):
+        import threading
+        from control_msgs.action import FollowJointTrajectory
+        from rclpy.action import ActionServer, CancelResponse
+        from rclpy.callback_groups import ReentrantCallbackGroup
+        from rclpy.executors import MultiThreadedExecutor
+        self.node = Node("stand_in_arm")
+        self.duration = 1.5
+        self.cancelled = 0
+
+        def run(handle):
+            import time
+            t0 = time.monotonic()
+            while time.monotonic() - t0 < self.duration:
+                if handle.is_cancel_requested:
+                    self.cancelled += 1
+                    handle.canceled()
+                    return FollowJointTrajectory.Result()
+                time.sleep(0.005)
+            handle.succeed()
+            return FollowJointTrajectory.Result()
+        self.server = ActionServer(self.node, FollowJointTrajectory, "/t_arm/follow", run,
+                                   cancel_callback=lambda h: CancelResponse.ACCEPT,
+                                   callback_group=ReentrantCallbackGroup())
+        self.client_node = Node("test_motion_moves")
+        self.client_node.declare_parameter("t_action", "/t_arm/follow")
+        self.client_node.declare_parameter("t_dry_run", False)
+        self.e = TrajectoryExecutor(self.client_node, prefix="t_", touch_force_n=1.5, say=lambda s: None)
+        self.e._q = Q0.copy()
+        self.exec = MultiThreadedExecutor(num_threads=4)
+        self.exec.add_node(self.node); self.exec.add_node(self.client_node)
+        self.thread = threading.Thread(target=self.exec.spin, daemon=True)
+        self.thread.start()
+
+    def close(self):
+        self.exec.shutdown()
+        self.node.destroy_node(); self.client_node.destroy_node()
+
+    def move(self, forces, **kw):
+        """Run one move while the force follows `forces`: [(seconds from the start, F or None)],
+        None = the force topic falls silent from then on."""
+        import threading, time
+        stop = threading.Event()
+
+        def feed():
+            t0 = time.monotonic()
+            while not stop.is_set():
+                t = time.monotonic() - t0
+                f = [f for ts, f in forces if ts <= t][-1]
+                if f is not None:
+                    _wrench(self.e, f)
+                time.sleep(0.004)
+        th = threading.Thread(target=feed, daemon=True)
+        th.start()
+        time.sleep(0.05)
+        try:
+            return self.e.execute(_path(Q0, Q0 + 0.05), "move", **kw)
+        finally:
+            stop.set(); th.join()
+
+
+@pytest.fixture
+def arm(ros):
+    a = _Arm(ros)
+    yield a
+    a.close()
+
+
+def test_a_contact_first_seen_above_the_abort_force_is_still_a_contact(arm):
+    """2026-11-30: the force reached the node late, the first reading over 1.5 N was already
+    over the 8 N abort limit, the move was 'cancelled' instead of 'contact', and the pen was
+    left pressed. The caller must get the contact, to release it."""
+    ok, msg, contact = arm.move([(0.0, [0, 0, 0.0]), (0.3, [0, 0, 10.3])], watch_touch=True, want_contact=True)
+    assert ok and contact is not None and contact[1] == pytest.approx(10.3)
+    assert "SEEN LATE" in msg and arm.cancelled == 1
+    # an ordinary contact is not marked
+    ok, msg, contact = arm.move([(0.0, [0, 0, 0.0]), (0.3, [0, 0, 1.7])], watch_touch=True, want_contact=True)
+    assert ok and contact[1] == pytest.approx(1.7) and "SEEN LATE" not in msg
+
+
+def test_a_force_over_the_limit_stops_a_move_that_is_not_watching(arm):
+    ok, msg = arm.move([(0.0, [0, 0, 0.0]), (0.3, [0, 0, 10.3])])
+    assert not ok and "force 10.3 N" in msg and arm.cancelled == 1
+    # a move AWAY from a contact is not stopped by it
+    arm.duration = 0.6
+    ok, msg = arm.move([(0.0, [0, 0, 0.0]), (0.2, [0, 0, 10.3])], away=True)
+    assert ok and arm.cancelled == 1
+
+
+def test_a_move_toward_a_surface_stops_when_the_force_goes_stale(arm):
+    """The force topic falls silent mid-move (the node cannot keep up): the move is cancelled
+    after max_force_age_s; a move away is not, and a setup that never had a force topic (a
+    simulation) is not held up at all."""
+    ok, msg, contact = arm.move([(0.0, [0, 0, 0.0]), (0.3, None)], watch_touch=True, want_contact=True)
+    assert not ok and contact is None and "ms old" in msg and "topics" in msg
+    arm.duration = 0.6
+    ok, msg = arm.move([(0.0, [0, 0, 0.0]), (0.2, None)], away=True)
+    assert ok
+    arm.e._force_rx = 0.0                                       # as if no wrench had ever arrived
+    ok, msg = arm.move([(0.0, None)])
+    assert ok and arm.e.data_age() == 0.0

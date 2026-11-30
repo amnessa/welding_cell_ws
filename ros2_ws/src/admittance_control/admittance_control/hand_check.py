@@ -83,8 +83,8 @@ def make_sheet(marks_doc: dict[str, Any], parts: Sequence, poses: Sequence[np.nd
     """The empty sheet for one marks record: its dots, the two parts of each, nothing predicted."""
     tacks = []
     for k, m in enumerate(marks_doc.get("marks", [])):
-        if not (m.get("contact") and m.get("tip_contact_m")):
-            continue
+        if not (m.get("contact") and m.get("tip_contact_m")) or m.get("seen_late"):
+            continue                         # no dot, or a contact seen late: its recorded point is past the surface
         names = [parts[i].name for i in corner(parts, poses, m)["parts"]]
         tacks.append({"mark": k, "tack_id": m.get("tack_id"), "seam_id": m.get("seam_id"), "parts": names,
                       "dot_is_on": None, "to_root_mm": None, "open_angle_deg": None, "note": ""})
