@@ -16,12 +16,12 @@ inherited by everything after it, so they are checked in this order too.
 | 2 | colour camera | lens distortion | the same views; agreement with the infrared camera | factory stores 0; real: k1 +0.106, k2 −0.224 (0.36 → 0.20 px; board position against infrared 2.6 → 0.6 mm) | measured 2026-11-26; **not applied** (the factory K, D and position are a matched set) | `camera_calibration/d435_022422070965/color_model_comparison.json` |
 | 3 | depth camera | stereo rectification | the camera's on-chip self-check, report only | health 0.017 and 0.025 (good < 0.25) | checked 2026-11-25 | `camera_calibration/d435_022422070965/onchip_health.json` |
 | 4 | depth camera | noise | static scene, per-pixel median | 0.7 mm at 0.2–0.4 m, 1.1 mm at 0.4–0.6 m, 1.8 mm at 0.6–0.9 m | checked 2026-11-25 | `camera_calibration/README.md` §3 |
-| 5 | depth camera | absolute scale at the working distance | depth against the robot's table distance; depth against a board of measured size | −0.09 % against the board (44 views, −1.6 to +1.0 mm, 2026-11-26); within 1.5 mm of the robot at 0.63–0.79 m (2026-11-25) | checked three ways | this file, `camera_calibration/d435_022422070965/charuco_result_set_b.json` |
+| 5 | depth camera | absolute scale at the working distance | depth against the robot's table distance; depth against a board of measured size | −0.09 % against the board (44 views, −1.6 to +1.0 mm, 2026-11-26); −0.10 % (−0.48 mm) against a pen-touched point at 0.500 m (2026-11-30); within 1.5 mm of the robot at 0.63–0.79 m (2026-11-25) | checked four ways; no Tare needed | this file, `notebooks/tare_touch.json`, `camera_calibration/d435_022422070965/charuco_result_set_b.json` |
 | 5b | depth camera | flatness of the depth field away from the image centre | depth against the measured board, by image position | centre −0.41 mm, at 0.5–0.75 of the way to the corner +0.23 mm (at 0.40 m; view-to-view 0.6 mm); the pipeline uses only the central 69 % | checked 2026-11-27 | `camera_calibration/d435_022422070965/depth_field_charuco_6x5_b.json` |
 | 6 | depth → colour | registration of the two images | depth at an infrared corner carried to the colour image, against the corner there | 1.46 px with the factory values (0.7 mm at 0.45 m); 0.6 px possible with a full re-fit | measured 2026-11-26 | `camera_calibration/d435_022422070965/charuco_result_set_b.json` |
 | 7 | camera on the wrist | hand-eye extrinsic `T_tcp_to_cam` | 54 views in the left infrared image, flange from the joints, every corner re-projected; checked against the touched table and by replaying 26 multi-view captures | board predicted to 1.4 px (1.0 mm at 0.43 m), also on held-out views; two halves agree to 1.0 mm and 0.16°; steady multi-view correction 5.3 → 3.6 mm | **redone 2026-11-26** (the 2026-09-28 one used a stretched paper board and the colour image) | `notebooks/T_tcp_to_cam.json`, `notebooks/handeye_ir_20261126-150813/` |
 | 8 | robot | kinematics | the controller's factory-calibrated chain, loaded by every node; residual seen in the hand-eye views | about 3 mm at the tip against the nominal chain, removed 2026-09-29; what is left: about 1 mm, following the shoulder lift joint (2026-11-26) | removed; residual measured | `config/ur5e_calibration.yaml`, README §14, this file |
-| 9 | tool | pen tip offset | the pendant's 4-point TCP calibration, redone at every pen change; read from the UR driver at every `~/plan`; its accuracy from the touch-off's TCP check | the robot's active TCP, (0.71, −0.41, 185.89) mm on 2026-11-27; the real tip is 0.6–1.1 mm to the side of it and 0.65 mm shorter (checks at 30° and 45°) | read from the robot since 2026-11-26; its accuracy measured 2026-11-27 | `admittance_control/active_tcp.py`, `notebooks/active_tcp.json`, `notebooks/tcp_check.json` |
+| 9 | tool | pen tip offset | the pendant's 4-point TCP as a start, then the touch-off's TCP check on the table, iterated: it prints the TCP to type in; read from the UR driver at every `~/plan` | sideways: 0.07 mm on 2026-11-30 (set by eye: 1.5 mm; after one round 0.31 mm), TCP (0.92, −0.49, 183.93) mm. Along the pen: not measured (the check's number is the tip's flat end, about 1.6 mm across after the presses of that day) | **sideways removed 2026-11-30**; length open, matters for the recorded contact heights, not for where a dot lands | `admittance_control/active_tcp.py`, `notebooks/active_tcp.json`, `notebooks/tcp_check.json` |
 | 10 | table | plane height and tilt | pen touches where the parts stand; the camera's surface against it | 2026-11-27: tilt 2.01°, fit 0.27 mm, a spot repeats to 0.02 mm; the camera sees the surface about 2 mm above it; not one plane over the whole table | measured again 2026-11-27 (the 2026-10-02 plane was extrapolated 40–50 cm and 3.6–5.4 mm higher there) | `notebooks/table_plane.json`, this file |
 | 11 | part pose | registration (FoundationPose → ICP → multi-view refinement) | pen touches on registered parts; repeat captures; the view study (which views, how many) | marks land about 2.5 mm from the root, vision only (2026-10-02); one view is 4–7 mm from the four-view result, three views 1.3–2.6 mm (2026-11-27, no truth in it) | measured; **view study open** | README §14, this file, `scripts/multiview_view_study.py` |
 | 12 | part model | the model's shape against the real part | calipers; 3-D scans as a second check | **not started for the metal parts** | **open** | `weld_generator/notes/phase9_real_set_plan.md` |
@@ -43,6 +43,421 @@ inherited by everything after it, so they are checked in this order too.
 - Each entry below gives the symptom, the numbers and what was decided, newest first.
 
 ## Log
+
+### 2026-11-30: decided: the TCP is set by iterating the table TCP check; no reference cube for now
+
+**Decision (the user's).** The reference cube is not built. The pen's TCP is set by running
+the touch-off's TCP check on the table a couple of times, typing the printed correction into
+the pendant each time. Reason: it reached 0.07 mm sideways today with no extra hardware.
+
+**The procedure, as it is now.**
+1. New pen or tip, or after a hard contact: the pendant's 4-point TCP, as a start.
+2. `table_touchoff.py mode:=tcp_check`: four vertical touches at four rolls, four tilted 30°
+   toward four directions, on one spot of the touched table. It prints the TCP in use and the
+   X, Y, Z to type into the pendant (the sideways error added, Z unchanged).
+3. Type them in, run again. Stop under 0.1 mm sideways (the node says OK under 0.3 mm).
+4. `~/plan` of the marking node stores the TCP for the other tools; `tack_reachability.py`
+   again; restart the tools that read the stored TCP at their start.
+
+**The record of the day.**
+
+| TCP on the pendant (mm) | sideways error |
+|---|---|
+| (0.44, 1.03, 183.93), set by eye | 1.48 / 1.63 / 1.54 mm (three runs) |
+| (1.18, −0.33, 183.93) | 0.31 mm |
+| (0.92, −0.49, 183.93) | 0.07 mm |
+
+**What this does not give, so that it is not forgotten.**
+- The pen's LENGTH. A dot still lands where it should, because a descent runs along the pen
+  until it touches. But the recorded contact (`tip_contact_m`), the table plane and the
+  camera-against-touch comparison all carry the length error along the pen. The 1.2 mm
+  between camera and touch (depth series) is partly this.
+- A fixed reference that would show a pen that slipped in its holder or a table that moved
+  (the 1.25 mm of this morning). Until there is one: a line across pen and holder, and the
+  table touched at the start of every bench day.
+- The cube calculation of the entry below stays valid if it is wanted later.
+
+### 2026-11-30: second TCP correction: 0.07 mm; a reference cube, where it can stand and what must be touched
+
+**The TCP.** A second correction was typed in, (0.92, −0.49, 183.93) mm, and the check then
+read (+0.07, −0.01) mm sideways, fit 0.06 mm, 8 touches. Sequence of the day: 1.5 mm (set by
+eye) → 0.31 mm → 0.07 mm. I had advised stopping at 0.31 mm as "the method's floor with this
+tip"; the second step shows the floor is below 0.1 mm. The check repeats better than I
+credited it with.
+
+**The cube (the user's plan: a printed 50 mm cube, fixed rigidly, as a reference for the TCP).**
+Calculated before anything is built (`cube_study.py` in the session's scratch, not kept):
+
+*Its position does not have to be measured.* The unknowns are the TCP (3), the cube's
+position (3) and its rotation (3); every touch of a face gives one equation, and the faces
+are tied to each other by the cube's MEASURED size. What the touches must contain:
+
+| touches | result (0.05 mm per touch) |
+|---|---|
+| top at 4 rolls + each of the 4 sides twice at 45° (12) | not determined: sideways TCP and cube position trade off |
+| top at 4 rolls + top tilted 30° toward 4 directions + 4 sides twice at 45° (16) | TCP to 0.08 mm sideways, 0.02 mm in length; cube position to 0.12 mm |
+| top at 4 rolls + 4 sides twice at 30° and at 55° (20) | TCP to 0.09 / 0.16 mm sideways, 0.02 mm in length |
+| any plan with only two opposite sides, or one side | not determined |
+| the 12 touches with the cube's size NOT known | not determined |
+
+So: all four sides, more than one tilt, and the size measured. The length, which the table
+cannot give, comes out ten times better than the sideways part.
+
+*Where it can stand.* The 16 touches checked with the cell's own IK and collision model
+(cube on the table, top 50 mm above it, pen 10 mm before each contact, 2 mm clearance):
+
+| distance of the cube from the robot's base axis | cube square to the robot | cube turned 45° |
+|---|---|---|
+| 20–25 cm | 8–10 of 12: camera against base and shoulder, the side facing the robot unreachable | |
+| 30–35 cm | 13–14 of 16: the side facing the robot unreachable | 12–14 of 16 |
+| 40 cm | 14 of 16 (flange against the upper arm) | 16 of 16 |
+| 45–55 cm | 16 of 16 | 16 of 16 |
+
+"On the side of the robot base" does not work: the pen cannot reach the side that looks at
+the robot, and all four are needed. 45–50 cm out, a corner pointing at the robot.
+
+*Not with the flange.* Taking the pen and camera mount off to touch the cube with the flange
+would end the hand-eye calibration (the camera is on that mount), and a flat flange on a
+flat face is a poor probe: it is not known which edge touches.
+
+*The tip.* A flat-ended tip touches a side face with its edge; on the cube that goes into the
+length. A fresh tip before the cube is used.
+
+### 2026-11-30: TCP check of the new pen: the hand-set TCP is 1.5 mm off sideways; the "touch in the air" is the camera
+
+**Three runs on the hand-calibrated TCP (0.44, 1.03, 183.93) mm.**
+
+| run | orientations used | error in the pen frame (mm) | sideways | along the pen | fit |
+|---|---|---|---|---|---|
+| 1 (tilts 0, 30) | 8 | (+0.62, −1.34, −2.90) | 1.48 mm | −2.90 | 0.03 mm |
+| 2 (tilts 0, 30, 45) | 11 (one left out) | (+0.76, −1.44, −2.00) | 1.63 mm | −2.00 | 0.09 mm |
+| 3 (tilts 0, 30, 45) | 10 | (+0.84, −1.30, −2.24) | 1.54 mm | −2.24 | 0.10 mm |
+
+**Sideways.** The three runs agree to 0.1 mm: the real tip is (+0.74, −1.36) mm from the TCP
+the pendant's four-point method gave. Corrected TCP: **X 1.18, Y −0.33, Z 183.93 mm**. (The
+old pen's was (0.71, −0.41): the holder is the same, the hand calibration was off in Y.)
+
+**Along the pen: bluntness, not length.** The contact heights rise with tilt: 0.39 mm at 30°
+and about 0.55 mm at 45° above the vertical touches. A pen that is too short by L would rise
+by L(1 − cos tilt): 2.9 mm fits 30° and then predicts 0.85 mm at 45°. A tip with a flat end
+of half-width a rises by a·sin tilt (its edge touches first): a = 0.78 mm fits 30° and
+predicts 0.55 mm at 45°, which is what the runs with 45° show (their "−2.0" is the same
+0.39 and 0.55 mm pushed through the length formula). The same reading of the old pen on
+2026-11-27 gives a ≈ 0.3 mm. So the pen was not 0.65 mm "short" then, and the presses of
+17–19 N flattened its tip from about 0.6 mm to about 1.6 mm across. The along-pen number is
+not applied to the TCP.
+
+**The touch that stops in the air.** At 45° toward azimuth 180 the contact came 10.6 mm
+above the table (2026-11-27: 8.2 mm, twice), and in run 3 the slow touch then found nothing.
+With the tool model placed at that orientation, the camera's box (camera, L-shaped plug,
+5 mm margin) is 3 mm below the table plane when the pen tip is on it; at every 30°
+orientation the nearest part other than the pen is 25 mm clear. The camera's plug end
+reaches the table first. That closes the open point of 2026-11-27, and it means the camera
+has been pushed against the table at about 1.5 N several times.
+
+**Changed.**
+- The check skips an orientation at which a tool part other than the pen would be within
+  `check_clearance_m` (3 mm) of the table at the pen's contact, and says which part
+  (`tool_model.lowest_part_mm`, with a test on the cell's tool; the dry run lists the skips).
+  Dry run at the bench: 45° / az 180 is skipped, the other eleven stay.
+- The TCP in use is read at the start, with the pen down and at rest. Run 3 read it at the
+  end as (0.44, 1.12, 183.94); the robot's is (0.44, 1.03, 183.93).
+
+**After the correction (17:30, TCP on the pendant (1.18, −0.33, 183.93) mm, tilts 0 and 30°, 8 touches):** error
+(−0.26, −0.16, −2.58) mm, sideways 0.31 mm, fit 0.06 mm. From 1.5 mm to 0.3 mm in one step. The
+rest is at the method's floor with this tip: the 30°-only run before the correction had given
+an X error 0.2 mm smaller than the runs with 45°, and the flat tip is 1.6 mm across. Left as it is.
+
+**Next.** Type the corrected TCP into the pendant, run the check again (sideways should be
+under 0.3 mm), `~/plan` to store it, `tack_reachability.py`. The table plane does not need
+re-touching for a sideways change (1.5 mm across a 2° tilt is 0.05 mm). A fresh pen tip
+would make the dots 0.6 mm instead of 1.6 mm wide; it needs the same sequence.
+
+### 2026-11-30: computing the TCP from touches: what exists, and a wrong sign in its advice
+
+**The question (the user's).** Can a script compute the TCP by touching one point from about
+ten angles, on the robot's own base or on the robot itself, with the robot model as ground
+truth?
+
+**Answer.**
+- The method needs no known point. For touches of ONE point or ONE plane from several
+  orientations, the only inputs are the flange poses, which come from the joints through the
+  calibrated chain. The tip offset and the point (or plane) are solved together. The robot's
+  kinematics is the ground truth in that sense, and it already is for everything in this
+  cell.
+- The robot's body is not: its meshes are drawn shapes, not measured surfaces, and where the
+  base housing lies against the kinematic origin is not calibrated. Touching the base or
+  the arm itself adds a collision risk and removes nothing from the unknowns.
+- The cell already has this: `table_touchoff.py mode:=tcp_check` touches one spot of the
+  table at four rolls and at tilts toward four azimuths (`check_tilts_deg:="[0.0, 30.0,
+  45.0]"` gives twelve orientations) and solves the TCP error by least squares
+  (`table_probe.solve_tcp_error`). Sideways it is good to about 0.1 mm (fits of 0.03–0.06 mm).
+  Along the pen a plane shows the error only through (1 − cos tilt), 0.29 at 45°, and with a
+  rounded tip the touches find the centre of the tip's ball, not the point a vertical pen
+  writes with.
+
+**Found.** The check's printed advice said to correct the pendant's TCP "by minus" the
+lateral error. The solver's own definition, and its test, say the real tip is the TCP in use
+PLUS the error: following the advice would have doubled it. No correction was ever applied
+from it (the lateral error stayed under the 1 mm it asked for).
+
+**Changed.** `table_probe.corrected_tcp` and a test that goes the whole way (touches made
+with a TCP wrong by (1.2, −0.7, 0.5) mm return exactly the real tip). The check now reads the
+TCP in use from the robot and prints the X, Y, Z to type into the pendant (lateral part
+corrected), and stores both that and the full correction in `tcp_check.json`.
+
+### 2026-11-30: the changed touch-off runs; new pen TCP; the table reads 1.25 mm higher than on 2026-11-27
+
+**The pen.** The presses of 17–19 N changed the pen tip. The TCP was calibrated again on
+the pendant: (0.44, 1.03, 183.93) mm from the flange, against (0.71, −0.41, 185.89) mm
+before, 2.45 mm apart. Stored in `notebooks/active_tcp.json` at 16:51 by the marking node's
+`~/plan`, the only program that writes it.
+
+**The touch-off, first run with motion since the change (16:54).**
+
+| | 2026-11-30 before the change | after |
+|---|---|---|
+| fast touches, force when seen | 5.03, 2.08 N, then cancelled at 10.3 N | 1.51–1.72 N (seven) |
+| slow touches | 1.55 N, then cancelled at 9.3 N | 1.51–1.58 N (seven) |
+| result | pen left on the table at 17–19 N | plane written, pen back at the start |
+
+Plane: z = −100.24 mm at the centroid (−0.5187, 0.1524), tilt 2.05°, fit 0.17 mm over seven
+touches (hexagon of 10 cm, one touch per spot).
+
+**Against the plane of 2026-11-27** (kept as `notebooks/table_plane_2026-11-27.json`):
+
+| | |
+|---|---|
+| today's seven touches minus the old plane | +1.18 to +1.46 mm at the six vertices, +0.88 at the centre; mean +1.25 mm |
+| angle between the two planes | 0.04° |
+| the RTDE touch of 16:18 (old pen, old TCP, before any hard press) minus today's plane | −0.45 mm, where today's own centre touch is −0.36 mm |
+
+**Reading.**
+- The table reads 1.25 mm higher than on 2026-11-27, by the same amount everywhere and
+  with the same tilt.
+- It already did so at 16:18, with the old pen and the same TCP numbers as on 2026-11-27,
+  before the pen was pressed. The new pen and its new TCP then read the same table again
+  to 0.1 mm. So today's two pen states agree with each other, and both disagree with
+  2026-11-27 by 1.25 mm.
+- What changed between 2026-11-27 and today is therefore either the pen in its holder
+  (about 1.25 mm longer by 2026-11-30 16:18, with the TCP numbers unchanged) or the height
+  of the table against the robot. The TCP check of 2026-11-27 had the pen 0.65 mm (45° run)
+  to 1.36 mm (30° run) shorter than its TCP, which is the same direction and size.
+- **Withdrawn:** the entry below says the difference is "local to that spot", because the
+  first vertex of the failed run read −97.16 mm against −97.19 mm on 2026-11-27. That run's
+  position was never written down; the two numbers agreeing was taken for the same point
+  without knowing that it was. The whole plane has moved.
+
+**Consequences.**
+- `table_plane.json` and the TCP are a pair: both are from today, use them together. The
+  marking uses the plane file directly (`table_z_m` is null in `config/marking.json`).
+- The depth series stands: its touch (16:18) lies on today's plane to 0.1 mm of the
+  neighbouring touch, so "the camera reads about 1.2 mm short" is against today's table.
+  The "about 2 mm above the pen's plane" of 2026-11-27 was against a plane 1.25 mm lower.
+- The reach report (`tack_reach.json`) is still the one solved with the old tip: the
+  marking node refuses it until `tack_reachability.py` is run again.
+- Not done yet: the TCP check of the new pen (`mode:=tcp_check`), which says how far the
+  new TCP is from the real tip along the pen.
+
+### 2026-11-30: the table touch-off left the pen pressed on the table; cause found, node changed
+
+**What happened.** After the depth series the table touch-off (`scripts/table_touchoff.py`,
+over the UR ROS driver) was run to re-measure the table. It failed with "fewer than 3
+touches", and the robot's log showed "Velocity 44.55 required in joint 1 to go from
+−2.216863 to −2.127756 within 0.002 seconds is exceeding the joint velocity limits.
+Ignoring commands until a valid command is received". The pen was left standing on the
+table: read from the robot at 16:34:50, 18.7 N upward with the tip 3.4 mm below the plane
+of 2026-11-27; in a second run at 16:41, 17.4 N and 2.4 mm below, the arm at rest.
+
+**The run's own log.**
+
+| step | 2026-11-27 | 2026-11-30 |
+|---|---|---|
+| fast touch (4 mm/s), force when the contact was seen | 1.53–1.91 N | 5.03 N, 2.08 N, then "cancelled (force 10.3 N)" |
+| slow touch (1 mm/s) | 1.50–1.68 N | 1.55 N, then "cancelled (force 9.3 N)" |
+| moves after that | | "spot 3 move: cancelled (13.5 N)", "return to start: cancelled (12.4 N)" |
+
+**Cause 1: the node saw the force late.** The driver publishes joints, force and TCP pose at
+500 Hz each. A listener built like the node (the same three subscriptions, the same
+executor), run beside it for 6 s: 140 of the 500 messages a second handled per topic, the
+newest force 9 ms old in the median, 93 ms at the 99th percentile, 122 ms at worst. In
+100 ms a 4 mm/s descent travels 0.4 mm into a rigid pen on a rigid table. The same day the
+RTDE touch (`tare_touch.py`, the robot's state read directly) saw its contacts at
+1.56–1.61 N.
+
+**Cause 2: a contact seen late was treated as an abort, and the abort did not lift the pen.**
+- The abort test (8 N) came before the contact test (1.5 N): a force first seen at 10 N was
+  "cancelled", not "contact", and only a contact was followed by a release.
+- After a cancelled fast descent the retract was planned from the HOVER joints, not from
+  where the arm was. Its first point asked the robot to be 5° away at once; the robot
+  refused it (the velocity message) and stayed down.
+- The run then went on to the next spot: sideways moves with the pen on the table, each
+  cancelled by the force.
+
+**Changed in `scripts/table_touchoff.py`.**
+1. Force, tip and joints are read from the controller over RTDE (reading only, beside the
+   driver; `rtde_ip`, '' = the topics as before). The node no longer subscribes to the three
+   500 Hz topics when RTDE is connected.
+2. A move toward the table stops when the force reading is older than `max_force_age_s`
+   (0.05 s).
+3. A force over the contact threshold during a descent is a contact whatever its size; one
+   first seen over the abort force is marked late, released at once, not recorded, and ends
+   the run.
+4. After any descent that ends otherwise than in free air the pen is lifted from the arm's
+   present joints, then retracted, and both moves are in the log. A run that met such a stop
+   makes no further moves ("RUN STOPPED"). The same in the TCP-check mode, along the pen.
+5. Every trajectory starts at the arm's present joints: if its first point is elsewhere
+   (within the 20° that was always allowed), the present joints are put in front and the way
+   there is timed like any other step.
+
+**Checked.** `test/test_table_touchoff_node.py` (4 tests, rclpy, isolated domain, moves
+scripted): a descent cancelled by force is followed by lift and retract from the arm's own
+joints and nothing else; a late contact in the fast or the slow touch is released, not
+recorded, and ends the run; a good run still touches seven spots, writes the plane and
+returns; a chain that starts 5° away gets the arm's joints in front, one 29° away is still
+refused. The changed node was started beside the running one in dry-run mode: it connects
+over RTDE and plans seven reachable spots; its TCP agrees with the driver's topic to
+0.05 mm. **Not yet run with motion on the robot.**
+
+**Left to do before trusting any touch again.** The pen stood at 17–19 N at least twice. It
+may have moved in its holder: TCP check first, then the table.
+
+### 2026-11-30: the depth check at four distances: an offset, not a depth error
+
+| distance to the touched point | camera reads | camera minus robot | |
+|---|---|---|---|
+| 300.0 mm | 298.43 mm | −1.57 mm | −0.52 % |
+| 400.0 mm | 398.89 mm | −1.09 mm | −0.27 % |
+| 500.0 mm | 499.51 mm | −0.48 mm | −0.10 % |
+| 600.0 mm | 598.28 mm | −1.71 mm | −0.29 % |
+
+All four from the one touch of 16:18, the camera moved along the table's normal
+(`--go --reuse-touch --distance`), each placed within 0.02 mm and 0.001°.
+
+**Reading.**
+- The camera reads short at every distance, 1.2 mm on average, and the difference does not
+  grow with distance: 1.6 mm at 0.3 m and 1.7 mm at 0.6 m. A depth error of the kind a Tare
+  corrects grows with the square of the distance; fitted to these four it leaves 0.69 mm
+  rms and predicts 0.4 mm at 0.3 m, where 1.6 mm was measured. One constant offset leaves
+  0.48 mm rms.
+- So what is there is an offset between the camera and the robot's side of about 1.2 mm
+  along the view, not a depth-scale error. The board (camera only) had already put the
+  scale at −0.09 %. **No Tare.**
+- The pen being 0.65 mm shorter than its TCP (2026-11-27) accounts for half of it, with the
+  right sign; the rest, about 0.5 mm, is inside the hand-eye's own uncertainty along the
+  view. It is the same direction as the −3.0 mm the multi-view self-correction takes out
+  along the view, and explains about a third of it on a bare table.
+- The scatter between distances (±0.5 mm) is what the table's flatness under the camera's
+  patch (10 cm wide at 0.3 m, 20 cm at 0.6 m; the plane fit of 2026-11-27 left 0.27 mm) and
+  the camera's 1 mm depth steps allow.
+- The earlier entry's "right to 0.1 %" came from the 0.5 m point alone, which is the
+  smallest of the four. Corrected here.
+
+**The 1.3 mm at the centre spot, looked at again.** The first vertex of the touch-off's
+hexagon read z = −97.16 mm today against −97.19 mm on 2026-11-27. So neither the pen nor the
+table had moved as a whole by the time of that touch. The difference at the centre (−100.11
+today, 3.3 mm beside the −101.42 of 2026-11-27) is local to that spot, which on 2026-11-27
+was already 0.6 mm below the plane through the six vertices. Not explained.
+**Withdrawn the same day:** the whole plane reads 1.25 mm higher; see the entry of the changed
+touch-off, above.
+
+### 2026-11-30: the camera reads the touched table 0.48 mm short at 0.500 m: no Tare
+
+**The run** (`helper/calibration/tare_touch.py --go`, then `--depth`; first run of the tool on
+the robot, 16:18).
+
+| | |
+|---|---|
+| fast touch | contact at 1.56 N after 46.2 mm |
+| three slow touches | z = −100.105 / −100.106 / −100.126 mm at 1.61 / 1.57 / 1.57 N: within 0.020 mm |
+| force noise at rest | 0.35 N |
+| camera placed | 499.998 mm from the touched point along its axis, 0.001° from square, axis 0.02 mm from the point |
+| camera's centre depth | 499.51 mm (mean of 60 frames, central 20 %, 99.8 % valid) |
+| camera minus robot | **−0.48 mm = −0.10 %** |
+
+**Reading.** Two references that share nothing agree: the measured board (camera only,
+−0.09 %, 2026-11-26) and the pen-touched table (robot, hand-eye, pen; −0.10 %). The depth
+scale at the working distance is right to about 0.1 %. A Tare could not improve on that,
+because the touched distance itself is only good to 0.5–1 mm. **No Tare was done.**
+
+**An expectation that was wrong.** The entry below expected the camera to read about 2 mm
+short here, from the 2026-11-27 comparison of the camera's table with the pen's plane (one
+view from home, the whole patch against a fitted plane). Looking straight down at the
+touched point itself, the difference is 0.48 mm. The 2 mm was not a property of the depth
+at the image centre.
+
+**Found beside it: the pen touches this spot 1.3 mm higher than on 2026-11-27.** The plane
+run of that day touched 3.3 mm from today's point at z = −101.42 and −101.41 mm; today
+−100.11 mm. The TCP on the robot is the same to 0.00 mm, the method is the same (1 mm/s,
+1.5 N). So either something lies on the table there now, or the table or the pen has moved
+in its holder since. It does not touch the depth result (the camera looks at the same
+surface the pen touched, whatever it is). (The whole plane reads 1.25 mm higher: see the entry of the changed
+touch-off, above.)
+
+**Corrected in the tool after the run.** The camera stores depth in whole millimetres, so
+the median first printed (499.50) could only be a whole or half millimetre. The reading is
+now the mean of the samples within 5 mm of the median (499.51 on a second reading with the
+arm untouched). A harmless numpy warning for pixels without depth is silenced.
+
+**Still open.** The same check at 0.30 / 0.40 / 0.60 m from the same touched point
+(`--go --reuse-touch --distance`), for the depth error against distance.
+
+### 2026-11-30: a touched distance for the depth check and the Tare (tool prepared, not yet run)
+
+**Why.** The user wants to redo the Tare against a distance the robot has touched, not one
+measured by hand. The records say the hand-measured Tare of 2026-10-02 (1.1 % wrong) was
+replaced the same day by one against a distance computed from the robot
+(`scripts/tare_distance.py`, README §16), and that the depth was within −0.09 % of the
+measured board on 2026-11-26. The new tool removes the computed step: the point the distance
+is measured to is touched in the same run.
+
+**The tool.** `helper/calibration/tare_touch.py` (geometry and touch sequence in
+`admittance_control/tare_touch.py`), over RTDE:
+
+1. the pen touches the table straight below it: fast descent (4 mm/s), release, three slow
+   descents (1 mm/s), contact at 1.5 N over the force at rest, two samples in a row;
+2. the camera's depth origin (the left infrared imager, reached from the hand-eye file
+   through the camera's own infrared-to-colour values, 0.18 mm along the view) is put
+   0.500 m from the touched point on the table's normal, looking along it. The image centre
+   then sees the touched point, so the distance is 0.500 m whatever the table's tilt; the
+   normal (2.01° from the robot's vertical, `table_plane.json`) only makes the camera square;
+3. the distance is recomputed from where the arm really stopped and written to
+   `notebooks/tare_touch.json`;
+4. `--depth` reads the camera's centre depth (median of 60 frames, central 20 %) against
+   it, before and after a Tare; `--go --reuse-touch --distance d` repeats it at another
+   distance from the same touched point.
+
+**Checked without moving the robot.**
+- 11 tests: the camera ends 500.000 mm from the touched point, square to a table tilted 2°;
+  with the robot's vertical as normal the centre distance is still 500.000 mm; the touch
+  sequence on a simulated rigid table reports it 0.08 mm deep (1.5 N on 20 N/mm), never
+  presses over 3 N, ignores a one-sample force spike and a steady force offset, gives up at
+  the travel limit, and refuses a surface that gives way between touches.
+- Dry run on the robot (reading only): the TCP read through the joints is 0.00 mm from the
+  one stored on 2026-11-27, pen 0.4° from straight down, table 47 mm below it; the camera
+  pose needs the flange 322 mm up and 94 mm sideways, largest joint change 45°.
+- The camera reading was tried at that pose: 6 % valid depth (the camera is 0.18 m from the
+  table, under its minimum distance), which the tool now refuses to call a reading.
+
+**Found while writing it.** ur_rtde runs a speed command in a thread on the controller that
+keeps commanding the speed when the PC falls silent (read from the script inside the
+library, version 1.6.3). A descent with it therefore needs the controller's own watchdog:
+it is set before the first descent and every loop feeds it; no command for 0.1 s halts the
+robot's program.
+
+**How good the distance is.** The touch repeats to hundredths of a mm. What remains is the
+pen tip against the robot's TCP (0.65 mm short on 2026-11-27, `--tip-short-mm`) and the
+hand-eye along the camera axis (0.2–0.4 mm). Together about 0.5–1 mm, 0.1–0.2 % at 0.5 m.
+
+**What to expect, and the caution.** On 2026-11-27 the camera saw the touched table about
+2 mm above the pen's plane. If `--depth` shows the camera reading about 2 mm short at
+0.5 m, that is this known difference and not new. The board says the depth itself is right
+to 0.09 %, so most of the 2 mm is on the robot's side (pen length, hand-eye). A Tare against
+the touched distance would move it into the depth, and a Tare's correction grows with the
+square of the distance (the stereo relation of README §16): for a 2 mm offset, right at
+0.5 m, still 1.3 mm short at 0.3 m and 0.9 mm too far at 0.6 m. The series at 0.30 / 0.40 / 0.50 / 0.60 m decides: the same
+millimetres at every distance mean an offset (no Tare; the hand-eye's or the pen's to fix),
+millimetres that grow with distance mean depth (Tare).
 
 ### 2026-11-27: what a pen contact cannot see, and the ruler and angle gauge that close it
 

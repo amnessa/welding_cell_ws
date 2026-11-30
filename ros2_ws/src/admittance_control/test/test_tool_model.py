@@ -90,3 +90,32 @@ def test_touch_off_recovers_an_off_axis_tip():
     assert rms < 1.0
     with pytest.raises(ValueError):
         solve_tip_offset(poses[:2])
+
+
+def test_the_camera_reaches_the_table_before_the_pen_at_45_deg_toward_its_plug():
+    """The TCP check's orientations with the cell's own tool: at 30 deg everything but the pen
+    is clear of the table; at 45 deg toward azimuth 180 (and 270) the camera's envelope is
+    not - the touch that "stopped in the air" on 2026-11-27 and 2026-11-30."""
+    import numpy as np
+    from admittance_control.table_probe import check_orientations
+    from admittance_control.tool_model import load_tool_model, lowest_part_mm
+    tool = load_tool_model().with_tip([0.00044, 0.00103, 0.18393], "test")
+    n = np.array([0.0261, -0.0245, 0.9994]); n /= np.linalg.norm(n)
+    spot = np.array([-0.52, 0.15, -0.1002])
+    x0 = np.array([-0.6361, 0.7716, 0.0])                      # the tool's yaw at the bench start pose (2026-11-30)
+    low = {}
+    for tilt, az, axis, xh in check_orientations((0.0, 30.0, 45.0), x0=x0):
+        z = axis / np.linalg.norm(axis)
+        x = xh - (xh @ z) * z; x /= np.linalg.norm(x)
+        T = np.eye(4); T[:3, :3] = np.column_stack([x, np.cross(z, x), z]); T[:3, 3] = spot - T[:3, :3] @ tool.tip_tool0
+        low[(tilt, az)] = lowest_part_mm(tool.primitives_in(T), spot, n)
+    assert all(h > 15.0 for (tilt, az), (name, h) in low.items() if tilt <= 30.0)
+    blocked = {k for k, (name, h) in low.items() if h < 3.0}
+    assert blocked and all(k[0] == 45.0 and low[k][0] == "camera_body" for k in blocked)
+    assert len(blocked) <= 2                                   # the other two 45 deg touches stay
+    # the pen itself is not counted, and a part through the plane reads negative
+    assert lowest_part_mm([{"name": "pen", "type": "capsule", "p0": [0, 0, 0.01], "p1": [0, 0, 0.1], "radius": 0.004}],
+                          [0, 0, 0], [0, 0, 1.0]) == ("", float("inf"))
+    name, h = lowest_part_mm([{"name": "box", "type": "box", "centre": [0, 0, 0.005], "half": [0.01, 0.01, 0.01]}],
+                             [0, 0, 0], [0, 0, 1.0])
+    assert name == "box" and h == pytest.approx(-5.0)

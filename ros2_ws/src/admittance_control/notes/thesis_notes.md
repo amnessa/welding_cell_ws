@@ -12,6 +12,131 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-11-30: A TCP set by eye was 1.5 mm off; twelve touches of the table found it to 0.1 mm
+
+**What happened.** After the pen was damaged its TCP was set again with the pendant's
+four-point method (the tip brought to one point by eye from four directions). The touch-off's
+TCP check was then run three times.
+
+**Evidence.**
+- Sideways error (+0.62, −1.34), (+0.76, −1.44), (+0.84, −1.30) mm in three runs: 1.5 mm,
+  repeatable to 0.1 mm, fits of 0.03–0.10 mm.
+- Heights of the contacts rise with tilt by 0.39 mm at 30° and about 0.55 mm at 45°. Read as
+  a pen-length error that is −2.9 mm from the 30° touches and −2.0 mm with the 45° ones: two
+  answers. Read as a flat tip of half-width 0.78 mm (rise = a·sin tilt) it is one answer for
+  both, and 0.3 mm for the pen before it was pressed at 17–19 N.
+- At 45° toward one direction the contact came 8–11 mm above the table on two days. The tool
+  model at that orientation puts the camera's plug end 3 mm below the table.
+- Typing the printed correction into the pendant and running the check again: 1.5 mm →
+  0.31 mm → 0.07 mm in two rounds, about five minutes each. No fixture, no extra hardware.
+
+**What we learned.**
+- A contact-based TCP check needs no known point and no extra hardware: one flat surface and
+  about ten orientations give the sideways TCP to 0.1 mm, an order better than by eye.
+- One number that changes with the choice of tilts is a model that does not fit. The
+  "pen too short" was the shape of the tip.
+- A touch that "stops in the air" is a contact; the question is which part of the tool made
+  it. The check now asks the tool model before it tilts.
+
+## 2026-11-30: The table moved 1.25 mm in three days, and one matching number hid it
+
+**What happened.** After the pen was damaged and its TCP calibrated again, the table plane
+was touched again. It came out 1.25 mm higher than three days earlier.
+
+**Evidence.**
+- Seven touches against the plane of 2026-11-27: +1.18 to +1.46 mm, same tilt to 0.04°.
+- A touch made earlier the same day with the OLD pen and the old TCP lies on the new plane
+  to 0.1 mm of its neighbour. So the shift was there before the pen was damaged.
+- The TCP check of 2026-11-27 had put the pen 0.65–1.36 mm shorter than its TCP.
+- Earlier the same day I had explained the difference away as "local to one spot", because
+  one touch of a failed run (−97.16 mm) matched a touch of 2026-11-27 (−97.19 mm). The failed
+  run's position was not recorded; the two points were not known to be the same.
+
+**What we learned.**
+- The table plane and the pen's TCP are one measurement, valid for the day and the pen they
+  were made with. A plane three days old was 1.25 mm off, which is half of the cell's whole
+  error budget.
+- A pen held by friction can move by a millimetre without any number on the robot changing.
+  Its seat needs a mark that shows a slip.
+- Two numbers that agree are evidence only when it is known that they measure the same
+  thing. A run that fails should still write down where it touched.
+
+## 2026-11-30: A touch that the software saw a tenth of a second late pressed the pen at 19 N
+
+**What happened.** The table touch-off, which had worked three days before, pressed the pen
+onto the table and left it there. The robot showed "Velocity 44.55 required in joint 1 ...
+is exceeding the joint velocity limits. Ignoring commands".
+
+**Evidence.**
+- Contact forces at detection: 1.5–1.9 N on 2026-11-27; 5.0 N, then "cancelled" at 9.3 and
+  10.3 N on 2026-11-30. Read from the robot afterwards: 17–19 N on the pen, the arm at rest.
+- A Python node with three 500 Hz subscriptions handled 140 messages a second per topic; the
+  newest force was 9 ms old in the median and up to 122 ms old. At 4 mm/s, 100 ms is 0.4 mm
+  into a rigid pen on a rigid table.
+- The same day, the touch that read the robot's state directly (RTDE) saw its contacts at
+  1.56–1.61 N and repeated to 0.020 mm.
+- The stop logic tested "over 8 N: abort" before "over 1.5 N: contact". A contact first seen
+  at 10 N was an abort, and only a contact was followed by a release. The retract after it
+  started from joints the arm was not at (5° away), which the robot refused.
+
+**What we learned.**
+- A force threshold is only as good as the age of the reading it is applied to. The age has
+  to be measured and guarded, not assumed from the publisher's rate. A middleware topic at
+  500 Hz is not 500 Hz in a Python process.
+- A tool that worked is not a tool that is safe: it had worked because the data happened to
+  arrive in time.
+- Every way a descent can end must end with the tool off the surface. The error path is the
+  one that runs when something is already wrong, and it had never run.
+- A trajectory has to start where the arm is. A tolerance on the first point (20°) is a
+  tolerance on a jump.
+
+## 2026-11-30: Four distances told an offset from a depth error
+
+**What happened.** After the single check at 0.5 m (camera 0.48 mm short), the camera was
+moved to 0.3, 0.4 and 0.6 m from the same touched point.
+
+**Evidence.** Camera minus robot: −1.57, −1.09, −0.48, −1.71 mm at 0.3, 0.4, 0.5, 0.6 m. A
+depth error that grows with the square of the distance leaves 0.69 mm rms and predicts
+0.4 mm at 0.3 m; a constant offset of 1.2 mm leaves 0.48 mm.
+
+**What we learned.** One distance cannot tell an offset from a scale error; the 0.5 m point
+alone looked like "0.1 %, the same as the board". The near point decides: an error that is
+as large at 0.3 m as at 0.6 m is not a stereo depth error. The 1.2 mm belongs to the robot's
+side (pen length, hand-eye along the view), where a Tare would have hidden it at one
+distance and doubled it at another.
+
+## 2026-11-30: The Tare that was not needed: a touched distance settled it in one run
+
+**What happened.** A new depth Tare was planned, in the belief that the last one had used a
+hand-measured distance. Instead of entering a distance into the camera straight away, the
+robot touched the table with the pen at 1.5 N and then placed the camera's depth origin
+exactly 0.500 m from the touched point, looking straight at it. The camera's reading was
+compared with that distance before anything was written into the camera.
+
+**Evidence.**
+- Three slow touches (1 mm/s) repeat within 0.020 mm.
+- Camera at 499.998 mm from the point, 0.001° from square to the table.
+- The camera reads 499.51 mm: −0.48 mm, −0.10 %.
+- The measured ChArUco board, which uses neither the robot nor the hand-eye, had given
+  −0.09 % four days earlier.
+- The distance from the touch is itself good to 0.5–1 mm (pen tip against the robot's TCP,
+  hand-eye along the view).
+- I had predicted about 2 mm from an earlier comparison of a whole table patch with a
+  fitted plane, seen from the home pose. The prediction was wrong by a factor of four.
+- The same spot was touched 1.3 mm higher than three days before, with the same TCP on the
+  robot.
+
+**What we learned.**
+- Measure before writing a calibration into a device. The check cost one run; a Tare
+  against a distance good to 1 mm would have replaced a depth scale that was right to
+  0.1 % with one that is right to 0.2 %.
+- Two references that share no link (a board of measured size; a robot touch) agreeing is
+  worth more than either number alone.
+- A difference seen obliquely over a patch against a fitted plane is not the depth error at
+  the image centre. The claim has to be tested in the geometry the calibration uses.
+- A table plane is a measurement with a date. Three days later the same spot was 1.3 mm
+  away from it.
+
 ## 2026-11-27: What the multi-view can correct by itself, and what needs a ruler
 
 **What happened.** The user asked whether the camera correction of about 3.5 mm is just the

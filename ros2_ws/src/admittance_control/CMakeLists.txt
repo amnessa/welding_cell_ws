@@ -125,6 +125,7 @@ install(
     admittance_control/frame_stamp.py
     admittance_control/active_tcp.py
     admittance_control/hand_check.py
+    admittance_control/tare_touch.py
     admittance_control/tack_order.py
   DESTINATION ${PYTHON_INSTALL_DIR}/${PROJECT_NAME}
 )

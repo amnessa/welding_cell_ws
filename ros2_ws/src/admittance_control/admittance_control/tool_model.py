@@ -131,6 +131,34 @@ class ToolModel:
         return "\n".join(lines)
 
 
+def lowest_part_mm(primitives: list[dict[str, Any]], point, normal, skip=("pen",)) -> tuple[str, float]:
+    """(name, height in mm) of the tool part that comes nearest to the plane through `point`
+    with unit `normal`, the parts named in `skip` left out. Negative: that part's envelope is
+    already through the plane. `primitives` in the frame of `point` (ToolModel.primitives_in).
+
+    For a pen touching a table at a tilt: if a part other than the pen is lower than the pen
+    tip, THAT part touches first (2026-11-27 and -30: at 45 deg toward the camera's plug the
+    touch "stopped in the air" 8-11 mm above the table)."""
+    point, normal = np.asarray(point, float), np.asarray(normal, float)
+    normal = normal / np.linalg.norm(normal)
+    best = ("", float("inf"))
+    for p in primitives:
+        if p.get("name") in skip:
+            continue
+        if p["type"] == "box":
+            R = np.asarray(p.get("R", np.eye(3)), float)
+            c, h = np.asarray(p["centre"], float), np.asarray(p["half"], float)
+            corners = np.array([c + R @ (np.array([sx, sy, sz]) * h)
+                                for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)])
+            low = float(((corners - point) @ normal).min())
+        else:
+            ends = np.array([p["p0"], p["p1"]], float)
+            low = float(((ends - point) @ normal).min() - float(p["radius"]))
+        if low < best[1]:
+            best = (str(p.get("name", p["type"])), low)
+    return best[0], best[1] * 1000.0
+
+
 def solve_tip_offset(T_tool0_list) -> tuple[np.ndarray, np.ndarray, float]:
     """The pen tip in tool0 from touch-off poses (the classic 4-point TCP).
 

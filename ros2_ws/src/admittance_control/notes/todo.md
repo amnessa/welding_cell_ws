@@ -613,6 +613,35 @@ measured gap pick the first tack.
     from before 2026-11-26 (no tip named) is now checked against the typed tip and refused.
   - [ ] The torch will need more than a tip: its own envelope in the tool model, and a TCP
     with a rotation, which the pen model ignores (the node warns above 0.5°).
+- [x] **Depth against a touched distance** (2026-11-30, `helper/calibration/tare_touch.py`): at
+  0.500 m the camera reads −0.48 mm (−0.10 %), the same as against the board. No Tare.
+  - [x] The same at 0.30 / 0.40 / 0.60 m: −1.57 / −1.09 / −1.71 mm. Not growing with
+    distance: an offset of about 1.2 mm on the robot's side, not depth. No Tare.
+  - [ ] The 1.2 mm along the view: pen length (0.65 mm short on 2026-11-27) and hand-eye.
+    After the next TCP check, repeat `tare_touch.py` with `--tip-short-mm` and see what is
+    left for the hand-eye.
+- [x] **Table touch-off after the 2026-11-30 failure**: node changed, ran with motion at 16:54:
+  contacts seen at 1.51–1.72 N, plane fit 0.17 mm. New pen TCP (0.44, 1.03, 183.93) mm stored.
+  - [x] TCP check of the new pen (three runs): sideways (+0.74, −1.36) mm off, the along-pen number is
+    the tip's flat end (about 1.6 mm across).
+  - [x] Corrected TCP typed into the pendant (1.18, −0.33, 183.93); check at 17:30: sideways 0.31 mm.
+  - [ ] `~/plan` of the marking node to store it (`active_tcp.json` still holds (0.44, 1.03, 183.93)),
+    then `tack_reachability.py`.
+  - [-] NOT PURSUED (the user's decision, 2026-11-30: iterating the table TCP check reached 0.07 mm
+    sideways without it; it would add the pen's length and a fixed reference).
+    Reference cube (50 x 50 x 50 mm): mount it 45–50 cm from the
+    robot's base axis, a corner pointing at the robot, rigid against the robot's base; measure it
+    across both pairs of sides and its height with calipers. Then build the mode: top at 4 rolls,
+    top tilted 30° toward 4 directions, 4 sides twice at 45° (16 touches) -> TCP (sideways and
+    length) and the cube's position together (`accuracy_chain_log.md`, calculation of 2026-11-30).
+    Needs the cube's measured size and roughly where it stands. Fresh pen tip first.
+  - [ ] A fresh pen tip before the measured bench runs (same sequence: four-point, check, correct).
+  - [ ] Look at the camera and its plug: they touched the table at 45° several times. If the
+    mount moved, the hand-eye moved: one `refine_pose` on a known placement shows it (d changes).
+  - [ ] `tack_reachability.py` again (the report is still for the old tip), then `~/plan`.
+  - [ ] The table reads 1.25 mm higher than on 2026-11-27 with both of today's pens: pen in
+    its holder or table height? Mark the pen's seat (a line across pen and holder) so a slip
+    can be seen, and touch the table at the start of every bench day.
 - [ ] **View study** (2026-11-27, `scripts/multiview_view_study.py`): planned against random
   view directions, and the number of views, on the printed grey parts first. Per assembly:
   TCP check and table touch of the day; `refine_pose` with `mv_n_views:=8
@@ -631,7 +660,8 @@ measured gap pick the first tack.
 - [x] **TCP length** (2026-11-27, check at 45°): the tip is 0.65 mm shorter than the
   pendant's TCP and 0.6–1.1 mm to the side. One touch stopped in the air and wrecked the
   first result; the tool now finds and leaves out such a touch.
-  - [ ] What stops the tilted touch toward azimuth 180° in the air (cable, camera side)?
+  - [x] What stops the tilted touch toward azimuth 180° in the air: the camera's plug end reaches the
+    table first at 45° (2026-11-30, tool model; the check now skips such orientations).
 - [ ] **The remaining 3.5 mm belongs to the parts** (models, or depth on their surfaces):
   run one multi-view refinement on a metal part modelled from caliper measurements.
 - [ ] Thesis and notes say D435i; the camera is a D435 (`camera_calibration/README.md`).

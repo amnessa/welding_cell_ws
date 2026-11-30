@@ -165,3 +165,29 @@ def test_a_touch_that_stopped_in_the_air_is_found_and_left_out():
     # a TCP that is simply wrong by several mm is NOT a false contact: every touch fits
     big = np.array([p0 - R @ np.array([0.004, -0.003, 0.002]) for R in Rs])
     assert solve_tcp_error_robust(big, Rs, n, p0)["excluded"] is None
+
+
+def test_the_corrected_tcp_is_the_one_in_use_plus_the_error():
+    """The sign, end to end: touches made with a TCP that is WRONG by a known amount give an
+    error that, added to the TCP in use, returns the real tip (2026-11-30: the advice printed
+    until then said 'minus', which would have doubled the error)."""
+    from admittance_control.table_probe import check_orientations, corrected_tcp, solve_tcp_error
+    n = np.array([0.0258, -0.0239, 1.0]); n /= np.linalg.norm(n)
+    p0 = np.array([-0.5233, 0.1762, -0.1008])
+    real_tip = np.array([0.0004, 0.0010, 0.1839])                 # flange -> real pen tip
+    in_use = real_tip - np.array([0.0012, -0.0007, 0.0005])       # the TCP set on the robot
+    P, Rs = [], []
+    for tilt, az, axis, xh in check_orientations((0.0, 30.0, 45.0)):
+        z = axis / np.linalg.norm(axis)
+        x = xh - (xh @ z) * z; x /= np.linalg.norm(x)
+        R = np.column_stack([x, np.cross(z, x), z])               # the tool's orientation (TCP = flange axes)
+        flange = p0 - R @ real_tip                                # the REAL tip rests on the plane at p0
+        P.append(flange + R @ in_use); Rs.append(R)               # what the robot reports as its TCP
+    sol = solve_tcp_error(np.array(P), np.array(Rs), n, p0)
+    assert sol["e_tcp_mm"] == pytest.approx([1.2, -0.7, 0.5], abs=1e-6)
+    assert corrected_tcp(in_use, sol["e_tcp_mm"], lateral_only=False) == pytest.approx(real_tip, abs=1e-9)
+    lateral = corrected_tcp(in_use, sol["e_tcp_mm"])
+    assert lateral[:2] == pytest.approx(real_tip[:2], abs=1e-9) and lateral[2] == pytest.approx(in_use[2])
+    # a TCP frame turned against the flange turns the error with it
+    Rz = np.array([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]])
+    assert corrected_tcp(np.zeros(3), [1.0, 0.0, 0.0], Rz) == pytest.approx([0.0, 0.001, 0.0])

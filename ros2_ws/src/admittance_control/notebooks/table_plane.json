@@ -1,207 +1,122 @@
 {
- "written": "2026-11-27 12:27:26",
+ "written": "2026-11-30 16:54:37",
  "frame": "base_link",
  "source": "tcp_pose_broadcaster (pendant TCP = pen tip)",
  "points_m": [
   [
-   -0.5233541550195618,
-   0.3261561325545514,
-   -0.09718531742002122
+   -0.5187105416549675,
+   0.25242647563307813,
+   -0.09763896295172343
   ],
   [
-   -0.5233507459691054,
-   0.32617671545112986,
-   -0.09713132790130156
+   -0.6054250575828831,
+   0.2024098958140252,
+   -0.09672993048194894
   ],
   [
-   -0.6532186972548348,
-   0.2511994518316388,
-   -0.09554063127781105
+   -0.6053202214669048,
+   0.10244873740628897,
+   -0.09922419604250014
   ],
   [
-   -0.6531695799074547,
-   0.251216376783052,
-   -0.09551538833572688
+   -0.5187391380696992,
+   0.0523936730631389,
+   -0.10250250387525713
   ],
   [
-   -0.6532215696820541,
-   0.10116500833684179,
-   -0.09920484015715378
+   -0.43217133232179966,
+   0.10239861846820843,
+   -0.10373970582340895
   ],
   [
-   -0.6531932868191491,
-   0.10114547559686331,
-   -0.09924011977384734
+   -0.43211343614263936,
+   0.2024292928910687,
+   -0.10125830823500796
   ],
   [
-   -0.523292117169922,
-   0.02612822500107491,
-   -0.10417188666321944
-  ],
-  [
-   -0.5233409749802387,
-   0.02615453541692946,
-   -0.10413484848535207
-  ],
-  [
-   -0.3933771123665957,
-   0.10115746466041584,
-   -0.10600743076046373
-  ],
-  [
-   -0.39337708954226397,
-   0.1011398789800227,
-   -0.10599038975876104
-  ],
-  [
-   -0.39339238483412087,
-   0.25118860716284813,
-   -0.10216932001852043
-  ],
-  [
-   -0.3934207105845914,
-   0.25117417887543436,
-   -0.10213794581819192
-  ],
-  [
-   -0.5232746709495416,
-   0.1761639159817785,
-   -0.10141554106489069
-  ],
-  [
-   -0.523320817049755,
-   0.17616852358642063,
-   -0.101406293212625
+   -0.5187409333803666,
+   0.15240326281238412,
+   -0.10060772387269507
   ]
  ],
  "plane": {
-  "a": -0.025790768166230976,
-  "b": 0.023915978330505877,
-  "c": -0.11851336347034415,
+  "a": -0.026101372877291817,
+  "b": 0.02450273383027511,
+  "c": -0.11751762663142717,
   "normal": [
-   0.025774829587022485,
-   -0.02390119836301858,
-   0.9993820044790538
+   0.026084662322312838,
+   -0.024487046751946663,
+   0.9993597825272433
   ],
-  "tilt_deg": 2.014432235450367,
-  "z_at_centroid_m": -0.10080366290342044,
-  "z_at_origin_m": -0.11851336347034415,
+  "tilt_deg": 2.0503337688406935,
+  "z_at_centroid_m": -0.10024304732607736,
+  "z_at_origin_m": -0.11751762663142717,
   "centroid_m": [
-   -0.5233074222949422,
-   0.17616674930135726,
-   -0.10080366290342044
+   -0.5187458086598944,
+   0.15241570801259893,
+   -0.10024304732607736
   ],
   "residuals_mm": [
-   0.029997370843456994,
-   0.0835825514845373,
-   0.1180395631458081,
-   0.1441445025779503,
-   0.04197710114967057,
-   0.007894065802427352,
-   0.22048906703878157,
-   0.25563792511172634,
-   -0.05884492985526457,
-   -0.041382760744321234,
-   0.1907303704295621,
-   0.22171909450367788,
-   -0.6109657175042416,
-   -0.6030182039837018
+   0.15446767243368353,
+   0.02567517050675039,
+   -0.016532365659557846,
+   0.1915308619113154,
+   -0.011390376703473981,
+   0.020493391211698353,
+   -0.36424435370055464
   ],
-  "rmse_mm": 0.26538518959989227,
-  "z_span_mm": 10.49204242473685,
-  "n_points": 14,
+  "rmse_mm": 0.1667763838000541,
+  "z_span_mm": 7.009775341460009,
+  "n_points": 7,
   "rmse_meaningful": true
  },
  "repeatability": {
-  "per_spot_z_std_mm": [
-   0.026994759359827425,
-   0.012621471042084664,
-   0.017639808346778252,
-   0.018519088933688366,
-   0.008520500851344481,
-   0.015687100164252232,
-   0.0046239261328462344
-  ],
-  "pooled_z_std_mm": 0.016397747218135795
+  "per_spot_z_std_mm": [],
+  "pooled_z_std_mm": null
  },
  "log": [
   "spot 0 move: done",
-  "spot 0.0 fast: contact at 1.80 N",
-  "spot 0.0 back off: done (peak 2.2 N while leaving)",
-  "spot 0.0 slow: contact at 1.50 N",
-  "spot 0.0 release: done (peak 1.5 N while leaving)",
-  "   spot 0.0: z = -97.19 mm (driver), FK says -97.19 mm, force 1.50 N",
-  "spot 0.1 fast: contact at 1.77 N",
-  "spot 0.1 back off: done (peak 1.9 N while leaving)",
-  "spot 0.1 slow: contact at 1.65 N",
-  "spot 0.1 release: done (peak 1.8 N while leaving)",
-  "   spot 0.1: z = -97.13 mm (driver), FK says -97.13 mm, force 1.65 N",
+  "spot 0.0 fast: contact at 1.60 N",
+  "spot 0.0 back off: done (peak 1.9 N while leaving)",
+  "spot 0.0 slow: contact at 1.57 N",
+  "spot 0.0 release: done (peak 1.7 N while leaving)",
+  "   spot 0.0: z = -97.64 mm (driver), FK says -97.64 mm, force 1.57 N",
   "spot 1 move: done",
-  "spot 1.0 fast: contact at 1.66 N",
-  "spot 1.0 back off: done (peak 1.9 N while leaving)",
-  "spot 1.0 slow: contact at 1.58 N",
-  "spot 1.0 release: done (peak 1.7 N while leaving)",
-  "   spot 1.0: z = -95.54 mm (driver), FK says -95.54 mm, force 1.58 N",
-  "spot 1.1 fast: contact at 1.87 N",
-  "spot 1.1 back off: done (peak 2.1 N while leaving)",
-  "spot 1.1 slow: contact at 1.54 N",
-  "spot 1.1 release: done (peak 1.7 N while leaving)",
-  "   spot 1.1: z = -95.52 mm (driver), FK says -95.53 mm, force 1.54 N",
+  "spot 1.0 fast: contact at 1.72 N",
+  "spot 1.0 back off: done (peak 1.8 N while leaving)",
+  "spot 1.0 slow: contact at 1.55 N",
+  "spot 1.0 release: done (peak 1.5 N while leaving)",
+  "   spot 1.0: z = -96.73 mm (driver), FK says -96.73 mm, force 1.55 N",
   "spot 2 move: done",
-  "spot 2.0 fast: contact at 1.59 N",
-  "spot 2.0 back off: done (peak 1.7 N while leaving)",
-  "spot 2.0 slow: contact at 1.58 N",
-  "spot 2.0 release: done (peak 1.8 N while leaving)",
-  "   spot 2.0: z = -99.20 mm (driver), FK says -99.19 mm, force 1.58 N",
-  "spot 2.1 fast: contact at 1.68 N",
-  "spot 2.1 back off: done (peak 2.0 N while leaving)",
-  "spot 2.1 slow: contact at 1.51 N",
-  "spot 2.1 release: done (peak 1.7 N while leaving)",
-  "   spot 2.1: z = -99.24 mm (driver), FK says -99.24 mm, force 1.51 N",
+  "spot 2.0 fast: contact at 1.55 N",
+  "spot 2.0 back off: done (peak 1.6 N while leaving)",
+  "spot 2.0 slow: contact at 1.52 N",
+  "spot 2.0 release: done",
+  "   spot 2.0: z = -99.22 mm (driver), FK says -99.22 mm, force 1.52 N",
   "spot 3 move: done",
-  "spot 3.0 fast: contact at 1.57 N",
-  "spot 3.0 back off: done (peak 2.2 N while leaving)",
-  "spot 3.0 slow: contact at 1.51 N",
-  "spot 3.0 release: done",
-  "   spot 3.0: z = -104.17 mm (driver), FK says -104.17 mm, force 1.51 N",
-  "spot 3.1 fast: contact at 1.91 N",
-  "spot 3.1 back off: done (peak 1.8 N while leaving)",
-  "spot 3.1 slow: contact at 1.67 N",
-  "spot 3.1 release: done (peak 1.5 N while leaving)",
-  "   spot 3.1: z = -104.13 mm (driver), FK says -104.14 mm, force 1.67 N",
+  "spot 3.0 fast: contact at 1.72 N",
+  "spot 3.0 back off: done (peak 1.8 N while leaving)",
+  "spot 3.0 slow: contact at 1.53 N",
+  "spot 3.0 release: done (peak 1.6 N while leaving)",
+  "   spot 3.0: z = -102.50 mm (driver), FK says -102.50 mm, force 1.53 N",
   "spot 4 move: done",
-  "spot 4.0 fast: contact at 1.53 N",
-  "spot 4.0 back off: done (peak 2.1 N while leaving)",
-  "spot 4.0 slow: contact at 1.60 N",
-  "spot 4.0 release: done (peak 1.9 N while leaving)",
-  "   spot 4.0: z = -106.01 mm (driver), FK says -106.00 mm, force 1.60 N",
-  "spot 4.1 fast: contact at 1.54 N",
-  "spot 4.1 back off: done (peak 1.5 N while leaving)",
-  "spot 4.1 slow: contact at 1.58 N",
-  "spot 4.1 release: done (peak 1.7 N while leaving)",
-  "   spot 4.1: z = -105.99 mm (driver), FK says -105.99 mm, force 1.58 N",
+  "spot 4.0 fast: contact at 1.67 N",
+  "spot 4.0 back off: done (peak 1.8 N while leaving)",
+  "spot 4.0 slow: contact at 1.53 N",
+  "spot 4.0 release: done (peak 1.6 N while leaving)",
+  "   spot 4.0: z = -103.74 mm (driver), FK says -103.74 mm, force 1.53 N",
   "spot 5 move: done",
-  "spot 5.0 fast: contact at 1.58 N",
-  "spot 5.0 back off: done (peak 2.1 N while leaving)",
-  "spot 5.0 slow: contact at 1.68 N",
-  "spot 5.0 release: done (peak 1.8 N while leaving)",
-  "   spot 5.0: z = -102.17 mm (driver), FK says -102.11 mm, force 1.68 N",
-  "spot 5.1 fast: contact at 1.70 N",
-  "spot 5.1 back off: done (peak 2.1 N while leaving)",
-  "spot 5.1 slow: contact at 1.52 N",
-  "spot 5.1 release: done (peak 2.0 N while leaving)",
-  "   spot 5.1: z = -102.14 mm (driver), FK says -102.16 mm, force 1.52 N",
+  "spot 5.0 fast: contact at 1.51 N",
+  "spot 5.0 back off: done (peak 1.8 N while leaving)",
+  "spot 5.0 slow: contact at 1.58 N",
+  "spot 5.0 release: done (peak 1.5 N while leaving)",
+  "   spot 5.0: z = -101.26 mm (driver), FK says -101.26 mm, force 1.58 N",
   "spot 6 move: done",
-  "spot 6.0 fast: contact at 1.65 N",
-  "spot 6.0 back off: done (peak 2.5 N while leaving)",
-  "spot 6.0 slow: contact at 1.55 N",
-  "spot 6.0 release: done (peak 1.7 N while leaving)",
-  "   spot 6.0: z = -101.42 mm (driver), FK says -101.41 mm, force 1.55 N",
-  "spot 6.1 fast: contact at 1.71 N",
-  "spot 6.1 back off: done (peak 2.8 N while leaving)",
-  "spot 6.1 slow: contact at 1.57 N",
-  "spot 6.1 release: done (peak 1.6 N while leaving)",
-  "   spot 6.1: z = -101.41 mm (driver), FK says -101.41 mm, force 1.57 N",
+  "spot 6.0 fast: contact at 1.58 N",
+  "spot 6.0 back off: done (peak 1.8 N while leaving)",
+  "spot 6.0 slow: contact at 1.51 N",
+  "spot 6.0 release: done (peak 1.5 N while leaving)",
+  "   spot 6.0: z = -100.61 mm (driver), FK says -100.61 mm, force 1.51 N",
   "return to start: done"
  ]
 }

@@ -28,8 +28,17 @@ back-off itself, leaving the pen pressed. Detection is still at 1.5 N; the PEAK 
 by approach speed x reaction time x stiffness. Moves away from the surface are guarded
 by `release_abort_force_n` only.
 
-The tip at contact is read from the UR driver's `tcp_pose_broadcaster` at the moment
-the force crosses the threshold: the pendant's TCP is the pen tip, and the driver uses
+Force, tip and joints are read from the controller itself over RTDE (`rtde_ip`; reading
+only, it runs beside the UR driver). Until 2026-11-30 they came from the driver's 500 Hz
+topics, which this Python node handled at 140 messages a second with gaps up to 120 ms: a
+contact was then seen at 5-10 N instead of 1.5 N, taken for an abort, and the pen was left
+pressed on the table. Since then: a move toward the table stops when the force is older
+than `max_force_age_s`; any descent that ends otherwise than in free air is followed at
+once by a lift from the arm's PRESENT joints; a run that met a force it does not understand
+makes no further moves; and every trajectory starts at the arm's present joints.
+
+The tip at contact is the controller's TCP pose (the same the driver's `tcp_pose_broadcaster`
+publishes) at the moment the force crosses the threshold: the pendant's TCP is the pen tip, and the driver uses
 the robot's CALIBRATED kinematics, so this avoids the ~3 mm of the planner's nominal
 FK. The FK tip is recorded next to it (their difference is that FK gap). The UR `base`
 frame is base_link rotated 180 deg about z: z is the same, x and y flip.
@@ -39,8 +48,13 @@ touches, and with `repeats` > 1 the per-spot repeatability), printed and written
 to `<notebooks>/table_plane.json`, with the lines to paste: the ICP node's `ground_z_m`
 and `marking.json`'s `table_z_m`.
 
-TCP check (`mode:=tcp_check`), the roll test quantified - needs the plane from a
-plane run: from a pen-down start above an empty spot of the table, the pen touches THAT
+TCP check (`mode:=tcp_check`) - HOW THE PEN'S TCP IS SET since 2026-11-30: the pendant's
+4-point TCP is only the start (set by eye it was 1.5 mm off sideways); this check prints
+the X, Y, Z to type into the pendant, and running it again after typing them brought the
+sideways error to 0.31 mm and then 0.07 mm. Iterate until it is under 0.1 mm, then call the
+marking node's `~/plan` once (it stores the TCP for the other tools). The check gives the
+sideways TCP only; its along-pen number is the shape of the tip and is never typed in.
+The roll test quantified - needs the plane from a plane run: from a pen-down start above an empty spot of the table, the pen touches THAT
 spot vertically at rolls 0/90/180/270 (on a sheet of paper, a correct TCP leaves one
 dot) and tilted 30 deg toward four azimuths with the tool yaw held. With a correct TCP
 every reported contact lies on the plane; a TCP error e (pen frame) shows as heights
@@ -85,12 +99,13 @@ sys.path.insert(0, str(PKG))
 
 from admittance_control.kinematics import ur5e_fk, use_kinematics  # noqa: E402
 from admittance_control.marking import time_descent  # noqa: E402
-from admittance_control.table_probe import (check_orientations, fit_plane, repeatability,  # noqa: E402
+from admittance_control.table_probe import (check_orientations, corrected_tcp, fit_plane, repeatability,  # noqa: E402
                                             slerp_R, solve_tcp_error_robust, touch_pattern)
 from admittance_control.geometry import quat_to_rotmat  # noqa: E402
+from scipy.spatial.transform import Rotation  # noqa: E402
 from admittance_control.tack_reach import (UR_ORDER, MarkingConfig, _unwrap_to,  # noqa: E402
                                            joint_state_to_ur_order, solve_on_branch)
-from admittance_control.tool_model import load_tool_model  # noqa: E402
+from admittance_control.tool_model import load_tool_model, lowest_part_mm  # noqa: E402
 
 Rz180 = np.diag([-1.0, -1.0, 1.0])                  # UR 'base' -> base_link
 
@@ -121,6 +136,12 @@ class TableTouchoff(Node):
         p('tool_config', '')
         p('action', '/scaled_joint_trajectory_controller/follow_joint_trajectory')
         p('wrench_topic', '/force_torque_sensor_broadcaster/wrench')
+        # force, tip and joints straight from the controller (ur_rtde, reading only; it runs
+        # beside the UR driver). The driver's 500 Hz topics reach a Python node late: measured
+        # 2026-11-30, 140 of 500 messages a second and gaps up to 120 ms, which pressed the pen
+        # to 9-19 N before the 1.5 N contact was seen. '' = the topics (simulation).
+        p('rtde_ip', '192.168.8.4')
+        p('max_force_age_s', 0.05)          # a move toward the table stops when the force is older
         p('tcp_pose_topic', '/tcp_pose_broadcaster/pose')
         p('out', str(PKG / 'notebooks' / 'table_plane.json'))
         # mode tcp_check: the roll test, quantified on the measured table plane
@@ -130,6 +151,8 @@ class TableTouchoff(Node):
         p('check_azimuths_deg', [0.0, 90.0, 180.0, 270.0])
         p('check_hover_m', 0.02)            # approach distance along the pen
         p('check_safe_m', 0.05)             # height above the spot for re-orienting
+        p('check_clearance_m', 0.003)       # an orientation is skipped when a tool part other than the pen
+                                            # would be nearer to the table than this at the pen's contact
         p('max_joint_speed_rad_s', 0.3)     # rotation-only moves are timed by this
         p('check_out', str(PKG / 'notebooks' / 'tcp_check.json'))
 
@@ -143,12 +166,26 @@ class TableTouchoff(Node):
         self._bias = np.zeros(3)
         self._goal = None
         self._abort = False
+        self._force_rx = 0.0                # when the last wrench message arrived (topics)
+        self._rtde = None
+        self._rtde_seen = (None, time.monotonic())   # (controller time, when it last changed)
+        ip = str(self.get_parameter('rtde_ip').value)
+        if ip:
+            try:
+                from rtde_receive import RTDEReceiveInterface
+                self._rtde = RTDEReceiveInterface(ip)
+                self.get_logger().info(f'force, tip and joints are read from the robot over RTDE ({ip})')
+            except Exception as exc:
+                self.get_logger().warn(
+                    f'RTDE ({ip}) not available ({exc}): using the driver\'s topics. This node cannot read them at '
+                    f'their full rate; a move toward the table stops when the force is over max_force_age_s old')
         cb = ReentrantCallbackGroup()
-        self.create_subscription(JointState, '/joint_states', self._on_joints, qos_profile_sensor_data, callback_group=cb)
-        self.create_subscription(WrenchStamped, str(self.get_parameter('wrench_topic').value),
-                                 self._on_wrench, qos_profile_sensor_data, callback_group=cb)
-        self.create_subscription(PoseStamped, str(self.get_parameter('tcp_pose_topic').value),
-                                 self._on_tcp, qos_profile_sensor_data, callback_group=cb)
+        if self._rtde is None:
+            self.create_subscription(JointState, '/joint_states', self._on_joints, qos_profile_sensor_data, callback_group=cb)
+            self.create_subscription(WrenchStamped, str(self.get_parameter('wrench_topic').value),
+                                     self._on_wrench, qos_profile_sensor_data, callback_group=cb)
+            self.create_subscription(PoseStamped, str(self.get_parameter('tcp_pose_topic').value),
+                                     self._on_tcp, qos_profile_sensor_data, callback_group=cb)
         self._client = ActionClient(self, FollowJointTrajectory, str(self.get_parameter('action').value),
                                     callback_group=cb)
         srv = MutuallyExclusiveCallbackGroup()
@@ -170,6 +207,7 @@ class TableTouchoff(Node):
         f = msg.wrench.force
         with self._lock:
             self._force = np.array([f.x, f.y, f.z])
+            self._force_rx = time.monotonic()
 
     def _on_tcp(self, msg):
         p, o = msg.pose.position, msg.pose.orientation
@@ -181,7 +219,38 @@ class TableTouchoff(Node):
             else:
                 self._tcp, self._tcp_R = v, R
 
+    def _read_rtde(self) -> None:
+        """The newest joints, tip, tool rotation and force from the controller (when RTDE is
+        in use). The UR `base` frame is base_link turned 180 deg about z. A reading that
+        fails leaves the old values, and `_data_age` grows."""
+        r = self._rtde
+        if r is None:
+            return
+        try:
+            q = np.array(r.getActualQ(), float)
+            pose = np.array(r.getActualTCPPose(), float)
+            F = np.array(r.getActualTCPForce(), float)
+            ts = float(r.getTimestamp())
+        except Exception:
+            return
+        if len(q) != 6 or len(pose) != 6 or len(F) < 3:
+            return
+        R = Rz180 @ Rotation.from_rotvec(pose[3:6]).as_matrix()
+        now = time.monotonic()
+        with self._lock:
+            self._q, self._tcp, self._tcp_R, self._force = q, Rz180 @ pose[:3], R, F[:3]
+            if ts != self._rtde_seen[0]:
+                self._rtde_seen = (ts, now)
+
+    def _data_age(self) -> float:
+        """Seconds since the force last changed hands: the controller's clock last advanced
+        (RTDE) or the last wrench message arrived (topics)."""
+        with self._lock:
+            t = self._rtde_seen[1] if self._rtde is not None else self._force_rx
+        return time.monotonic() - t
+
     def _get(self):
+        self._read_rtde()
         with self._lock:
             return (None if self._q is None else self._q.copy(),
                     None if self._tcp is None else self._tcp.copy(),
@@ -190,6 +259,7 @@ class TableTouchoff(Node):
     def _measure_bias(self):
         samples, t_end = [], time.time() + float(self.get_parameter('bias_window_s').value)
         while time.time() < t_end:
+            self._read_rtde()
             with self._lock:
                 samples.append(self._force.copy())
             time.sleep(0.004)
@@ -234,10 +304,16 @@ class TableTouchoff(Node):
         still be pressed at ~10 N, and blocking the move that releases it is what held
         the arm on the table on 2026-09-28. Only `release_abort_force_n` guards it."""
         q_now, _, _ = self._get()
-        timed = self._time(chain, v)
-        jump = float(np.abs(timed[0][0] - q_now).max())
+        jump = float(np.abs(np.asarray(chain[0], float) - q_now).max())
         if jump > float(self.get_parameter('max_joint_jump_rad').value):
             return False, f'{label}: first point {np.degrees(jump):.0f} deg from the current joints (pen not vertical?) - refused', None
+        if jump > 1e-3:
+            # the trajectory must START where the arm IS. A first point elsewhere at t = 0 asks
+            # the robot for a jump: the UR program answers "Velocity ... is exceeding the joint
+            # velocity limits. Ignoring commands", the arm stays where it is - on 2026-11-30
+            # pressed on the table. The way to the first point is timed like any other step.
+            chain = [np.asarray(q_now, float)] + [np.asarray(c, float) for c in chain]
+        timed = self._time(chain, v)
         if self.dry_run:
             return True, f'{label}: dry run, {len(timed)} pts, {timed[-1][1]:.1f} s', None
         traj = JointTrajectory(); traj.joint_names = list(UR_ORDER)
@@ -256,18 +332,30 @@ class TableTouchoff(Node):
             return False, f'{label}: goal rejected (External Control running on the pendant?)', None
         res = self._goal.get_result_async()
         abort_f = float(self.get_parameter('release_abort_force_n' if away else 'abort_force_n').value)
+        max_age = float(self.get_parameter('max_force_age_s').value)
         peak = 0.0
         while not res.done():
             q, tcp, f = self._get()
             peak = max(peak, f)
-            if self._abort or f > abort_f:
+            if self._abort:
                 self._goal.cancel_goal_async()
-                return False, f'{label}: cancelled ({"abort" if self._abort else f"force {f:.1f} N"})', None
+                return False, f'{label}: cancelled (abort)', None
             if watch and f > self._touch:
-                # no settling pause: the caller releases the pen at once
+                # no settling pause: the caller releases the pen at once. A contact first
+                # seen ABOVE the abort force is still a contact (the pen is on the surface and
+                # must be released) - 'late' tells the caller not to trust or continue it.
                 self._goal.cancel_goal_async()
                 tip_fk = self._tool.tip_in(ur5e_fk(q))
-                return True, f'{label}: contact at {f:.2f} N', {'tcp': tcp, 'fk': tip_fk, 'force': f, 'q': q}
+                late = f > abort_f
+                return (True, f'{label}: contact at {f:.2f} N' + (' - SEEN LATE (already over the abort force)' if late else ''),
+                        {'tcp': tcp, 'fk': tip_fk, 'force': f, 'q': q, 'late': late})
+            if f > abort_f:
+                self._goal.cancel_goal_async()
+                return False, f'{label}: cancelled (force {f:.1f} N)', None
+            age = self._data_age()
+            if not away and age > max_age:
+                self._goal.cancel_goal_async()
+                return False, f'{label}: cancelled (the force reading is {age * 1000:.0f} ms old)', None
             time.sleep(0.002)
         # the controller's verdict: a goal it aborted (joint limit, path tolerance) left the
         # arm partway - treating that as "done" made the next move start 32 deg away
@@ -358,6 +446,17 @@ class TableTouchoff(Node):
         ok, msg, _ = self._execute(c, max(v, 0.004), label, away=True)
         return ok, msg, c[-1]
 
+    def _back_off_along(self, R_k, axis, dist: float, v: float, label: str, cfg):
+        """Back along the pen's axis by `dist` from wherever the tip is now, as an `away`
+        move. -> (ok, message, the joint chain or None)."""
+        q_now = self._get()[0]
+        tip_now = self._tool.tip_in(ur5e_fk(q_now))
+        up = self._chain_T(self._poses_between(tip_now, R_k, tip_now - dist * axis, R_k, step_m=0.0005), q_now, cfg)
+        if up is None:
+            return False, f'{label}: no IK for the back off - THE PEN MAY STILL BE DOWN', None
+        ok, msg, _ = self._execute(up, max(v, 0.004), label, away=True)
+        return ok, msg, up
+
     # ------------------------------------------------------------------ the run --------
     def _srv_abort(self, request, response):
         self._abort = True
@@ -392,6 +491,7 @@ class TableTouchoff(Node):
         v_fast, v_slow, v_move = (float(self.get_parameter(k).value) for k in ('v_fast_m_s', 'v_slow_m_s', 'v_move_m_s'))
         log, points, groups = [], [], []
         q_prev, tip_prev = q0, tip0
+        stop = False                          # a descent ended in a way that is not understood: no further moves
         if self.dry_run:
             bad = []
             for i, xy in enumerate(spots):
@@ -430,35 +530,54 @@ class TableTouchoff(Node):
                 down = self._chain(self._line(hover, hover - [0, 0, travel]), x_hint, q_prev, cfg)
                 ok, msg, fast = self._execute(down, v_fast, f'spot {i}.{r} fast', watch=True)
                 log.append(msg)
-                if not ok or fast is None:
+                if fast is None:
                     if ok:
                         log.append(f'spot {i}: no table within {travel * 1000:.0f} mm - check max_travel_m')
-                    self._return(q_prev, x_hint, cfg, hover, v_move); break
+                    else:
+                        # stopped by a force or by late data, perhaps ON the table: lift first
+                        log.append(self._release(x_hint, cfg, backoff, v_fast, f'spot {i}.{r} lift')[1])
+                        stop = True
+                    # from where the pen IS (until 2026-11-30 from the hover joints: a move of
+                    # no length, which left the pen pressed on the table at 12-19 N)
+                    log.append(self._return(self._get()[0], x_hint, cfg, hover, v_move)); break
                 # release at once, straight up from where the tip is (not to an absolute z)
                 ok, msg, q_up = self._release(x_hint, cfg, backoff, v_fast, f'spot {i}.{r} back off')
                 log.append(msg)
                 if not ok:
-                    break
+                    stop = True; break
+                if fast.get('late'):
+                    log.append(f'spot {i}: the fast contact was seen only at {fast["force"]:.1f} N - the force '
+                               f'reading is late')
+                    stop = True
+                    log.append(self._return(self._get()[0], x_hint, cfg, hover, v_move)); break
                 self._measure_bias()
                 up = self._tool.tip_in(ur5e_fk(q_up))
                 slow = self._chain(self._line(up, up - [0, 0, 3 * backoff], step=0.0005), x_hint, q_up, cfg)
                 ok, msg, hit = self._execute(slow, v_slow, f'spot {i}.{r} slow', watch=True)
                 log.append(msg)
-                if hit is not None:
-                    ok_r, msg_r, _ = self._release(x_hint, cfg, backoff, v_fast, f'spot {i}.{r} release')
-                    log.append(msg_r)
-                if hit is not None:
+                if hit is not None or not ok:      # on the table, or stopped by a force: release at once
+                    log.append(self._release(x_hint, cfg, backoff, v_fast, f'spot {i}.{r} release')[1])
+                if hit is not None and not hit.get('late'):
                     tip = hit['tcp'] if hit['tcp'] is not None else hit['fk']
                     points.append(tip); group.append(tip)
                     log.append(f'   spot {i}.{r}: z = {tip[2] * 1000:.2f} mm (driver), FK says '
                                f'{hit["fk"][2] * 1000:.2f} mm, force {hit["force"]:.2f} N')
-                self._return(self._get()[0], x_hint, cfg, hover, v_move)
+                elif hit is not None or not ok:
+                    log.append(f'   spot {i}.{r}: not recorded')
+                    stop = True
+                back = self._return(self._get()[0], x_hint, cfg, hover, v_move)
+                if stop or not back.endswith('done'):
+                    log.append(back)
+                if stop:
+                    break
                 q_prev = self._chain(np.array([hover]), x_hint, q_prev, cfg)[-1]
             groups.append(np.array(group) if group else np.zeros((0, 3)))
             if self._abort:
                 log.append('aborted'); break
+            if stop:
+                log.append('RUN STOPPED: no further moves; the arm is left above the last spot'); break
         # back over the start
-        if not self.dry_run and not self._abort:
+        if not self.dry_run and not self._abort and not stop:
             back = self._chain(self._line(tip_prev, tip0), x_hint, self._get()[0], cfg)
             if back is not None:
                 log.append(self._execute(back, v_move, 'return to start')[1])
@@ -489,10 +608,12 @@ class TableTouchoff(Node):
         four rolls (the roll test - put a sheet of paper down, the dots must coincide),
         then tilted toward four azimuths with the tool yaw fixed. The heights of the
         reported contacts against the plane give the TCP error (solve_tcp_error)."""
-        q0, _, _ = self._get()
+        q0, tcp0_drv, _ = self._get()
         if q0 is None:
             response.success, response.message = False, 'no /joint_states'
             return response
+        with self._lock:                         # the TCP on the robot, read now: pen down, at rest
+            R0_drv = None if self._tcp_R is None else self._tcp_R.copy()
         try:
             pl = json.loads(Path(str(self.get_parameter('plane_file').value)).read_text())['plane']
         except Exception as exc:  # noqa: BLE001
@@ -524,7 +645,13 @@ class TableTouchoff(Node):
             bad = []
             q_d, R_d, rolls = c[-1], R_cur, [R_cur]
             for tilt, az, axis, xh in orients:
-                R_k = self._pose_axis(spot, axis, xh)[:3, :3]
+                T_k = self._pose_axis(spot, axis, xh)
+                R_k = T_k[:3, :3]
+                part, low = lowest_part_mm(self._tool.primitives_in(T_k), spot, nrm)
+                if low < float(self.get_parameter('check_clearance_m').value) * 1000.0:
+                    log.append(f'{tilt:.0f} deg / az {az:.0f}: will be SKIPPED - {part} would be {low:+.0f} mm from the '
+                               f'table when the pen touches')
+                    continue
                 hover = spot - hover_d * axis
                 via = self._via(rolls, R_d, R_k, tilt)
                 c1 = self._reorient(safe, via, q_d, cfg)
@@ -548,7 +675,13 @@ class TableTouchoff(Node):
         rolls = [R_cur]                      # the vertical rolls visited, to unwind them
         for tilt, az, axis, xh in orients:
             tag = f'tilt {tilt:.0f} / az {az:.0f}'
-            R_k = self._pose_axis(spot, axis, xh)[:3, :3]
+            T_k = self._pose_axis(spot, axis, xh)
+            R_k = T_k[:3, :3]
+            part, low = lowest_part_mm(self._tool.primitives_in(T_k), spot, nrm)
+            if low < float(self.get_parameter('check_clearance_m').value) * 1000.0:
+                log.append(f'{tag}: skipped - {part} would be {low:+.0f} mm from the table when the pen touches '
+                           f'(it would touch first)')
+                continue
             hover = spot - hover_d * axis
             c1 = self._reorient(safe, self._via(rolls, R_cur, R_k, tilt), q_cur, cfg)
             if tilt == 0.0:
@@ -564,18 +697,28 @@ class TableTouchoff(Node):
             ok, msg, fast = self._execute(down, v_fast, f'{tag} fast', watch=True)
             if fast is None:
                 log.append(msg if not ok else f'{tag}: no contact within {hover_d * 1000 + 10:.0f} mm')
+                if not ok:                         # stopped by a force or late data: lift along the pen first
+                    log.append(self._back_off_along(R_k, axis, backoff, v_fast, f'{tag} lift', cfg)[1])
                 break
-            q_now = self._get()[0]; tip_now = self._tool.tip_in(ur5e_fk(q_now))
-            up = self._chain_T(self._poses_between(tip_now, R_k, tip_now - backoff * axis, R_k, step_m=0.0005), q_now, cfg)
-            ok, msg, _ = self._execute(up, max(v_fast, 0.004), f'{tag} back off', away=True)
+            ok, msg, up = self._back_off_along(R_k, axis, backoff, v_fast, f'{tag} back off', cfg)
             if not ok:
                 log.append(msg); break
+            if fast.get('late'):
+                log.append(f'{tag}: the fast contact was seen only at {fast["force"]:.1f} N - the force reading is late')
+                break
             self._measure_bias()
             a = self._tool.tip_in(ur5e_fk(up[-1]))
             slow = self._chain_T(self._poses_between(a, R_k, a + 3 * backoff * axis, R_k, step_m=0.0005), up[-1], cfg)
             ok, msg, hit = self._execute(slow, v_slow, f'{tag} slow', watch=True)
             if hit is None:
-                log.append(msg); break
+                log.append(msg)
+                if not ok:
+                    log.append(self._back_off_along(R_k, axis, backoff, v_fast, f'{tag} lift', cfg)[1])
+                break
+            if hit.get('late'):
+                log.append(f'{tag}: {msg} - not recorded')
+                log.append(self._back_off_along(R_k, axis, backoff, v_fast, f'{tag} lift', cfg)[1])
+                break
             with self._lock:
                 R_drv = None if self._tcp_R is None else self._tcp_R.copy()
             tip = hit['tcp'] if hit['tcp'] is not None else hit['fk']
@@ -614,13 +757,24 @@ class TableTouchoff(Node):
                         f"off the plane, a false contact (with it the fit is {sol['fit_with_all_mm']:.2f} mm). "
                         f"Look at what touches or pulls at that orientation. ")
             log.append(left_out.strip())
+        # the TCP that is on the robot now (flange -> tip, from the joints and the reported TCP
+        # pose when both are there), and what it should be: the one in use PLUS the error
+        tip_now, R_ft = self._tool.tip_tool0, np.eye(3)
+        if tcp0_drv is not None and R0_drv is not None:
+            T_fl = ur5e_fk(q0)
+            tip_now, R_ft = T_fl[:3, :3].T @ (tcp0_drv - T_fl[:3, 3]), T_fl[:3, :3].T @ R0_drv
+        tcp_lateral = corrected_tcp(tip_now, sol['e_tcp_mm'], R_ft, lateral_only=True)
+        tcp_full = corrected_tcp(tip_now, sol['e_tcp_mm'], R_ft, lateral_only=False)
+        sol['tcp_in_use_mm'] = (np.asarray(tip_now) * 1000.0).tolist()
+        sol['tcp_corrected_lateral_mm'] = (tcp_lateral * 1000.0).tolist()
+        sol['tcp_corrected_full_mm'] = (tcp_full * 1000.0).tolist()
         out = Path(str(self.get_parameter('check_out').value))
         out.write_text(json.dumps({'written': time.strftime('%Y-%m-%d %H:%M:%S'), 'spot_m': spot.tolist(),
                                    'touches': [{'label': l, 'tip_m': p.tolist(), 'R': R.tolist()}
                                                for l, p, R in zip(labels, tips, Rs)],
                                    'solution': sol, 'log': log}, indent=1))
         e = sol['e_tcp_mm']
-        verdict = ('LATERAL TCP OK' if sol['lateral_mm'] < 1.0 else 'LATERAL TCP ERROR') \
+        verdict = ('LATERAL TCP OK' if sol['lateral_mm'] < 0.3 else 'LATERAL TCP ERROR') \
             if sol['well_conditioned'] else 'lateral NOT observable (add tilted touches)'
         response.success = True
         response.message = (f"{left_out}{verdict}: TCP error in the pen frame ({e[0]:+.2f}, {e[1]:+.2f}, {e[2]:+.2f}) mm, "
@@ -628,20 +782,27 @@ class TableTouchoff(Node):
                             f"along the pen {sol['along_pen_mm']:+.2f} mm ({'ok' if sol['along_pen_conditioned'] else 'weakly observed at this tilt'}); "
                             f"fit residual {sol['residual_rmse_mm']:.2f} mm over {sol['n_touches']} touches. "
                             f"On paper, the 4 vertical dots form a circle of radius ~{sol['lateral_mm']:.1f} mm. "
-                            f"If lateral > 1 mm, correct the pendant TCP (and pen_tool.json) by minus its LATERAL part only. "
+                            f"The real tip is the TCP in use PLUS this error. TCP in use "
+                            f"({tip_now[0] * 1000:.2f}, {tip_now[1] * 1000:.2f}, {tip_now[2] * 1000:.2f}) mm; with the LATERAL part "
+                            f"corrected: X {tcp_lateral[0] * 1000:.2f}, Y {tcp_lateral[1] * 1000:.2f}, Z {tcp_lateral[2] * 1000:.2f} mm "
+                            f"- type these into the pendant's TCP if lateral > 0.1 mm and run the check again; two rounds brought "
+                            f"1.5 mm to 0.07 mm on 2026-11-30. Then ~/plan of the marking node stores it. "
                             f"Do NOT apply the along-pen value: it is (tilted - vertical height) / (1 - cos tilt), i.e. "
                             f"{(1 - np.cos(np.deg2rad(max(self.get_parameter('check_tilts_deg').value)))) * abs(sol['along_pen_mm']):.2f} mm "
                             f"of data amplified, and a rounded or flexing pen tip produces exactly this pattern. Wrote {out}")
         self.get_logger().info(response.message)
         return response
 
-    def _return(self, q_now, x_hint, cfg, hover, v):
+    def _return(self, q_now, x_hint, cfg, hover, v) -> str:
+        """Back up to the hover point from the joints `q_now` (where the arm IS). Returns the
+        move's message, so that a retract that did not happen is in the log."""
         if self.dry_run or q_now is None:
-            return
+            return 'retract: not run'
         tip = self._tool.tip_in(ur5e_fk(q_now))
         c = self._chain(self._line(tip, hover), x_hint, q_now, cfg)
-        if c is not None:
-            self._execute(c, v, 'retract', away=True)
+        if c is None:
+            return 'retract: no IK back to the hover point - THE PEN MAY STILL BE DOWN'
+        return self._execute(c, v, 'retract', away=True)[1]
 
 
 def main() -> None:

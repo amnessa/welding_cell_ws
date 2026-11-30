@@ -175,6 +175,20 @@ def solve_tcp_error(tips_reported: np.ndarray, R_tcp: np.ndarray, plane_normal: 
             "n_touches": int(len(P))}
 
 
+def corrected_tcp(tip_flange_m, e_tcp_mm, R_flange_tcp=None, lateral_only: bool = True) -> np.ndarray:
+    """The TCP to set on the robot (m, in the flange frame) from the one in use and the error
+    `e` that `solve_tcp_error` found: the real tip is the configured one PLUS e (e is in the
+    TCP's own frame, `R_flange_tcp` turns it into the flange's; the pen's TCP has no
+    rotation). `lateral_only` leaves the along-pen part out: on a plane it is seen only
+    through (1 - cos tilt), and with a rounded tip the touches find the centre of the tip's
+    ball, which is not the point a vertical pen writes with."""
+    e = np.asarray(e_tcp_mm, float) / 1000.0
+    if lateral_only:
+        e = np.array([e[0], e[1], 0.0])
+    R = np.eye(3) if R_flange_tcp is None else np.asarray(R_flange_tcp, float)
+    return np.asarray(tip_flange_m, float) + R @ e
+
+
 def solve_tcp_error_robust(tips_reported, R_tcp, plane_normal, plane_point,
                            bad_fit_mm: float = 0.5, good_fit_mm: float = 0.3) -> dict[str, Any]:
     """`solve_tcp_error`, with ONE false contact found and left out.
