@@ -1,0 +1,66 @@
+{
+ "_how": [
+  "One entry per dot of the marking run. Measure with the parts untouched since the run.",
+  "dot_is_on: the part the dot sits on - one of the two names under 'parts' - or \"root\" when the dot is in the corner and touches both.",
+  "to_root_mm: from the CENTRE of the dot to the seam root (the line where the two parts meet), along the surface the dot is on, square to the seam, in mm. 0 for a dot in the root.",
+  "  dot on the plate: lay the caliper on the plate, square to the wall, from the wall's foot to the dot centre.",
+  "  dot on the wall: from the plate up along the wall to the dot centre.",
+  "open_angle_deg: zero the angle gauge on one part beside the dot, lay it on the other part square to the seam: the angle of the joint on the side the pen stood (90 for a square corner).",
+  "Leave null what you did not measure. Do not look at the registration's numbers before measuring."
+ ],
+ "marks": "tack_marks_20261202-151433.json",
+ "tacks": [
+  {
+   "mark": 0,
+   "tack_id": 1,
+   "seam_id": 0,
+   "parts": [
+    "R2.ply",
+    "S3.ply"
+   ],
+   "dot_is_on": null,
+   "to_root_mm": null,
+   "open_angle_deg": null,
+   "note": ""
+  },
+  {
+   "mark": 1,
+   "tack_id": 3,
+   "seam_id": 0,
+   "parts": [
+    "R2.ply",
+    "S3.ply"
+   ],
+   "dot_is_on": null,
+   "to_root_mm": null,
+   "open_angle_deg": null,
+   "note": ""
+  },
+  {
+   "mark": 2,
+   "tack_id": 2,
+   "seam_id": 0,
+   "parts": [
+    "R2.ply",
+    "S3.ply"
+   ],
+   "dot_is_on": null,
+   "to_root_mm": null,
+   "open_angle_deg": null,
+   "note": ""
+  },
+  {
+   "mark": 3,
+   "tack_id": 0,
+   "seam_id": 0,
+   "parts": [
+    "R2.ply",
+    "S3.ply"
+   ],
+   "dot_is_on": null,
+   "to_root_mm": null,
+   "open_angle_deg": null,
+   "note": ""
+  }
+ ]
+}

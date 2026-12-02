@@ -681,6 +681,11 @@ measured gap pick the first tack.
     others; two or three placements each. The planned-against-random comparison is in the same output.
     First numbers (4 views, 4 contacts): 1.62 mm one view, 0.31 mm four views, 1.98 mm with the
     self-correction off.
+    First full run (13 views, `experiments/20261202-141642_sp3_on_base`): elbow at 3 planned views
+    (0.33 mm), planned 0.33 against random 0.68 mm at 3 views, the seam settles from 6 views.
+    Report: `notebooks/view_study_report.ipynb` (set EXPERIMENT, run all).
+  - [ ] The same on more configurations and placements before the number is fixed for Phase 9: one
+    assembly with four contacts is an indication. Next: S3 on R2, with dots and the hand sheet.
   - [x] 2026-12-02, first test (base + SP3): the saved poses gave no seam, the multi-view's correction
     (5.27°) was refused by the 5° limit. `mv_max_correction_deg` is now 10 (`accuracy_chain_log.md`).
     On a node started before the change: `ros2 param set /icp_pose_refiner mv_max_correction_deg 10.0`.

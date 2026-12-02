@@ -44,39 +44,16 @@
  "seams": [
   {
    "seam_id": 0,
-   "ok": false,
+   "ok": true,
    "per_tack": true,
-   "closed": false,
+   "closed": true,
    "roll_deg": null,
    "tilt_deg": null,
-   "n_tacks": 3,
-   "n_reachable": 2,
-   "unreachable": [
-    {
-     "tack_no": 3,
-     "reason": "tack pose in collision (holder_flange x part_B_6, 2.0 mm)"
-    }
-   ],
-   "min_clearance_m": 0.00892451057584482,
-   "score": 9.125965148220374
-  },
-  {
-   "seam_id": 1,
-   "ok": false,
-   "per_tack": true,
-   "closed": false,
-   "roll_deg": null,
-   "tilt_deg": null,
-   "n_tacks": 3,
-   "n_reachable": 2,
-   "unreachable": [
-    {
-     "tack_no": 1,
-     "reason": "tack pose in collision (holder_body x part_B_11, 1.9 mm)"
-    }
-   ],
-   "min_clearance_m": 0.009508801818161435,
-   "score": 8.364408547180208
+   "n_tacks": 4,
+   "n_reachable": 4,
+   "unreachable": [],
+   "min_clearance_m": 0.009164083351265302,
+   "score": 11.088226193489808
   }
  ],
  "tacks": [
@@ -86,40 +63,40 @@
    "tack_no": 1,
    "ok": true,
    "reason": "ok",
-   "roll_deg": 270.0,
-   "tilt_deg": -10.0,
+   "roll_deg": 210.00000000000003,
+   "tilt_deg": 10.0,
    "q_app": [
-    0.49720539490733934,
-    -2.084792805799256,
-    -2.2230337912545073,
-    -0.538648823896613,
-    0.9501178463622822,
-    -1.0837472341505185
+    -0.10354549275811796,
+    -2.481011798775885,
+    -0.9803422531133251,
+    -2.00768523974577,
+    1.483536914026137,
+    -2.6752888399815906
    ],
    "q_tack": [
-    0.45284555371421864,
-    -2.1729221252790625,
-    -2.215351684889092,
-    -0.4266856396513458,
-    0.9443326532125003,
-    -1.1373479248468525
+    -0.1079712718964079,
+    -2.44676624890455,
+    -1.1148040502379293,
+    -1.9072318379459743,
+    1.4809378279914125,
+    -2.677852391180168
    ],
-   "clearance_app_m": 0.01672261997347688,
-   "clearance_tack_m": 0.009934937001401287,
-   "worst_pair_app": "holder_body x part_B_11",
-   "worst_pair_tack": "holder_body x part_B_11",
+   "clearance_app_m": 0.016228914932312745,
+   "clearance_tack_m": 0.009164083351265302,
+   "worst_pair_app": "holder_body x part_B_2",
+   "worst_pair_tack": "holder_body x part_B_2",
    "pen_gap_m": 0.0,
-   "lin_min_clearance_m": 0.013245376526542358,
-   "joint_step_from_prev_rad": 1.6658395928147116,
+   "lin_min_clearance_m": 0.012687835250801752,
+   "joint_step_from_prev_rad": 1.0317061939348169,
    "point_m": [
-    -0.53200078383035,
-    0.0752369331507709,
-    -0.09483039416890843
+    -0.5452155180132148,
+    0.22072104869021117,
+    0.002880514407690212
    ],
    "axis_m": [
-    -0.18843143842558066,
-    0.5654037923356459,
-    -0.8030019580457675
+    0.6894906979782579,
+    0.02396504128775712,
+    -0.7238979584150871
    ]
   },
   {
@@ -128,184 +105,128 @@
    "tack_no": 2,
    "ok": true,
    "reason": "ok",
-   "roll_deg": 300.0,
-   "tilt_deg": -10.0,
+   "roll_deg": 239.99999999999997,
+   "tilt_deg": 20.0,
    "q_app": [
-    -0.38190687388929007,
-    -2.192270750510842,
-    -2.1883151817245987,
-    -0.039251716097211856,
-    2.1199368601496182,
-    -1.238527266718957
+    -0.3560617252342928,
+    -2.195436842203556,
+    -1.4372372177743318,
+    -1.4424724956513273,
+    1.832563865535158,
+    -2.5422345296310978
    ],
    "q_tack": [
-    -0.3440270659233267,
-    -2.2798906941026975,
-    -2.1670125724192304,
-    0.04879621647428571,
-    2.107969884812607,
-    -1.196114744453465
+    -0.34321743193849963,
+    -2.2057080115845498,
+    -1.5139840285820714,
+    -1.352138319852713,
+    1.8370887452632354,
+    -2.529032677378664
    ],
-   "clearance_app_m": 0.01587621177929231,
-   "clearance_tack_m": 0.00892451057584482,
-   "worst_pair_app": "holder_flange x part_B_0",
-   "worst_pair_tack": "holder_body x part_B_6",
+   "clearance_app_m": 0.020250671055567684,
+   "clearance_tack_m": 0.014259465359443505,
+   "worst_pair_app": "holder_body x part_B_21",
+   "worst_pair_tack": "holder_body x part_B_21",
    "pen_gap_m": 0.0,
-   "lin_min_clearance_m": 0.012260314106970729,
-   "joint_step_from_prev_rad": 1.169819013787336,
+   "lin_min_clearance_m": 0.018085341717152956,
+   "joint_step_from_prev_rad": 0.5652127440944426,
    "point_m": [
-    -0.5222660944421076,
-    0.17609260234084423,
-    -0.09280597665838984
+    -0.5254798710591169,
+    0.25281015847114036,
+    0.0011264906136024292
    ],
    "axis_m": [
-    -0.4187928619874822,
-    -0.3919739844502033,
-    -0.8191269341576831
+    0.23446810816476477,
+    -0.3535999766340778,
+    -0.9055339655573479
    ]
   },
   {
    "tack_id": 2,
    "seam_id": 0,
    "tack_no": 3,
-   "ok": false,
-   "reason": "tack pose in collision (holder_flange x part_B_6, 2.0 mm)",
-   "roll_deg": 210.00000000000003,
-   "tilt_deg": -10.0,
-   "q_app": null,
-   "q_tack": null,
-   "clearance_app_m": null,
-   "clearance_tack_m": 0.0020167090213676075,
-   "worst_pair_app": "",
-   "worst_pair_tack": "holder_flange x part_B_6",
-   "pen_gap_m": null,
-   "lin_min_clearance_m": null,
-   "joint_step_from_prev_rad": 0.0,
+   "ok": true,
+   "reason": "ok",
+   "roll_deg": 239.99999999999997,
+   "tilt_deg": 20.0,
+   "q_app": [
+    -0.08158217369730572,
+    -1.826465277592061,
+    -2.473536744515331,
+    0.12178752490727432,
+    1.382977595721559,
+    -2.2878216263347775
+   ],
+   "q_tack": [
+    -0.09934096327972115,
+    -1.9557990816332564,
+    -2.432035586668891,
+    0.2125283863873641,
+    1.391213261274297,
+    -2.3032217830558293
+   ],
+   "clearance_app_m": 0.018435815955050287,
+   "clearance_tack_m": 0.012592826847782169,
+   "worst_pair_app": "holder_body x part_B_15",
+   "worst_pair_tack": "holder_body x part_B_15",
+   "pen_gap_m": 0.0,
+   "lin_min_clearance_m": 0.01613728040169578,
+   "joint_step_from_prev_rad": 1.5642600205586017,
    "point_m": [
-    -0.5125314057241156,
-    0.27694827180381437,
-    -0.09078155912427974
+    -0.49446378048150647,
+    0.23323892970244914,
+    -0.0012581707814802432
    ],
    "axis_m": [
-    -0.18843144004299556,
-    0.5654037918304018,
-    -0.8030019580219756
+    -0.48491996887455896,
+    0.2282379372944679,
+    -0.8442511876013344
    ]
   },
   {
    "tack_id": 3,
-   "seam_id": 1,
-   "tack_no": 1,
-   "ok": false,
-   "reason": "tack pose in collision (holder_body x part_B_11, 1.9 mm)",
-   "roll_deg": 150.0,
+   "seam_id": 0,
+   "tack_no": 4,
+   "ok": true,
+   "reason": "ok",
+   "roll_deg": 210.00000000000003,
    "tilt_deg": 20.0,
-   "q_app": null,
-   "q_tack": null,
-   "clearance_app_m": null,
-   "clearance_tack_m": 0.0018771019729610025,
-   "worst_pair_app": "",
+   "q_app": [
+    0.36967021656623283,
+    -1.9744328214163425,
+    -2.490693439938761,
+    -0.03921500667214894,
+    0.7001507485118618,
+    -2.5200221632247537
+   ],
+   "q_tack": [
+    0.29749298245623645,
+    -2.097813661296656,
+    -2.4439881001823864,
+    0.1191479735527329,
+    0.7172755196992978,
+    -2.6271923149074
+   ],
+   "clearance_app_m": 0.01706175115824309,
+   "clearance_tack_m": 0.010155519733176216,
+   "worst_pair_app": "holder_body x part_B_11",
    "worst_pair_tack": "holder_body x part_B_11",
-   "pen_gap_m": null,
-   "lin_min_clearance_m": null,
-   "joint_step_from_prev_rad": 0.0,
-   "point_m": [
-    -0.533170596853838,
-    0.08010733867758461,
-    -0.09468998991812791
-   ],
-   "axis_m": [
-    0.10056799898564761,
-    -0.3850721674375179,
-    -0.9173905948095366
-   ]
-  },
-  {
-   "tack_id": 4,
-   "seam_id": 1,
-   "tack_no": 2,
-   "ok": true,
-   "reason": "ok",
-   "roll_deg": 0.0,
-   "tilt_deg": 10.0,
-   "q_app": [
-    0.13995643255236045,
-    -2.269924902275009,
-    -1.6496920044348136,
-    -1.285241419079165,
-    1.1990246007134815,
-    0.3355532317746946
-   ],
-   "q_tack": [
-    0.11914192388932021,
-    -2.2996439294195876,
-    -1.69789165899429,
-    -1.2001999740449272,
-    1.1891692065096269,
-    0.3165334021246968
-   ],
-   "clearance_app_m": 0.015890272515885043,
-   "clearance_tack_m": 0.009508801818161435,
-   "worst_pair_app": "holder_flange x part_B_11",
-   "worst_pair_tack": "holder_body x part_B_5",
    "pen_gap_m": 0.0,
-   "lin_min_clearance_m": 0.012841835665426054,
-   "joint_step_from_prev_rad": 1.5740804984936516,
+   "lin_min_clearance_m": 0.013903706503392847,
+   "joint_step_from_prev_rad": 0.6828268472096973,
    "point_m": [
-    -0.533396799507859,
-    0.17994875401646454,
-    -0.09242945833927092
+    -0.5152857498755117,
+    0.20325490189093223,
+    -0.004925064074403784
    ],
    "axis_m": [
-    0.381990278912315,
-    0.4294494763454868,
-    -0.818325469530968
-   ]
-  },
-  {
-   "tack_id": 5,
-   "seam_id": 1,
-   "tack_no": 3,
-   "ok": true,
-   "reason": "ok",
-   "roll_deg": 90.0,
-   "tilt_deg": 10.0,
-   "q_app": [
-    -0.489351701041099,
-    -2.3773791719636646,
-    -1.43177605069051,
-    -1.3296252176875345,
-    1.9921118959264397,
-    0.9488096933875428
-   ],
-   "q_tack": [
-    -0.4692112531271709,
-    -2.3943159642717444,
-    -1.4976770830075532,
-    -1.2383269385079445,
-    2.000265199304077,
-    0.9697412905314627
-   ],
-   "clearance_app_m": 0.014651879505795329,
-   "clearance_tack_m": 0.009743629259398392,
-   "worst_pair_app": "camera_arm x wrist_1_housing",
-   "worst_pair_tack": "holder_body x part_B_0",
-   "pen_gap_m": 0.0,
-   "lin_min_clearance_m": 0.013071040228386444,
-   "joint_step_from_prev_rad": 0.7930872952129582,
-   "point_m": [
-    -0.5137011137869619,
-    0.28181833422577063,
-    -0.09064116535094473
-   ],
-   "axis_m": [
-    0.14610210445446073,
-    -0.5314336772564606,
-    -0.8344054300827949
+    -0.4069538703544156,
+    0.6642866639253526,
+    -0.6269862642311131
    ]
   }
  ],
- "all_ok": false,
+ "all_ok": true,
  "kinematics": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/config/ur5e_calibration.yaml",
  "tool": {
   "tip_tool0_m": [
@@ -316,8 +237,8 @@
   "tip_source": "the robot's TCP read 2026-12-02 12:00:00 (active_tcp.json)"
  },
  "source": {
-  "tacks": "src/admittance_control/scripts/foundationpose_results/welding_tacks.json",
-  "assembly": "src/admittance_control/scripts/foundationpose_results/assembly.json",
+  "tacks": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/scripts/foundationpose_results/welding_tacks.json",
+  "assembly": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/scripts/foundationpose_results/assembly.json",
   "frame": "base_link"
  }
 }

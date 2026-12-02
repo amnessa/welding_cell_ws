@@ -8,31 +8,41 @@ saved pose (before the multi-view, as the capture found it): distances median |e
 camera self-correction ON; the views ask for d = [0.39, 2.67, -2.37] mm
   all 4 views: distances median |e| 0.31 mm, mean signed +0.49, worst 1.55; accepted [True, True]
   moved from the saved pose by 9.22 mm (the part that moved most)
-  policy    K   n   contact median |e| (best .. worst subset)   signed   to all views (worst subset)  accepted
-  planned   1   1    1.87  (1.87 .. 1.87)                        -1.39    5.33  (5.33)               1/1
-  planned   2   1    1.87  (1.87 .. 1.87)                        -1.50    6.02  (6.02)               1/1
-  planned   3   1    0.32  (0.32 .. 0.32)                        +0.20    0.94  (0.94)               1/1
-  planned   4   1    0.31  (0.31 .. 0.31)                        +0.49    0.00  (0.00)               1/1
-  random    1   4    1.57  (0.28 .. 2.48)                        -1.35    6.03  (6.59)               4/4
-  random    2   6    1.24  (0.36 .. 2.38)                        -0.81    4.78  (6.59)               6/6
-  random    3   4    0.27  (0.17 .. 0.35)                        +0.37    1.85  (2.91)               4/4
-  random    4   1    0.31  (0.31 .. 0.31)                        +0.49    0.00  (0.00)               1/1
-  to all views, by view count (planned order): 1: 5.33, 2: 6.02, 3: 0.94, 4: 0.00
-  SUGGESTED VIEW COUNT: none - below the capture's own 4 views the result still moves by more than 0.5 mm (or a subset was refused): this capture is too small to show where it settles, take one with more views
+  the saved (one-view) seam lies 2.07 mm across from the all-views seam (worst 3.14)
+  policy    K   n   contact median |e| (best .. worst subset)   signed   seam across, to all views (worst)  accepted
+  planned   1   1    1.87  (1.87 .. 1.87)                        -1.39    1.17  (2.41)                     1/1
+  planned   2   1    1.87  (1.87 .. 1.87)                        -1.50    1.69  (2.36)                     1/1
+  planned   3   1    0.32  (0.32 .. 0.32)                        +0.20    0.33  (0.42)                     1/1
+  planned   4   1    0.31  (0.31 .. 0.31)                        +0.49    0.00  (0.00)                     1/1
+  random    1   4    1.57  (0.28 .. 2.48)                        -1.35    1.69  (4.35)                     4/4
+  random    2   6    1.24  (0.36 .. 2.38)                        -0.81    1.18  (3.32)                     6/6
+  random    3   4    0.27  (0.17 .. 0.35)                        +0.37    0.40  (1.51)                     4/4
+  random    4   1    0.31  (0.31 .. 0.31)                        +0.49    0.00  (0.00)                     1/1
+  seam across, distance to the all-views result by view count (planned order): 1: 1.17, 2: 1.69, 3: 0.33, 4: 0.00
+  error at the truth points by view count (planned order): 1: 1.87, 2: 1.87, 3: 0.32, 4: 0.31
+  ELBOW AT THE TRUTH POINTS: 3 views (0.32 mm; with all 4 views 0.31 mm) - the smallest count within 0.15 mm of the best any count reached
+  SETTLES (seam across within 0.5 mm of the all-views result from there on, every subset accepted): from 3 views
+  at 3 views - planned: truth median |e| 0.32 mm (0.32 .. 0.32), seam across to all views 0.33 mm (worst 0.42), accepted 1/1
+  at 3 views - random:  truth median |e| 0.27 mm (0.17 .. 0.35), seam across to all views 0.40 mm (worst 1.51), accepted 4/4
 
 camera self-correction OFF; the views ask for d = [0.39, 2.67, -2.37] mm
   all 4 views: distances median |e| 1.98 mm, mean signed -1.47, worst 2.36; accepted [True, True]
   moved from the saved pose by 6.24 mm (the part that moved most)
-  policy    K   n   contact median |e| (best .. worst subset)   signed   to all views (worst subset)  accepted
-  planned   1   1    1.87  (1.87 .. 1.87)                        -1.39    4.98  (4.98)               1/1
-  planned   2   1    2.00  (2.00 .. 2.00)                        -1.55    2.46  (2.46)               1/1
-  planned   3   1    2.12  (2.12 .. 2.12)                        -1.66    0.89  (0.89)               1/1
-  planned   4   1    1.98  (1.98 .. 1.98)                        -1.47    0.00  (0.00)               1/1
-  random    1   4    1.57  (0.28 .. 2.48)                        -1.35    5.81  (7.76)               4/4
-  random    2   6    1.47  (0.60 .. 2.38)                        -1.09    4.54  (8.35)               6/6
-  random    3   4    1.98  (1.42 .. 2.54)                        -1.44    3.43  (5.22)               4/4
-  random    4   1    1.98  (1.98 .. 1.98)                        -1.47    0.00  (0.00)               1/1
-  to all views, by view count (planned order): 1: 4.98, 2: 2.46, 3: 0.89, 4: 0.00
-  SUGGESTED VIEW COUNT: none - below the capture's own 4 views the result still moves by more than 0.5 mm (or a subset was refused): this capture is too small to show where it settles, take one with more views
+  the saved (one-view) seam lies 0.80 mm across from the all-views seam (worst 1.88)
+  policy    K   n   contact median |e| (best .. worst subset)   signed   seam across, to all views (worst)  accepted
+  planned   1   1    1.87  (1.87 .. 1.87)                        -1.39    0.47  (1.11)                     1/1
+  planned   2   1    2.00  (2.00 .. 2.00)                        -1.55    0.07  (0.23)                     1/1
+  planned   3   1    2.12  (2.12 .. 2.12)                        -1.66    0.19  (0.28)                     1/1
+  planned   4   1    1.98  (1.98 .. 1.98)                        -1.47    0.00  (0.00)                     1/1
+  random    1   4    1.57  (0.28 .. 2.48)                        -1.35    1.09  (2.27)                     4/4
+  random    2   6    1.47  (0.60 .. 2.38)                        -1.09    0.87  (2.55)                     6/6
+  random    3   4    1.98  (1.42 .. 2.54)                        -1.44    0.55  (1.60)                     4/4
+  random    4   1    1.98  (1.98 .. 1.98)                        -1.47    0.00  (0.00)                     1/1
+  seam across, distance to the all-views result by view count (planned order): 1: 0.47, 2: 0.07, 3: 0.19, 4: 0.00
+  error at the truth points by view count (planned order): 1: 1.87, 2: 2.00, 3: 2.12, 4: 1.98
+  ELBOW AT THE TRUTH POINTS: 1 views (1.87 mm; with all 4 views 1.98 mm) - the smallest count within 0.15 mm of the best any count reached
+  SETTLES (seam across within 0.5 mm of the all-views result from there on, every subset accepted): from 1 views
+  at 1 views - planned: truth median |e| 1.87 mm (1.87 .. 1.87), seam across to all views 0.47 mm (worst 1.11), accepted 1/1
+  at 1 views - random:  truth median |e| 1.57 mm (0.28 .. 2.48), seam across to all views 1.09 mm (worst 2.27), accepted 4/4
 
 rows written to /workspaces/welding_cell_ws/ros2_ws/src/admittance_control/experiments/20261202-140328_sp3_on_base_first_test/view_study.json

@@ -1,0 +1,75 @@
+capture 20261202-151125: ['R2.ply', 'S3.ply'], 14 views (8 random), 4 contacts from 1 mark record(s); 242 refinements
+  every subset starts from the poses of --prior-assembly (the one-view save), not from the capture's own: R2.ply 1.7 mm / 3.18 deg; S3.ply 34.2 mm / 56.48 deg apart
+  tack_marks_20261202-151433.json: pen tip [1.1, 0.05, 182.4] mm (the robot's TCP read 2026-12-02 12:00:00 (active_tcp.json))
+
+saved pose (before the multi-view, as the capture found it): distances median |e| 0.45 mm, mean signed +0.87, worst 3.16
+
+camera self-correction ON; the views ask for d = [0.47, 1.38, -2.6] mm
+  all 14 views: distances median |e| 0.61 mm, mean signed +0.02, worst 1.56; accepted [True, True]
+  moved from the saved pose by 6.53 mm (the part that moved most)
+  the saved (one-view) seam lies 1.51 mm across from the all-views seam (worst 3.10)
+  policy    K   n   contact median |e| (best .. worst subset)   signed   seam across, to all views (worst)  accepted
+  planned   1   1    1.95  (1.95 .. 1.95)                        -1.45    2.19  (3.58)                     1/1
+  planned   2   1    0.93  (0.93 .. 0.93)                        -0.01    0.90  (1.44)                     1/1
+  planned   3   1    0.48  (0.48 .. 0.48)                        +0.56    0.97  (1.66)                     1/1
+  planned   4   1    0.56  (0.56 .. 0.56)                        +0.55    1.05  (1.65)                     1/1
+  planned   5   1    0.31  (0.31 .. 0.31)                        +0.25    0.52  (0.87)                     1/1
+  planned   6   1    0.32  (0.32 .. 0.32)                        +0.33    0.36  (0.84)                     1/1
+  random    1   8    1.49  (0.45 .. 2.74)                        -0.48    1.55  (4.05)                     7/8
+  random    2   8    1.44  (0.28 .. 2.36)                        -0.79    1.27  (3.86)                     8/8
+  random    3   8    1.00  (0.41 .. 1.85)                        +0.06    0.78  (3.08)                     8/8
+  random    4   8    0.47  (0.17 .. 0.93)                        +0.19    0.49  (1.27)                     8/8
+  random    5   8    0.54  (0.31 .. 0.97)                        +0.04    0.34  (0.91)                     8/8
+  random    6   8    0.37  (0.16 .. 0.60)                        +0.19    0.35  (0.97)                     8/8
+  random    7   8    0.43  (0.25 .. 0.79)                        +0.12    0.34  (1.03)                     8/8
+  random    8   1    0.43  (0.43 .. 0.43)                        +0.16    0.31  (0.70)                     1/1
+  planned+  7   8    0.48  (0.34 .. 0.67)                        +0.17    0.29  (0.79)                     8/8
+  planned+  8   8    0.54  (0.38 .. 0.84)                        +0.12    0.31  (0.89)                     8/8
+  planned+  9   8    0.50  (0.26 .. 0.72)                        +0.16    0.35  (0.87)                     8/8
+  planned+ 10   8    0.55  (0.29 .. 0.80)                        +0.11    0.30  (0.98)                     8/8
+  planned+ 11   8    0.60  (0.53 .. 0.68)                        +0.06    0.20  (0.87)                     8/8
+  planned+ 12   8    0.50  (0.33 .. 0.80)                        +0.12    0.28  (0.84)                     8/8
+  planned+ 13   8    0.54  (0.39 .. 0.82)                        +0.09    0.23  (0.75)                     8/8
+  planned+ 14   1    0.61  (0.61 .. 0.61)                        +0.02    0.00  (0.00)                     1/1
+  seam across, distance to the all-views result by view count (planned order): 1: 2.19, 2: 0.90, 3: 0.97, 4: 1.05, 5: 0.52, 6: 0.36, 7: 0.29, 8: 0.31, 9: 0.35, 10: 0.30, 11: 0.20, 12: 0.28, 13: 0.23, 14: 0.00
+  error at the truth points by view count (planned order): 1: 1.95, 2: 0.93, 3: 0.48, 4: 0.56, 5: 0.31, 6: 0.32, 7: 0.48, 8: 0.54, 9: 0.50, 10: 0.55, 11: 0.60, 12: 0.50, 13: 0.54, 14: 0.61
+  ELBOW AT THE TRUTH POINTS: 5 views (0.31 mm; with all 14 views 0.61 mm) - the smallest count within 0.15 mm of the best any count reached
+  SETTLES (seam across within 0.5 mm of the all-views result from there on, every subset accepted): from 6 views
+  at 5 views - planned: truth median |e| 0.31 mm (0.31 .. 0.31), seam across to all views 0.52 mm (worst 0.87), accepted 1/1
+  at 5 views - random:  truth median |e| 0.54 mm (0.31 .. 0.97), seam across to all views 0.34 mm (worst 0.91), accepted 8/8
+
+camera self-correction OFF; the views ask for d = [0.47, 1.38, -2.6] mm
+  all 14 views: distances median |e| 2.71 mm, mean signed -2.05, worst 2.96; accepted [True, True]
+  moved from the saved pose by 8.21 mm (the part that moved most)
+  the saved (one-view) seam lies 2.78 mm across from the all-views seam (worst 3.99)
+  policy    K   n   contact median |e| (best .. worst subset)   signed   seam across, to all views (worst)  accepted
+  planned   1   1    1.95  (1.95 .. 1.95)                        -1.45    0.93  (1.92)                     1/1
+  planned   2   1    1.97  (1.97 .. 1.97)                        -1.51    0.67  (0.88)                     1/1
+  planned   3   1    1.85  (1.85 .. 1.85)                        -1.53    1.00  (1.67)                     1/1
+  planned   4   1    1.98  (1.98 .. 1.98)                        -1.57    0.76  (1.62)                     1/1
+  planned   5   1    2.03  (2.03 .. 2.03)                        -1.62    0.75  (1.23)                     1/1
+  planned   6   1    2.36  (2.36 .. 2.36)                        -1.93    0.41  (1.27)                     1/1
+  random    1   8    1.49  (0.45 .. 2.74)                        -0.48    1.67  (4.67)                     7/8
+  random    2   8    1.86  (0.84 .. 2.86)                        -1.17    1.12  (2.71)                     8/8
+  random    3   8    2.08  (0.92 .. 2.79)                        -1.31    1.22  (2.66)                     8/8
+  random    4   8    2.26  (1.46 .. 2.79)                        -1.58    0.87  (2.26)                     8/8
+  random    5   8    2.27  (1.57 .. 2.87)                        -1.53    0.87  (1.87)                     8/8
+  random    6   8    2.16  (1.73 .. 2.49)                        -1.47    0.90  (2.07)                     8/8
+  random    7   8    2.17  (1.91 .. 2.71)                        -1.51    0.83  (1.68)                     8/8
+  random    8   1    2.06  (2.06 .. 2.06)                        -1.42    0.82  (1.27)                     1/1
+  planned+  7   8    2.36  (2.11 .. 2.60)                        -1.88    0.38  (1.24)                     8/8
+  planned+  8   8    2.42  (2.11 .. 2.59)                        -1.88    0.36  (1.26)                     8/8
+  planned+  9   8    2.45  (2.19 .. 2.76)                        -1.92    0.32  (1.94)                     8/8
+  planned+ 10   8    2.46  (2.10 .. 2.65)                        -1.90    0.28  (1.29)                     8/8
+  planned+ 11   8    2.54  (2.11 .. 2.82)                        -1.95    0.23  (0.92)                     8/8
+  planned+ 12   8    2.44  (2.13 .. 2.85)                        -1.89    0.25  (1.11)                     8/8
+  planned+ 13   8    2.58  (2.27 .. 2.89)                        -1.95    0.23  (0.94)                     8/8
+  planned+ 14   1    2.71  (2.71 .. 2.71)                        -2.05    0.00  (0.00)                     1/1
+  seam across, distance to the all-views result by view count (planned order): 1: 0.93, 2: 0.67, 3: 1.00, 4: 0.76, 5: 0.75, 6: 0.41, 7: 0.38, 8: 0.36, 9: 0.32, 10: 0.28, 11: 0.23, 12: 0.25, 13: 0.23, 14: 0.00
+  error at the truth points by view count (planned order): 1: 1.95, 2: 1.97, 3: 1.85, 4: 1.98, 5: 2.03, 6: 2.36, 7: 2.36, 8: 2.42, 9: 2.45, 10: 2.46, 11: 2.54, 12: 2.44, 13: 2.58, 14: 2.71
+  ELBOW AT THE TRUTH POINTS: 1 views (1.95 mm; with all 14 views 2.71 mm) - the smallest count within 0.15 mm of the best any count reached
+  SETTLES (seam across within 0.5 mm of the all-views result from there on, every subset accepted): from 6 views
+  at 1 views - planned: truth median |e| 1.95 mm (1.95 .. 1.95), seam across to all views 0.93 mm (worst 1.92), accepted 1/1
+  at 1 views - random:  truth median |e| 1.49 mm (0.45 .. 2.74), seam across to all views 1.67 mm (worst 4.67), accepted 7/8
+
+rows written to /workspaces/welding_cell_ws/ros2_ws/src/admittance_control/experiments/20261202-150739_s3_on_r2/view_study.json

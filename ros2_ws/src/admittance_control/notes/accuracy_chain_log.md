@@ -86,6 +86,12 @@ tacks (`seam_shift_mm`), and the study reports two things separately: the elbow 
 points (the smallest count within 0.15 mm of the best), and from which count the seam stays
 within 0.5 mm of the all-views seam.
 
+**With the corrected measure** (the study rerun offline on the same capture): the one-view
+seam lies 1.96 mm across from the all-views seam; three planned views bring it to 0.23 mm,
+three random ones to 0.94 mm (worst draw 3.19); the seam stays within 0.5 mm of the
+all-views seam from six views on. So: the error stops falling at 3 views, and the result
+stops moving at 6.
+
 **Also seen.** The camera offset the views ask for is not one fixed vector: (0.21, 1.30,
 −2.62) mm with three planned views, (0.85, 2.77, −3.27) with five, (0.40, 1.55, −2.79) with
 thirteen. Its component along the view is steady (−2.6 to −3.3); the image-down one moves by
