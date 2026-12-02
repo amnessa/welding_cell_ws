@@ -245,7 +245,7 @@ class DetectionMarkerNode(Node):
         m.pose.orientation.w = 1.0
         m.scale.z = self._text_h
         m.color = _color(1.0, 1.0, 1.0, 1.0)
-        m.text = f'{class_id}: {score:.2f}'
+        m.text = f'{class_id}:{score:.2f}'           # no space in an RViz text label: RViz draws one about a metre wide next to 3 cm letters (2026-12-02)
         return m
 
 

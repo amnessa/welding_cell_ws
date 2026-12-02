@@ -122,7 +122,12 @@ class RefineConfig:
     converge_deg: float = 0.05
     # acceptance (plan D7)
     max_correction_mm: float = 10.0
-    max_correction_deg: float = 5.0       # 3 until 2026-10-02 (an ear correction of 3.07 deg was refused), 4 until 2026-10-15 (SP3's 4.5 deg refused; the user raised it)
+    # 3 until 2026-10-02 (an ear correction of 3.07 deg was refused), 4 until 2026-10-15 (SP3's 4.5 deg refused),
+    # 5 until 2026-12-02 (SP3's 5.27 deg refused although the fit was good: fitness 0.88, rmse 0.86 mm, gap
+    # 0-0.7 mm). 10: the user's decision that day - the multi-view is the refinement and must be free to correct
+    # what the one-view save got wrong (the save step's own ICP may correct up to 8 deg). The fit's own evidence
+    # (fitness, overlap, the views' spread, the relative-pose rule) still judges every correction.
+    max_correction_deg: float = 10.0
     min_fitness: float = 0.2
     max_penetration_mm: float = 1.0
     max_relative_mm: float = 2.0
@@ -922,8 +927,15 @@ def judge(results: Sequence[PartResult], parts: Sequence[Part], cfg: RefineConfi
                 r.warnings.append(f"spin about its own axis {spin_deg:.1f} deg (not judged: it does "
                                   "not move the seam; it turns a cut end's low side)")
         if r.correction_mm > cfg.max_correction_mm or deg > cfg.max_correction_deg:
-            why.append(f"correction {r.correction_mm:.1f} mm / {deg:.2f} deg over "
-                       f"{cfg.max_correction_mm:g} / {cfg.max_correction_deg:g}")
+            # say WHICH limit, in its own unit (2026-12-02: "5.0 mm / 5.27 deg over 10 / 5" was a
+            # refusal for 0.27 deg, and was read as a limit in millimetres)
+            over = []
+            if r.correction_mm > cfg.max_correction_mm:
+                over.append(f"its shift of {r.correction_mm:.1f} mm is over the {cfg.max_correction_mm:g} mm limit")
+            if deg > cfg.max_correction_deg:
+                over.append(f"its turn of {deg:.2f} deg is over the {cfg.max_correction_deg:g} deg limit")
+            why.append("correction too large: " + " and ".join(over)
+                       + " (max_correction_mm / max_correction_deg; 'mv_' in front on the ICP node)")
         if r.fitness < cfg.min_fitness:
             why.append(f"fitness {r.fitness:.2f} < {cfg.min_fitness:g}")
         if r.max_penetration_mm > cfg.max_penetration_mm:

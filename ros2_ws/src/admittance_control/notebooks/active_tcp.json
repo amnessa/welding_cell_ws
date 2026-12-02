@@ -1,13 +1,13 @@
 {
  "_comment": "the TCP active on the robot when a node last read it from the UR driver (admittance_control/active_tcp.py); used when only the simulation runs",
  "tip_tool0_m": [
-  0.0009218816390950957,
-  -0.0004927828749430319,
-  0.1839291559985442
+  0.001100815017211959,
+  5.4101815959328725e-05,
+  0.18239558208498757
  ],
- "read": "2026-11-30 17:39:56",
+ "read": "2026-12-02 12:00:00",
  "source": "UR driver tcp_pose_broadcaster, through the flange pose from the joints",
  "kinematics": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/config/ur5e_calibration.yaml",
- "rotation_deg": 0.0006797545506856861,
- "spread_mm": 0.07786885999744309
+ "rotation_deg": 0.00739121421418412,
+ "spread_mm": 0.07647892235690401
 }

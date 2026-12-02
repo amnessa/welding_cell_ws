@@ -674,6 +674,9 @@ measured gap pick the first tack.
     (`notes/hand_measurement_guide.md`), `hand_sheet.py report`. The contact alone misses a
     part that stands farther away than registered, and every lean. Ask for two tacks on one
     straight wall where the seam allows it (the turn about the vertical).
+  - [x] 2026-12-02, first test (base + SP3): the saved poses gave no seam, the multi-view's correction
+    (5.27°) was refused by the 5° limit. `mv_max_correction_deg` is now 10 (`accuracy_chain_log.md`).
+    On a node started before the change: `ros2 param set /icp_pose_refiner mv_max_correction_deg 10.0`.
   - [ ] First question it must settle: is the camera self-correction (d about 3 mm) right?
     The 2026-11-03 contacts say no, the 2026-11-27 table says yes, and the old contacts are
     not a usable truth (pen tip and table of that day unknown).

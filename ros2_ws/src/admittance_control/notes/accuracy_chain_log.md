@@ -44,6 +44,44 @@ inherited by everything after it, so they are checked in this order too.
 
 ## Log
 
+### 2026-12-02: the multi-view refused a good correction for 0.27°; its angle limit goes from 5° to 10°
+
+**What happened.** First test of single-view against multi-view on the printed parts (base
+plate and SP3). After the save, `welding_points` found no seam: the two saved parts were
+5.4 mm inside each other at one end of the joint and 13.9 mm apart at the other. The
+multi-view then kept both parts as saved, and the seams stayed at zero.
+
+**The numbers (capture 20261202-132743, four views).**
+
+| | base plate | SP3 |
+|---|---|---|
+| ICP at the save, from the tracker's pose | 3.4 mm / 2.60°, fitness 0.47, rmse 2.13 mm | 11.6 mm / 5.66°, fitness 0.42, rmse 4.18 mm |
+| multi-view correction beyond the camera's 3.50 mm | 6.45 mm / 0.54° | 4.99 mm / **5.27°** |
+| multi-view fit | fitness 0.49, rmse 0.86 mm | fitness 0.88, rmse 0.86 mm, the views agree to 0.32 mm |
+| verdict | kept as saved, because SP3 was | **refused: 5.27° over the 5° limit** |
+
+With the correction, SP3 rests on the base with a gap of 0.0 to 0.7 mm and no overlap.
+Camera offset d = (0.29, 2.47, −2.46) mm; 3.50 mm of each part's correction is that offset at
+the scan pose, not a limit.
+
+**Reading.** The one-view save left SP3 tilted by about 5°: its own ICP had to turn the
+tracker's pose by 5.66° and still ended at 4.18 mm rmse. The multi-view saw the part from
+four sides, fitted it to 0.86 mm and stood it on the plate. That is the case the refinement
+exists for, and a limit on the size of the correction turned it away. The translation limit
+was not the cause (it is 10 mm; 4.99 mm was asked).
+
+**Changed (the user's decision).** `mv_max_correction_deg` 5 → 10 (`multiview_service.py`,
+`RefineConfig`). Its history: 3° until 2026-10-02, 4° until 2026-10-15, 5° until today,
+each time raised because a real correction was refused. What still judges a correction: the
+fit (fitness, rmse), overlap of the parts, the spread between views, and the rule that
+touching parts are refined together or not at all.
+
+**Checked.** The capture replayed offline with the new limit: both parts accepted, overlap
+0.00 mm, gap 0.0–0.7 mm. Nothing was written by the replay.
+
+**For the thesis.** One assembly, one run: single view: no seam found, parts 5 mm inside
+each other; four views: a joint within the ISO 5817 fit-up limit (0.7 mm of 1.2 mm).
+
 ### 2026-11-30: the marking node had the touch-off's fault; the shared executor now reads the robot directly
 
 **Why looked at.** The view study starts tomorrow and its truth points are the marking

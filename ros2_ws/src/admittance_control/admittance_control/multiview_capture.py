@@ -264,8 +264,9 @@ def format_replay(rp: Replay) -> str:
             lines.append(f"     WARNING: {notes[r.name]}")
         if getattr(r, "prior_shift_mm", 0.0):
             lines.append(f"     of the correction below, {r.prior_shift_mm:.2f} mm is the camera error at its scan pose "
-                         f"(R_scan d, taken out of the saved pose first); beyond it {r.beyond_mm:.2f} mm / "
-                         f"{r.beyond_deg:.2f} deg (this is what the limits judge; a pipe: its axis tilt, not its spin)")
+                         f"(R_scan d, taken out of the saved pose first; a measured offset, not a limit); beyond it "
+                         f"{r.beyond_mm:.2f} mm / {r.beyond_deg:.2f} deg (this is what the limits judge; a pipe: its "
+                         f"axis tilt, not its spin)")
         lines.append(f"     {'correction' if r.accepted else 'attempted correction (not applied)'} "
                      f"{r.correction_mm:.2f} mm / {r.correction_deg:.2f} deg; fitness {r.fitness:.2f}, "
                      f"rmse {r.rmse_mm:.2f} mm; {r.n_owned} points owned; overlap {r.max_penetration_mm:.2f} mm; "

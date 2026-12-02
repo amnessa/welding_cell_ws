@@ -12,6 +12,32 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-12-02: One view left a part tilted 5°; four views stood it on the plate, and a size limit refused it
+
+**What happened.** The first single-view against multi-view test on the printed parts found
+no weld seam from the saved poses, and the multi-view refinement, which had the right
+answer, was not allowed to apply it.
+
+**Evidence.**
+- Saved (one viewpoint): SP3 and the base 5.4 mm inside each other at one end of the joint,
+  13.9 mm apart at the other; SP3's save ICP had turned the tracker's pose by 5.66° and
+  still fitted at 4.18 mm rmse.
+- Four views: SP3 corrected by 4.99 mm and 5.27°, fitness 0.88, rmse 0.86 mm, the four views
+  agreeing to 0.32 mm; gap to the plate 0.0–0.7 mm (ISO 5817 limit 1.2 mm).
+- The correction was refused because 5.27° is over a 5° limit; the plate was then kept too,
+  to keep the pair consistent.
+- The same limit had been 3°, then 4°, then 5°, each raised after refusing a real correction.
+
+**What we learned.**
+- A tall part seen from one side can be fitted with a wrong tilt and a plausible score; its
+  far side is what shows the tilt.
+- A limit on how LARGE a correction may be is a statement about how good the first estimate
+  is. It was set from experience with good first estimates and refused the refinement
+  exactly when the first estimate was poor. What should judge a correction is the evidence
+  for the corrected pose: fit, overlap, agreement between views.
+- A number printed next to a refusal is read as the limit. "3.50 mm is the camera error"
+  stood beside "kept as saved" and was taken for a 3.5 mm limit.
+
 ## 2026-11-30: A TCP set by eye was 1.5 mm off; twelve touches of the table found it to 0.1 mm
 
 **What happened.** After the pen was damaged its TCP was set again with the pendant's

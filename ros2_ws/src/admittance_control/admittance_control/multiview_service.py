@@ -83,7 +83,10 @@ PARAMS: dict[str, Any] = {
     "selfcal_history": str(PKG / "notebooks" / "selfcal_history.json"),
     "online_selfcal": True,
     "max_correction_mm": 10.0,
-    "max_correction_deg": 5.0,     # 4 until 2026-10-15 (the user: SP3's 4.5 deg refused)
+    "max_correction_deg": 10.0,    # 4 until 2026-10-15 (SP3's 4.5 deg refused), 5 until 2026-12-02 (SP3's 5.27 deg
+                                   # refused, with fitness 0.88, rmse 0.86 mm and a 0-0.7 mm gap). 10: the user's
+                                   # decision - the multi-view is the refinement, it must be free to correct what the
+                                   # one-view save got wrong (the save step itself may correct up to 8 deg).
     # the pull toward the saved pose (multiview_refine.RefineConfig.prior_sigma_*). A
     # looser prior trusts the views more - but on the 2026-10-06 capture 3 / 8 / 15 mm
     # changed the result by < 0.5 mm: the four close views already dominate.
@@ -180,7 +183,7 @@ class MultiviewRefiner:
             text.pose.orientation.w = 1.0
             text.scale.z = 0.03
             text.color.r = text.color.g = text.color.b = text.color.a = 1.0
-            text.text = f"view {k + 1}"
+            text.text = f"view{k + 1}"                # no space in an RViz text label: RViz draws one about a metre wide next to 3 cm letters (2026-12-02)
             ma.markers.append(arrow)
             ma.markers.append(text)
         t = Marker()

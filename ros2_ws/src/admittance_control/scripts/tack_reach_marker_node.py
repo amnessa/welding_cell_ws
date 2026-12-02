@@ -91,8 +91,9 @@ class TackReachMarkerNode(Node):
             lab = app - 0.015 * axis
             txt.pose.position.x, txt.pose.position.y, txt.pose.position.z = map(float, lab)
             txt.scale.z = 0.012
-            roll = f" t{t['tilt_deg']:+.0f} r{t['roll_deg']:.0f}" if t['ok'] else ""
-            txt.text = f"{t['seam_id']}.{t['tack_no']}{roll}" + ("" if t['ok'] else " X")
+            # no space in an RViz text label: RViz draws one about a metre wide next to 3 cm letters (2026-12-02)
+            roll = f"/t{t['tilt_deg']:+.0f}/r{t['roll_deg']:.0f}" if t['ok'] else ""
+            txt.text = f"{t['seam_id']}.{t['tack_no']}{roll}" + ("" if t['ok'] else "-X")
             arr.markers.append(txt)
             if t['ok'] and bool(self.get_parameter('show_arm').value) and t['q_app'] is not None:
                 q_app = np.asarray(t['q_app'], float)

@@ -1267,7 +1267,7 @@ class IcpPoseRefinerNode(Node):
             mk.pose.orientation.w = 1.0
             mk.scale.z = 0.012
             mk.color.r, mk.color.g, mk.color.b, mk.color.a = 1.0, 1.0, 1.0, 1.0
-            mk.text = f"{t['seam_id']}.{t['tack_no']} (w{t['order'] + 1})"
+            mk.text = f"{t['seam_id']}.{t['tack_no']}(w{t['order'] + 1})"   # no space in an RViz text label: RViz draws one about a metre wide next to 3 cm letters (2026-12-02)
             arr.markers.append(mk)
         return arr
 
