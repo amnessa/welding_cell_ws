@@ -674,6 +674,13 @@ measured gap pick the first tack.
     (`notes/hand_measurement_guide.md`), `hand_sheet.py report`. The contact alone misses a
     part that stands farther away than registered, and every lean. Ask for two tacks on one
     straight wall where the seam allows it (the turn about the vertical).
+  - [ ] **The study itself, per configuration** (2026-12-02): parts registered and saved, then
+    `bash scripts/run_view_study.sh <name>` (8 planned + 8 random views in ONE capture, seams, reach,
+    dots, hand sheet, the study, everything into `experiments/<time>_<name>/`). After the ruler:
+    `bash scripts/run_view_study.sh --study-only <folder>`. Order: SP3 on the base, S3 on R2, then the
+    others; two or three placements each. The planned-against-random comparison is in the same output.
+    First numbers (4 views, 4 contacts): 1.62 mm one view, 0.31 mm four views, 1.98 mm with the
+    self-correction off.
   - [x] 2026-12-02, first test (base + SP3): the saved poses gave no seam, the multi-view's correction
     (5.27°) was refused by the 5° limit. `mv_max_correction_deg` is now 10 (`accuracy_chain_log.md`).
     On a node started before the change: `ros2 param set /icp_pose_refiner mv_max_correction_deg 10.0`.

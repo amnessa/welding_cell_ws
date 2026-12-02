@@ -137,6 +137,123 @@ def _truth_text(e: np.ndarray, a: np.ndarray) -> str:
     return out
 
 
+def seam_corners(marks_files, parts) -> list[dict]:
+    """The registered joint at every tack of the mark records, held in the parts' own frames:
+    for each of the two parts that meet there, the root point and the surface normal. With
+    them the seam can be followed from one set of poses to another."""
+    out = []
+    for f in marks_files:
+        doc = json.loads(Path(f).read_text())
+        if not doc.get("assembly"):
+            continue
+        poses = [np.asarray(o["pose_static"], float).reshape(4, 4) for o in doc["assembly"]["objects"]]
+        for m in doc.get("marks", []):
+            if m.get("point_m") is None or m.get("axis_m") is None:
+                continue
+            co = hc.corner(parts, poses, m)
+            for i, n in zip(co["parts"], co["normals"]):
+                Ti = np.linalg.inv(poses[i])
+                out.append({"part_index": int(i), "point_local": Ti[:3, :3] @ co["point_m"] + Ti[:3, 3],
+                            "normal_local": poses[i][:3, :3].T @ n})
+    return out
+
+
+def seam_shift_mm(corners: list[dict], poses, ref) -> np.ndarray:
+    """How far each tack's two surfaces lie from where the poses `ref` put them, ACROSS the seam
+    (along each surface's own normal), in mm. A part that slides along the seam, or a plate
+    that slides in its own plane, does not show here - and does not move the weld root."""
+    out = []
+    for c in corners:
+        T, T0 = np.asarray(poses[c["part_index"]], float), np.asarray(ref[c["part_index"]], float)
+        n0 = T0[:3, :3] @ c["normal_local"]
+        out.append(float(n0 @ ((T[:3, :3] @ c["point_local"] + T[:3, 3]) - (T0[:3, :3] @ c["point_local"] + T0[:3, 3])) * 1000.0))
+    return np.asarray(out, float)
+
+
+def use_prior(assembly: dict, prior: dict) -> str:
+    """Put the poses of `prior` (an assembly.json: pose_static and T_static_camera per model)
+    into the capture's `assembly`, in place: every refinement of the study then starts from
+    them. Returns a line that says so."""
+    by = {o["model"]: o for o in prior["objects"]}
+    moved = []
+    for o in assembly["objects"]:
+        if o["model"] not in by:
+            raise SystemExit(f"--prior-assembly has no {o['model']} (it holds {sorted(by)})")
+        a, b = np.asarray(o["pose_static"], float).reshape(4, 4), np.asarray(by[o["model"]]["pose_static"], float).reshape(4, 4)
+        ang = float(np.degrees(np.arccos(np.clip((np.trace(a[:3, :3].T @ b[:3, :3]) - 1) / 2, -1, 1))))
+        moved.append(f"{o['model']} {np.linalg.norm(a[:3, 3] - b[:3, 3]) * 1000:.1f} mm / {ang:.2f} deg")
+        o["pose_static"] = by[o["model"]]["pose_static"]
+        if by[o["model"]].get("T_static_camera") is not None:
+            o["T_static_camera"] = by[o["model"]]["T_static_camera"]
+    return ("every subset starts from the poses of --prior-assembly (the one-view save), not from the capture's own: "
+            + "; ".join(moved) + " apart")
+
+
+def best_truth_k(curve: list[dict], tol_mm: float = 0.15):
+    """The smallest view count (planned order) whose error at the truth points is within
+    `tol_mm` of the smallest error any count reached: the elbow of the truth curve. More views
+    after it may be no better, or worse; that is a finding, not a reason to go on."""
+    seq = sorted((c for c in curve if c["policy"] in ("planned", "planned+") and c["truth_median_mean_mm"] is not None
+                  and c["accepted"] == c["n"]), key=lambda c: c["K"])
+    if not seq:
+        return None
+    best = min(c["truth_median_mean_mm"] for c in seq)
+    return int(next(c["K"] for c in seq if c["truth_median_mean_mm"] <= best + tol_mm))
+
+
+def suggest_k(curve: list[dict], tol_mm: float, n_views: int | None = None):
+    """The smallest view count from which the result stays put: along the planner's own order
+    ('planned', then 'planned+' when the capture has random views on top), the first K whose
+    mean distance to the all-views result is within `tol_mm`, with every subset accepted, and
+    for which the same holds at every larger K. None: no such count in this capture. The
+    count that uses ALL `n_views` of the capture is the reference itself (distance 0 by
+    construction) and cannot be the answer: a capture must hold more views than it suggests."""
+    seq = sorted((c for c in curve if c["policy"] in ("planned", "planned+")), key=lambda c: c["K"])
+    good = [c["settle_mm"] <= tol_mm and c["accepted"] == c["n"] for c in seq]
+    for i, c in enumerate(seq):
+        if all(good[i:]) and (n_views is None or c["K"] < n_views):
+            return int(c["K"])
+    return None
+
+
+def suggestion_text(curve: list[dict], k, tol_mm: float, n_views: int, k_truth=None) -> str:
+    """The two answers in words - where the error at the truth points stops falling, and from
+    where the result stays put - and, at the count to use, planned views against random ones."""
+    seq = sorted((c for c in curve if c["policy"] in ("planned", "planned+")), key=lambda c: c["K"])
+    what = seq[0]["settle_measure"] if seq else "result"
+    lines = [f"{what}, distance to the all-views result by view count (planned order): "
+             + ", ".join(f"{c['K']}: {c['settle_mm']:.2f}" for c in seq)]
+    if any(c["truth_median_mean_mm"] is not None for c in seq):
+        lines.append("error at the truth points by view count (planned order): "
+                     + ", ".join(f"{c['K']}: {c['truth_median_mean_mm']:.2f}" for c in seq))
+    if k_truth is not None:
+        at = next(c for c in seq if c["K"] == k_truth)
+        last = seq[-1]
+        lines.append(f"ELBOW AT THE TRUTH POINTS: {k_truth} views ({at['truth_median_mean_mm']:.2f} mm; with all "
+                     f"{last['K']} views {last['truth_median_mean_mm']:.2f} mm) - the smallest count within 0.15 mm of "
+                     f"the best any count reached")
+    if k is None:
+        lines.append(f"SETTLES ({what} within {tol_mm:g} mm of the all-views result from there on): not below the "
+                     f"capture's own {n_views} views")
+    else:
+        lines.append(f"SETTLES ({what} within {tol_mm:g} mm of the all-views result from there on, every subset "
+                     f"accepted): from {k} views")
+    use = k_truth if k_truth is not None else k
+    if use is not None:
+        here = {c["policy"]: c for c in curve if c["K"] == use}
+        a, b = here.get("planned") or here.get("planned+"), here.get("random")
+        if a and b:
+            def t(c):
+                truth = "" if c["truth_median_mean_mm"] is None else (
+                    f"truth median |e| {c['truth_median_mean_mm']:.2f} mm ({c['truth_median_best_mm']:.2f} .. "
+                    f"{c['truth_median_worst_mm']:.2f}), ")
+                return (f"{truth}{what} to all views {c['settle_mm']:.2f} mm (worst {c['settle_worst_mm']:.2f}), "
+                        f"accepted {c['accepted']}/{c['n']}")
+            lines.append(f"at {use} views - planned: {t(a)}")
+            lines.append(f"at {use} views - random:  {t(b)}")
+    return "\n  ".join(lines)
+
+
 def pose_shift_mm(parts, poses, ref) -> float:
     """The largest mean displacement of a part's model points between two pose sets (mm)."""
     worst = 0.0
@@ -219,6 +336,13 @@ def main() -> int:
                                                   "active_tcp.json (a record made with a wrong pen tip)")
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--json", default=None, help="also write every row here")
+    ap.add_argument("--prior-assembly", default=None,
+                    help="an assembly.json whose pose_static are the poses every subset STARTS from (the one-view "
+                         "save). Needed when the capture was taken after a refinement had already been applied: "
+                         "its own saved poses are then the refined ones, and one view would look as good as eight")
+    ap.add_argument("--elbow-mm", type=float, default=0.5,
+                    help="the suggested view count is the smallest one from which every result stays within this "
+                         "of the all-views result")
     args = ap.parse_args()
 
     use_kinematics(args.kinematics)
@@ -227,6 +351,9 @@ def main() -> int:
         X = np.load(args.extrinsic)
         for v in cap.views:
             v.T_base_cam = ur5e_fk(np.asarray(v.meta["q"], float)) @ X
+    prior_note = ""
+    if args.prior_assembly:
+        prior_note = use_prior(cap.assembly, json.loads(Path(args.prior_assembly).read_text()))
     parts = mc.parts_from_assembly(cap.assembly, args.models)
     if any(p.shape is None for p in parts):
         print("a part has no true shape (part_shapes): the contact score needs one")
@@ -241,6 +368,7 @@ def main() -> int:
     C = contact_points(args.marks, retip) if retip is not None else (
         np.vstack(loose) if loose else np.zeros((0, 3)))
     residuals, angles, n_truth = truth_scorer(parts, C, hand)
+    corners = seam_corners(args.marks, parts)
     n_hand = n_truth - len(C)
     n_angles = sum(r["kind"] == "angle" for r in hand)
     meta = [v.meta for v in cap.views]
@@ -255,6 +383,8 @@ def main() -> int:
           f"record(s); {len(uniq)} refinements")
     if note:
         print("  NOTE: " + note)
+    if prior_note:
+        print("  " + prior_note)
     for f in args.marks:                     # the contacts are the truth only as far as the tip was right
         tool = json.loads(Path(f).read_text()).get("tool")
         tip = (f"pen tip {np.round(np.asarray(tool['tip_tool0_m']) * 1000, 2).tolist()} mm ({tool.get('tip_source', '?')})"
@@ -279,7 +409,7 @@ def main() -> int:
                      "distance_worst_mm": float(np.abs(e).max()) if len(e) else None,
                      "angle_mean_abs_deg": float(np.abs(a).mean()) if len(a) else None}
 
-    out_rows, all_views = [], {}
+    out_rows, all_views, curve, suggestion = [], {}, [], {}
     for mode in modes:
         ref = by[(mode, everything)]
         if "error" in ref:
@@ -300,11 +430,20 @@ def main() -> int:
         for part, why in zip(parts, ref["reasons"]):
             if why:                          # a rejected part stays at its saved pose: every row then scores THAT
                 print(f"  {part.name} KEPT AS SAVED with all views: {why}")
+        # how far a result is from the all-views result: at the tacks ACROSS the seam when the
+        # mark records give the tacks, else the whole pose (which also counts a plate sliding in
+        # its own plane - 2-4 mm on 2026-12-02 with the seam within 0.7 mm)
+        measure = "seam across" if corners else "whole pose"
+        if corners:
+            s0 = np.abs(seam_shift_mm(corners, saved, ref_poses))
+            print(f"  the saved (one-view) seam lies {s0.mean():.2f} mm across from the all-views seam (worst {s0.max():.2f})")
+            all_views.setdefault(mode, {})["saved_seam_across_mean_mm"] = float(s0.mean())
+            all_views[mode]["saved_seam_across_worst_mm"] = float(s0.max())
         print(f"  {'policy':<8} {'K':>2} {'n':>3}   {'contact median |e| (best .. worst subset)':<42} {'signed':>7}   "
-              f"{'to all views (worst subset)':<28} accepted")
+              f"{measure + ', to all views (worst)':<34} accepted")
         for policy in ("planned", "random", "planned+"):
             for K in sorted({k for p, k, _ in subs if p == policy}):
-                med, sig, shift, acc, n = [], [], [], 0, 0
+                med, sig, shift, settle, settle_w, acc, n = [], [], [], [], [], 0, 0
                 for p, k, s in subs:
                     if p != policy or k != K:
                         continue
@@ -320,19 +459,37 @@ def main() -> int:
                     med.append(float(np.median(np.abs(ee))) if len(ee) else float("nan"))
                     sig.append(float(ee.mean()) if len(ee) else float("nan"))
                     shift.append(sh)
+                    ss = np.abs(seam_shift_mm(corners, poses, ref_poses)) if corners else np.array([sh])
+                    settle.append(float(ss.mean())); settle_w.append(float(ss.max()))
                     out_rows.append({"selfcal": mode, "policy": policy, "K": K, "views": list(s),
                                  "contact_median_abs_mm": med[-1], "contact_signed_mm": sig[-1],
                                  "contact_worst_mm": float(np.abs(ee).max()) if len(ee) else float("nan"),
-                                 "to_all_views_mm": sh, "accepted": ok, "d_mm": r["d_mm"]})
+                                 "to_all_views_mm": sh, "accepted": ok, "d_mm": r["d_mm"],
+                                 "seam_across_mean_mm": settle[-1] if corners else None,
+                                 "seam_across_worst_mm": settle_w[-1] if corners else None})
                 if not med:
                     print(f"  {policy:<8} {K:>2} {n:>3}   every subset failed")
                     continue
                 ctxt = f"{np.mean(med):5.2f}  ({np.min(med):.2f} .. {np.max(med):.2f})" if n_truth else "no contacts"
                 print(f"  {policy:<8} {K:>2} {n:>3}   {ctxt:<42} {np.mean(sig):+7.2f}   "
-                      f"{np.mean(shift):5.2f}  ({np.max(shift):.2f})".ljust(100) + f" {acc}/{n}")
+                      f"{np.mean(settle):5.2f}  ({np.max(settle_w):.2f})".ljust(106) + f" {acc}/{n}")
+                curve.append({"selfcal": mode, "policy": policy, "K": K, "n": n, "accepted": acc,
+                              "settle_measure": measure, "settle_mm": float(np.mean(settle)),
+                              "settle_worst_mm": float(np.max(settle_w)),
+                              "to_all_mean_mm": float(np.mean(shift)), "to_all_worst_mm": float(np.max(shift)),
+                              "truth_median_mean_mm": float(np.mean(med)) if n_truth else None,
+                              "truth_median_best_mm": float(np.min(med)) if n_truth else None,
+                              "truth_median_worst_mm": float(np.max(med)) if n_truth else None})
+        mine = [c for c in curve if c["selfcal"] == mode]
+        k = suggest_k(mine, args.elbow_mm, len(views))
+        kt = best_truth_k(mine) if n_truth else None
+        suggestion[mode] = {"truth_elbow": kt, "settles_at": k, "settle_measure": measure}
+        print("  " + suggestion_text(mine, k, args.elbow_mm, len(views), kt))
     if args.json:
         Path(args.json).write_text(json.dumps({"capture": str(cap.path), "marks": args.marks, "n_contacts": len(C), "n_hand_distances": n_hand, "n_hand_angles": n_angles,
                                                "saved_pose": saved_row, "all_views": all_views,
+                                               "prior_assembly": args.prior_assembly, "elbow_mm": args.elbow_mm,
+                                               "suggested_views": suggestion, "curve": curve,
                                                "view_meta": [{k: v for k, v in m.items() if k != "q"} for m in meta],
                                                "rows": out_rows}, indent=1))
         print(f"\nrows written to {args.json}")

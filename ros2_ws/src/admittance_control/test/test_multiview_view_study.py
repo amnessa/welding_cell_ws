@@ -130,3 +130,70 @@ def test_the_scorer_keeps_contacts_sheet_distances_and_angles_apart():
     assert abs(angle(tilted)[0]) == pytest.approx(1.5, abs=1e-6)
     d0, a0, n0 = vs.truth_scorer(parts, np.zeros((0, 3)), [])
     assert n0 == 0 and d0(poses).shape == (0,) and a0(poses).shape == (0,)
+
+
+def _row(policy, K, shift, acc=1, n=1, truth=None):
+    return {"selfcal": "on", "policy": policy, "K": K, "n": n, "accepted": acc, "settle_measure": "seam across",
+            "settle_mm": shift, "settle_worst_mm": shift, "to_all_mean_mm": shift, "to_all_worst_mm": shift,
+            "truth_median_mean_mm": truth, "truth_median_best_mm": truth, "truth_median_worst_mm": truth}
+
+
+def test_the_result_settles_where_it_stops_moving():
+    curve = [_row("planned", 1, 5.7), _row("planned", 2, 2.1), _row("planned", 3, 0.4), _row("planned", 4, 0.7),
+             _row("planned", 5, 0.3), _row("planned+", 6, 0.2), _row("planned+", 7, 0.1),
+             _row("random", 2, 0.1)]                                # random rows do not decide it
+    assert vs.suggest_k(curve, 0.5) == 5                            # 3 is under 0.5 but 4 is not: it has not settled
+    assert vs.suggest_k(curve, 1.0) == 3
+    assert vs.suggest_k(curve, 0.05) is None
+    refused = [_row("planned", 1, 0.1, acc=0), _row("planned", 2, 0.1)]
+    assert vs.suggest_k(refused, 0.5) == 2                          # a count whose subset was refused is not it
+    text = vs.suggestion_text(curve + [_row("random", 5, 0.9, acc=7, n=10)], 5, 0.5, 13)
+    assert "from 5 views" in text and "planned:" in text and "random:" in text and "7/10" in text
+    assert "not below the capture's own 13 views" in vs.suggestion_text(curve, None, 0.05, 13)
+    # the count that uses every view of the capture is the reference itself, never the answer
+    small = [_row("planned", 1, 5.3), _row("planned", 2, 6.0), _row("planned", 3, 0.9), _row("planned", 4, 0.0)]
+    assert vs.suggest_k(small, 0.5) == 4 and vs.suggest_k(small, 0.5, n_views=4) is None
+    assert vs.suggest_k(small, 1.0, n_views=4) == 3
+
+
+def test_the_elbow_of_the_truth_curve_is_the_first_count_near_the_best():
+    """The bench curve of 2026-12-02: 1.20, 1.37, 0.33, 0.42, 0.35 ... creeping up to 0.66 with
+    thirteen views. The elbow is 3: more views were no better, and that is not held against it."""
+    truth = [1.20, 1.37, 0.33, 0.42, 0.35, 0.35, 0.42, 0.48, 0.47, 0.43, 0.53, 0.56, 0.66]
+    curve = [_row("planned" if k < 5 else "planned+", k + 1, 3.0, truth=t) for k, t in enumerate(truth)]
+    assert vs.best_truth_k(curve) == 3
+    assert vs.best_truth_k(curve, tol_mm=0.0) == 3 and vs.best_truth_k(curve, tol_mm=1.5) == 1
+    assert vs.best_truth_k([_row("planned", 1, 1.0)]) is None       # no truth points: no elbow
+    text = vs.suggestion_text(curve + [_row("random", 3, 3.0, truth=0.68)], None, 0.5, 13, 3)
+    assert "ELBOW AT THE TRUTH POINTS: 3 views (0.33 mm; with all 13 views 0.66 mm)" in text
+    assert "at 3 views - random:  truth median |e| 0.68 mm" in text
+
+
+def test_the_seam_measure_ignores_a_slide_along_the_seam_and_a_plate_sliding_in_its_plane():
+    parts, poses = _parts()
+    # a tack at the foot of the post's -x wall: the plate's top (normal z) and the wall (normal -x)
+    p0 = np.array([0.09, 0.10, 0.005])
+    Tp = np.linalg.inv(poses[1])
+    corners = [{"part_index": 0, "point_local": p0, "normal_local": np.array([0, 0, 1.0])},
+               {"part_index": 1, "point_local": Tp[:3, :3] @ p0 + Tp[:3, 3], "normal_local": np.array([-1.0, 0, 0])}]
+    assert vs.seam_shift_mm(corners, poses, poses) == pytest.approx([0.0, 0.0])
+    slid = [poses[0].copy(), poses[1].copy()]
+    slid[0][0, 3] += 0.004; slid[0][1, 3] -= 0.003                  # the plate slides 5 mm in its own plane
+    slid[1][1, 3] += 0.002                                          # the post slides 2 mm ALONG the seam (y)
+    assert vs.seam_shift_mm(corners, slid, poses) == pytest.approx([0.0, 0.0], abs=1e-9)
+    off = [poses[0].copy(), poses[1].copy()]
+    off[0][2, 3] += 0.0007; off[1][0, 3] -= 0.0012                  # plate 0.7 mm up, wall 1.2 mm outwards
+    assert vs.seam_shift_mm(corners, off, poses) == pytest.approx([0.7, 1.2])
+    assert vs.pose_shift_mm(parts, slid, poses) == pytest.approx(5.0)   # the old measure counted the slide
+    assert vs.seam_shift_mm([], slid, poses).shape == (0,)
+
+
+def test_a_prior_assembly_replaces_the_captures_own_poses():
+    T = np.eye(4).tolist(); T2 = np.eye(4); T2[0, 3] = 0.008
+    cap = {"objects": [{"model": "a.ply", "pose_static": T2.tolist()}, {"model": "b.ply", "pose_static": T}]}
+    prior = {"objects": [{"model": "b.ply", "pose_static": T}, {"model": "a.ply", "pose_static": T, "T_static_camera": T}]}
+    note = vs.use_prior(cap, prior)
+    assert cap["objects"][0]["pose_static"] == T and cap["objects"][0]["T_static_camera"] == T
+    assert "a.ply 8.0 mm / 0.00 deg" in note
+    with pytest.raises(SystemExit):
+        vs.use_prior(cap, {"objects": [{"model": "a.ply", "pose_static": T}]})

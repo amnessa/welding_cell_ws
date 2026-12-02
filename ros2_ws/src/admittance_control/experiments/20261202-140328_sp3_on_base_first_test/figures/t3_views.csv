@@ -1,0 +1,5 @@
+k,kind,pick,azimuth_deg,elevation_deg,roll_deg,gain
+0,planned,1.0,0.0,45.0,180.0,1417.9
+2,planned,2.0,210.0,45.0,270.0,1204.85
+3,planned,3.0,120.0,45.0,180.0,868.6500000000001
+1,planned,4.0,300.0,60.0,0.0,526.275

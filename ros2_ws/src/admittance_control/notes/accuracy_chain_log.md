@@ -44,6 +44,116 @@ inherited by everything after it, so they are checked in this order too.
 
 ## Log
 
+### 2026-12-02: first full view-count run (13 views): the elbow is at 3 planned views; a wrong settling measure corrected
+
+**The run.** `run_view_study.sh sp3_on_base` on the untouched base + SP3: one capture of 13
+views (5 planned, 8 random; capture 20261202-142004), every subset replayed from the one-view
+poses, the four pen contacts of the 13:48 marking run as truth
+(`experiments/20261202-141642_sp3_on_base`). The script's first live run; it worked as
+written.
+
+**Error at the truth points (median over the four contacts, camera self-correction on).**
+
+| views used | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| planned order (from 6 on: random views added) | 1.20 | 1.37 | **0.33** | 0.42 | 0.35 | 0.35 | 0.42 | 0.48 | 0.47 | 0.43 | 0.53 | 0.56 | 0.66 |
+| random views only (mean of 8 draws) | 1.40 | 1.18 | 0.68 | 0.89 | 0.65 | 0.73 | 0.76 | 0.80 | | | | | |
+
+One view (the save): 1.62 mm. With the self-correction off: 1.2 to 2.5 mm at every count,
+1.81 mm with all 13.
+
+**Reading.**
+- **The elbow is at 3 planned views**: 1.2–1.4 mm with one or two, 0.33 mm with three, and
+  nothing gained after that. The same three-view elbow as in the 4-view capture of 13:44.
+- **More views are not better here.** Beyond five the error creeps from 0.35 to 0.66 mm as
+  random views are added (two of them stand at 30° and 36° of elevation and see a third
+  fewer points).
+- **Planned beats random at the same count**: 0.33 against 0.68 mm at three views (random
+  draws 0.26 to 0.98), 0.35 against 0.65 mm at five. Random views need five to eight to
+  reach what three planned ones give, and stay above it.
+- **The self-correction is confirmed again**: on 0.3–0.7 mm, off 1.2–2.5 mm.
+- Limits as before: four contacts, one assembly, one placement; 0.3 mm is also about what
+  the pen tip itself is good for.
+
+**A wrong measure, corrected.** The study also said "no view count settles: take more
+views", and the user read that as "no elbow yet". That line came from the truth-free
+measure "distance to the all-views result", which compared whole poses and took the part
+that moved most. Checked: between view counts the base PLATE slides and turns in its own
+plane by 2–4.5 mm (the views hardly measure a plate's in-plane position), while SP3 moves
+under 1 mm and the weld root moves 0.2–0.7 mm across the seam. A plate sliding in its own
+plane does not move the seam. The measure is now the seam's movement ACROSS the seam at the
+tacks (`seam_shift_mm`), and the study reports two things separately: the elbow at the truth
+points (the smallest count within 0.15 mm of the best), and from which count the seam stays
+within 0.5 mm of the all-views seam.
+
+**Also seen.** The camera offset the views ask for is not one fixed vector: (0.21, 1.30,
+−2.62) mm with three planned views, (0.85, 2.77, −3.27) with five, (0.40, 1.55, −2.79) with
+thirteen. Its component along the view is steady (−2.6 to −3.3); the image-down one moves by
+1.5 mm with the choice of views. A pure translation of the camera would not do that.
+
+**The report.** `notebooks/view_study_report.ipynb` reads one experiment folder and writes
+the tables and figures (also as CSV, PNG and PDF into `<folder>/figures/`): the setup, the
+seams of each stage, the views (polar plot), error and seam movement against the view count,
+planned against random, self-correction on and off, the camera offset by view count, each
+pen contact before and after, the hand sheet, and the index of all tests.
+
+### 2026-12-02: the view study: how it is run and recorded, and the first numbers (base plate + SP3)
+
+**The questions (the user's).** (1) How many views does the multi-view need: from 2 up to 8,
+looking for the elbow. (2) At that number: the planner's views (chosen for what they see of
+the seam) against random views. SP3 on the base plate first, then S3 on R2. Every test must
+be kept, for the tables and figures.
+
+**How the view count is searched.** Not by moving the robot once per count. One capture with
+many views (8 planned asked for, 8 random on top) holds every view; any subset is refined
+offline exactly as if only those views had been taken (`scripts/multiview_view_study.py`).
+Every subset is replayed from the ONE-VIEW poses (`--prior-assembly`), also when the capture
+was taken after a correction had been applied; without that, one view would start from the
+answer.
+
+**What the study prints.** Per view count and policy: the distance of the result from the
+result of all views (no truth in it), and the error at the truth points (the pen's contacts,
+and the ruler and angle readings when the hand sheet is filled). Then a suggested view count:
+the smallest one from which the result stays within 0.5 mm (`--elbow-mm`) of the all-views
+result with every subset accepted. The count that uses all views of the capture is the
+reference itself and is never the answer. At the suggested count: planned against random.
+
+**How a test is kept.** `scripts/run_view_study.sh <name>` runs one configuration (it asks
+before each robot motion) and `scripts/experiment_record.py` writes
+`experiments/<time>_<name>/`: the cell's state (pen TCP, table plane, TCP check, hand-eye
+record and its sha1, git commit, the nodes' parameters), the one-view poses, each stage's
+result files and the service's answer, the capture by reference, the marks record and hand
+sheet, the study's table and JSON; one line per test in `experiments/index.csv`.
+
+**First numbers** (`experiments/20261202-140328_sp3_on_base_first_test`: the 4-view capture
+134426, four pen contacts of the marking run of 13:48, pen TCP (1.10, 0.05, 182.40) mm
+checked to 0.03 mm sideways the same day):
+
+| pose | contacts, median distance from the registered surfaces | worst |
+|---|---|---|
+| saved, one view | 1.62 mm | 2.71 mm |
+| 4 views, camera self-correction on | **0.31 mm** | 1.55 mm |
+| 4 views, self-correction off | 1.98 mm | 2.36 mm |
+
+| planned views used | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| contacts, median (self-correction on) | 1.87 | 1.87 | 0.32 | 0.31 mm |
+| distance to the 4-view result | 5.33 | 6.02 | 0.94 | 0 mm |
+
+Three random ones of the four views: 0.27 mm (0.17 to 0.35 over the four choices).
+
+**Reading, with its limits.**
+- The multi-view takes the contact error from 1.62 mm to 0.31 mm on this assembly.
+- With the camera self-correction off it is 1.98 mm: the first evidence from contacts made
+  with a checked pen that the self-correction is right (the open question since 2026-11-27).
+- One or two views are no better than the save; the third makes the difference here.
+- Limits: four contacts, one assembly, one placement; the marks were made in tack mode, not
+  dot mode, and no hand sheet; the pen's length is the pendant's. A capture of four views
+  cannot show where the result settles: its fourth view is the reference. That is what the
+  large capture is for.
+- The marking run of 13:48 was the first motion through the changed executor
+  (`motion.py`, 2026-11-30): four contacts seen at 1.53–1.67 N, none late.
+
 ### 2026-12-02: the multi-view refused a good correction for 0.27°; its angle limit goes from 5° to 10°
 
 **What happened.** First test of single-view against multi-view on the printed parts (base
