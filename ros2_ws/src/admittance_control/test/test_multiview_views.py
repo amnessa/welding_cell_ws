@@ -167,3 +167,31 @@ def test_random_views_are_added_after_the_planned_ones(plan, scene):
     key = lambda vs: sorted((round(v.azimuth_deg, 6), round(v.elevation_deg, 6)) for v in vs if v.kind == "random")
     assert key(again.views) == key(p.views)
     assert "RANDOM" in p.summary() and "pick 1" in p.summary()
+
+
+def test_offset_views_aim_beside_the_centre(plan, scene):
+    """The view study's third set (2026-12-03): random directions whose camera looks at a point
+    up to `offset_radius_m` beside the parts' centre, from the same distance. The planned and
+    the random views must stay exactly what they are without it."""
+    surfaces, boxes, cfg, tool, model = scene
+    both = mv.ViewConfig(n_random_views=3, random_seed=5)
+    vcfg = mv.ViewConfig(n_random_views=3, random_seed=5, n_offset_views=3, offset_radius_m=0.05)
+    ref = mv.plan_views(surfaces, boxes, tool, model, cfg, cfg.home_q, both, plan_paths=False)
+    p = mv.plan_views(surfaces, boxes, tool, model, cfg, cfg.home_q, vcfg, plan_paths=False)
+    key = lambda vs, kind: sorted((round(v.azimuth_deg, 6), round(v.elevation_deg, 6), v.roll_deg) for v in vs if v.kind == kind)
+    assert key(p.views, "planned") == key(ref.views, "planned") and key(p.views, "random") == key(ref.views, "random")
+    off = [v for v in p.views if v.kind == "offset"]
+    assert len(off) == 3 and all(v.aim_offset_m is None for v in p.views if v.kind != "offset")
+    for v in off:
+        d = float(np.linalg.norm(v.aim_offset_m))
+        assert 0.3 * 0.05 - 1e-9 <= d <= 0.05 + 1e-9                          # beside the centre, never on it
+        cam, z = v.T_cam[:3, 3], v.T_cam[:3, 2]
+        aim = p.target_m + v.aim_offset_m
+        assert np.linalg.norm(cam - aim) == pytest.approx(0.40)               # the same distance, to its own aim point
+        assert np.allclose(np.cross(aim - cam, z), 0.0, atol=1e-9)            # the optical axis goes through the aim point
+        miss = np.linalg.norm(np.cross(p.target_m - cam, z))                  # ... and past the centre
+        assert 0.0 < miss <= 0.05 + 1e-9
+        assert 30.0 <= v.elevation_deg <= 75.0 and v.q is not None and v.seen.any() and v.rank == -1
+        others = [u for u in p.views if u is not v]
+        assert max(float(v.direction @ u.direction) for u in others) <= np.cos(np.radians(10.0)) + 1e-9
+    assert "OFFSET (aims" in p.summary() and "RANDOM" in p.summary()

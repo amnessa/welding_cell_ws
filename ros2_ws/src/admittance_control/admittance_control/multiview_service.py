@@ -70,6 +70,10 @@ PARAMS: dict[str, Any] = {
     "n_random_views": 0,
     "random_elevation_range_deg": [30.0, 75.0],
     "random_seed": 0,
+    # ... and this many random directions that aim up to offset_radius_m BESIDE the parts'
+    # centre (multiview.ViewConfig.n_offset_views; the view study's third set). 0: none
+    "n_offset_views": 0,
+    "offset_radius_m": 0.05,
     "n_frames": 16,                  # 8 until 2026-10-02 (the user: more frames, they are cheap)
     "settle_s": 0.5,
     "frame_timeout_s": 8.0,          # the cloud arrives at ~6 Hz: 16 frames take ~2.7 s
@@ -132,7 +136,9 @@ class MultiviewRefiner:
                              max_incidence_deg=float(self.p("max_incidence_deg")),
                              n_random_views=int(self.p("n_random_views")),
                              random_elevation_range_deg=tuple(float(e) for e in self.p("random_elevation_range_deg")),
-                             random_seed=int(self.p("random_seed")))
+                             random_seed=int(self.p("random_seed")),
+                             n_offset_views=int(self.p("n_offset_views")),
+                             offset_radius_m=float(self.p("offset_radius_m")))
         rcfg = mr.RefineConfig(online_selfcal=bool(self.p("online_selfcal")),
                                max_correction_mm=float(self.p("max_correction_mm")),
                                max_correction_deg=float(self.p("max_correction_deg")),
@@ -297,6 +303,8 @@ class MultiviewRefiner:
                 raw = self._capture_view({"azimuth_deg": view.azimuth_deg, "elevation_deg": view.elevation_deg,
                                           "roll_deg": view.roll_deg, "kind": view.kind,
                                           "rank": int(view.rank), "gain": float(view.gain),
+                                          "aim_offset_mm": (None if view.aim_offset_m is None else
+                                                            (np.asarray(view.aim_offset_m, float) * 1000.0).tolist()),
                                           "q": np.asarray(self.exec.current_q()).tolist()})
                 if isinstance(raw, str):
                     return False, f"view {k + 1}: {raw}"

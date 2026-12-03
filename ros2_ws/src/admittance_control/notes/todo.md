@@ -684,6 +684,11 @@ measured gap pick the first tack.
     First full run (13 views, `experiments/20261202-141642_sp3_on_base`): elbow at 3 planned views
     (0.33 mm), planned 0.33 against random 0.68 mm at 3 views, the seam settles from 6 views.
     Report: `notebooks/view_study_report.ipynb` (set EXPERIMENT, run all).
+  - [ ] 2026-12-03: which views. Every 3-view combination of the 13-view capture: median 0.64 mm, 0.05 to
+    2.54; far apart 0.68 against close together 0.80 mm (weak); the planner's first three 0.33 mm. Next
+    capture with the third set as well: `run_view_study.sh <name>` (the offset set is on by default since 2026-12-03; restart the perception
+    launch first: the ICP node needs `mv_n_offset_views`), ALL tacks as dots, the hand sheet filled.
+    Then `multiview_view_study.py ... --which-only --which-k 1 2 3 4 5 6` for the curve over all combinations.
   - [ ] The same on more configurations and placements before the number is fixed for Phase 9: one
     assembly with four contacts is an indication. Next: S3 on R2, with dots and the hand sheet.
   - [x] 2026-12-02, first test (base + SP3): the saved poses gave no seam, the multi-view's correction

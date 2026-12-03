@@ -143,7 +143,8 @@ def cmd_snap(args) -> int:
         meta = json.loads((cap / "capture.json").read_text()) if (cap / "capture.json").is_file() else {}
         views = meta.get("views", [])
         man["captures"].append({"stage": args.stage, "path": str(cap), "views": len(views),
-                                "random_views": sum(v.get("kind") == "random" for v in views)})
+                                "random_views": sum(v.get("kind") == "random" for v in views),
+                                "offset_views": sum(v.get("kind") == "offset" for v in views)})
         entry["capture"] = str(cap)
     man["stages"].append(entry)
     (folder / "manifest.json").write_text(json.dumps(man, indent=1))

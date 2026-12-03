@@ -1,1 +1,0 @@
-refine_pose of 13:44 (4 views, limit 10 deg): both parts accepted

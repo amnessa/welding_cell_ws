@@ -242,7 +242,7 @@ def suggestion_text(curve: list[dict], k, tol_mm: float, n_views: int, k_truth=N
     if use is not None:
         here = {c["policy"]: c for c in curve if c["K"] == use}
         a, b = here.get("planned") or here.get("planned+"), here.get("random")
-        if a and b:
+        if a and (b or here.get("offset")):
             def t(c):
                 truth = "" if c["truth_median_mean_mm"] is None else (
                     f"truth median |e| {c['truth_median_mean_mm']:.2f} mm ({c['truth_median_best_mm']:.2f} .. "
@@ -250,7 +250,10 @@ def suggestion_text(curve: list[dict], k, tol_mm: float, n_views: int, k_truth=N
                 return (f"{truth}{what} to all views {c['settle_mm']:.2f} mm (worst {c['settle_worst_mm']:.2f}), "
                         f"accepted {c['accepted']}/{c['n']}")
             lines.append(f"at {use} views - planned: {t(a)}")
-            lines.append(f"at {use} views - random:  {t(b)}")
+            if b:
+                lines.append(f"at {use} views - random:  {t(b)}")
+            if here.get("offset"):
+                lines.append(f"at {use} views - offset:  {t(here['offset'])}")
     return "\n  ".join(lines)
 
 
@@ -294,6 +297,16 @@ def subsets(view_meta, draws: int, rng: np.random.Generator, max_k: int | None =
                 break
             seen.add(tuple(sorted(rng.choice(random_, K, replace=False).tolist())))
         out += [("random", K, s) for s in sorted(seen)]
+    offset_ = [i for i, k in enumerate(kinds) if k == "offset"]     # random views that aim beside the centre
+    for K in range(1, len(offset_) + 1):
+        if max_k is not None and K > max_k:
+            break
+        seen = set()
+        for _ in range(20 * draws):
+            if len(seen) >= draws:
+                break
+            seen.add(tuple(sorted(rng.choice(offset_, K, replace=False).tolist())))
+        out += [("offset", K, s) for s in sorted(seen)]
     for j in range(1, len(random_) + 1 if has_random else 0):
         K = len(planned) + j
         if max_k is not None and K > max_k:
@@ -305,6 +318,79 @@ def subsets(view_meta, draws: int, rng: np.random.Generator, max_k: int | None =
             seen.add(tuple(planned) + tuple(sorted(rng.choice(random_, j, replace=False).tolist())))
         out += [("planned+", K, s) for s in sorted(seen)]
     return out, note
+
+
+def view_directions(view_meta) -> np.ndarray:
+    """Unit vectors from the parts to each camera position (azimuth, elevation)."""
+    a = np.radians([float(m.get("azimuth_deg", 0.0)) for m in view_meta])
+    e = np.radians([float(m.get("elevation_deg", 0.0)) for m in view_meta])
+    return np.column_stack([np.cos(e) * np.cos(a), np.cos(e) * np.sin(a), np.sin(e)])
+
+
+def spread_deg(dirs: np.ndarray, idx) -> tuple[float, float]:
+    """(mean, smallest) angle between the viewing directions of the views `idx`, in degrees:
+    how far apart the cameras stood around the parts."""
+    d = dirs[list(idx)]
+    ang = [float(np.degrees(np.arccos(np.clip(d[i] @ d[j], -1.0, 1.0))))
+           for i in range(len(d)) for j in range(i + 1, len(d))]
+    return (float(np.mean(ang)), float(np.min(ang))) if ang else (0.0, 0.0)
+
+
+def spread_subsets(n_views: int, k: int, max_n: int, rng: np.random.Generator) -> list[tuple]:
+    """Every combination of `k` of the capture's views; a random `max_n` of them when there are more."""
+    import itertools
+    every = list(itertools.combinations(range(n_views), k))
+    if len(every) <= max_n:
+        return every
+    return [every[i] for i in sorted(rng.choice(len(every), max_n, replace=False).tolist())]
+
+
+def which_views_summary(rows: list[dict], planned_first: tuple | None) -> tuple[dict, str]:
+    """Does it matter WHICH views are taken? `rows`: one per combination (views, mean_angle_deg,
+    min_angle_deg, truth_mm or None, seam_mm, accepted). Compares the third of the combinations
+    that stand closest together with the third that stand farthest apart, names the closest and
+    the farthest combination, and says where the planner's own first views rank among them all."""
+    key = "truth_mm" if rows and rows[0].get("truth_mm") is not None else "seam_mm"
+    what = "error at the truth points" if key == "truth_mm" else "seam across, to all views"
+    rs = sorted(rows, key=lambda r: r["mean_angle_deg"])
+    n = len(rs)
+    third = max(1, n // 3)
+    close, far = rs[:third], rs[-third:]
+    val = np.array([r[key] for r in rs]); ang = np.array([r["mean_angle_deg"] for r in rs])
+    rank = lambda v: np.argsort(np.argsort(v)).astype(float)
+    rho = float(np.corrcoef(rank(ang), rank(val))[0, 1]) if n > 2 and val.std() > 0 and ang.std() > 0 else float("nan")
+    out = {"k": len(rs[0]["views"]) if rs else 0, "n": n, "measure": what, "spearman_angle_vs_error": rho,
+           "closest_third": {"mean_angle_deg": float(np.mean([r["mean_angle_deg"] for r in close])),
+                             "mean_mm": float(np.mean([r[key] for r in close])), "worst_mm": float(np.max([r[key] for r in close])),
+                             "accepted": int(sum(r["accepted"] for r in close)), "n": len(close)},
+           "farthest_third": {"mean_angle_deg": float(np.mean([r["mean_angle_deg"] for r in far])),
+                              "mean_mm": float(np.mean([r[key] for r in far])), "worst_mm": float(np.max([r[key] for r in far])),
+                              "accepted": int(sum(r["accepted"] for r in far)), "n": len(far)},
+           "closest": rs[0], "farthest": rs[-1], "best": min(rs, key=lambda r: r[key]), "worst": max(rs, key=lambda r: r[key]),
+           "median_mm": float(np.median(val)), "q25_mm": float(np.percentile(val, 25)),
+           "q75_mm": float(np.percentile(val, 75)), "best_mm": float(val.min()), "worst_mm": float(val.max()),
+           "accepted_percent": float(np.mean([r["accepted"] for r in rs]) * 100.0)}
+    lines = [f"WHICH {out['k']} VIEWS? all {n} combinations of the capture's views, by how far apart the cameras stood "
+             f"({what}, mm):",
+             f"  the third standing CLOSEST together (mean angle {out['closest_third']['mean_angle_deg']:.0f} deg): mean "
+             f"{out['closest_third']['mean_mm']:.2f}, worst {out['closest_third']['worst_mm']:.2f}, accepted "
+             f"{out['closest_third']['accepted']}/{out['closest_third']['n']}",
+             f"  the third standing FARTHEST apart (mean angle {out['farthest_third']['mean_angle_deg']:.0f} deg): mean "
+             f"{out['farthest_third']['mean_mm']:.2f}, worst {out['farthest_third']['worst_mm']:.2f}, accepted "
+             f"{out['farthest_third']['accepted']}/{out['farthest_third']['n']}",
+             f"  the closest combination {list(rs[0]['views'])} ({rs[0]['mean_angle_deg']:.0f} deg): {rs[0][key]:.2f};   "
+             f"the farthest {list(rs[-1]['views'])} ({rs[-1]['mean_angle_deg']:.0f} deg): {rs[-1][key]:.2f}",
+             f"  best of all {list(out['best']['views'])}: {out['best'][key]:.2f};   worst {list(out['worst']['views'])}: "
+             f"{out['worst'][key]:.2f};   median {out['median_mm']:.2f}",
+             f"  rank correlation between the angle and the error: {rho:+.2f} (negative: farther apart is better)"]
+    if planned_first is not None:
+        mine = next((r for r in rs if tuple(r["views"]) == tuple(sorted(planned_first))), None)
+        if mine is not None:
+            better = float(np.mean(val > mine[key])) * 100.0
+            out["planned"] = {**mine, "better_than_percent": better}
+            lines.append(f"  the planner's own first {out['k']} views {list(mine['views'])} ({mine['mean_angle_deg']:.0f} deg): "
+                         f"{mine[key]:.2f} - better than {better:.0f} % of all combinations")
+    return out, "\n".join(lines)
 
 
 def _run(job):
@@ -340,6 +426,13 @@ def main() -> int:
                     help="an assembly.json whose pose_static are the poses every subset STARTS from (the one-view "
                          "save). Needed when the capture was taken after a refinement had already been applied: "
                          "its own saved poses are then the refined ones, and one view would look as good as eight")
+    ap.add_argument("--which-k", type=int, nargs="*", default=[3],
+                    help="also refine EVERY combination of this many views (of all kinds): how much does it matter "
+                         "WHICH views are taken, and do views that stand far apart do better than views close "
+                         "together? Several counts (e.g. 1 2 3 4 5 6) give the error over all combinations by "
+                         "view count; none = not")
+    ap.add_argument("--which-max", type=int, default=300, help="at most this many combinations (a random sample beyond)")
+    ap.add_argument("--which-only", action="store_true", help="only the --which-k analysis (and the all-views reference)")
     ap.add_argument("--elbow-mm", type=float, default=0.5,
                     help="the suggested view count is the smallest one from which every result stays within this "
                          "of the all-views result")
@@ -375,7 +468,18 @@ def main() -> int:
     subs, note = subsets(meta, args.draws, np.random.default_rng(args.seed), args.max_k)
     modes = ("on", "off") if args.selfcal == "both" else (args.selfcal,)
     everything = tuple(range(len(views)))
-    jobs = [(m, everything) for m in modes] + [(m, s) for m in modes for _, _, s in subs]
+    if args.which_only:
+        subs, modes = [], (("on",) if "on" in modes else modes[:1])
+    which_mode = "on" if "on" in modes else modes[0]
+    which_subs = {k: spread_subsets(len(views), k, args.which_max, np.random.default_rng(args.seed + k))
+                  for k in sorted(set(args.which_k)) if 0 < k < len(views)}
+    _planned = sorted([i for i, m in enumerate(meta) if m.get("kind") == "planned"], key=lambda i: meta[i].get("rank", i))
+    for k, ss in which_subs.items():         # the planner's own first k is always among them, to be ranked
+        first = tuple(sorted(_planned[:k]))
+        if len(_planned) >= k and first not in set(ss):
+            ss.append(first)
+    jobs = ([(m, everything) for m in modes] + [(m, s) for m in modes for _, _, s in subs]
+            + [(which_mode, s) for ss in which_subs.values() for s in ss])
     uniq = list(dict.fromkeys(jobs))
     print(f"capture {cap.path.name}: {[o['model'] for o in cap.assembly['objects']]}, {len(views)} views "
           f"({sum(m.get('kind') == 'random' for m in meta)} random), {len(C)} contacts"
@@ -410,7 +514,7 @@ def main() -> int:
                      "angle_mean_abs_deg": float(np.abs(a).mean()) if len(a) else None}
 
     out_rows, all_views, curve, suggestion = [], {}, [], {}
-    for mode in modes:
+    for mode in (() if args.which_only else modes):
         ref = by[(mode, everything)]
         if "error" in ref:
             print(f"  self-correction {mode}: all views failed: {ref['error']}")
@@ -441,7 +545,7 @@ def main() -> int:
             all_views[mode]["saved_seam_across_worst_mm"] = float(s0.max())
         print(f"  {'policy':<8} {'K':>2} {'n':>3}   {'contact median |e| (best .. worst subset)':<42} {'signed':>7}   "
               f"{measure + ', to all views (worst)':<34} accepted")
-        for policy in ("planned", "random", "planned+"):
+        for policy in ("planned", "random", "offset", "planned+"):
             for K in sorted({k for p, k, _ in subs if p == policy}):
                 med, sig, shift, settle, settle_w, acc, n = [], [], [], [], [], 0, 0
                 for p, k, s in subs:
@@ -485,13 +589,61 @@ def main() -> int:
         kt = best_truth_k(mine) if n_truth else None
         suggestion[mode] = {"truth_elbow": kt, "settles_at": k, "settle_measure": measure}
         print("  " + suggestion_text(mine, k, args.elbow_mm, len(views), kt))
+    which = None
+    if which_subs and "error" not in by[(which_mode, everything)]:
+        ref_poses = [np.asarray(T) for T in by[(which_mode, everything)]["poses"]]
+        dirs = view_directions(meta)
+        kinds = [m.get("kind") for m in meta]
+        planned = sorted([i for i, k in enumerate(kinds) if k == "planned"], key=lambda i: meta[i].get("rank", i))
+        by_k, texts = {}, {}
+        for k, ss_k in which_subs.items():
+            wrows = []
+            for s in ss_k:
+                r = by[(which_mode, s)]
+                if "error" in r:
+                    continue
+                poses = [np.asarray(T) for T in r["poses"]]
+                ee = residuals(poses)
+                mean_a, min_a = spread_deg(dirs, s)
+                ss = (np.abs(seam_shift_mm(corners, poses, ref_poses)) if corners
+                      else np.array([pose_shift_mm(parts, poses, ref_poses)]))
+                wrows.append({"views": list(s), "kinds": [str(meta[i].get("kind")) for i in s], "mean_angle_deg": mean_a,
+                              "min_angle_deg": min_a, "truth_mm": float(np.median(np.abs(ee))) if len(ee) else None,
+                              "seam_mm": float(ss.mean()), "accepted": bool(all(r["accepted"]))})
+            if wrows:
+                first = tuple(planned[:k]) if len(planned) >= k else None
+                summary, texts[k] = which_views_summary(wrows, first)
+                by_k[str(k)] = {"summary": summary, "rows": wrows}
+        if by_k:
+            print(f"\ncamera self-correction {which_mode.upper()}: every combination of views, whichever kind")
+            print(f"  {'K':>2} {'combinations':>12}   {'median':>6} {'quartiles':>13}   {'best':>5} {'worst':>6}   accepted   "
+                  f"planner's first K")
+            for k, v in sorted(by_k.items(), key=lambda kv: int(kv[0])):
+                sm = v["summary"]
+                mine = (f"{sm['planned'][('truth_mm' if sm['measure'].startswith('error') else 'seam_mm')]:.2f} (better than "
+                        f"{sm['planned']['better_than_percent']:.0f} %)") if "planned" in sm else "-"
+                print(f"  {int(k):>2} {sm['n']:>12}   {sm['median_mm']:>6.2f} {sm['q25_mm']:>6.2f}-{sm['q75_mm']:<6.2f}   "
+                      f"{sm['best_mm']:>5.2f} {sm['worst_mm']:>6.2f}   {sm['accepted_percent']:>5.0f} %    {mine}")
+            for k in sorted(texts):
+                if k >= 2:
+                    print("\n" + texts[k])
+            which = {"selfcal": which_mode, "by_k": by_k}
     if args.json:
+        if args.which_only and Path(args.json).is_file():      # keep the tables of the full study, add this part
+            doc = json.loads(Path(args.json).read_text())
+            old = doc.get("which_views") or {}
+            if which and isinstance(old.get("by_k"), dict):       # keep the counts analysed earlier
+                which["by_k"] = {**old["by_k"], **which["by_k"]}
+            doc["which_views"] = which
+            Path(args.json).write_text(json.dumps(doc, indent=1))
+            print(f"\nwhich-views part written into {args.json}")
+            return 0
         Path(args.json).write_text(json.dumps({"capture": str(cap.path), "marks": args.marks, "n_contacts": len(C), "n_hand_distances": n_hand, "n_hand_angles": n_angles,
                                                "saved_pose": saved_row, "all_views": all_views,
                                                "prior_assembly": args.prior_assembly, "elbow_mm": args.elbow_mm,
                                                "suggested_views": suggestion, "curve": curve,
                                                "view_meta": [{k: v for k, v in m.items() if k != "q"} for m in meta],
-                                               "rows": out_rows}, indent=1))
+                                               "which_views": which, "rows": out_rows}, indent=1))
         print(f"\nrows written to {args.json}")
     return 0
 

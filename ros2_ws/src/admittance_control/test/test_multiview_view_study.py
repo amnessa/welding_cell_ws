@@ -197,3 +197,49 @@ def test_a_prior_assembly_replaces_the_captures_own_poses():
     assert "a.ply 8.0 mm / 0.00 deg" in note
     with pytest.raises(SystemExit):
         vs.use_prior(cap, {"objects": [{"model": "a.ply", "pose_static": T}]})
+
+
+def test_the_offset_views_are_their_own_policy():
+    meta = [{"kind": "planned", "rank": 0}, {"kind": "planned", "rank": 1}, {"kind": "random"}, {"kind": "random"},
+            {"kind": "offset"}, {"kind": "offset"}, {"kind": "offset"}]
+    subs, _ = vs.subsets(meta, draws=4, rng=np.random.default_rng(0))
+    off = [(k, s) for p, k, s in subs if p == "offset"]
+    assert sorted({k for k, _ in off}) == [1, 2, 3] and all(set(s) <= {4, 5, 6} for _, s in off)
+    assert all(set(s) <= {2, 3} for p, _, s in subs if p == "random")           # the two random sets stay apart
+    assert all(not (set(s) & {4, 5, 6}) for p, _, s in subs if p == "planned+")  # and are not mixed into planned+
+
+
+def test_how_far_apart_the_views_stand():
+    meta = [{"azimuth_deg": 0.0, "elevation_deg": 45.0}, {"azimuth_deg": 10.0, "elevation_deg": 45.0},
+            {"azimuth_deg": 180.0, "elevation_deg": 45.0}, {"azimuth_deg": 90.0, "elevation_deg": 45.0}]
+    d = vs.view_directions(meta)
+    assert np.allclose(np.linalg.norm(d, axis=1), 1.0)
+    mean_close, min_close = vs.spread_deg(d, (0, 1))
+    mean_far, min_far = vs.spread_deg(d, (0, 2))
+    assert mean_close == pytest.approx(7.07, abs=0.05) and mean_far == pytest.approx(90.0)   # opposite sides at 45 deg up
+    m3, mn3 = vs.spread_deg(d, (0, 1, 2))
+    assert mn3 == pytest.approx(min_close) and min_close < m3 < mean_far
+    assert vs.spread_deg(d, (0,)) == (0.0, 0.0)
+    assert len(vs.spread_subsets(13, 3, 300, np.random.default_rng(0))) == 286          # all of them
+    some = vs.spread_subsets(16, 3, 300, np.random.default_rng(0))
+    assert len(some) == 300 and len(set(some)) == 300 and all(len(s) == 3 for s in some)  # a sample of the 560
+
+
+def test_which_views_compares_the_close_combinations_with_the_far_ones():
+    # nine combinations: the error falls as the views stand farther apart
+    rows = [{"views": [0, 1, k + 2], "mean_angle_deg": 20.0 + 10 * k, "min_angle_deg": 10.0, "truth_mm": 2.0 - 0.2 * k,
+             "seam_mm": 1.0, "accepted": True} for k in range(9)]
+    out, text = vs.which_views_summary(rows, planned_first=(0, 1, 9))
+    assert out["n"] == 9 and out["k"] == 3 and out["measure"] == "error at the truth points"
+    assert out["closest_third"]["mean_mm"] == pytest.approx(1.8) and out["farthest_third"]["mean_mm"] == pytest.approx(0.6)
+    assert out["spearman_angle_vs_error"] == pytest.approx(-1.0)
+    assert out["closest"]["views"] == [0, 1, 2] and out["farthest"]["views"] == [0, 1, 10]
+    assert out["planned"]["truth_mm"] == pytest.approx(0.6) and out["planned"]["better_than_percent"] == pytest.approx(77.8, abs=0.1)
+    assert "CLOSEST together" in text and "FARTHEST apart" in text and "better than 78 %" in text
+    assert out["median_mm"] == pytest.approx(1.2) and out["q25_mm"] == pytest.approx(0.8) and out["q75_mm"] == pytest.approx(1.6)
+    assert out["best_mm"] == pytest.approx(0.4) and out["worst_mm"] == pytest.approx(2.0) and out["accepted_percent"] == 100.0
+    # without truth points the seam measure is used; a planned set that is not among the rows is simply not ranked
+    for r in rows:
+        r["truth_mm"] = None
+    out, text = vs.which_views_summary(rows, planned_first=(5, 6, 7))
+    assert out["measure"].startswith("seam across") and "planned" not in out

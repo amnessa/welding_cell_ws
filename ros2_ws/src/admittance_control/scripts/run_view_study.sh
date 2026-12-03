@@ -10,8 +10,8 @@
 #   What it does (it asks before each step that moves the robot):
 #     1. opens experiments/<time>_<name>/ and keeps the state of the cell and the ONE-VIEW poses
 #     2. one-view result: welding_points on the saved poses (how many seams, the fit-up)
-#     3. ONE large multi-view capture: --views planned + --random random views (ROBOT MOVES),
-#        refined with all of them; the view counts are set back afterwards
+#     3. ONE large multi-view capture: --views planned + --random random + --offset offset views
+#        (ROBOT MOVES, about 24 camera poses), refined with all of them; the counts are set back afterwards
 #     4. welding_points again, the reach report, the marking plan
 #     5. marks every tack as a DOT (ROBOT TOUCHES THE PARTS); makes the hand sheet
 #     6. the view study on that capture: every view count from 1 up, planned against random,
@@ -25,6 +25,10 @@
 #   Options:
 #     --views N        planned views to ask for (default 8; the planner stops earlier by itself)
 #     --random N       random views on top (default 8)
+#     --offset N       random views that aim BESIDE the parts' centre, a third set (default 8; 0 = none)
+#     --which-k "K .." view counts for which EVERY combination of views is refined as well (default "3";
+#                      "1 2 3 4 5 6" gives the curve over all combinations and takes about 40 minutes more)
+#     --offset-radius M  how far beside the centre, at most, in metres (default 0.05)
 #     --draws N        random subsets per view count in the study (default 8)
 #     --note "text"    kept in the manifest and the index
 #     --use-marks F    do not mark: use this existing marks record of the SAME placement
@@ -36,12 +40,15 @@ set -uo pipefail
 PKG="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 RESULTS="$PKG/scripts/foundationpose_results"
 REC="python3 $PKG/scripts/experiment_record.py"
-VIEWS=8; RANDOM_VIEWS=8; DRAWS=8; NOTE=""; USE_MARKS=""; NO_MARKING=0; STUDY_ONLY=""; YES=0; NAME=""
+VIEWS=8; RANDOM_VIEWS=8; OFFSET_VIEWS=8; OFFSET_RADIUS=0.05; WHICH_K="3"; DRAWS=8; NOTE=""; USE_MARKS=""; NO_MARKING=0; STUDY_ONLY=""; YES=0; NAME=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --views) VIEWS="$2"; shift 2;;
     --random) RANDOM_VIEWS="$2"; shift 2;;
+    --offset) OFFSET_VIEWS="$2"; shift 2;;
+    --offset-radius) OFFSET_RADIUS="$2"; shift 2;;
+    --which-k) WHICH_K="$2"; shift 2;;
     --draws) DRAWS="$2"; shift 2;;
     --note) NOTE="$2"; shift 2;;
     --use-marks) USE_MARKS="$(readlink -f "$2")"; shift 2;;
@@ -82,7 +89,7 @@ PY
   say "view study on $(basename "$cap")${marks:+ with $(basename "$marks")} (this takes a while: every subset is refined)"
   # shellcheck disable=SC2086
   python3 "$PKG/scripts/multiview_view_study.py" "$cap" ${marks:+--marks "$marks"} \
-      --prior-assembly "$exp/assembly_single_view.json" --draws "$DRAWS" \
+      --prior-assembly "$exp/assembly_single_view.json" --draws "$DRAWS" --which-k $WHICH_K \
       --json "$exp/view_study.json" 2>&1 | tee "$exp/view_study.txt"
   if [ -n "$marks" ] && [ -f "${marks%.json}_hand.json" ]; then cp -f "${marks%.json}_hand.json" "$exp/"; fi
   $REC index "$exp"
@@ -132,19 +139,28 @@ else
 fi
 
 # ---------------------------------------------------------------- 3. the large capture
-say "3. the multi-view capture: $VIEWS planned + $RANDOM_VIEWS random views"
+say "3. the multi-view capture: $VIEWS planned + $RANDOM_VIEWS random + $OFFSET_VIEWS offset views"
 OLD_VIEWS="$(ros2 param get /icp_pose_refiner mv_n_views 2>/dev/null | grep -o '[0-9]\+' | tail -1)"
 OLD_RANDOM="$(ros2 param get /icp_pose_refiner mv_n_random_views 2>/dev/null | grep -o '[0-9]\+' | tail -1)"
 [ -n "$OLD_RANDOM" ] || stop "the ICP node has no mv_n_random_views: restart the perception launch (it was rebuilt)"
+if [ "$OFFSET_VIEWS" != 0 ]; then
+  ros2 param get /icp_pose_refiner mv_n_offset_views >/dev/null 2>&1 \
+    || stop "the ICP node has no mv_n_offset_views (added 2026-12-03): restart the perception launch, or run without --offset"
+fi
 restore() {
   ros2 param set /icp_pose_refiner mv_n_views "${OLD_VIEWS:-4}" >/dev/null 2>&1
   ros2 param set /icp_pose_refiner mv_n_random_views "${OLD_RANDOM:-0}" >/dev/null 2>&1
-  echo "   view counts set back to ${OLD_VIEWS:-4} planned + ${OLD_RANDOM:-0} random"
+  [ "$OFFSET_VIEWS" = 0 ] || ros2 param set /icp_pose_refiner mv_n_offset_views 0 >/dev/null 2>&1
+  echo "   view counts set back to ${OLD_VIEWS:-4} planned + ${OLD_RANDOM:-0} random + 0 offset"
 }
 trap restore EXIT
-ask "THE ROBOT MOVES to about $((VIEWS + RANDOM_VIEWS)) camera poses around the parts (several minutes)"
+ask "THE ROBOT MOVES to about $((VIEWS + RANDOM_VIEWS + OFFSET_VIEWS)) camera poses around the parts (several minutes)"
 ros2 param set /icp_pose_refiner mv_n_views "$VIEWS" >/dev/null || stop "could not set mv_n_views"
 ros2 param set /icp_pose_refiner mv_n_random_views "$RANDOM_VIEWS" >/dev/null || stop "could not set mv_n_random_views"
+if [ "$OFFSET_VIEWS" != 0 ]; then
+  ros2 param set /icp_pose_refiner mv_n_offset_views "$OFFSET_VIEWS" >/dev/null || stop "could not set mv_n_offset_views"
+  ros2 param set /icp_pose_refiner mv_offset_radius_m "$OFFSET_RADIUS" >/dev/null || stop "could not set mv_offset_radius_m"
+fi
 call /icp_pose_refiner/refine_pose; REFINED=$?
 message
 CAP_ID="$(grep -o 'capture [0-9]\{8\}-[0-9]\{6\}' <<<"$LAST" | head -1 | cut -d' ' -f2)"

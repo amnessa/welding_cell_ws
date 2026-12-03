@@ -44,6 +44,131 @@ inherited by everything after it, so they are checked in this order too.
 
 ## Log
 
+### 2026-12-03: the study restarts from the beginning; three view sets in every capture by default
+
+The user restarts the view study from the first configuration. So that no configuration lacks
+a set, `run_view_study.sh <name>` now takes all three by default: 8 planned (the planner stops
+earlier by itself), 8 random, 8 offset (`--offset 0` leaves the third set out). The
+any-combination analysis runs for 3 views by default; `--which-k "1 2 3 4 5 6"` gives the full
+curve (about 40 minutes more, offline, and it can be added later to any stored capture with
+`multiview_view_study.py ... --which-only`). The two tests of 2026-12-02 (base + SP3,
+R2 + S3) stay in `experiments/` as the trial runs: four contacts each, no offset views, no
+hand sheet.
+
+### 2026-12-03: the error over ANY combination of views, by view count; and the second configuration (S3 on R2)
+
+**Base plate + SP3** (capture 142004, 13 views; up to 200 combinations per count, each from
+the one-view poses; four contacts; self-correction on):
+
+| views used | combinations | median error | middle half | best | worst | the planned order |
+|---|---|---|---|---|---|---|
+| 1 | 13 | 1.62 mm | 0.67–1.78 | 0.31 | 2.48 | 1.20 |
+| 2 | 78 | 1.22 | 0.75–1.62 | 0.23 | 2.48 | 1.37 |
+| 3 | 200 | 0.67 | 0.40–0.93 | 0.05 | 2.54 | 0.33 |
+| 4 | 200 | 0.55 | 0.38–0.77 | 0.07 | 2.39 | 0.42 |
+| 5 | 200 | 0.55 | 0.39–0.68 | 0.11 | 2.20 | 0.35 |
+| 6 | 200 | 0.51 | 0.39–0.66 | 0.13 | 1.00 | 0.35 |
+
+One view (the save): 1.62 mm.
+
+**Reading.** This is the view-count curve that does not depend on one order of views.
+- The median falls from 1.2 mm at two views to 0.67 at three and 0.55 at four, and is flat
+  after that: **the elbow is at three to four views, whichever views are taken.**
+- What more views buy is not a lower median but a smaller risk: the worst combination is
+  still 2.2–2.5 mm up to five views and 1.0 mm at six.
+- The planned order lies in the better part of the spread from three views on (better than
+  69–83 % of the combinations), not at one and two.
+
+**The second configuration, R2 + S3** (`experiments/20261202-150739_s3_on_r2`, run by the
+user on 2026-12-02 with `run_view_study.sh`: the script's first run with marking; capture
+151125, 14 views of which 6 planned; four dots at 1.50–1.56 N, none late; the hand sheet is
+not filled yet).
+
+| | error at the four contacts, median |
+|---|---|
+| one view (the save) | 0.45 mm (worst 3.16) |
+| planned order, 1 to 6 views | 1.95, 0.93, 0.48, 0.56, 0.31, 0.32 |
+| random views, 1 to 8 | 1.49, 1.44, 1.00, 0.47, 0.54, 0.37, 0.43, 0.43 |
+| all 14 views | 0.61 mm (worst 1.56) |
+
+Elbow at the truth points: 5 planned views (0.31 mm); the seam stays within 0.5 mm of the
+all-views seam from 6. Here the one-view save was already good in the median (0.45 mm) and
+bad in its worst contact (3.16 mm); the multi-view halves the worst.
+
+**R2 + S3 over any combination of views** (capture 151125, 14 views, up to 200 combinations
+per count; added the same day):
+
+| views used | median error | middle half | worst | the planned order |
+|---|---|---|---|---|
+| 1 | 1.76 mm | 0.57–2.35 | 2.74 | 1.95 |
+| 2 | 1.72 | 1.01–2.15 | 2.84 | 0.93 |
+| 3 | 0.66 | 0.40–1.24 | 2.53 | 0.48 |
+| 4 | 0.55 | 0.34–0.97 | 2.69 | 0.56 |
+| 5 | 0.50 | 0.35–0.78 | 2.78 | 0.31 |
+| 6 | 0.52 | 0.34–0.79 | 1.94 | 0.32 |
+
+Three views: the third standing closest together 1.16 mm, the third standing farthest apart
+0.70 mm; rank correlation of angle and error −0.26. On this assembly (a tube on a plate)
+standing far apart helps more than on the first (−0.12).
+
+**Both configurations together, so far.** The medians agree closely: 1.6–1.8 mm with one
+view, 0.67 and 0.66 with three, 0.55 with four, about 0.5 after that. **The elbow is at three
+to four views on both.** The worst combination stays above 2 mm up to five views on both.
+Two assemblies, four contacts each.
+
+### 2026-12-03: which views? Every 3-view combination, close against far apart, and a third set of views
+
+**The questions (the user's).** "Three views give the elbow, but which three: the closest
+three or the farthest three?" And: are the random views really random, or do they all look at
+the centre of the parts?
+
+**What the study did until now.** "Planned order" is the planner's own picks, one after the
+other. "Random" draws from the random views. All of them, planned and random, stand 0.40 m
+from one point, the centre of the parts' bounding box, and look at it. Only the direction of
+a random view is random.
+
+**Every combination of three views** (capture 20261202-142004, 13 views, 286 combinations,
+each refined from the one-view poses, four pen contacts as truth, self-correction on):
+
+| | combinations | error at the truth points |
+|---|---|---|
+| all | 286 | median 0.64 mm, from 0.05 to 2.54 |
+| the third standing closest together (mean angle 37°) | 95 | mean 0.80 mm |
+| the third standing farthest apart (mean angle 65°) | 95 | mean 0.68 mm |
+| both walls of the standing part seen | 128 | mean 0.68 mm, 45 % under 0.5 mm |
+| one wall only | 158 | mean 0.79 mm, 28 % under 0.5 mm |
+| made of planned views only | 10 | mean 0.92 mm |
+| the planner's FIRST three (azimuth 0, 210, 90 at 45°) | 1 | 0.33 mm, better than 82 % of all |
+
+Rank correlation of the error with the angle between the views: −0.12.
+
+**Reading.**
+- **Which three matters a great deal**: the same count gives anything from 0.05 to 2.5 mm.
+- **How far apart they stand explains little of it.** Farther apart is better on average
+  (0.68 against 0.80 mm), seeing both walls is better (0.68 against 0.79 mm), but neither
+  predicts a single combination.
+- **Yesterday's "planned beats random" needs its limits stated.** The planner's first three
+  are good (0.33 mm, top fifth). Three planned views taken in another order are not (0.92 mm
+  on average): what helps is the planner's ORDER, which picks for what is seen of the seam,
+  not the label "planned". And yesterday's "elbow at 3" is the elbow of that one order.
+- **Four truth points cannot rank combinations finely.** A single contact moves the median
+  by tenths of a millimetre. More dots (all tacks, dot mode), the hand sheet, and more
+  configurations are needed before the numbers are thesis numbers.
+
+**Built for it.**
+- `multiview_view_study.py --which-k 1 2 3 4 5 6`: every combination of that many views (a
+  sample of `--which-max` beyond), per count the median and the quartiles of the error, the
+  closest and farthest thirds, and where the planner's first views rank. `--which-only` adds
+  it to an existing study file. Running for counts 1 to 6 on this capture at the time of
+  writing.
+- A third set of views, `kind: "offset"` (`mv_n_offset_views`, `mv_offset_radius_m` 0.05;
+  `run_view_study.sh --offset N`): random directions like the random set, but the camera
+  aims at a point 30–100 % of the radius BESIDE the centre, from the same 0.40 m. The study
+  treats them as their own policy ("offset") next to "planned" and "random". Tested in the
+  planner (the planned and random views are unchanged by it); not yet captured on the bench.
+- The notebook has the section "Which views?" (the error over every combination by view
+  count; each combination's error against the angle between its views).
+
 ### 2026-12-02: first full view-count run (13 views): the elbow is at 3 planned views; a wrong settling measure corrected
 
 **The run.** `run_view_study.sh sp3_on_base` on the untouched base + SP3: one capture of 13

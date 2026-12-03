@@ -1,4 +1,0 @@
-folder,name,started,parts,capture,views,random_views,marks,contacts,hand_sheet,truth_elbow_views,settles_at_views,note
-20261202-141642_sp3_on_base,sp3_on_base,2026-12-02 14:16:47,test_objv2_base.ply + SP3.ply,20261202-142004,13,8,tack_marks_20261202-134839.json,4,,3,6,
-20261202-140328_sp3_on_base_first_test,sp3_on_base_first_test,2026-12-02 14:03:32,test_objv2_base.ply + SP3.ply,20261202-134426,4,0,tack_marks_20261202-134839.json,4,,3,3,"first test 2026-12-02: 4 planned views, marked in tack mode; the 5 deg limit refused the first capture (132743)"
-20261202-150739_s3_on_r2,s3_on_r2,2026-12-02 15:07:42,R2.ply + S3.ply,20261202-151125,14,8,tack_marks_20261202-151433.json,4,,5,6,

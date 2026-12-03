@@ -1,1 +1,0 @@
-mode A: 1 weldable seam(s): fillet 165mm (A:lateral+xB:lateral+) gap 0.6..1.1mm; rejected {'confined_bore': 1}; spin settled: S3.ply turned -5.2 deg about its axis to rest its cut on R2.ply (gap range 2.6 -> 0.5 mm); 4 tacks (seam 0: 4), 16 mm each; weld order s0#1 > s0#3 > s0#2 > s0#4

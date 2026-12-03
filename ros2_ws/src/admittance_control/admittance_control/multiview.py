@@ -82,6 +82,12 @@ class ViewConfig:
     random_elevation_range_deg: tuple[float, float] = (30.0, 75.0)
     random_min_separation_deg: float = 10.0
     random_seed: int = 0
+    # a third set (2026-12-03, the user's question: does it matter that every view looks at
+    # the centre?): this many more random directions whose camera does NOT aim at the centre
+    # of the parts but at a point up to offset_radius_m beside it, from the same distance.
+    # Same rules as the random views (see some surface, reachable, apart from the others).
+    n_offset_views: int = 0
+    offset_radius_m: float = 0.05
 
 
 # ---------------------------------------------------------------- geometry ------------
@@ -219,8 +225,9 @@ class View:
     seen: Optional[np.ndarray] = None     # bool over the targets
     clearance_m: float = np.inf
     gain: float = 0.0                     # what it added in the greedy pick
-    kind: str = "planned"                 # or "random" (ViewConfig.n_random_views)
+    kind: str = "planned"                 # or "random" (ViewConfig.n_random_views), "offset" (n_offset_views)
     rank: int = -1                        # a planned view's place in the greedy pick, 0 first
+    aim_offset_m: Optional[np.ndarray] = None   # an offset view: where it aims, from the parts' centre
 
     @property
     def direction(self) -> np.ndarray:
@@ -247,7 +254,8 @@ class ViewPlan:
                  f"of {self.n_feasible} feasible / {self.n_candidates} candidates, target "
                  f"{np.round(self.target_m * 1000).astype(int).tolist()} mm"]
         for k, v in enumerate(self.views):
-            what = f"gain {v.gain:.0f} (pick {v.rank + 1})" if v.kind == "planned" else "RANDOM"
+            what = (f"gain {v.gain:.0f} (pick {v.rank + 1})" if v.kind == "planned" else "RANDOM" if v.kind == "random"
+                    else f"OFFSET (aims {np.linalg.norm(v.aim_offset_m) * 1000:.0f} mm beside the centre)")
             lines.append(f"  view {k + 1}: azimuth {v.azimuth_deg:5.0f}, elevation {v.elevation_deg:3.0f}, "
                          f"roll {v.roll_deg:4.0f} deg; sees {int(v.seen.sum()) if v.seen is not None else 0} "
                          f"targets, {what}; clearance {v.clearance_m * 1000:.0f} mm")
@@ -419,6 +427,34 @@ def plan_views(surfaces, boxes, tool, model: CollisionModel, mcfg: MarkingConfig
                 n_random += 1
         if n_random < vcfg.n_random_views:
             _reject(plan.rejected, f"random: only {n_random} of {vcfg.n_random_views} found")
+
+    # 2c. the view study's offset views: random directions as in 2b, aimed beside the centre
+    if vcfg.n_offset_views > 0:
+        orng = np.random.default_rng(vcfg.random_seed + 1)
+        lo, hi = (np.radians(e) for e in vcfg.random_elevation_range_deg)
+        cos_rsep = np.cos(np.radians(vcfg.random_min_separation_deg))
+        rolls = np.arange(0.0, 360.0, vcfg.roll_step_deg)
+        n_offset = 0
+        for _ in range(40 * vcfg.n_offset_views):
+            if n_offset >= vcfg.n_offset_views:
+                break
+            a, e, roll = orng.uniform(0.0, 2 * np.pi), orng.uniform(lo, hi), float(orng.choice(rolls))
+            off = orng.normal(size=3)
+            off *= vcfg.offset_radius_m * orng.uniform(0.3, 1.0) / np.linalg.norm(off)   # 30-100 % of the radius: never the centre
+            aim = target + off
+            cam = aim + vcfg.distance_m * np.array([np.cos(e) * np.cos(a), np.cos(e) * np.sin(a), np.sin(e)])
+            T_cam = look_at(cam, aim, np.radians(roll))
+            v = View(float(np.degrees(a)), float(np.degrees(e)), roll, T_cam, T_cam @ T_cam_tool0, None,
+                     visible(T_cam, pts, nrm, boxes, vcfg), kind="offset", aim_offset_m=off)
+            if not v.seen.any():
+                _reject(plan.rejected, "offset: sees no part surface")
+            elif any(v.direction @ p.direction > cos_rsep for p in picked):
+                _reject(plan.rejected, "offset: too close to another view")
+            elif reachable(v, "offset: "):
+                picked.append(v)
+                n_offset += 1
+        if n_offset < vcfg.n_offset_views:
+            _reject(plan.rejected, f"offset: only {n_offset} of {vcfg.n_offset_views} found")
 
     # 3. visiting order: nearest neighbour in joint space, each q the 2*pi-equivalent
     # nearest the previous one inside the joint limits
