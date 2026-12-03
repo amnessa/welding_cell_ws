@@ -13,7 +13,10 @@
 #     3. ONE large multi-view capture: --views planned + --random random + --offset offset views
 #        (ROBOT MOVES, about 24 camera poses), refined with all of them; the counts are set back afterwards
 #     4. welding_points again, the reach report, the marking plan
-#     5. marks every tack as a DOT (ROBOT TOUCHES THE PARTS); makes the hand sheet
+#     5. marks every tack as a DOT (ROBOT TOUCHES THE PARTS). Touches on OPPOSITE sides of a part
+#        are what the study reads the error across the seam from (the pen length drops out of
+#        a pair), so the more tacks reachable on both sides, the better. An empty hand sheet
+#        is written too; filling it is optional
 #     6. the view study on that capture: every view count from 1 up, planned against random,
 #        each replayed from the one-view poses -> the table, the suggested view count, and
 #        planned against random at that count (view_study.txt / view_study.json)
@@ -211,8 +214,9 @@ elif [ "$NO_MARKING" = 0 ]; then
   RECORD="$($REC marks "$EXP" | tail -1)"
   python3 "$PKG/scripts/hand_sheet.py" make "$RECORD" || true
   echo
-  echo "   Hand sheet: ${RECORD%.json}_hand.json   (how: notes/hand_measurement_guide.md)"
-  echo "   Measure now, before anything on the table is touched. After filling it in:"
+  echo "   The study reads the error across the seam from touches on opposite sides of a part: no ruler needed."
+  echo "   Optional hand sheet: ${RECORD%.json}_hand.json   (how: notes/hand_measurement_guide.md)"
+  echo "   If you fill it, measure before anything on the table is touched, then:"
   echo "     python3 $PKG/scripts/hand_sheet.py report $RECORD"
   echo "     bash $0 --study-only $EXP"
 else

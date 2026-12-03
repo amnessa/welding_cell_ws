@@ -31,6 +31,16 @@ every result two ways:
               A record with a filled hand sheet beside it (scripts/hand_sheet.py: the ruler
               from each dot to the seam root) is scored on both parts at every dot instead -
               that also sees a part that stands farther away than registered.
+    pairs     two contacts whose tacks are on OPPOSITE sides of one part (the part's faces at
+              the two tacks point against each other). Half the difference of their two distances
+              from that part - each from the face at its own tack - is how far the part is
+              registered off across the seam, along the line between them (mm). What
+              is common to both touches drops out of it: a wrong pen LENGTH, the width of the
+              pen's tip, a part a little thicker or thinner than its model. It is exact to about
+              its own value at the pose the pen was aimed with (a touch that landed on the plate
+              short of the wall hides that much). This is the truth for the seam's position
+              ACROSS; the contact score above also carries the height, which is only as good as
+              the pen length.
     to all    how far each part's seam-side points are from where the refinement of ALL the
               capture's views puts them (mm). No truth in it: it shows when adding views
               stops changing the answer.
@@ -114,6 +124,106 @@ def contact_residuals_mm(parts, poses, contacts: np.ndarray) -> np.ndarray:
     return np.min(sd, axis=0) * 1000.0
 
 
+def contact_labels(marks_files) -> list[str]:
+    """A name for every contact `contact_points` returns, in the same order: s<seam>#<tack>."""
+    out = []
+    for f in marks_files:
+        for m in json.loads(Path(f).read_text())["marks"]:
+            if not (m.get("contact") and m.get("tip_contact_m")) or m.get("seen_late"):
+                continue
+            out.append(f"s{m.get('seam_id')}#{m.get('tack_no')}")
+    return out
+
+
+def aim_poses(marks_files, n_parts: int):
+    """The poses the pen was aimed with: the assembly stored in the first mark record that has
+    one for `n_parts` parts (None without)."""
+    for f in marks_files:
+        objs = (json.loads(Path(f).read_text()).get("assembly") or {}).get("objects") or []
+        if len(objs) == n_parts and all("pose_static" in o for o in objs):
+            return [np.asarray(o["pose_static"], float).reshape(4, 4) for o in objs]
+    return None
+
+
+def contact_walls(marks_files, parts) -> list[list[dict]]:
+    """For every contact `contact_points` returns, in the same order: the faces of the joint at
+    its tack. For each of the two parts that meet there, the root point and the part's outward
+    normal in the open corner, held in the part's own frame (`hand_check.corner` at the poses
+    the pen was aimed with: the record's own assembly). The normal is taken a little back
+    along the pen, not at the contact: a contact sits in the root, beside the standing part's
+    bottom edge, where the nearest surface flips between the wall and the end face. Empty for
+    a record without an assembly, or a mark without its target."""
+    out = []
+    for f in marks_files:
+        doc = json.loads(Path(f).read_text())
+        objs = (doc.get("assembly") or {}).get("objects") or []
+        poses = ([np.asarray(o["pose_static"], float).reshape(4, 4) for o in objs]
+                 if len(objs) == len(parts) and all("pose_static" in o for o in objs) else None)
+        for m in doc["marks"]:
+            if not (m.get("contact") and m.get("tip_contact_m")) or m.get("seen_late"):
+                continue
+            walls = []
+            if poses is not None and m.get("point_m") is not None and m.get("axis_m") is not None:
+                co = hc.corner(parts, poses, m)
+                for i, n in zip(co["parts"], co["normals"]):
+                    Ti = np.linalg.inv(poses[i])
+                    walls.append({"part_index": int(i), "point_local": Ti[:3, :3] @ co["point_m"] + Ti[:3, 3],
+                                  "normal_local": poses[i][:3, :3].T @ np.asarray(n, float)})
+            out.append(walls)
+    return out
+
+
+def _wall(walls: list[list[dict]], i: int, j: int):
+    return next((w for w in walls[i] if w["part_index"] == j), None)
+
+
+def opposite_pairs(walls: list[list[dict]], opposed: float = -0.5) -> list[dict]:
+    """The pairs of contacts whose tacks lie on OPPOSITE sides of one part: that part's faces
+    at the two tacks point against each other (dot product of the normals under `opposed`).
+    The most opposed pairs first, every contact in one pair per part at most. A plate touched
+    from above never gives one: its normal is the same at every tack."""
+    out = []
+    for j in sorted({w["part_index"] for ws in walls for w in ws}):
+        have = [(i, _wall(walls, i, j)) for i in range(len(walls)) if _wall(walls, i, j) is not None]
+        cand = sorted((float(wa["normal_local"] @ wb["normal_local"]), ia, ib)
+                      for x, (ia, wa) in enumerate(have) for ib, wb in have[x + 1:]
+                      if float(wa["normal_local"] @ wb["normal_local"]) < opposed)
+        used: set[int] = set()
+        for dot, ia, ib in cand:
+            if ia in used or ib in used:
+                continue
+            used |= {ia, ib}
+            out.append({"part_index": j, "a": ia, "b": ib, "dot": dot})
+    return out
+
+
+def wall_distance_mm(poses, contact: np.ndarray, wall: dict) -> float:
+    """How far a contact lies in front of one face of its tack's joint at `poses` (mm, along
+    the face's outward normal; - = behind it)."""
+    T = np.asarray(poses[wall["part_index"]], float)
+    return float((T[:3, :3] @ wall["normal_local"]) @ (np.asarray(contact, float) - (T[:3, :3] @ wall["point_local"] + T[:3, 3]))
+                 * 1000.0)
+
+
+def pair_shift_mm(poses, contacts: np.ndarray, pairs: list[dict], walls: list[list[dict]]) -> np.ndarray:
+    """For every opposite pair: half the difference of its two contacts' distances from the
+    pair's part, each from the part's face at its own tack, at `poses` (mm). + : the real part
+    stands toward contact `a` of where it is registered. A common offset of the two touches
+    (pen length, tip width, a part thicker than its model) is not in it; on a round part the
+    faces are tangent planes, and what that leaves out is the same on both sides."""
+    contacts = np.asarray(contacts, float).reshape(-1, 3)
+    out = []
+    for pr in pairs:
+        j = pr["part_index"]
+        out.append(0.5 * (wall_distance_mm(poses, contacts[pr["a"]], _wall(walls, pr["a"], j))
+                          - wall_distance_mm(poses, contacts[pr["b"]], _wall(walls, pr["b"], j))))
+    return np.asarray(out, float)
+
+
+def _pair_text(v: np.ndarray) -> str:
+    return ("opposite pairs " + ", ".join(f"{x:+.2f}" for x in v) + " mm") if len(v) else "no opposite pairs"
+
+
 def truth_scorer(parts, contacts: np.ndarray, hand: list[dict]):
     """(distance(poses) -> mm, angle(poses) -> deg, how many distances): every truth point
     scored for one set of poses - the contacts that have no sheet against the parts' surfaces,
@@ -189,16 +299,17 @@ def use_prior(assembly: dict, prior: dict) -> str:
             + "; ".join(moved) + " apart")
 
 
-def best_truth_k(curve: list[dict], tol_mm: float = 0.15):
+def best_truth_k(curve: list[dict], tol_mm: float = 0.15, key: str = "truth_median_mean_mm"):
     """The smallest view count (planned order) whose error at the truth points is within
     `tol_mm` of the smallest error any count reached: the elbow of the truth curve. More views
-    after it may be no better, or worse; that is a finding, not a reason to go on."""
-    seq = sorted((c for c in curve if c["policy"] in ("planned", "planned+") and c["truth_median_mean_mm"] is not None
+    after it may be no better, or worse; that is a finding, not a reason to go on. `key`: the
+    column it is read on (the contact score, or "pair_mean_mm" for the opposite pairs)."""
+    seq = sorted((c for c in curve if c["policy"] in ("planned", "planned+") and c.get(key) is not None
                   and c["accepted"] == c["n"]), key=lambda c: c["K"])
     if not seq:
         return None
-    best = min(c["truth_median_mean_mm"] for c in seq)
-    return int(next(c["K"] for c in seq if c["truth_median_mean_mm"] <= best + tol_mm))
+    best = min(c[key] for c in seq)
+    return int(next(c["K"] for c in seq if c[key] <= best + tol_mm))
 
 
 def suggest_k(curve: list[dict], tol_mm: float, n_views: int | None = None):
@@ -461,6 +572,15 @@ def main() -> int:
     C = contact_points(args.marks, retip) if retip is not None else (
         np.vstack(loose) if loose else np.zeros((0, 3)))
     residuals, angles, n_truth = truth_scorer(parts, C, hand)
+    CP, labels = contact_points(args.marks, retip), contact_labels(args.marks)   # every contact, sheet or not
+    aimed = aim_poses(args.marks, len(parts))
+    walls = contact_walls(args.marks, parts)
+    pairs = opposite_pairs(walls) if aimed is not None else []
+    pair_aim = pair_shift_mm(aimed, CP, pairs, walls) if pairs else np.zeros(0)
+    pair_names = [f"{parts[pr['part_index']].name} {labels[pr['a']]}/{labels[pr['b']]}" for pr in pairs]
+
+    def pair_abs(poses) -> np.ndarray:
+        return np.abs(pair_shift_mm(poses, CP, pairs, walls)) if pairs else np.zeros(0)
     corners = seam_corners(args.marks, parts)
     n_hand = n_truth - len(C)
     n_angles = sum(r["kind"] == "angle" for r in hand)
@@ -494,6 +614,14 @@ def main() -> int:
         tip = (f"pen tip {np.round(np.asarray(tool['tip_tool0_m']) * 1000, 2).tolist()} mm ({tool.get('tip_source', '?')})"
                if tool else "names NO pen tip (a record from before 2026-11-27): its contacts are not a checked truth")
         print(f"  {Path(f).name}: {tip}" + (f"; recomputed with {args.retip}" if args.retip else ""))
+    if pairs:
+        print(f"  {len(pairs)} opposite pair(s) of contacts: " + "; ".join(pair_names))
+        print("    half the difference of a pair's two distances from its part = the part's error ACROSS the seam there; "
+              "the pen length drops out")
+        print(f"    at the poses the pen was aimed with: {_pair_text(pair_aim)} - a pair is exact to about this much")
+    elif len(CP):
+        print("  no two contacts at tacks on opposite sides of one part" + ("" if aimed is not None else
+              " could be looked for: the mark record stores no assembly") + ": no opposite-pair measure")
     if args.jobs > 1:
         with get_context("fork").Pool(args.jobs) as pool:
             done = pool.map(_run, uniq, chunksize=1)
@@ -507,11 +635,15 @@ def main() -> int:
     saved_row = None
     if n_truth or n_angles:
         e, a = residuals(saved), angles(saved)
-        print(f"\nsaved pose (before the multi-view, as the capture found it): {_truth_text(e, a)}")
+        pv = pair_shift_mm(saved, CP, pairs, walls) if pairs else np.zeros(0)
+        print(f"\nsaved pose (before the multi-view, as the capture found it): {_truth_text(e, a)}"
+              + (f"; {_pair_text(pv)}" if pairs else ""))
         saved_row = {"distance_median_abs_mm": float(np.median(np.abs(e))) if len(e) else None,
                      "distance_signed_mm": float(e.mean()) if len(e) else None,
                      "distance_worst_mm": float(np.abs(e).max()) if len(e) else None,
-                     "angle_mean_abs_deg": float(np.abs(a).mean()) if len(a) else None}
+                     "angle_mean_abs_deg": float(np.abs(a).mean()) if len(a) else None,
+                     "pair_shift_mm": pv.tolist() if pairs else None,
+                     "pair_mean_abs_mm": float(np.abs(pv).mean()) if pairs else None}
 
     out_rows, all_views, curve, suggestion = [], {}, [], {}
     for mode in (() if args.which_only else modes):
@@ -524,13 +656,17 @@ def main() -> int:
         dtxt = "" if ref["d_mm"] is None else f"; the views ask for d = {np.round(ref['d_mm'], 2).tolist()} mm"
         print(f"\ncamera self-correction {mode.upper()}{dtxt}")
         if n_truth or n_angles:
-            print(f"  all {len(views)} views: {_truth_text(e, a)}; accepted {ref['accepted']}")
+            pv = pair_shift_mm(ref_poses, CP, pairs, walls) if pairs else np.zeros(0)
+            print(f"  all {len(views)} views: {_truth_text(e, a)}" + (f"; {_pair_text(pv)}" if pairs else "")
+                  + f"; accepted {ref['accepted']}")
             print(f"  moved from the saved pose by {pose_shift_mm(parts, ref_poses, saved):.2f} mm (the part that moved most)")
             all_views[mode] = {"distance_median_abs_mm": float(np.median(np.abs(e))) if len(e) else None,
                                "distance_signed_mm": float(e.mean()) if len(e) else None,
                                "distance_worst_mm": float(np.abs(e).max()) if len(e) else None,
                                "angle_mean_abs_deg": float(np.abs(a).mean()) if len(a) else None,
-                               "accepted": ref["accepted"], "d_mm": ref["d_mm"]}
+                               "accepted": ref["accepted"], "d_mm": ref["d_mm"],
+                               "pair_shift_mm": pv.tolist() if pairs else None,
+                               "pair_mean_abs_mm": float(np.abs(pv).mean()) if pairs else None}
         for part, why in zip(parts, ref["reasons"]):
             if why:                          # a rejected part stays at its saved pose: every row then scores THAT
                 print(f"  {part.name} KEPT AS SAVED with all views: {why}")
@@ -544,10 +680,10 @@ def main() -> int:
             all_views.setdefault(mode, {})["saved_seam_across_mean_mm"] = float(s0.mean())
             all_views[mode]["saved_seam_across_worst_mm"] = float(s0.max())
         print(f"  {'policy':<8} {'K':>2} {'n':>3}   {'contact median |e| (best .. worst subset)':<42} {'signed':>7}   "
-              f"{measure + ', to all views (worst)':<34} accepted")
+              f"{'opposite pairs |e| (best .. worst)':<36} {measure + ', to all views (worst)':<34} accepted")
         for policy in ("planned", "random", "offset", "planned+"):
             for K in sorted({k for p, k, _ in subs if p == policy}):
-                med, sig, shift, settle, settle_w, acc, n = [], [], [], [], [], 0, 0
+                med, sig, shift, settle, settle_w, acc, n, pair = [], [], [], [], [], 0, 0, []
                 for p, k, s in subs:
                     if p != policy or k != K:
                         continue
@@ -562,6 +698,8 @@ def main() -> int:
                     acc += ok
                     med.append(float(np.median(np.abs(ee))) if len(ee) else float("nan"))
                     sig.append(float(ee.mean()) if len(ee) else float("nan"))
+                    pa = pair_abs(poses)
+                    pair.append(float(pa.mean()) if len(pa) else float("nan"))
                     shift.append(sh)
                     ss = np.abs(seam_shift_mm(corners, poses, ref_poses)) if corners else np.array([sh])
                     settle.append(float(ss.mean())); settle_w.append(float(ss.max()))
@@ -569,26 +707,41 @@ def main() -> int:
                                  "contact_median_abs_mm": med[-1], "contact_signed_mm": sig[-1],
                                  "contact_worst_mm": float(np.abs(ee).max()) if len(ee) else float("nan"),
                                  "to_all_views_mm": sh, "accepted": ok, "d_mm": r["d_mm"],
+                                 "pair_mean_abs_mm": pair[-1] if pairs else None,
+                                 "pair_worst_abs_mm": float(pa.max()) if pairs else None,
                                  "seam_across_mean_mm": settle[-1] if corners else None,
                                  "seam_across_worst_mm": settle_w[-1] if corners else None})
                 if not med:
                     print(f"  {policy:<8} {K:>2} {n:>3}   every subset failed")
                     continue
                 ctxt = f"{np.mean(med):5.2f}  ({np.min(med):.2f} .. {np.max(med):.2f})" if n_truth else "no contacts"
-                print(f"  {policy:<8} {K:>2} {n:>3}   {ctxt:<42} {np.mean(sig):+7.2f}   "
-                      f"{np.mean(settle):5.2f}  ({np.max(settle_w):.2f})".ljust(106) + f" {acc}/{n}")
+                ptxt = f"{np.mean(pair):5.2f}  ({np.min(pair):.2f} .. {np.max(pair):.2f})" if pairs else "no pairs"
+                print(f"  {policy:<8} {K:>2} {n:>3}   {ctxt:<42} {np.mean(sig):+7.2f}   {ptxt:<36} "
+                      f"{np.mean(settle):5.2f}  ({np.max(settle_w):.2f})".ljust(143) + f" {acc}/{n}")
                 curve.append({"selfcal": mode, "policy": policy, "K": K, "n": n, "accepted": acc,
                               "settle_measure": measure, "settle_mm": float(np.mean(settle)),
                               "settle_worst_mm": float(np.max(settle_w)),
                               "to_all_mean_mm": float(np.mean(shift)), "to_all_worst_mm": float(np.max(shift)),
                               "truth_median_mean_mm": float(np.mean(med)) if n_truth else None,
                               "truth_median_best_mm": float(np.min(med)) if n_truth else None,
-                              "truth_median_worst_mm": float(np.max(med)) if n_truth else None})
+                              "truth_median_worst_mm": float(np.max(med)) if n_truth else None,
+                              "pair_mean_mm": float(np.mean(pair)) if pairs else None,
+                              "pair_best_mm": float(np.min(pair)) if pairs else None,
+                              "pair_worst_mm": float(np.max(pair)) if pairs else None})
         mine = [c for c in curve if c["selfcal"] == mode]
         k = suggest_k(mine, args.elbow_mm, len(views))
         kt = best_truth_k(mine) if n_truth else None
-        suggestion[mode] = {"truth_elbow": kt, "settles_at": k, "settle_measure": measure}
+        kp = best_truth_k(mine, key="pair_mean_mm") if pairs else None
+        suggestion[mode] = {"truth_elbow": kt, "settles_at": k, "settle_measure": measure, "pair_elbow": kp}
         print("  " + suggestion_text(mine, k, args.elbow_mm, len(views), kt))
+        if pairs:
+            seq = sorted((c for c in mine if c["policy"] in ("planned", "planned+")), key=lambda c: c["K"])
+            print("  across the seam by the opposite pairs, by view count (planned order): "
+                  + ", ".join(f"{c['K']}: {c['pair_mean_mm']:.2f}" for c in seq))
+            if kp is not None:
+                at = next(c for c in seq if c["K"] == kp)
+                print(f"  ELBOW BY THE OPPOSITE PAIRS: {kp} views ({at['pair_mean_mm']:.2f} mm; a pair is exact to about "
+                      f"{np.abs(pair_aim).max():.2f} mm, so counts closer together than that are not told apart)")
     which = None
     if which_subs and "error" not in by[(which_mode, everything)]:
         ref_poses = [np.asarray(T) for T in by[(which_mode, everything)]["poses"]]
@@ -609,6 +762,7 @@ def main() -> int:
                       else np.array([pose_shift_mm(parts, poses, ref_poses)]))
                 wrows.append({"views": list(s), "kinds": [str(meta[i].get("kind")) for i in s], "mean_angle_deg": mean_a,
                               "min_angle_deg": min_a, "truth_mm": float(np.median(np.abs(ee))) if len(ee) else None,
+                              "pair_mm": float(pair_abs(poses).mean()) if pairs else None,
                               "seam_mm": float(ss.mean()), "accepted": bool(all(r["accepted"]))})
             if wrows:
                 first = tuple(planned[:k]) if len(planned) >= k else None
@@ -640,6 +794,9 @@ def main() -> int:
             return 0
         Path(args.json).write_text(json.dumps({"capture": str(cap.path), "marks": args.marks, "n_contacts": len(C), "n_hand_distances": n_hand, "n_hand_angles": n_angles,
                                                "saved_pose": saved_row, "all_views": all_views,
+                                               "pairs": [{"part": parts[pr["part_index"]].name, "a": labels[pr["a"]],
+                                                          "b": labels[pr["b"]], "normals_dot": pr["dot"],
+                                                          "at_aim_mm": float(v)} for pr, v in zip(pairs, pair_aim)],
                                                "prior_assembly": args.prior_assembly, "elbow_mm": args.elbow_mm,
                                                "suggested_views": suggestion, "curve": curve,
                                                "view_meta": [{k: v for k, v in m.items() if k != "q"} for m in meta],

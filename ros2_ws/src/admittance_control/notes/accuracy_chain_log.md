@@ -21,9 +21,9 @@ inherited by everything after it, so they are checked in this order too.
 | 6 | depth → colour | registration of the two images | depth at an infrared corner carried to the colour image, against the corner there | 1.46 px with the factory values (0.7 mm at 0.45 m); 0.6 px possible with a full re-fit | measured 2026-11-26 | `camera_calibration/d435_022422070965/charuco_result_set_b.json` |
 | 7 | camera on the wrist | hand-eye extrinsic `T_tcp_to_cam` | 54 views in the left infrared image, flange from the joints, every corner re-projected; checked against the touched table and by replaying 26 multi-view captures | board predicted to 1.4 px (1.0 mm at 0.43 m), also on held-out views; two halves agree to 1.0 mm and 0.16°; steady multi-view correction 5.3 → 3.6 mm | **redone 2026-11-26** (the 2026-09-28 one used a stretched paper board and the colour image) | `notebooks/T_tcp_to_cam.json`, `notebooks/handeye_ir_20261126-150813/` |
 | 8 | robot | kinematics | the controller's factory-calibrated chain, loaded by every node; residual seen in the hand-eye views | about 3 mm at the tip against the nominal chain, removed 2026-09-29; what is left: about 1 mm, following the shoulder lift joint (2026-11-26) | removed; residual measured | `config/ur5e_calibration.yaml`, README §14, this file |
-| 9 | tool | pen tip offset | the pendant's 4-point TCP as a start, then the touch-off's TCP check on the table, iterated: it prints the TCP to type in; read from the UR driver at every `~/plan` | sideways: 0.07 mm on 2026-11-30 (set by eye: 1.5 mm; after one round 0.31 mm), TCP (0.92, −0.49, 183.93) mm. Along the pen: not measured (the check's number is the tip's flat end, about 1.6 mm across after the presses of that day) | **sideways removed 2026-11-30**; length open, matters for the recorded contact heights, not for where a dot lands | `admittance_control/active_tcp.py`, `notebooks/active_tcp.json`, `notebooks/tcp_check.json` |
+| 9 | tool | pen tip offset | the pendant's 4-point TCP as a start, then the touch-off's TCP check on the table, iterated: it prints the TCP to type in; read from the UR driver at every `~/plan` | sideways: 0.07 mm on 2026-11-30 (set by eye: 1.5 mm; after one round 0.31 mm), TCP (0.92, −0.49, 183.93) mm. Along the pen: not measured (the check's number is the tip's flat end, about 1.6 mm across after the presses of that day). 2026-12-03: TCP (1.29, −0.03, 182.39) mm, sideways 0.07 mm; length measured by hand about 183 mm ± 0.5 | **sideways removed 2026-11-30**; length known to about 0.5 mm: it matters for the recorded contact heights, not for where a dot lands and not for the opposite-pair measure | `admittance_control/active_tcp.py`, `notebooks/active_tcp.json`, `notebooks/tcp_check.json` |
 | 10 | table | plane height and tilt | pen touches where the parts stand; the camera's surface against it | 2026-11-27: tilt 2.01°, fit 0.27 mm, a spot repeats to 0.02 mm; the camera sees the surface about 2 mm above it; not one plane over the whole table | measured again 2026-11-27 (the 2026-10-02 plane was extrapolated 40–50 cm and 3.6–5.4 mm higher there) | `notebooks/table_plane.json`, this file |
-| 11 | part pose | registration (FoundationPose → ICP → multi-view refinement) | pen touches on registered parts; repeat captures; the view study (which views, how many) | marks land about 2.5 mm from the root, vision only (2026-10-02); one view is 4–7 mm from the four-view result, three views 1.3–2.6 mm (2026-11-27, no truth in it) | measured; **view study open** | README §14, this file, `scripts/multiview_view_study.py` |
+| 11 | part pose | registration (FoundationPose → ICP → multi-view refinement) | pen touches on registered parts; repeat captures; the view study (which views, how many) | marks land about 2.5 mm from the root, vision only (2026-10-02); one view is 4–7 mm from the four-view result, three views 1.3–2.6 mm (2026-11-27, no truth in it); across the seam by opposite touches: one view 2.0 mm, 2–8 views 0.3–0.8 mm, 9 and more 0.2 mm (2026-12-03, base + SP3, two pairs, exact to 0.23 mm) | measured; **view study open** | README §14, this file, `scripts/multiview_view_study.py` |
 | 12 | part model | the model's shape against the real part | calipers; 3-D scans as a second check | **not started for the metal parts** | **open** | `weld_generator/notes/phase9_real_set_plan.md` |
 | 13 | force sensor | payload (mass, centre of gravity) | sensor at rest in several orientations | under 1.3 N at rest; largest change over 12 poses 3.46 N | set 2026-11-03 | `thesis_notes.md` |
 | 14 | planner's arm model | forearm and wrist housings | the pose where the camera hit the arm | corrected 2026-11-03 | removed | `thesis_notes.md` |
@@ -43,6 +43,109 @@ inherited by everything after it, so they are checked in this order too.
 - Each entry below gives the symptom, the numbers and what was decided, newest first.
 
 ## Log
+
+### 2026-12-03: the error across the seam from touches on opposite sides; no hand sheet; the pen length measured
+
+**The user's decisions.** (1) The hand sheet is not filled for the view study: tacks come on
+opposite sides of a part, and two touches on opposite sides already say whether the part
+stands shifted; a lean is the multi-view's to measure and matters little for the seam's
+position. (2) The pen length was measured by hand: about 183 mm, within 0.5 mm. The TCP in
+use says 182.39 mm.
+
+**The pair measure.** For two contacts on opposite sides of one part (its outward normals at
+the two point against each other), half the difference of their two distances from that part
+is the part's error across the seam along the line between them. What the two touches share
+drops out. Checked on the four contacts of `experiments/20261203-130517_sp3_on_base` (two
+pairs on SP3) by recomputing the contacts from the joints with other pen lengths:
+
+| pen length | contact score, one view | contact score, all 20 views | pairs, one view | pairs, all 20 views |
+|---|---|---|---|---|
+| 182.39 mm (TCP in use) | 1.42 mm | 0.65 mm | +2.76, +1.29 mm | -0.23, +0.00 mm |
+| 183.0 mm (measured) | 0.92 | 0.30 | +2.52, +1.07 | -0.23, -0.06 |
+| 183.5 mm | 0.51 | 0.36 | +2.33, +0.90 | -0.23, -0.06 |
+
+Inside the measured band the contact score of the one-view pose goes from 1.4 to 0.5 mm; the
+pairs stay where they are. So the contact score (nearer part, mostly the height above the
+plate) is a measure of the pen length as much as of the registration, and the pairs are the
+truth for the seam's position across. Their own limit: a touch that landed on the plate short
+of the wall hides its gap, which is about the pair's value at the pose the pen was aimed with
+(0.23 and 0.00 mm here). Differences smaller than that between two results are not shown.
+
+**The study with it** (`multiview_view_study.py`: `opposite_pairs`, `pair_shift_mm`; a column
+in the table, `pair_mean_mm` in the curve, `pairs` and `pair_elbow` in the JSON,
+`pair_elbow_views` in `experiments/index.csv`; notebook Table 4b and figure f2b). Same capture
+replayed, self-correction on, mean of the two pairs in mm:
+
+| views | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| planned order (random added from 5) | 0.63 | 0.32 | 0.50 | 0.53 | 0.60 | 0.34 | 0.79 | 0.53 | 0.25 | 0.22 | 0.22 | 0.18 |
+| random | 1.33 | 1.24 | 0.94 | 1.04 | 0.59 | 0.34 | 0.25 | 0.17 | | | | |
+| offset | 1.03 | 0.97 | 1.22 | 0.95 | 0.27 | 0.42 | 0.15 | 0.11 | | | | |
+
+One view of the save: 2.03 mm. All 20 views: 0.12 mm (the pose the pen was aimed with).
+
+**Reading.** (a) One view to several views is 2.0 mm to 0.2-0.6 mm across the seam: far above
+the measure's limit, and it does not depend on the pen. (b) With few views the planner's
+views are better than random or offset ones (0.3-0.6 against 0.9-1.3 mm up to four views).
+(c) The contact score had said "three views, and more views are worse" (0.40 mm at 3, 0.59 at
+12). The pairs do not say that: more views go on to about 0.2 mm, as the settling measure
+does (settles from 9 views). The "worse with more views" was in the height, where the pen
+length sits. (d) Between 2 and 8 views the planned order moves between 0.3 and 0.8 mm with no
+trend: with two pairs and a limit of 0.23 mm the view count is not decided by this one test.
+
+**Open.** The stored table plane (2026-11-30) was touched with the pen as it was then; today's
+vertical touches read 1.1 mm above it: touch the plane again with the present pen. The TCP
+length on the pendant (182.39) is 0.6 mm under the hand measurement, at the edge of its
+0.5 mm: left as it is by the user's earlier decision; the pairs do not need it.
+
+### 2026-12-03: is the pen truth independent of the camera? Yes; what it can and cannot tell
+
+The user's question after the first run of the restarted study (base + SP3,
+`experiments/20261203-130517_sp3_on_base`, 20 views, 4 contacts): the pen is sent to where the
+multi-view puts the seam, and the multi-view is then judged by the pen's touches. Is a wrong
+belief being confirmed by itself?
+
+**Not circular.** Checked in the code: the registration never reads a mark record
+(`multiview_refine.py`, `multiview_service.py`, `multiview_capture.py`; "contact" there is one
+part resting on another). The camera's pose decides only WHERE the pen is aimed. What is
+recorded is where the pen stopped at 1.5 N, from the joint angles and the TCP
+(`tip_contact_m`): a point on the real metal. Every candidate (one view, K views, all views)
+is scored offline against the same points, so the order of touching and refining does not
+matter. The data agree: the pose the pen was aimed with (all 20 views) scores 0.65 mm, worse
+than the planner's first three views (0.40 mm) - it is not favoured.
+
+**But the truth has limits of its own, as large as the differences being read.**
+
+1. *The score takes the nearer part.* In dot mode the pen is aimed at the root, so each
+   contact is near both parts and the score is its distance from the nearer one. One-view
+   poses, the four contacts: base plate +1.67, +2.47, +1.17, +1.13 mm; SP3 +8.80, +3.27,
+   +7.89, +5.32 mm. The score reads the plate: median 1.42 mm. All-views poses: plate +1.11,
+   +1.87, +0.60, +0.51; SP3 +0.86, +1.32, +0.44, +0.43 (score 0.65). So "1.42 to 0.65 mm"
+   understates what the multi-view did to SP3 (its wall moved 2 to 8 mm toward the contacts;
+   the seam moved 3.0 mm across, worst 6.4). The score can understate, not overstate.
+2. *One direction per contact.* A touch sees an error across the touched surface only.
+3. *Pen length.* All four contacts lie OUTSIDE both parts with the self-correction (mean
+   signed +0.76 mm) and inside without it (-0.88 mm). A pen whose real length differs from
+   the TCP's moves every contact along the pen by that amount, and it is not verified: today's
+   TCP check (12:48, TCP Z 182.39 mm) reports its vertical touches 1.08 to 1.19 mm ABOVE the
+   table plane touched on 2026-11-30 with the pen as it was then (TCP Z 183.93 mm), and that
+   plane was itself 1.25 mm above the one of 2026-11-27. Unless the table itself rose twice,
+   the pendant's length differs by about 1 mm from one setting to the next. The flat end adds
+   little now (touches at 30 degrees read 0.18 mm higher than vertical ones).
+4. *Same arm.* Camera and pen ride on the same robot: an error of the arm common to both
+   does not show. For welding this is the right reference (the torch rides there too).
+5. *Four contacts, and the view count chosen with them.* The elbow is picked on the same four
+   points the error is reported on; "best combination 0.08 mm" is chance at that size.
+
+**Decided / changed.** Nothing in the pipeline. The notebook's text no longer calls the contact
+score "the error", and its Table 9 lists each contact against each part by itself as well as
+the score. Open, in this order: (a) one check of the pen length that does not use the pendant
+(a caliper from the flange face to the table with the pen down - `tare_touch.py` prints the
+number to compare; or a gauge block), then the table plane touched again with that pen;
+(b) the hand sheet filled (it sees the part that stands farther away, which the contacts
+cannot - dropped the same day, see the entry above: touches on opposite sides do it); (c) the view count chosen on one configuration and confirmed on the others; (d) all
+tacks reachable as dots (4 of 6 here). Until (a), differences under about 0.5 mm between view
+counts are not shown, and the signed mean is not evidence for or against the self-correction.
 
 ### 2026-12-03: the study restarts from the beginning; three view sets in every capture by default
 

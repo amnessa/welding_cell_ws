@@ -1,0 +1,5 @@
+stage,seam,class,weldable,length mm,fit-up min mm,fit-up max mm,tacks,why not
+single_view,0,fillet,True,295.78504138458413,,,4,
+single_view,1,fillet,False,262.8830915327374,,,0,confined_bore
+refined,0,fillet,True,297.47103626523113,,,4,
+refined,1,fillet,False,264.3815544381794,,,0,confined_bore

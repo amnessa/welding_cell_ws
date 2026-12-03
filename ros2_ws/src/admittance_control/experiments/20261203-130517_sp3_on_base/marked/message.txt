@@ -1,0 +1,1 @@
+tack 5 (seam 1 #3): contact tack 5 (seam 1 #3) retract: done | tack 0 (seam 0 #1): contact tack 0 (seam 0 #1) retract: done | tack 1 (seam 0 #2): contact tack 1 (seam 0 #2) retract: done | tack 4 (seam 1 #2): contact tack 4 (seam 1 #2) retract: done | home: done

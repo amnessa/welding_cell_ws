@@ -689,6 +689,15 @@ measured gap pick the first tack.
     capture with the third set as well: `run_view_study.sh <name>` (the offset set is on by default since 2026-12-03; restart the perception
     launch first: the ICP node needs `mv_n_offset_views`), ALL tacks as dots, the hand sheet filled.
     Then `multiview_view_study.py ... --which-only --which-k 1 2 3 4 5 6` for the curve over all combinations.
+  - [x] 2026-12-03: the pen truth (`accuracy_chain_log.md`). Pen length measured by hand: about 183 mm ± 0.5
+    (TCP in use 182.39). The hand sheet is dropped (user): the error across the seam is read from touches
+    on OPPOSITE sides of a part, where the pen length drops out (`opposite pairs` in the study, Table 4b
+    and figure f2b in the notebook). First result, base + SP3: one view 2.0 mm, 2-8 views 0.3-0.8, 9+ 0.2.
+  - [ ] Touch the table plane again with the present pen (today's vertical touches read 1.1 mm above the
+    plane of 2026-11-30).
+  - [ ] View study: every configuration needs touches on both sides of the standing part (the more pairs
+    the better: 2 pairs on SP3, exact to 0.23 mm, do not decide the view count). Choose the count on one
+    configuration and confirm it on the others.
   - [ ] The same on more configurations and placements before the number is fixed for Phase 9: one
     assembly with four contacts is an indication. Next: S3 on R2, with dots and the hand sheet.
   - [x] 2026-12-02, first test (base + SP3): the saved poses gave no seam, the multi-view's correction

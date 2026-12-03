@@ -45,7 +45,7 @@ LIVE = ("assembly.json", "welding_seams.json", "welding_tacks.json", "tack_reach
         "tack_marking_plan.json", "tack_marks.json")
 CALIBRATION = ("active_tcp.json", "table_plane.json", "tcp_check.json", "T_tcp_to_cam.json", "tare_touch.json")
 INDEX_FIELDS = ("folder", "name", "started", "parts", "capture", "views", "random_views", "marks", "contacts",
-                "hand_sheet", "truth_elbow_views", "settles_at_views", "note")
+                "hand_sheet", "truth_elbow_views", "pair_elbow_views", "settles_at_views", "note")
 
 
 def single_view_assembly(assembly: dict) -> tuple[dict, list[str]]:
@@ -180,17 +180,17 @@ def cmd_index(args) -> int:
     man = _manifest(folder)
     cap = (man.get("captures") or [{}])[-1]
     study = folder / "view_study.json"
-    elbow = settles = ""
+    elbow = settles = pair_elbow = ""
     if study.is_file():                              # with the camera self-correction on, the pipeline's setting
         sug = (json.loads(study.read_text()).get("suggested_views") or {}).get("on") or {}
         if isinstance(sug, dict):
-            elbow, settles = sug.get("truth_elbow"), sug.get("settles_at")
+            elbow, settles, pair_elbow = sug.get("truth_elbow"), sug.get("settles_at"), sug.get("pair_elbow")
     marks = man.get("marks") or {}
     row = {"folder": folder.name, "name": man["name"], "started": man["started"], "parts": " + ".join(man["parts"]),
            "capture": Path(cap["path"]).name if cap.get("path") else "", "views": cap.get("views", ""),
            "random_views": cap.get("random_views", ""), "marks": Path(marks["record"]).name if marks.get("record") else "",
            "contacts": marks.get("contacts", ""), "hand_sheet": "yes" if marks.get("hand_sheet") else "",
-           "truth_elbow_views": "" if elbow is None else elbow, "settles_at_views": "" if settles is None else settles,
+           "truth_elbow_views": "" if elbow is None else elbow, "pair_elbow_views": "" if pair_elbow is None else pair_elbow, "settles_at_views": "" if settles is None else settles,
            "note": man.get("note") or ""}
     index = EXPERIMENTS / "index.csv"
     rows = []

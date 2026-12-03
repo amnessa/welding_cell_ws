@@ -5,6 +5,13 @@ touched. It cannot tell how far the other part of the joint really is, and it ca
 standing part's lean. A ruler and an angle gauge close both. The numbers are for evaluation
 only: nothing here goes back into the pipeline.*
 
+*2026-12-03: the sheet is OPTIONAL. The user decided not to fill it for the view study: tacks
+come on opposite sides of a part, and two touches on opposite sides give the part's error across
+the seam by themselves (half the difference of their two distances from the part; the pen length
+drops out). `multiview_view_study.py` reports that as "opposite pairs". What only the sheet
+would add is a standing part's lean, which the multi-view measures and which matters little for
+the seam's position.*
+
 ## When
 
 After a marking run in `stroke_mode:=dot`, before anything on the table is touched or moved.

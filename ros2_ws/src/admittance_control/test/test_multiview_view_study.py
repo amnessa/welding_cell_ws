@@ -243,3 +243,75 @@ def test_which_views_compares_the_close_combinations_with_the_far_ones():
         r["truth_mm"] = None
     out, text = vs.which_views_summary(rows, planned_first=(5, 6, 7))
     assert out["measure"].startswith("seam across") and "planned" not in out
+
+
+class _BoxN(_Box):
+    """The same box, with the outward normal the real part shapes give."""
+
+    def sdf(self, p):
+        p = np.atleast_2d(np.asarray(p, float))
+        sd = super().sdf(p)[0]
+        g = np.zeros_like(p)
+        for k in range(3):
+            e = np.zeros(3); e[k] = 1e-5
+            g[:, k] = (super().sdf(p + e)[0] - super().sdf(p - e)[0]) / 2e-5
+        return sd, g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-12)
+
+
+def _record(tmp_path, poses, contacts):
+    """A mark record of dots in the root on the post's -x, +x and +y sides, the pen 45 degrees
+    down toward the wall; `contacts`: where the pen stopped."""
+    targets = [([0.09, 0.10, 0.005], [+1, 0, -1]), ([0.11, 0.10, 0.005], [-1, 0, -1]), ([0.10, 0.11, 0.005], [0, -1, -1])]
+    marks = [{"contact": True, "tip_contact_m": list(c), "seam_id": 0, "tack_no": k + 1, "point_m": p,
+              "axis_m": (np.asarray(a, float) / np.sqrt(2)).tolist()} for k, ((p, a), c) in enumerate(zip(targets, contacts))]
+    rec = tmp_path / "tack_marks_p.json"
+    rec.write_text(json.dumps({"assembly": {"objects": [{"pose_static": T.ravel().tolist()} for T in poses]}, "marks": marks}))
+    return rec
+
+
+def test_two_touches_on_opposite_walls_give_the_shift_across_and_the_pen_length_drops_out(tmp_path):
+    parts, poses = _parts()                    # the post stands at x, y 0.09..0.11 on the plate
+    for p, dims in zip(parts, ([0.2, 0.2, 0.005], [0.02, 0.02, 0.1])):
+        p.shape = _BoxN(dims)
+    # the contacts are IN THE ROOT, on the plate and on the wall at once: beside the post's
+    # bottom edge, where the nearest surface of the post is not a clean wall
+    C = np.array([[0.09, 0.10, 0.005], [0.11, 0.10, 0.005], [0.10, 0.11, 0.005]])
+    rec = _record(tmp_path, poses, C)
+    walls = vs.contact_walls([rec], parts)
+    assert [sorted(w["part_index"] for w in ws) for ws in walls] == [[0, 1]] * 3      # the plate and the post at each
+    pairs = vs.opposite_pairs(walls)
+    assert [(p["part_index"], p["a"], p["b"]) for p in pairs] == [(1, 0, 1)]          # -x against +x; +y has no partner;
+    assert pairs[0]["dot"] == pytest.approx(-1.0)                                     # the plate never pairs
+    assert vs.pair_shift_mm(poses, C, pairs, walls) == pytest.approx([0.0], abs=1e-9)
+    # the post registered 3 mm toward +x: the real one stands toward contact a (the -x side)
+    side = [poses[0], poses[1].copy()]; side[1][0, 3] += 0.003
+    assert vs.pair_shift_mm(side, C, pairs, walls) == pytest.approx([+3.0])
+    # a slide of the post ALONG the pair's walls (y) is not across this pair
+    along = [poses[0], poses[1].copy()]; along[1][1, 3] += 0.003
+    assert vs.pair_shift_mm(along, C, pairs, walls) == pytest.approx([0.0], abs=1e-9)
+    # a pen 0.6 mm longer than its TCP: every contact is recorded 0.6 mm back along the pen.
+    # The contact score reads it as an error; the pair does not
+    back = 0.0006 * np.array([[-1, 0, 1], [1, 0, 1]]) / np.sqrt(2)
+    short = C.copy(); short[:2] += back
+    assert np.all(vs.contact_residuals_mm(parts, poses, short[:2]) > 0.4)
+    assert vs.pair_shift_mm(poses, short, pairs, walls) == pytest.approx([0.0], abs=1e-9)
+    assert vs.pair_shift_mm(side, short, pairs, walls) == pytest.approx([+3.0])
+    assert vs.opposite_pairs(walls[2:]) == [] and vs.opposite_pairs([]) == []
+    assert vs.pair_shift_mm(poses, C, [], walls).shape == (0,)
+    # a record without an assembly gives no faces, and so no pairs
+    doc = json.loads(rec.read_text()); doc.pop("assembly"); rec.write_text(json.dumps(doc))
+    assert vs.contact_walls([rec], parts) == [[], [], []] and vs.opposite_pairs(vs.contact_walls([rec], parts)) == []
+
+
+def test_the_elbow_can_be_read_on_the_opposite_pairs(tmp_path):
+    curve = [{"policy": "planned", "K": k, "n": 1, "accepted": 1, "truth_median_mean_mm": t, "pair_mean_mm": p}
+             for k, t, p in ((1, 0.3, 2.0), (2, 0.9, 0.4), (3, 0.9, 0.3), (4, 0.9, 0.35))]
+    assert vs.best_truth_k(curve) == 1                           # the contact score's elbow
+    assert vs.best_truth_k(curve, key="pair_mean_mm") == 2       # the pairs': within 0.15 mm of the best (0.3)
+    rec = tmp_path / "tack_marks_x.json"
+    rec.write_text(json.dumps({"assembly": {"objects": [{"pose_static": np.eye(4).ravel().tolist()}] * 2},
+                               "marks": [{"contact": True, "tip_contact_m": [0, 0, 0], "seam_id": 1, "tack_no": 3},
+                                         {"contact": True, "tip_contact_m": [0, 0, 0], "seam_id": 0, "tack_no": 1, "seen_late": True},
+                                         {"contact": False}]}))
+    assert vs.contact_labels([rec]) == ["s1#3"] and len(vs.contact_points([rec])) == 1
+    assert len(vs.aim_poses([rec], 2)) == 2 and vs.aim_poses([rec], 3) is None

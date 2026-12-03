@@ -12,6 +12,51 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-12-03: Two touches on opposite sides measure the shift, whatever the pen's length
+
+**What happened.** The pen's contacts were scored by their distance from the nearest
+registered surface. The pen length was known only from the pendant; measured by hand it is
+about 183 mm (within 0.5), against 182.39 mm in use. The user pointed out that tacks come on
+opposite sides of a part, so a shifted part shows as one touch landing early and the other
+late.
+
+**Evidence.**
+- Contact score of the one-view pose with the pen at 182.39 / 183.0 / 183.5 mm: 1.42 / 0.92 /
+  0.51 mm. Of the 20-view pose: 0.65 / 0.30 / 0.36 mm.
+- Half the difference of two opposite touches, same lengths: one view +2.76 / +2.52 / +2.33 mm
+  (second pair +1.29 / +1.07 / +0.90); 20 views -0.23 / -0.23 / -0.23 (second pair 0.00 /
+  -0.06 / -0.06).
+- By the pairs, across the seam: one view 2.0 mm; planned order 0.63, 0.32, 0.50, 0.53 mm for
+  1 to 4 views; 0.2 mm from 9 views. By the contact score the same results had looked best at
+  3 views and worse after.
+
+**What we learned.** A difference of two measurements taken with the same tool is free of the
+tool's constant error. Opposite touches make the pen a caliper across the part; a single
+touch makes it a height gauge that needs its length. The view-count question should be asked
+of the pair measure, and a contact score that is "best at three views" was partly the pen.
+
+## 2026-12-03: The pen truth is independent of the camera, but only as exact as the pen
+
+**What happened.** The view study judges every multi-view result by where the pen touched,
+and the pen is aimed with a multi-view result. The question was whether that confirms a wrong
+belief with itself.
+
+**Evidence.**
+- The registration never reads a touch; a touch is recorded from the joints and the TCP. The
+  pose the pen was aimed with (20 views) scores 0.65 mm, the planner's first three 0.40 mm.
+- The contact score takes the nearer of the two parts: the one-view pose scores 1.42 mm (the
+  plate), while SP3 is 3.3 to 8.8 mm from the same four contacts.
+- Today's vertical touches on the table read 1.1 to 1.2 mm above the plane touched on
+  2026-11-30 with the pen's length as set then; that plane was 1.25 mm above 2026-11-27's.
+- The signed mean of the contacts is +0.76 mm with the camera self-correction, -0.88 without.
+
+**What we learned.** A truth measured with a tool on the same robot is independent of the
+camera, not of the tool. With the pen length known to about 1 mm, the touches show the large
+effect (one view against several: millimetres) and cannot rank results that differ by tenths.
+A truth-point score should name the surface it is taken against, part by part.
+
+---
+
 ## 2026-12-02: One view left a part tilted 5°; four views stood it on the plate, and a size limit refused it
 
 **What happened.** The first single-view against multi-view test on the printed parts found

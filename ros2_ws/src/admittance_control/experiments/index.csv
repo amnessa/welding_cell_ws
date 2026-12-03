@@ -1,0 +1,4 @@
+folder,name,started,parts,capture,views,random_views,marks,contacts,hand_sheet,truth_elbow_views,pair_elbow_views,settles_at_views,note
+20261203-130517_sp3_on_base,sp3_on_base,2026-12-03 13:05:20,test_objv2_base.ply + SP3.ply,20261203-131030,20,8,tack_marks_20261203-131311.json,4,,3,2,9,
+20261203-141556_s3_on_r2,s3_on_r2,2026-12-03 14:15:59,R2.ply + S3.ply,20261203-142252,22,8,tack_marks_20261203-142624.json,4,,3,,,
+20261203-144947_e2_on_base,e2_on_base,2026-12-03 14:49:54,test_objv2_base.ply + E2.ply,20261203-145514,21,8,tack_marks_20261203-145800.json,4,,4,,5,

@@ -1,0 +1,5 @@
+stage,seam,class,weldable,length mm,fit-up min mm,fit-up max mm,tacks,why not
+single_view,0,fillet,True,331.78433182547104,,,3,
+single_view,1,fillet,True,331.7841967349576,,,3,
+refined,0,fillet,True,331.73931885355853,,,3,
+refined,1,fillet,True,331.73918382606576,,,3,

@@ -1,0 +1,111 @@
+{
+ "name": "e2_on_base",
+ "started": "2026-12-03 14:49:54",
+ "note": "",
+ "parts": [
+  "test_objv2_base.ply",
+  "E2.ply"
+ ],
+ "single_view_prior": [
+  "the saved poses as they are (no refinement had been applied)"
+ ],
+ "git": {
+  "commit": "4c5bd7ade72560f407a7d374d63d430590a338b2",
+  "uncommitted_files": 38
+ },
+ "node_parameters": {
+  "/icp_pose_refiner": "params_icp_pose_refiner.yaml",
+  "/tack_marking": "params_tack_marking.yaml"
+ },
+ "extrinsic_sha1": "403e5af1ad9d982d0aa91ef4eff655239f584f83",
+ "stages": [
+  {
+   "stage": "single_view",
+   "time": "2026-12-03 14:50:06",
+   "files": [
+    "assembly.json",
+    "welding_seams.json",
+    "welding_tacks.json",
+    "tack_reach.json",
+    "tack_marking_plan.json",
+    "tack_marks.json"
+   ],
+   "message": "mode A: 1 weldable seam(s): fillet 296mm (A:+wxB:lateral+) gap 5.3..7.9mm; rejected {'confined_bore': 1}; spin settled: E2.ply turned +41.1 deg about its axis to rest its cut on test_objv2_base.ply (gap range 28.7 -> 2.7 mm); 4 tacks (seam 0: 4), 20 mm each; weld order s0#1 > s0#3 > s0#2 > s0#4"
+  },
+  {
+   "stage": "refined",
+   "time": "2026-12-03 14:56:18",
+   "files": [
+    "assembly.json",
+    "welding_seams.json",
+    "welding_tacks.json",
+    "tack_reach.json",
+    "tack_marking_plan.json",
+    "tack_marks.json"
+   ],
+   "message": "capture 20261203-145514: 21 views, taken 2026-12-03 14:55:19\n  view 0: az 90 el 45 roll 180, 912428 valid pixels -> 10733 points near the parts\n  view 1: az 108 el 49 roll 180, 911097 valid pixels -> 10952 points near the parts\n  view 2: az 150 el 60 roll 180, 911958 valid pixels -> 12231 points near the parts\n  view 3: az 196 el 72 roll 180, 908857 valid pixels -> 13178 points near the parts\n  view 4: az 233 el 58 roll 180, 895453 valid pixels -> 12880 points near the parts\n  view 5: az 210 el 45 roll 270, 915039 valid pixels -> 12529 points near the parts\n  view 6: az 142 el 72 roll 270, 902551 valid pixels -> 13779 points near the parts\n  view 7: az 77 el 59 roll 270, 917993 valid pixels -> 12685 points near the parts\n  view 8: az 231 el 68 roll 0, 898821 valid pixels -> 12962 points near the parts\n  view 9: az 261 el 59 roll 90, 883847 valid pixels -> 12060 points near the parts\n  view 10: az 294 el 30 roll 90, 828492 valid pixels -> 10395 points near the parts\n  view 11: az 347 el 54 roll 180, 906992 valid pixels -> 12677 points near the parts\n  view 12: az 0 el 45 roll 180, 900489 valid pixels -> 10915 points near the parts\n  view 13: az 329 el 57 roll 270, 911874 valid pixels -> 12940 points near the parts\n  view 14: az 10 el 36 roll 0, 903545 valid pixels -> 10200 points near the parts\n  view 15: az 63 el 69 roll 0, 893291 valid pixels -> 13022 points near the parts\n  view 16: az 103 el 64 roll 90, 843201 valid pixels -> 12047 points near the parts\n  view 17: az 231 el 47 roll 90, 871849 valid pixels -> 11821 points near the parts\n  view 18: az 270 el 45 roll 270, 910566 valid pixels -> 12401 points near the parts\n  view 19: az 303 el 48 roll 270, 906727 valid pixels -> 12515 points near the parts\n  view 20: az 6 el 67 roll 0, 910407 valid pixels -> 11918 points near the parts\n  rounds 2, matching distance 10 mm, smallest parallel-face gap inf mm\n  test_objv2_base.ply: ACCEPTED\n     of the correction below, 3.46 mm is the camera error at its scan pose (R_sca",
+   "capture": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/scripts/foundationpose_results/multiview/20261203-145514"
+  },
+  {
+   "stage": "refined",
+   "time": "2026-12-03 14:56:28",
+   "files": [
+    "assembly.json",
+    "welding_seams.json",
+    "welding_tacks.json",
+    "tack_reach.json",
+    "tack_marking_plan.json",
+    "tack_marks.json"
+   ],
+   "message": "mode A: 1 weldable seam(s): fillet 297mm (A:+wxB:lateral+) gap 1.6..2.2mm; rejected {'confined_bore': 1}; 4 tacks (seam 0: 4), 20 mm each; weld order s0#1 > s0#3 > s0#2 > s0#4",
+   "capture": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/scripts/foundationpose_results/multiview/20261203-145514"
+  },
+  {
+   "stage": "marked",
+   "time": "2026-12-03 14:59:54",
+   "files": [
+    "assembly.json",
+    "welding_seams.json",
+    "welding_tacks.json",
+    "tack_reach.json",
+    "tack_marking_plan.json",
+    "tack_marks.json"
+   ],
+   "message": "tack 2 (seam 0 #3): contact tack 2 (seam 0 #3) retract: done | tack 0 (seam 0 #1): contact tack 0 (seam 0 #1) retract: done | tack 1 (seam 0 #2): contact tack 1 (seam 0 #2) retract: done | tack 3 (seam 0 #4): contact tack 3 (seam 0 #4) retract: done | home: done"
+  }
+ ],
+ "captures": [
+  {
+   "stage": "refined",
+   "path": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/scripts/foundationpose_results/multiview/20261203-145514",
+   "views": 21,
+   "random_views": 8,
+   "offset_views": 8
+  },
+  {
+   "stage": "refined",
+   "path": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/scripts/foundationpose_results/multiview/20261203-145514",
+   "views": 21,
+   "random_views": 8,
+   "offset_views": 8
+  }
+ ],
+ "marks": {
+  "record": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/scripts/foundationpose_results/marks_history/tack_marks_20261203-145800.json",
+  "tacks": 4,
+  "contacts": 4,
+  "seen_late": 0,
+  "stroke_modes": [
+   "dot"
+  ],
+  "hand_sheet": null,
+  "pen_tip": {
+   "tip_tool0_m": [
+    0.001289985666383331,
+    -2.8422740007166825e-05,
+    0.18238833023351644
+   ],
+   "tip_source": "the robot's TCP read 2026-12-03 12:43:55 (active_tcp.json)"
+  }
+ }
+}
