@@ -139,6 +139,13 @@ else
   call /icp_pose_refiner/welding_points || true
   message
   $REC snap "$EXP" single_view --message "$(message)"
+  # welding_points may turn a part about its axis to rest its cut on the other ("spin settled"): the
+  # capture then starts from THAT pose, so it is the one-view pose the study has to replay from
+  # (until 2026-12-03 the copy made at the start was kept: E2 on the base was replayed 41 deg off)
+  if [ -f "$EXP/single_view/assembly.json" ]; then
+    cp -f "$EXP/assembly_single_view.json" "$EXP/assembly_single_view_at_start.json"
+    cp -f "$EXP/single_view/assembly.json" "$EXP/assembly_single_view.json"
+  fi
 fi
 
 # ---------------------------------------------------------------- 3. the large capture

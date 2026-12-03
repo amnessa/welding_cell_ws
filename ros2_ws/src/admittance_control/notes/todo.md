@@ -692,9 +692,16 @@ measured gap pick the first tack.
   - [x] 2026-12-03: the pen truth (`accuracy_chain_log.md`). Pen length measured by hand: about 183 mm ± 0.5
     (TCP in use 182.39). The hand sheet is dropped (user): the error across the seam is read from touches
     on OPPOSITE sides of a part, where the pen length drops out (`opposite pairs` in the study, Table 4b
-    and figure f2b in the notebook). First result, base + SP3: one view 2.0 mm, 2-8 views 0.3-0.8, 9+ 0.2.
+    and figure f2b in the notebook). First result, base + SP3: one view 5.4 mm, 2-4 planned views 0.5, 9+ 0.2
+    (pair search corrected the same day: the joint's faces at the tack, not the surface at the contact).
   - [ ] Touch the table plane again with the present pen (today's vertical touches read 1.1 mm above the
     plane of 2026-11-30).
+  - [ ] 2026-12-03, the steady camera offset (0.32, 1.73, -2.56) mm, nine runs: NOT applied (recommendation; the
+    user decides). Stored beforehand it halves the one-view error and changes nothing from four to six views
+    on; before it could be applied the online correction's switching needs work (ON refuses SP3's four views
+    at its 0.5 mm threshold, OFF refuses SP3's offset-view subsets). `selfcal_extrinsic.py --write` when wanted.
+  - [ ] S3 on R2: all 22 views leave 1.0 mm across the seam (random views alone 0.4). Which views pull the
+    tube off? A second marking run aimed with a better pose would sharpen its pairs (exact to 1 mm now).
   - [ ] View study: every configuration needs touches on both sides of the standing part (the more pairs
     the better: 2 pairs on SP3, exact to 0.23 mm, do not decide the view count). Choose the count on one
     configuration and confirm it on the others.

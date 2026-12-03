@@ -1,45 +1,47 @@
 capture 20261203-142252: ['R2.ply', 'S3.ply'], 22 views (8 random), 4 contacts from 1 mark record(s); 652 refinements
   every subset starts from the poses of --prior-assembly (the one-view save), not from the capture's own: R2.ply 0.0 mm / 0.00 deg; S3.ply 0.0 mm / 0.00 deg apart
   tack_marks_20261203-142624.json: pen tip [1.29, -0.03, 182.39] mm (the robot's TCP read 2026-12-03 12:43:55 (active_tcp.json))
-  no two contacts on opposite sides of one part: no opposite-pair measure
+  2 opposite pair(s) of contacts: S3.ply s0#2/s0#4; S3.ply s0#1/s0#3
+    half the difference of a pair's two distances from its part = the part's error ACROSS the seam there; the pen length drops out
+    at the poses the pen was aimed with: opposite pairs -1.01, +1.06 mm - a pair is exact to about this much
 
-saved pose (before the multi-view, as the capture found it): distances median |e| 1.45 mm, mean signed -1.59, worst 2.58
+saved pose (before the multi-view, as the capture found it): distances median |e| 1.45 mm, mean signed -1.59, worst 2.58; opposite pairs +1.43, -0.60 mm
 
 camera self-correction ON; the views ask for d = [0.34, 0.82, -2.48] mm
-  all 22 views: distances median |e| 1.23 mm, mean signed -0.39, worst 2.05; accepted [True, True]
+  all 22 views: distances median |e| 1.23 mm, mean signed -0.39, worst 2.05; opposite pairs -1.01, +1.06 mm; accepted [True, True]
   moved from the saved pose by 4.73 mm (the part that moved most)
   the saved (one-view) seam lies 1.42 mm across from the all-views seam (worst 2.52)
   policy    K   n   contact median |e| (best .. worst subset)   signed   opposite pairs |e| (best .. worst)   seam across, to all views (worst)  accepted
-  planned   1   1    1.47  (1.47 .. 1.47)                        -1.20   no pairs                              1.96  (3.04)                     1/1
-  planned   2   1    1.29  (1.29 .. 1.29)                        -0.69   no pairs                              0.80  (2.02)                     1/1
-  planned   3   1    0.44  (0.44 .. 0.44)                        +0.27   no pairs                              0.91  (1.74)                     1/1
-  planned   4   1    0.41  (0.41 .. 0.41)                        +0.21   no pairs                              0.85  (1.75)                     1/1
-  planned   5   1    0.61  (0.61 .. 0.61)                        +0.05   no pairs                              0.77  (1.46)                     1/1
-  planned   6   1    1.06  (1.06 .. 1.06)                        -0.17   no pairs                              0.49  (0.85)                     1/1
-  random    1   8    1.31  (1.00 .. 1.78)                        -0.77   no pairs                              1.27  (4.68)                     6/8
-  random    2   8    1.06  (0.21 .. 1.82)                        -0.64   no pairs                              1.42  (3.24)                     8/8
-  random    3   8    0.47  (0.19 .. 1.45)                        -0.10   no pairs                              1.37  (2.76)                     7/8
-  random    4   8    0.58  (0.25 .. 1.29)                        +0.07   no pairs                              1.67  (4.67)                     8/8
-  random    5   8    0.44  (0.13 .. 0.71)                        +0.07   no pairs                              1.64  (3.72)                     8/8
-  random    6   8    0.44  (0.31 .. 0.66)                        +0.14   no pairs                              1.44  (3.45)                     8/8
-  random    7   8    0.44  (0.16 .. 0.63)                        +0.25   no pairs                              1.45  (3.08)                     8/8
-  random    8   1    0.57  (0.57 .. 0.57)                        +0.38   no pairs                              1.45  (2.55)                     1/1
-  offset    1   8    1.37  (1.03 .. 1.72)                        -1.08   no pairs                              1.34  (3.95)                     6/8
-  offset    2   8    1.50  (0.92 .. 1.94)                        -0.74   no pairs                              1.00  (2.76)                     8/8
-  offset    3   8    0.93  (0.42 .. 1.66)                        -0.32   no pairs                              0.93  (3.05)                     8/8
-  offset    4   8    1.09  (0.39 .. 1.74)                        -0.55   no pairs                              0.85  (3.73)                     7/8
-  offset    5   8    0.93  (0.72 .. 1.31)                        -0.36   no pairs                              0.45  (1.34)                     8/8
-  offset    6   8    1.24  (0.89 .. 1.77)                        -0.50   no pairs                              0.36  (0.89)                     8/8
-  offset    7   8    1.19  (0.94 .. 1.68)                        -0.50   no pairs                              0.26  (0.75)                     8/8
-  offset    8   1    1.21  (1.21 .. 1.21)                        -0.52   no pairs                              0.11  (0.27)                     1/1
-  planned+  7   8    0.96  (0.58 .. 1.19)                        -0.26   no pairs                              0.45  (1.37)                     8/8
-  planned+  8   8    0.86  (0.55 .. 1.02)                        -0.23   no pairs                              0.50  (1.33)                     8/8
-  planned+  9   8    0.93  (0.84 .. 1.03)                        -0.41   no pairs                              0.42  (0.86)                     8/8
-  planned+ 10   8    0.67  (0.26 .. 0.93)                        -0.19   no pairs                              0.60  (1.80)                     8/8
-  planned+ 11   8    0.68  (0.14 .. 1.01)                        -0.26   no pairs                              0.61  (1.95)                     8/8
-  planned+ 12   8    0.64  (0.37 .. 0.86)                        -0.13   no pairs                              0.67  (1.79)                     8/8
-  planned+ 13   8    0.56  (0.38 .. 0.86)                        +0.02   no pairs                              0.74  (1.96)                     8/8
-  planned+ 14   1    0.51  (0.51 .. 0.51)                        +0.17   no pairs                              0.72  (1.57)                     1/1
+  planned   1   1    1.47  (1.47 .. 1.47)                        -1.20    2.43  (2.43 .. 2.43)                 1.96  (3.04)                     1/1
+  planned   2   1    1.29  (1.29 .. 1.29)                        -0.69    1.07  (1.07 .. 1.07)                 0.80  (2.02)                     1/1
+  planned   3   1    0.44  (0.44 .. 0.44)                        +0.27    1.08  (1.08 .. 1.08)                 0.91  (1.74)                     1/1
+  planned   4   1    0.41  (0.41 .. 0.41)                        +0.21    0.94  (0.94 .. 0.94)                 0.85  (1.75)                     1/1
+  planned   5   1    0.61  (0.61 .. 0.61)                        +0.05    0.86  (0.86 .. 0.86)                 0.77  (1.46)                     1/1
+  planned   6   1    1.06  (1.06 .. 1.06)                        -0.17    0.84  (0.84 .. 0.84)                 0.49  (0.85)                     1/1
+  random    1   8    1.31  (1.00 .. 1.78)                        -0.77    1.49  (1.02 .. 2.36)                 1.27  (4.68)                     6/8
+  random    2   8    1.06  (0.21 .. 1.82)                        -0.64    1.43  (0.43 .. 2.51)                 1.42  (3.24)                     8/8
+  random    3   8    0.47  (0.19 .. 1.45)                        -0.10    0.55  (0.14 .. 1.02)                 1.37  (2.76)                     7/8
+  random    4   8    0.58  (0.25 .. 1.29)                        +0.07    0.65  (0.34 .. 1.65)                 1.67  (4.67)                     8/8
+  random    5   8    0.44  (0.13 .. 0.71)                        +0.07    0.41  (0.15 .. 0.72)                 1.64  (3.72)                     8/8
+  random    6   8    0.44  (0.31 .. 0.66)                        +0.14    0.42  (0.23 .. 0.60)                 1.44  (3.45)                     8/8
+  random    7   8    0.44  (0.16 .. 0.63)                        +0.25    0.37  (0.18 .. 0.50)                 1.45  (3.08)                     8/8
+  random    8   1    0.57  (0.57 .. 0.57)                        +0.38    0.33  (0.33 .. 0.33)                 1.45  (2.55)                     1/1
+  offset    1   8    1.37  (1.03 .. 1.72)                        -1.08    1.38  (0.38 .. 3.03)                 1.34  (3.95)                     6/8
+  offset    2   8    1.50  (0.92 .. 1.94)                        -0.74    1.50  (0.67 .. 2.83)                 1.00  (2.76)                     8/8
+  offset    3   8    0.93  (0.42 .. 1.66)                        -0.32    0.70  (0.43 .. 1.11)                 0.93  (3.05)                     8/8
+  offset    4   8    1.09  (0.39 .. 1.74)                        -0.55    0.83  (0.41 .. 1.12)                 0.85  (3.73)                     7/8
+  offset    5   8    0.93  (0.72 .. 1.31)                        -0.36    0.68  (0.53 .. 0.95)                 0.45  (1.34)                     8/8
+  offset    6   8    1.24  (0.89 .. 1.77)                        -0.50    0.80  (0.56 .. 0.98)                 0.36  (0.89)                     8/8
+  offset    7   8    1.19  (0.94 .. 1.68)                        -0.50    0.83  (0.56 .. 0.97)                 0.26  (0.75)                     8/8
+  offset    8   1    1.21  (1.21 .. 1.21)                        -0.52    0.86  (0.86 .. 0.86)                 0.11  (0.27)                     1/1
+  planned+  7   8    0.96  (0.58 .. 1.19)                        -0.26    0.76  (0.59 .. 0.89)                 0.45  (1.37)                     8/8
+  planned+  8   8    0.86  (0.55 .. 1.02)                        -0.23    0.73  (0.62 .. 0.80)                 0.50  (1.33)                     8/8
+  planned+  9   8    0.93  (0.84 .. 1.03)                        -0.41    0.65  (0.49 .. 0.75)                 0.42  (0.86)                     8/8
+  planned+ 10   8    0.67  (0.26 .. 0.93)                        -0.19    0.65  (0.48 .. 0.76)                 0.60  (1.80)                     8/8
+  planned+ 11   8    0.68  (0.14 .. 1.01)                        -0.26    0.59  (0.38 .. 0.69)                 0.61  (1.95)                     8/8
+  planned+ 12   8    0.64  (0.37 .. 0.86)                        -0.13    0.61  (0.31 .. 0.81)                 0.67  (1.79)                     8/8
+  planned+ 13   8    0.56  (0.38 .. 0.86)                        +0.02    0.70  (0.31 .. 0.83)                 0.74  (1.96)                     8/8
+  planned+ 14   1    0.51  (0.51 .. 0.51)                        +0.17    0.83  (0.83 .. 0.83)                 0.72  (1.57)                     1/1
   seam across, distance to the all-views result by view count (planned order): 1: 1.96, 2: 0.80, 3: 0.91, 4: 0.85, 5: 0.77, 6: 0.49, 7: 0.45, 8: 0.50, 9: 0.42, 10: 0.60, 11: 0.61, 12: 0.67, 13: 0.74, 14: 0.72
   error at the truth points by view count (planned order): 1: 1.47, 2: 1.29, 3: 0.44, 4: 0.41, 5: 0.61, 6: 1.06, 7: 0.96, 8: 0.86, 9: 0.93, 10: 0.67, 11: 0.68, 12: 0.64, 13: 0.56, 14: 0.51
   ELBOW AT THE TRUTH POINTS: 3 views (0.44 mm; with all 14 views 0.51 mm) - the smallest count within 0.15 mm of the best any count reached
@@ -47,42 +49,44 @@ camera self-correction ON; the views ask for d = [0.34, 0.82, -2.48] mm
   at 3 views - planned: truth median |e| 0.44 mm (0.44 .. 0.44), seam across to all views 0.91 mm (worst 1.74), accepted 1/1
   at 3 views - random:  truth median |e| 0.47 mm (0.19 .. 1.45), seam across to all views 1.37 mm (worst 2.76), accepted 7/8
   at 3 views - offset:  truth median |e| 0.93 mm (0.42 .. 1.66), seam across to all views 0.93 mm (worst 3.05), accepted 8/8
+  across the seam by the opposite pairs, by view count (planned order): 1: 2.43, 2: 1.07, 3: 1.08, 4: 0.94, 5: 0.86, 6: 0.84, 7: 0.76, 8: 0.73, 9: 0.65, 10: 0.65, 11: 0.59, 12: 0.61, 13: 0.70, 14: 0.83
+  ELBOW BY THE OPPOSITE PAIRS: 8 views (0.73 mm; a pair is exact to about 1.06 mm, so counts closer together than that are not told apart)
 
 camera self-correction OFF; the views ask for d = [0.34, 0.82, -2.48] mm
-  all 22 views: distances median |e| 1.22 mm, mean signed -1.18, worst 2.38; accepted [True, True]
+  all 22 views: distances median |e| 1.22 mm, mean signed -1.18, worst 2.38; opposite pairs -0.66, +1.30 mm; accepted [True, True]
   moved from the saved pose by 9.32 mm (the part that moved most)
   the saved (one-view) seam lies 1.71 mm across from the all-views seam (worst 2.13)
   policy    K   n   contact median |e| (best .. worst subset)   signed   opposite pairs |e| (best .. worst)   seam across, to all views (worst)  accepted
-  planned   1   1    1.47  (1.47 .. 1.47)                        -1.20   no pairs                              0.98  (1.71)                     1/1
-  planned   2   1    1.13  (1.13 .. 1.13)                        -1.37   no pairs                              1.08  (1.43)                     1/1
-  planned   3   1    1.30  (1.30 .. 1.30)                        -1.34   no pairs                              1.09  (1.57)                     1/1
-  planned   4   1    1.25  (1.25 .. 1.25)                        -1.35   no pairs                              0.83  (1.15)                     1/1
-  planned   5   1    1.33  (1.33 .. 1.33)                        -1.36   no pairs                              0.80  (1.14)                     1/1
-  planned   6   1    1.08  (1.08 .. 1.08)                        -1.29   no pairs                              0.36  (0.75)                     1/1
-  random    1   8    1.31  (1.00 .. 1.78)                        -0.77   no pairs                              1.74  (6.72)                     6/8
-  random    2   8    1.40  (1.04 .. 2.02)                        -0.60   no pairs                              1.41  (4.82)                     8/8
-  random    3   8    1.31  (0.89 .. 1.87)                        -0.72   no pairs                              1.44  (4.34)                     7/8
-  random    4   8    1.39  (0.88 .. 1.74)                        -0.58   no pairs                              1.61  (4.04)                     7/8
-  random    5   8    1.37  (1.14 .. 1.78)                        -0.66   no pairs                              1.75  (3.33)                     5/8
-  random    6   8    1.48  (1.27 .. 1.85)                        -1.31   no pairs                              1.65  (3.32)                     2/8
-  random    7   8    1.38  (1.17 .. 1.45)                        -1.17   no pairs                              1.72  (3.16)                     2/8
-  random    8   1    1.45  (1.45 .. 1.45)                        -1.59   no pairs                              1.71  (2.13)                     0/1
-  offset    1   8    1.37  (1.03 .. 1.72)                        -1.08   no pairs                              1.41  (3.65)                     6/8
-  offset    2   8    1.39  (0.91 .. 1.65)                        -1.20   no pairs                              0.84  (3.05)                     8/8
-  offset    3   8    1.37  (1.02 .. 1.63)                        -1.27   no pairs                              0.98  (2.69)                     6/8
-  offset    4   8    1.30  (1.14 .. 1.45)                        -1.35   no pairs                              0.78  (2.13)                     6/8
-  offset    5   8    1.33  (1.17 .. 1.45)                        -1.33   no pairs                              0.72  (2.13)                     6/8
-  offset    6   8    1.40  (1.26 .. 1.45)                        -1.47   no pairs                              1.19  (2.13)                     3/8
-  offset    7   8    1.41  (1.28 .. 1.45)                        -1.51   no pairs                              1.35  (2.13)                     2/8
-  offset    8   1    1.45  (1.45 .. 1.45)                        -1.59   no pairs                              1.71  (2.13)                     0/1
-  planned+  7   8    1.30  (1.04 .. 1.45)                        -1.44   no pairs                              1.05  (2.13)                     4/8
-  planned+  8   8    1.24  (0.99 .. 1.45)                        -1.39   no pairs                              0.86  (2.13)                     5/8
-  planned+  9   8    1.39  (0.97 .. 1.45)                        -1.55   no pairs                              1.54  (2.13)                     1/8
-  planned+ 10   8    1.38  (1.06 .. 1.45)                        -1.50   no pairs                              1.35  (2.13)                     2/8
-  planned+ 11   8    1.37  (1.08 .. 1.45)                        -1.51   no pairs                              1.34  (2.13)                     2/8
-  planned+ 12   8    1.41  (1.12 .. 1.45)                        -1.55   no pairs                              1.52  (2.13)                     1/8
-  planned+ 13   8    1.41  (1.15 .. 1.45)                        -1.55   no pairs                              1.52  (2.13)                     1/8
-  planned+ 14   1    1.45  (1.45 .. 1.45)                        -1.59   no pairs                              1.71  (2.13)                     0/1
+  planned   1   1    1.47  (1.47 .. 1.47)                        -1.20    2.43  (2.43 .. 2.43)                 0.98  (1.71)                     1/1
+  planned   2   1    1.13  (1.13 .. 1.13)                        -1.37    2.21  (2.21 .. 2.21)                 1.08  (1.43)                     1/1
+  planned   3   1    1.30  (1.30 .. 1.30)                        -1.34    2.19  (2.19 .. 2.19)                 1.09  (1.57)                     1/1
+  planned   4   1    1.25  (1.25 .. 1.25)                        -1.35    1.78  (1.78 .. 1.78)                 0.83  (1.15)                     1/1
+  planned   5   1    1.33  (1.33 .. 1.33)                        -1.36    1.80  (1.80 .. 1.80)                 0.80  (1.14)                     1/1
+  planned   6   1    1.08  (1.08 .. 1.08)                        -1.29    1.36  (1.36 .. 1.36)                 0.36  (0.75)                     1/1
+  random    1   8    1.31  (1.00 .. 1.78)                        -0.77    1.49  (1.02 .. 2.36)                 1.74  (6.72)                     6/8
+  random    2   8    1.40  (1.04 .. 2.02)                        -0.60    2.07  (1.55 .. 2.50)                 1.41  (4.82)                     8/8
+  random    3   8    1.31  (0.89 .. 1.87)                        -0.72    1.74  (1.02 .. 2.18)                 1.44  (4.34)                     7/8
+  random    4   8    1.39  (0.88 .. 1.74)                        -0.58    2.07  (1.02 .. 2.56)                 1.61  (4.04)                     7/8
+  random    5   8    1.37  (1.14 .. 1.78)                        -0.66    1.81  (1.02 .. 2.63)                 1.75  (3.33)                     5/8
+  random    6   8    1.48  (1.27 .. 1.85)                        -1.31    1.27  (1.02 .. 2.23)                 1.65  (3.32)                     2/8
+  random    7   8    1.38  (1.17 .. 1.45)                        -1.17    1.27  (1.02 .. 2.26)                 1.72  (3.16)                     2/8
+  random    8   1    1.45  (1.45 .. 1.45)                        -1.59    1.02  (1.02 .. 1.02)                 1.71  (2.13)                     0/1
+  offset    1   8    1.37  (1.03 .. 1.72)                        -1.08    1.38  (0.38 .. 3.03)                 1.41  (3.65)                     6/8
+  offset    2   8    1.39  (0.91 .. 1.65)                        -1.20    1.63  (1.14 .. 2.08)                 0.84  (3.05)                     8/8
+  offset    3   8    1.37  (1.02 .. 1.63)                        -1.27    1.18  (0.51 .. 2.15)                 0.98  (2.69)                     6/8
+  offset    4   8    1.30  (1.14 .. 1.45)                        -1.35    1.12  (0.58 .. 1.67)                 0.78  (2.13)                     6/8
+  offset    5   8    1.33  (1.17 .. 1.45)                        -1.33    1.01  (0.41 .. 1.97)                 0.72  (2.13)                     6/8
+  offset    6   8    1.40  (1.26 .. 1.45)                        -1.47    0.85  (0.42 .. 1.02)                 1.19  (2.13)                     3/8
+  offset    7   8    1.41  (1.28 .. 1.45)                        -1.51    0.89  (0.39 .. 1.02)                 1.35  (2.13)                     2/8
+  offset    8   1    1.45  (1.45 .. 1.45)                        -1.59    1.02  (1.02 .. 1.02)                 1.71  (2.13)                     0/1
+  planned+  7   8    1.30  (1.04 .. 1.45)                        -1.44    1.20  (1.02 .. 1.48)                 1.05  (2.13)                     4/8
+  planned+  8   8    1.24  (0.99 .. 1.45)                        -1.39    1.24  (1.02 .. 1.44)                 0.86  (2.13)                     5/8
+  planned+  9   8    1.39  (0.97 .. 1.45)                        -1.55    1.06  (1.02 .. 1.33)                 1.54  (2.13)                     1/8
+  planned+ 10   8    1.38  (1.06 .. 1.45)                        -1.50    1.10  (1.02 .. 1.42)                 1.35  (2.13)                     2/8
+  planned+ 11   8    1.37  (1.08 .. 1.45)                        -1.51    1.09  (1.02 .. 1.36)                 1.34  (2.13)                     2/8
+  planned+ 12   8    1.41  (1.12 .. 1.45)                        -1.55    1.04  (1.02 .. 1.24)                 1.52  (2.13)                     1/8
+  planned+ 13   8    1.41  (1.15 .. 1.45)                        -1.55    1.05  (1.02 .. 1.28)                 1.52  (2.13)                     1/8
+  planned+ 14   1    1.45  (1.45 .. 1.45)                        -1.59    1.02  (1.02 .. 1.02)                 1.71  (2.13)                     0/1
   seam across, distance to the all-views result by view count (planned order): 1: 0.98, 2: 1.08, 3: 1.09, 4: 0.83, 5: 0.80, 6: 0.36, 7: 1.05, 8: 0.86, 9: 1.54, 10: 1.35, 11: 1.34, 12: 1.52, 13: 1.52, 14: 1.71
   error at the truth points by view count (planned order): 1: 1.47, 2: 1.13, 3: 1.30, 4: 1.25, 5: 1.33, 6: 1.08, 7: 1.30, 8: 1.24, 9: 1.39, 10: 1.38, 11: 1.37, 12: 1.41, 13: 1.41, 14: 1.45
   ELBOW AT THE TRUTH POINTS: 2 views (1.13 mm; with all 14 views 1.45 mm) - the smallest count within 0.15 mm of the best any count reached
@@ -90,6 +94,8 @@ camera self-correction OFF; the views ask for d = [0.34, 0.82, -2.48] mm
   at 2 views - planned: truth median |e| 1.13 mm (1.13 .. 1.13), seam across to all views 1.08 mm (worst 1.43), accepted 1/1
   at 2 views - random:  truth median |e| 1.40 mm (1.04 .. 2.02), seam across to all views 1.41 mm (worst 4.82), accepted 8/8
   at 2 views - offset:  truth median |e| 1.39 mm (0.91 .. 1.65), seam across to all views 0.84 mm (worst 3.05), accepted 8/8
+  across the seam by the opposite pairs, by view count (planned order): 1: 2.43, 2: 2.21, 3: 2.19, 4: 1.78, 5: 1.80, 6: 1.36, 7: 1.20, 8: 1.24, 9: 1.06, 10: 1.10, 11: 1.09, 12: 1.04, 13: 1.05, 14: 1.02
+  ELBOW BY THE OPPOSITE PAIRS: 6 views (1.36 mm; a pair is exact to about 1.06 mm, so counts closer together than that are not told apart)
 
 camera self-correction ON: every combination of views, whichever kind
    K combinations   median     quartiles    best  worst   accepted   planner's first K

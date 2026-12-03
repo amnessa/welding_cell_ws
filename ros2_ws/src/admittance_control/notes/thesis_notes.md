@@ -12,6 +12,40 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-12-03: A board-calibrated camera still stands 3 mm off for its depth clouds, and the parts themselves show it
+
+**What happened.** Every multi-view refinement asks for nearly the same shift of the camera,
+whatever the assembly. The hand-eye calibration behind it is a careful one (54 views of a
+measured, engraved board in the infrared image).
+
+**Evidence.**
+- Nine runs, three assemblies, two days: (0.32, 1.73, -2.56) mm in the camera frame, 3.1 mm;
+  spread 0.63 mm; any one run left out moves it by 0.13 mm. With the hand-eye before it:
+  (-0.2, 2.9, -4.2) mm with a spread of 1.4 to 1.9 mm.
+- The online estimate of it scatters by 0.7 to 2.4 mm per axis with two or three views, by
+  0.3 to 0.5 mm at five (one assembly 0.5 to 0.9) and by 0.1 to 0.25 mm at seven.
+- Taken out beforehand (offset from one day, captures of the next): one close view 1.5 -> 0.7,
+  2.4 -> 1.2, 1.5 -> 0.7 mm across the seam on three assemblies; from four to six views on, no
+  difference. The one view of the save is not repaired (5.4 -> 4.7, 1.0 -> 1.5, 2.1 -> 2.7 mm).
+- My first version of that test changed the extrinsic for the views and not for the pose
+  they start from; it refused every few-view result of one assembly at the 10 mm limit.
+
+**What we learned.** A target-based hand-eye calibration fixes where the camera is for its
+IMAGE. The depth it reports has an offset of its own along the view that no board corner
+shows, and a registration made from depth clouds inherits it. Several views of the workpiece
+make that offset observable, because a wrong camera position moves each view's cloud a
+different way; the estimate needs five to seven views to be good to about 0.3 mm. With enough views
+the correction can be found on the spot at every run; with few it has to be stored. A test of
+a changed calibration has to change everything that was computed with the old one.
+
+**For the related work.** Three threads meet here, to be looked up and cited from the papers
+themselves (nothing is cited from memory): (1) hand-eye calibration with a target (the
+AX = XB family), which is what the board calibration is; (2) the systematic depth error of
+active-stereo cameras with distance, which a target seen in the image does not calibrate;
+(3) target-less or online extrinsic calibration from the scene, where the consistency of
+several registered views replaces the board. This cell does (1), meets (2) as a steady 3 mm,
+and removes it with a small instance of (3) on the workpiece itself.
+
 ## 2026-12-03: Two touches on opposite sides measure the shift, whatever the pen's length
 
 **What happened.** The pen's contacts were scored by their distance from the nearest
@@ -23,12 +57,15 @@ late.
 **Evidence.**
 - Contact score of the one-view pose with the pen at 182.39 / 183.0 / 183.5 mm: 1.42 / 0.92 /
   0.51 mm. Of the 20-view pose: 0.65 / 0.30 / 0.36 mm.
-- Half the difference of two opposite touches, same lengths: one view +2.76 / +2.52 / +2.33 mm
-  (second pair +1.29 / +1.07 / +0.90); 20 views -0.23 / -0.23 / -0.23 (second pair 0.00 /
-  -0.06 / -0.06).
-- By the pairs, across the seam: one view 2.0 mm; planned order 0.63, 0.32, 0.50, 0.53 mm for
+- Half the difference of two opposite touches, same lengths: one view +5.17 / +5.17 / +5.16 mm
+  (second pair +5.56 at all three); 20 views -0.23 and +0.03 at all three.
+- By the pairs, across the seam: one view 5.4 mm; planned order 1.48, 0.48, 0.50, 0.53 mm for
   1 to 4 views; 0.2 mm from 9 views. By the contact score the same results had looked best at
   3 views and worse after.
+- The first version of the pair search took the part's surface direction at the contact
+  itself and found no pair on two of three assemblies: in the root the nearest surface of the
+  standing part is as often its end face as its wall. The joint's faces at the tack are the
+  right ones.
 
 **What we learned.** A difference of two measurements taken with the same tool is free of the
 tool's constant error. Opposite touches make the pen a caliper across the part; a single

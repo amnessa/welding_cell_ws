@@ -23,7 +23,7 @@ inherited by everything after it, so they are checked in this order too.
 | 8 | robot | kinematics | the controller's factory-calibrated chain, loaded by every node; residual seen in the hand-eye views | about 3 mm at the tip against the nominal chain, removed 2026-09-29; what is left: about 1 mm, following the shoulder lift joint (2026-11-26) | removed; residual measured | `config/ur5e_calibration.yaml`, README §14, this file |
 | 9 | tool | pen tip offset | the pendant's 4-point TCP as a start, then the touch-off's TCP check on the table, iterated: it prints the TCP to type in; read from the UR driver at every `~/plan` | sideways: 0.07 mm on 2026-11-30 (set by eye: 1.5 mm; after one round 0.31 mm), TCP (0.92, −0.49, 183.93) mm. Along the pen: not measured (the check's number is the tip's flat end, about 1.6 mm across after the presses of that day). 2026-12-03: TCP (1.29, −0.03, 182.39) mm, sideways 0.07 mm; length measured by hand about 183 mm ± 0.5 | **sideways removed 2026-11-30**; length known to about 0.5 mm: it matters for the recorded contact heights, not for where a dot lands and not for the opposite-pair measure | `admittance_control/active_tcp.py`, `notebooks/active_tcp.json`, `notebooks/tcp_check.json` |
 | 10 | table | plane height and tilt | pen touches where the parts stand; the camera's surface against it | 2026-11-27: tilt 2.01°, fit 0.27 mm, a spot repeats to 0.02 mm; the camera sees the surface about 2 mm above it; not one plane over the whole table | measured again 2026-11-27 (the 2026-10-02 plane was extrapolated 40–50 cm and 3.6–5.4 mm higher there) | `notebooks/table_plane.json`, this file |
-| 11 | part pose | registration (FoundationPose → ICP → multi-view refinement) | pen touches on registered parts; repeat captures; the view study (which views, how many) | marks land about 2.5 mm from the root, vision only (2026-10-02); one view is 4–7 mm from the four-view result, three views 1.3–2.6 mm (2026-11-27, no truth in it); across the seam by opposite touches: one view 2.0 mm, 2–8 views 0.3–0.8 mm, 9 and more 0.2 mm (2026-12-03, base + SP3, two pairs, exact to 0.23 mm) | measured; **view study open** | README §14, this file, `scripts/multiview_view_study.py` |
+| 11 | part pose | registration (FoundationPose → ICP → multi-view refinement) | pen touches on registered parts; repeat captures; the view study (which views, how many) | marks land about 2.5 mm from the root, vision only (2026-10-02); one view is 4–7 mm from the four-view result, three views 1.3–2.6 mm (2026-11-27, no truth in it); across the seam by opposite touches (2026-12-03, base + SP3, two pairs, exact to 0.23 mm): one view 5.4 mm, 2–4 planned views 0.5 mm, 9 and more 0.2 mm | measured; **view study open** | README §14, this file, `scripts/multiview_view_study.py` |
 | 12 | part model | the model's shape against the real part | calipers; 3-D scans as a second check | **not started for the metal parts** | **open** | `weld_generator/notes/phase9_real_set_plan.md` |
 | 13 | force sensor | payload (mass, centre of gravity) | sensor at rest in several orientations | under 1.3 N at rest; largest change over 12 poses 3.46 N | set 2026-11-03 | `thesis_notes.md` |
 | 14 | planner's arm model | forearm and wrist housings | the pose where the camera hit the arm | corrected 2026-11-03 | removed | `thesis_notes.md` |
@@ -44,6 +44,114 @@ inherited by everything after it, so they are checked in this order too.
 
 ## Log
 
+### 2026-12-03: the camera offset the multi-view finds is the same in every run. Should the extrinsic be changed? Tested offline
+
+**The user's observation.** The camera self-correction comes out alike whatever the
+configuration. Should the extrinsic be modified, although it comes from a careful board
+calibration?
+
+**The offset is steady.** `selfcal_history.json`, the nine runs made with the present
+extrinsic (the infrared hand-eye of 2026-11-26), three assemblies, two days:
+
+| | d in the camera frame (mm) | spread |
+|---|---|---|
+| nine runs with the present extrinsic | (0.32, 1.73, -2.56), 3.1 mm | 0.63 mm; leaving one run out moves it 0.13 mm |
+| the six of them with 13 or more views | (0.30, 1.45, -2.72) | 0.19, 0.35, 0.27 per axis |
+| 26 runs with the extrinsic before it | (-0.2, 2.9, -4.2), 5.1 mm | 1.4 to 1.9 per axis |
+
+`selfcal_extrinsic.py` reports READY. The new hand-eye took 2 mm of it away and narrowed the
+spread; 3 mm stayed, most of it along the view.
+
+**Why the board calibration and this can both be right.** The hand-eye places the camera from
+corners in the infrared image; depth is not used. The multi-view fits depth clouds at 0.40 m.
+A depth that reads a little short along the view cannot be seen by the board and looks to the
+clouds exactly like a camera standing off along its axis. The table touches of 2026-11-30
+found the same direction (about 1.2 mm, part of it the pen's length). So what is left is most
+likely in the depth path, not in the board calibration.
+
+**How well does the online correction find it, by view count?** From the study's rows
+(self-correction on), spread of the estimate over 8 random draws, per axis: 0.7 to 2.4 mm at
+2 to 3 views; at 5 views 0.3 to 0.5 mm on SP3 and S3 and 0.5 to 0.9 on E2; at 7 views 0.1 to
+0.25 mm (E2 0.3 to 0.55). With one view nothing is estimated.
+
+**The test.** d from the six runs of 2026-12-02 only, (0.44, 1.96, -2.61) mm, taken out of a
+test copy of the extrinsic (scratch folder; nothing in the cell changed) and the three
+captures of 2026-12-03 replayed with it. The one-view pose every replay starts from was
+shifted the same way (R_scan d taken out, as the online correction does it). Error across
+the seam by the opposite pairs, mm, planned order: present pipeline (self-correction on) ->
+fixed offset with the online correction off.
+
+| views | base + SP3 | R2 + S3 | base + E2 |
+|---|---|---|---|
+| 1 | 1.48 -> 0.67 | 2.43 -> 1.24 | 1.50 -> 0.70 |
+| 2 | 0.48 -> 0.58 | 1.07 -> 0.86 | 1.33 -> 0.68 |
+| 3 | 0.50 -> 0.44 | 1.08 -> 0.89 | 1.70 -> 0.53 |
+| 4 | 0.53 -> 0.43 | 0.94 -> 0.85 | 0.53 -> 0.64 |
+| 5 | 1.02 -> 0.40 | 0.86 -> 0.91 | 0.26 -> 0.21 |
+| 6 | 0.34 -> 0.35 | 0.84 -> 0.96 | 0.28 -> 0.20 |
+| 8 | 0.95 -> 0.34 | 0.73 -> 0.78 | 0.29 -> 0.14 |
+| 10 | 0.22 -> 0.27 | 0.65 -> 0.80 | 0.18 -> 0.11 |
+| all | 0.13 -> 0.21 | 1.04 -> 0.89 | 0.11 -> 0.03 |
+| the one view of the save | 5.37 -> 4.69 | 1.02 -> 1.46 | 2.07 -> 2.70 |
+
+- One close view: the error halves on all three. Two and three views: better on E2, the
+  same on SP3. From four to six views on: no difference beyond what the pairs resolve - the
+  online correction has found the offset by then.
+- Random views gain most at 2 to 5 views (E2 1.48, 1.29, 0.90 -> 0.47, 0.44, 0.40 at 2, 3, 4;
+  S3 1.43, 0.55 -> 0.57, 0.35 at 2, 3; SP3 2.20, 2.29 -> 0.34, 0.35 at 3, 4).
+- The one view of the save is NOT repaired across the seam (moves 0.5 to 0.7 mm either way):
+  its 1 to 5 mm are not the camera offset.
+- Refused subsets, planned order on SP3 at 5 to 8 views: 4 of 32 -> 1 of 32. But with the
+  fixed offset the two settings of the online correction both have a fault: left ON it
+  refuses SP3's four planned views (the remaining 0.5 mm sits at its switch-on threshold);
+  switched OFF, the subsets of offset views on SP3 are mostly refused (2 to 3 of 8 accepted).
+- After the fixed offset the views still ask for 0.5 mm (SP3), 1.0 mm (S3 on R2), 0.8 mm (E2).
+
+*A first version of this test was wrong and was told to the user before it was found:* the
+extrinsic was changed for the views but the one-view start pose was left as the old extrinsic
+had saved it. E2's correction went from 9.8 to 10.7 mm and every result with 1 to 4 views was
+refused by the 10 mm limit. The numbers above are from the repeated test.
+
+**Recommendation given to the user; nothing decided or changed.** The board calibration stays
+as it is: it is not shown wrong. At the cell's working point (four planned views and more,
+online correction on) a stored offset changes nothing measurable, and it would need the
+online correction's switching reworked first. It is worth applying only if the view count is
+to go below four: there it halves the error. `selfcal_extrinsic.py --write` would write it
+beside the calibration (`T_tcp_to_cam_selfcal.npy`), never over it.
+
+### 2026-12-03: three configurations by the opposite pairs; E2 had been replayed from the wrong start pose
+
+**All three configurations have two opposite pairs** (the corrected pair search of the entry
+below): SP3 s1#3/s0#1 and s0#2/s1#2; S3 on R2 s0#1/s0#3 and s0#2/s0#4; E2 s0#3/s0#1 and
+s0#2/s0#4, every pair with faces exactly against each other. Error across the seam, mean of
+the two pairs in mm, present pipeline, planned order (after the planner's own views, random
+ones are added):
+
+| views | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 12 | all | the save's one view | a pair is exact to |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| base + SP3 (planner: 4) | 1.48 | 0.48 | 0.50 | 0.53 | 1.02 | 0.34 | 1.63 | 0.95 | 0.27 | 0.22 | 0.19 | 0.13 | 5.37 | 0.23 |
+| R2 + S3 (planner: 6) | 2.43 | 1.07 | 1.08 | 0.94 | 0.86 | 0.84 | 0.76 | 0.73 | 0.65 | 0.65 | 0.61 | 1.04 | 1.02 | 1.06 |
+| base + E2 (planner: 5) | 1.50 | 1.33 | 1.70 | 0.53 | 0.26 | 0.28 | 0.27 | 0.29 | 0.24 | 0.18 | 0.16 | 0.11 | 2.07 | 0.12 |
+
+- SP3 and E2: under 0.6 mm from four planned views, about 0.2 mm from nine. E2 needs four
+  (1.3 to 1.7 mm with fewer); SP3 has it from two.
+- SP3 at 5, 7 and 8 views: the mean is raised by single refused draws (they stay at the saved
+  5.37 mm), not by worse accepted results.
+- S3 on R2 is different: no view count brings it under 0.6 mm in the planned order, and all 22
+  views give 1.04 mm, the same as the one view of the save. Its random views alone reach 0.33
+  to 0.42 mm from five views. The pen was aimed with the all-views pose there, so its pairs
+  are exact only to about 1 mm: the touches may have landed short of the tube. Open: which
+  views pull S3 off, and a second marking run aimed with a better pose.
+
+**E2's study was replayed from the wrong start.** The one-view step (`welding_points`) turned
+E2 by 41.1 degrees about its axis to rest its cut on the plate; the capture started from that
+pose. `run_view_study.sh` had copied `assembly_single_view.json` BEFORE that step, so every
+replay of E2 started 41 degrees off in spin and ended 1.3 mm off on one pair with all views
+(live: 0.10 mm). Fixed: the script now takes the one-view pose after the step (the copy from
+before is kept as `assembly_single_view_at_start.json`); E2's folder was corrected the same
+way and its study run again. SP3 and S3 on R2 were not affected (their poses did not change
+in that step).
+
 ### 2026-12-03: the error across the seam from touches on opposite sides; no hand sheet; the pen length measured
 
 **The user's decisions.** (1) The hand sheet is not filled for the view study: tacks come on
@@ -52,46 +160,57 @@ stands shifted; a lean is the multi-view's to measure and matters little for the
 position. (2) The pen length was measured by hand: about 183 mm, within 0.5 mm. The TCP in
 use says 182.39 mm.
 
-**The pair measure.** For two contacts on opposite sides of one part (its outward normals at
-the two point against each other), half the difference of their two distances from that part
-is the part's error across the seam along the line between them. What the two touches share
-drops out. Checked on the four contacts of `experiments/20261203-130517_sp3_on_base` (two
+**The pair measure.** For two contacts whose tacks are on opposite sides of one part (the
+part's faces at the two tacks point against each other), half the difference of their two
+distances from that part - each from the face at its own tack - is the part's error across
+the seam along the line between them. What the two touches share drops out.
+
+*Corrected the same day.* The first version looked for the pairs with the part's surface
+direction AT THE CONTACT. A contact sits in the root, beside the standing part's bottom edge,
+where the nearest surface flips between the wall and the end face: S3 on R2 and E2 on the
+base gave "no opposite pair" although their tacks are opposite (the user saw it), and on SP3
+the one-view numbers came out too small (2.76 and 1.29 mm, mean 2.03). The faces are now the
+ones of the joint at each tack (`hand_check.corner`, a little back along the pen), as the
+seam measure already used. All numbers below are from the corrected version. Checked on the four contacts of `experiments/20261203-130517_sp3_on_base` (two
 pairs on SP3) by recomputing the contacts from the joints with other pen lengths:
 
 | pen length | contact score, one view | contact score, all 20 views | pairs, one view | pairs, all 20 views |
 |---|---|---|---|---|
-| 182.39 mm (TCP in use) | 1.42 mm | 0.65 mm | +2.76, +1.29 mm | -0.23, +0.00 mm |
-| 183.0 mm (measured) | 0.92 | 0.30 | +2.52, +1.07 | -0.23, -0.06 |
-| 183.5 mm | 0.51 | 0.36 | +2.33, +0.90 | -0.23, -0.06 |
+| 182.39 mm (TCP in use) | 1.42 mm | 0.65 mm | +5.17, +5.56 mm | -0.23, +0.03 mm |
+| 183.0 mm (measured) | 0.92 | 0.30 | +5.17, +5.56 | -0.23, +0.03 |
+| 183.5 mm | 0.51 | 0.36 | +5.16, +5.56 | -0.23, +0.03 |
 
 Inside the measured band the contact score of the one-view pose goes from 1.4 to 0.5 mm; the
 pairs stay where they are. So the contact score (nearer part, mostly the height above the
 plate) is a measure of the pen length as much as of the registration, and the pairs are the
 truth for the seam's position across. Their own limit: a touch that landed on the plate short
 of the wall hides its gap, which is about the pair's value at the pose the pen was aimed with
-(0.23 and 0.00 mm here). Differences smaller than that between two results are not shown.
+(0.23 and 0.03 mm here). Differences smaller than that between two results are not shown.
 
-**The study with it** (`multiview_view_study.py`: `opposite_pairs`, `pair_shift_mm`; a column
+**The study with it** (`multiview_view_study.py`: `contact_walls`, `opposite_pairs`, `pair_shift_mm`; a column
 in the table, `pair_mean_mm` in the curve, `pairs` and `pair_elbow` in the JSON,
 `pair_elbow_views` in `experiments/index.csv`; notebook Table 4b and figure f2b). Same capture
 replayed, self-correction on, mean of the two pairs in mm:
 
 | views | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| planned order (random added from 5) | 0.63 | 0.32 | 0.50 | 0.53 | 0.60 | 0.34 | 0.79 | 0.53 | 0.25 | 0.22 | 0.22 | 0.18 |
-| random | 1.33 | 1.24 | 0.94 | 1.04 | 0.59 | 0.34 | 0.25 | 0.17 | | | | |
-| offset | 1.03 | 0.97 | 1.22 | 0.95 | 0.27 | 0.42 | 0.15 | 0.11 | | | | |
+| planned order (random added from 5) | 1.48 | 0.48 | 0.50 | 0.53 | 1.02 | 0.34 | 1.63 | 0.95 | 0.27 | 0.22 | 0.23 | 0.19 |
+| random | 3.13 | 2.66 | 2.20 | 2.29 | 1.01 | 0.35 | 0.25 | 0.17 | | | | |
+| offset | 1.84 | 2.40 | 2.55 | 2.30 | 0.43 | 0.86 | 0.18 | 0.15 | | | | |
 
-One view of the save: 2.03 mm. All 20 views: 0.12 mm (the pose the pen was aimed with).
+One view of the save: 5.37 mm. All 20 views: 0.13 mm (the pose the pen was aimed with). A
+subset the refinement refuses stays at the saved pose and counts with its 5.37 mm: 1 of 8
+draws at 5 and 8 views and 2 of 8 at 7 in the planned order, 3 of 8 for random views up to 4.
 
-**Reading.** (a) One view to several views is 2.0 mm to 0.2-0.6 mm across the seam: far above
+**Reading.** (a) One view to several views is 5.4 mm to 0.2-0.5 mm across the seam: far above
 the measure's limit, and it does not depend on the pen. (b) With few views the planner's
-views are better than random or offset ones (0.3-0.6 against 0.9-1.3 mm up to four views).
+views are better than random or offset ones (0.5 against 2.2-2.6 mm at two to four views).
 (c) The contact score had said "three views, and more views are worse" (0.40 mm at 3, 0.59 at
 12). The pairs do not say that: more views go on to about 0.2 mm, as the settling measure
 does (settles from 9 views). The "worse with more views" was in the height, where the pen
-length sits. (d) Between 2 and 8 views the planned order moves between 0.3 and 0.8 mm with no
-trend: with two pairs and a limit of 0.23 mm the view count is not decided by this one test.
+length sits. (d) Two to four planned views stand at 0.5 mm; from 5 to 8 views the mean jumps
+between 0.3 and 1.6 mm because single draws are refused; from 9 views it is 0.2 mm. The
+refusals, not the accepted results, are what more views cure here.
 
 **Open.** The stored table plane (2026-11-30) was touched with the pen as it was then; today's
 vertical touches read 1.1 mm above it: touch the plane again with the present pen. The TCP
