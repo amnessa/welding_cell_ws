@@ -80,6 +80,21 @@ def save_capture(out_dir: str | Path, views: Sequence[RawView], assembly: dict[s
     return out
 
 
+def frame_deviation_mm(frames: Sequence[np.ndarray], median: np.ndarray, step: int = 4) -> list[float]:
+    """How far each single frame of a view sits from the per-pixel median of all of them:
+    the median over the image of |z_frame - z_median|, in mm (every `step`-th pixel).
+    Sensor noise gives every frame about the same small number; a camera still swinging
+    when the first frames were taken shows as first frames that stand out. A measurement
+    only: nothing in the capture depends on it."""
+    zm = np.asarray(median)[::step, ::step, 2]
+    out = []
+    for f in frames:
+        d = np.abs(np.asarray(f)[::step, ::step, 2] - zm)
+        d = d[np.isfinite(d)]
+        out.append(round(float(np.median(d)) * 1000.0, 3) if d.size else float("nan"))
+    return out
+
+
 def load_capture(path: str | Path) -> Capture:
     p = Path(path)
     meta = json.loads((p / "capture.json").read_text())

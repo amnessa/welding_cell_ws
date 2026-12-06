@@ -1,0 +1,47 @@
+// Çok görüşlü iyileştirme ve kameranın öz-kalibrasyonu. Görüntü üretmek için:
+//   dot -Tpng -Gdpi=110 selfcal_multiview_map.dot -o selfcal_multiview_map.png
+//   dot -Tsvg selfcal_multiview_map.dot -o selfcal_multiview_map.svg
+digraph selfcal_multiview {
+  graph [rankdir=TB, fontname="Lato", fontsize=13, nodesep=0.5, ranksep=0.55,
+         newrank=true, compound=true, bgcolor="white", pad=0.3];
+  node  [shape=box, style="rounded,filled", fontname="Lato", fontsize=12,
+         color="#5b6b7a", fillcolor="#ffffff", penwidth=1.3, margin="0.18,0.10"];
+  edge  [fontname="Lato", fontsize=10.5, color="#5b6b7a", fontcolor="#33414e",
+         penwidth=1.2, arrowsize=0.8];
+
+  KAYIT [fillcolor="#fffaf0", label=<<b>Tek bakışla kayıt</b><br/>her parçanın pozu, robot tabanında<br/>(uzaktan, tek kamera pozundan)>];
+  KAL   [fillcolor="#fffaf0", label=<<b>El-göz kalibrasyonu</b><br/>T_bilek←kamera<br/>kalibrasyon tahtası, 54 görüş, 1.4 px>];
+
+  subgraph cluster_views {
+    label=<<b>YAKINDAN TEKRAR BAK  ·  K görüş</b>>; style="rounded,filled"; fillcolor="#eef6ef"; color="#a8c9ad";
+    PLAN  [label=<<b>Görüş planı</b><br/>dikiş bölgesini en iyi gören K kamera pozu<br/>0.40 m uzaklık, 45° / 60° eğim>];
+    CEKIM [label=<<b>Her görüşte çekim</b><br/>robot durur, 16 derinlik karesinin medyanı<br/>→ nokta bulutu, kamera çerçevesinde>];
+    TABAN [label=<<b>Robot tabanına çevir</b><br/>p_taban = FK(q_v) · T_bilek←kamera · p_kamera<br/>K bulut artık aynı çerçevede>];
+  }
+
+  subgraph cluster_fit {
+    label=<<b>ORTAK OTURTMA  ·  bütün görüşler birlikte</b>>; style="rounded,filled"; fillcolor="#f6eef4"; color="#cfa9c4";
+    FIT   [label=<<b>Parçaları birlikte oturt</b><br/>her nokta en yakın parçanın (4 mm ölü bant)<br/>nokta-düzlem uzaklığı, Gauss-Newton<br/>parçalar sırayla, 2 tur · iç içe geçme yasak<br/>her görüş eşit ağırlıklı · kayıt pozu ön bilgi>];
+    D     [fillcolor="#e8f1fb", color="#4a78a8", label=<<b>Kamera kayması d (öz-kalibrasyon)</b><br/>parça pozlarıyla aynı en küçük kareler probleminde<br/>3 ek bilinmeyen, kamera çerçevesinde<br/>görüş v'nin bulutu R_kamera,v · d kadar kaymıştır<br/>kalıntı = n · (T_i p − q + R_kamera,v d)<br/>belirsizliği 0.5 mm'yi aşan yön sıfır bırakılır>];
+    LOOP  [fillcolor="#e8f1fb", color="#4a78a8", label=<<b>d'yi çıkar, yeniden oturt</b><br/>|d| &gt; 0.5 mm ise: d her görüşün bulutundan<br/>ve kayıt pozundan çıkarılır<br/>en çok 4 kez>];
+  }
+
+  KABUL [label=<<b>Kabul ya da ret</b><br/>düzeltme ≤ 10 mm ve ≤ 10° ise kabul<br/>değilse kayıt pozu kalır>];
+  SEAM  [label=<<b>Dikişler ve puntalar</b><br/>iyileştirilmiş pozlardan>];
+  HIST  [fillcolor="#e8f1fb", color="#4a78a8", label=<<b>Kayma günlüğü</b><br/>her çekimin d'si ve belirsizliği saklanır<br/>dokuz çekim: (0.3, 1.7, −2.6) mm>];
+  CHECK [fillcolor="#fff7e6", label=<<b>Doğrulama (yönteme girmez)</b><br/>kalem 1.5 N'da durur, kameradan bağımsız<br/>parçanın karşılıklı iki yanına dokunuş<br/>iki uzaklığın yarı farkı = dikişe dik hata>];
+
+  KAYIT -> PLAN  [label=" pozlar 4×4 + CAD"];
+  PLAN  -> CEKIM [label=" K kamera pozu"];
+  CEKIM -> TABAN [label=" K bulut + çekim anındaki\n eklem açıları q_v"];
+  KAL   -> TABAN [label=" T_bilek←kamera 4×4"];
+  TABAN -> FIT   [label=" K bulut, robot tabanında\n + her görüşün R_kamera,v'si"];
+  KAYIT -> FIT   [label=" başlangıç pozları"];
+  FIT   -> D     [label=" sahiplenilmiş noktalar,\n parça pozları"];
+  D     -> LOOP  [label=" d (mm) + belirsizliği"];
+  LOOP  -> FIT   [label=" düzeltilmiş bulutlar\n ve başlangıç pozları", constraint=false];
+  LOOP  -> KABUL [label=" parça başına poz düzeltmesi"];
+  D     -> HIST  [label=" d, görüş sayısı", style=dashed];
+  KABUL -> SEAM  [label=" iyileştirilmiş pozlar"];
+  SEAM  -> CHECK [label=" punta noktaları"];
+}

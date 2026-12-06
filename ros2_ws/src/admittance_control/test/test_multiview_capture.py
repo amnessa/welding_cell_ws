@@ -225,3 +225,14 @@ def test_resting_contact_would_hide_that_gap():
     """Why resting_contact is off by default: its pull closes the same 3 mm gap."""
     res, _ = _refine_rendered(_tee_boxes(3.0), mr.RefineConfig(resting_contact=True))
     assert res[1].gaps_mm["base"][1] < 2.0
+
+
+def test_a_frame_taken_while_the_camera_still_swings_stands_out_from_the_median():
+    rng = np.random.default_rng(0)
+    scene = np.zeros((40, 60, 3)); scene[..., 2] = 0.40
+    frames = [scene + np.r_[0, 0, 1][None, None, :] * rng.normal(0, 0.0005, (40, 60, 1)) for _ in range(16)]
+    frames[0] = frames[0] + np.array([0, 0, 0.003])                 # the first frame 3 mm off: still moving
+    frames[1][5:9, 5:9] = np.nan                                    # holes are skipped
+    med = np.nanmedian(np.stack(frames), axis=0)
+    dev = mc.frame_deviation_mm(frames, med)
+    assert len(dev) == 16 and dev[0] > 2.5 and max(dev[1:]) < 0.6

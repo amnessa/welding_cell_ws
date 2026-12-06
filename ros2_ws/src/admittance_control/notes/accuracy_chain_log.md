@@ -18,6 +18,7 @@ inherited by everything after it, so they are checked in this order too.
 | 4 | depth camera | noise | static scene, per-pixel median | 0.7 mm at 0.2–0.4 m, 1.1 mm at 0.4–0.6 m, 1.8 mm at 0.6–0.9 m | checked 2026-11-25 | `camera_calibration/README.md` §3 |
 | 5 | depth camera | absolute scale at the working distance | depth against the robot's table distance; depth against a board of measured size | −0.09 % against the board (44 views, −1.6 to +1.0 mm, 2026-11-26); −0.10 % (−0.48 mm) against a pen-touched point at 0.500 m (2026-11-30); within 1.5 mm of the robot at 0.63–0.79 m (2026-11-25) | checked four ways; no Tare needed | this file, `notebooks/tare_touch.json`, `camera_calibration/d435_022422070965/charuco_result_set_b.json` |
 | 5b | depth camera | flatness of the depth field away from the image centre | depth against the measured board, by image position | centre −0.41 mm, at 0.5–0.75 of the way to the corner +0.23 mm (at 0.40 m; view-to-view 0.6 mm); the pipeline uses only the central 69 % | checked 2026-11-27 | `camera_calibration/d435_022422070965/depth_field_charuco_6x5_b.json` |
+| 5c | depth camera | the depth cloud against the camera's own left infrared image, sideways and along the view | board views that hold both: the depth points against the board plane from the corners, by the board's tilt | cloud displaced (+1.0, +1.7, +0.1) ± (0.3, 0.1, 0.1) mm (90 views, 0.32–0.60 m); the 1.7 mm image-down is what the multi-view also finds | measured 2026-12-06; **not applied**; cause not known | `camera_calibration/d435_022422070965/depth_shift_check.json` |
 | 6 | depth → colour | registration of the two images | depth at an infrared corner carried to the colour image, against the corner there | 1.46 px with the factory values (0.7 mm at 0.45 m); 0.6 px possible with a full re-fit | measured 2026-11-26 | `camera_calibration/d435_022422070965/charuco_result_set_b.json` |
 | 7 | camera on the wrist | hand-eye extrinsic `T_tcp_to_cam` | 54 views in the left infrared image, flange from the joints, every corner re-projected; checked against the touched table and by replaying 26 multi-view captures | board predicted to 1.4 px (1.0 mm at 0.43 m), also on held-out views; two halves agree to 1.0 mm and 0.16°; steady multi-view correction 5.3 → 3.6 mm | **redone 2026-11-26** (the 2026-09-28 one used a stretched paper board and the colour image) | `notebooks/T_tcp_to_cam.json`, `notebooks/handeye_ir_20261126-150813/` |
 | 8 | robot | kinematics | the controller's factory-calibrated chain, loaded by every node; residual seen in the hand-eye views | about 3 mm at the tip against the nominal chain, removed 2026-09-29; what is left: about 1 mm, following the shoulder lift joint (2026-11-26) | removed; residual measured | `config/ur5e_calibration.yaml`, README §14, this file |
@@ -43,6 +44,97 @@ inherited by everything after it, so they are checked in this order too.
 - Each entry below gives the symptom, the numbers and what was decided, newest first.
 
 ## Log
+
+### 2026-12-06: does the depth cloud sit where the infrared image puts the board? Sideways it does not: 1.7 mm, the same the multi-view finds. Camera only, offline
+
+**The question (the user's).** How can depth be brought into the board calibration? The
+hand-eye was already made in the left infrared image, the depth camera's own image.
+
+**What the hand-eye uses.** Where the board's corners fall in the left infrared image. Depth
+has the same pixel grid and the same intrinsics (the camera reports them identical, fx
+632.81, ppy 362.01), so the FRAME is the right one. The depth VALUES are not used anywhere in
+the calibration. An offset between the depth cloud and that image is invisible to it.
+
+**Tested with views that already exist** (no robot in it). The camera-only board sets of
+2026-11-26 hold, per view, the left infrared image (projector off) and depth (projector on,
+median of 7 frames). New tool `camera_calibration/tools/depth_shift_check.py`: the board's
+plane from the corners (PnP, as the hand-eye uses them), depth read on 441 points of the
+board, one number per view: the offset of the depth points from that plane (+ = toward the
+camera). A cloud displaced by one vector d in the camera frame shows n . d in a view whose
+board normal is n; views tilted in different directions separate the components. This is the
+d of the multi-view self-correction (the cloud's displacement in the camera frame), so the
+two compare directly.
+
+| | views | d of the depth cloud, camera frame (mm) | left over |
+|---|---|---|---|
+| set `charuco_6x5` (tilted both ways: 14 and 31 views in y, 7 and 20 in x) | 56 | (+1.10, +1.75, +0.14) ± (0.29, 0.14, 0.11) | 0.68 of 1.13 mm rms |
+| set `charuco_6x5_b` (tilted one way: 19 and 3 in y) | 34 | (+0.04, +1.52, +0.02) ± (0.92, 0.24, 0.13) | 0.47 of 0.71 |
+| both | 90 | (+0.99, +1.74, +0.10) ± (0.27, 0.11, 0.07) | 0.62 of 1.00 |
+| the multi-view on the parts, nine runs (2026-12-03) | | (+0.32, +1.73, −2.56), spread 0.63 | |
+
+(± = leaving one view out. Distance 0.32 to 0.60 m, tilt 4° to 51°.)
+
+**Reading.**
+- **Image-down (y): the board shows the same 1.7 mm as the multi-view**, in two sets taken
+  for another purpose and without the robot. Views tilted one way read +0.93 mm, tilted the
+  other way −0.59 mm (33 and 34 views). A bias that depends only on how much the board is
+  tilted explains nothing of it (0.99 of 1.00 mm left). So this part of the offset is inside
+  the camera, between the depth cloud and its own infrared image, and not in the robot, the
+  hand-eye solve or the parts. Fitted as an angle it is 3.75 ± 0.24 mm per metre (leaves 0.58
+  mm): 2.4 image rows.
+- **Along the view (z): the board shows nothing** (+0.10 ± 0.07 mm), where the multi-view
+  takes out 2.6 mm. On a flat matt board depth and the image agree along the view. The 2.6 mm
+  is therefore not a general property of depth; what is left for it is the robot's side (the
+  hand-eye along the view, the kinematics at the view poses) or the parts' own surfaces (bare
+  steel, edges, seen at 45° and 60°). Not separated.
+- **Across (x): no agreement.** The board gives +1.0 ± 0.3 mm (only the first set can see
+  it), the multi-view +0.3. x is the direction of the stereo baseline. Open.
+- This corrects the entry of 2026-12-03 ("what is left is most likely in the depth path"):
+  shown now for the y part, not shown for the z part.
+
+**Limits.** The second set alone cannot tell a shift from a tilt bias (its views tilt one
+way); the first set carries that. How the camera comes to a 2.4-row offset is not known. In
+the first set the offsets also go with distance (r = −0.68); a shift fitted together with a
+depth scale splits z into an offset and a scale that cancel at 0.44 m, under 0.3 mm at the
+working distance of 0.40 m, and the table check of 2026-11-30 saw no trend with distance.
+Not pursued.
+
+**How depth can go into the board calibration** (not done: it needs the bench).
+1. *Capture.* At each hand-eye view, after the infrared image (projector off), switch the
+   projector on and keep the median depth image, as `charuco_capture.py` already does. Views
+   at 0.40 m, tilted BOTH ways about BOTH image axes by 30° to 50° (the present 54 hand-eye
+   views have no depth).
+2. *Solve.* Keep the rotation from the corners (the image fixes it well). For the translation
+   add the depth points' distance from the board's plane as a second residual, or simply
+   estimate d on the board with the same estimator the parts use. The hand-eye is then
+   consistent with the clouds the pipeline measures with, on a target of known shape.
+3. *A direct check of the 2.4 rows, no robot:* the two horizontal edges of a plate held above
+   the table, in the infrared image and in the depth image.
+
+**Decided.** Nothing changed in the extrinsic; the user's decision on it stays held until the
+last two configurations. Result file: `camera_calibration/d435_022422070965/depth_shift_check.json`.
+
+### 2026-12-06: is the camera still when a view's 16 frames are taken? A record added, not yet run
+
+**The suspicion (the user's).** The arm shakes a little on arriving at some multi-view poses;
+the first of the 16 frames may be taken while it still swings.
+
+**What the code does** (`multiview_service.py`). After the transit returns it waits
+`mv_settle_s` = 0.5 s, then takes the next 16 frames (0.5 s at 30 Hz) and their per-pixel
+median. The camera pose comes from TF at the stamp of the FIRST of them. A median forgives a
+few early frames on a flat face, less at an edge, and the pose is read at the moment most
+likely to be unsettled.
+
+**It cannot be checked on the saved captures:** they hold only the median image.
+
+**Added.** Each view now records how far every single frame sits from the median
+(`frame_dev_mm`, the median over the image of |z − z median|) and when it was taken
+(`frame_t_s`, `first_frame_after_stop_s`) in `capture.json`, and the node prints the first
+frame against the second half. Sensor noise gives all frames the same number; a swinging
+camera shows as first frames that stand out. A record only; the capture is unchanged
+(`multiview_capture.frame_deviation_mm`, tested). Needs `colcon build` before the next run.
+A longer wait is the parameter `mv_settle_s:=1.0`; the default is unchanged until the record
+has shown the need.
 
 ### 2026-12-03: the camera offset the multi-view finds is the same in every run. Should the extrinsic be changed? Tested offline
 

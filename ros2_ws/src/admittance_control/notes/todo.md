@@ -625,9 +625,13 @@ measured gap pick the first tack.
   - [x] TCP check of the new pen (three runs): sideways (+0.74, −1.36) mm off, the along-pen number is
     the tip's flat end (about 1.6 mm across).
   - [x] Corrected TCP typed into the pendant (1.18, −0.33, 183.93); check at 17:30: sideways 0.31 mm.
-  - [ ] `~/plan` of the marking node to store it (`active_tcp.json` still holds (0.44, 1.03, 183.93)),
-    then `tack_reachability.py`.
-  - [ ] The pen's LENGTH, independent of the camera (suggested 2026-11-30, in this order):
+  - [x] `~/plan` of the marking node to store it (`active_tcp.json` still holds (0.44, 1.03, 183.93)),
+    then `tack_reachability.py`. **Done 2026-12-03**: `active_tcp.json` holds the present pen
+    (1.29, −0.03, 182.39) mm, read 12:43; the reach reports of the three view-study runs name it.
+  - [x] The pen's LENGTH, independent of the camera (suggested 2026-11-30, in this order).
+    **Done 2026-12-03, by hand (the user)**: about 183 mm ± 0.5, against 182.39 in use. Coarser than
+    method 1 below; the length stays the pendant's, and the error across the seam no longer needs it
+    (opposite pairs). Methods 1 and 2 were not used:
     1. calipers or a height gauge from the table to the robot's flange face, pen straight down:
        `helper/calibration/tare_touch.py` (no `--go`) prints what it should read; a smaller reading by x
        means the pen is x shorter than its TCP. About 0.2-0.3 mm with care, five minutes, no motion.
@@ -646,7 +650,8 @@ measured gap pick the first tack.
   - [ ] A fresh pen tip before the measured bench runs (same sequence: four-point, check, correct).
   - [ ] Look at the camera and its plug: they touched the table at 45° several times. If the
     mount moved, the hand-eye moved: one `refine_pose` on a known placement shows it (d changes).
-  - [ ] `tack_reachability.py` again (the report is still for the old tip), then `~/plan`.
+  - [x] `tack_reachability.py` again (the report is still for the old tip), then `~/plan`.
+    **Done 2026-12-03**: every `run_view_study.sh` run makes both with the tip read that day.
   - [ ] The table reads 1.25 mm higher than on 2026-11-27 with both of today's pens: pen in
     its holder or table height? Mark the pen's seat (a line across pen and holder) so a slip
     can be seen, and touch the table at the start of every bench day.
@@ -670,7 +675,9 @@ measured gap pick the first tack.
        marking in `stroke_mode:=dot`; `hand_sheet.py make`, measure, `report`;
        `multiview_view_study.py <capture> --marks <record>`. Set the two parameters back (4, 0).
     5. Do not touch or bump the parts between `refine_pose`, the marking and the ruler.
-  - [ ] After each marking run: `hand_sheet.py make`, ruler and angle gauge at every dot
+  - [-] DROPPED (the user's decision, 2026-12-03: the opposite pairs give the error across the seam
+    without a ruler; `hand_measurement_guide.md` stays as an option).
+    After each marking run: `hand_sheet.py make`, ruler and angle gauge at every dot
     (`notes/hand_measurement_guide.md`), `hand_sheet.py report`. The contact alone misses a
     part that stands farther away than registered, and every lean. Ask for two tacks on one
     straight wall where the seam allows it (the turn about the vertical).
@@ -696,8 +703,20 @@ measured gap pick the first tack.
     (pair search corrected the same day: the joint's faces at the tack, not the surface at the contact).
   - [ ] Touch the table plane again with the present pen (today's vertical touches read 1.1 mm above the
     plane of 2026-11-30).
-  - [ ] 2026-12-03, the steady camera offset (0.32, 1.73, -2.56) mm, nine runs: NOT applied (recommendation; the
-    user decides). Stored beforehand it halves the one-view error and changes nothing from four to six views
+  - [ ] 2026-12-06, depth against the camera's own infrared image (board views, no robot): the cloud sits
+    1.7 mm image-down of where the corners put the board, the same y the multi-view finds; nothing along the
+    view. At the bench: (a) a hand-eye capture WITH depth at 0.40 m, tilted both ways about both image axes
+    (`depth_shift_check.py` reads it; the solve with a depth residual is not written yet); (b) the direct
+    check of the 2.4 image rows on a plate's two horizontal edges, infrared against depth; (c) where the
+    2.6 mm along the view comes from (robot side or the steel surfaces) is open.
+  - [ ] 2026-12-06, is the camera still during a view's 16 frames: `colcon build`, run any refine_pose, read
+    `frame_dev_mm` in `capture.json` (first frames against the rest). Only if they stand out: `mv_settle_s:=1.0`,
+    and take the camera pose at the middle frame instead of the first.
+  - [ ] 2026-12-03, the steady camera offset (0.32, 1.73, -2.56) mm, nine runs: NOT applied. The user holds the
+    decision until the last two configurations are done: EITHER an optimal view count and view mode (planned /
+    random / offset) with the correction found in the code at each run, OR the shift stored in the extrinsic for
+    the Phase 9 dataset registration. For the thesis either is described as a refinement on top of the board
+    calibration (its size, its stability over runs, the on/off ablation), not as a changed calibration. Stored beforehand it halves the one-view error and changes nothing from four to six views
     on; before it could be applied the online correction's switching needs work (ON refuses SP3's four views
     at its 0.5 mm threshold, OFF refuses SP3's offset-view subsets). `selfcal_extrinsic.py --write` when wanted.
   - [ ] S3 on R2: all 22 views leave 1.0 mm across the seam (random views alone 0.4). Which views pull the
@@ -710,9 +729,12 @@ measured gap pick the first tack.
   - [x] 2026-12-02, first test (base + SP3): the saved poses gave no seam, the multi-view's correction
     (5.27°) was refused by the 5° limit. `mv_max_correction_deg` is now 10 (`accuracy_chain_log.md`).
     On a node started before the change: `ros2 param set /icp_pose_refiner mv_max_correction_deg 10.0`.
-  - [ ] First question it must settle: is the camera self-correction (d about 3 mm) right?
+  - [x] First question it must settle: is the camera self-correction (d about 3 mm) right?
     The 2026-11-03 contacts say no, the 2026-11-27 table says yes, and the old contacts are
-    not a usable truth (pen tip and table of that day unknown).
+    not a usable truth (pen tip and table of that day unknown). **Answered 2026-12-03 by the
+    opposite pairs**: with the correction on against off, all views, 0.13 against 0.68 mm (base + SP3)
+    and 0.11 against 0.37 mm (base + E2); no difference on S3 on R2 (1.04 against 0.98, its pairs are
+    exact to 1 mm only). Where the offset comes from is a separate open item (2026-12-06).
   - [ ] Then set `mv_n_views` for Phase 9 from the curve (the plan says 5).
 - [x] **Table touched again** where the parts stand (2026-11-27). It is 3.6–5.4 mm lower
   there than the extrapolated 2026-10-02 plane, and the table is not one plane. It does NOT

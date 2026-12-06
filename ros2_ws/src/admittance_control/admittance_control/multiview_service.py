@@ -238,6 +238,15 @@ class MultiviewRefiner:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", category=RuntimeWarning)
                 med = np.nanmedian(np.stack(frames), axis=0).astype(np.float32)
+        # was the camera still? each frame against the median, and when it was taken (a record only)
+        self._grab_diag = {}
+        try:
+            t0 = stamps[0].sec + stamps[0].nanosec * 1e-9
+            self._grab_diag = {"frame_dev_mm": mc.frame_deviation_mm(frames, med),
+                               "frame_t_s": [round(s.sec + s.nanosec * 1e-9 - t0, 3) for s in stamps],
+                               "first_frame_after_stop_s": round(t0 - since_ns * 1e-9 + float(self.p("settle_s")), 3)}
+        except Exception as exc:                                   # never lose a capture to its own bookkeeping
+            self.node.get_logger().warn(f"refine_pose: frame diagnostics skipped ({exc})")
         return med, frame_id, stamps[0]
 
     # ---------------------------------------------------------------- the run ----------
@@ -330,7 +339,14 @@ class MultiviewRefiner:
         T_bc = node._lookup_tf(node._static_frame, frame, stamp)
         if T_bc is None:
             return f"no TF {node._static_frame} <- {frame}"
-        return mc.RawView(xyz, T_bc, meta)
+        diag = getattr(self, "_grab_diag", {})
+        if diag.get("frame_dev_mm"):
+            dev = diag["frame_dev_mm"]
+            rest = float(np.nanmedian(dev[len(dev) // 2:]))
+            node.get_logger().info(f"   frames against their median: first {dev[0]:.2f} mm, second half {rest:.2f} mm "
+                                   f"(settle {float(self.p('settle_s')):.1f} s; first frame "
+                                   f"{diag['first_frame_after_stop_s']:.2f} s after the stop)")
+        return mc.RawView(xyz, T_bc, {**meta, **diag})
 
     def _finish(self, raws, assembly, models, rcfg, pcfg, summary: str) -> tuple[bool, str]:
         """Save the capture, refine it, apply, record - after the motion."""

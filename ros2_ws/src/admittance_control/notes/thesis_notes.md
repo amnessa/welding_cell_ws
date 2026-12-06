@@ -12,6 +12,30 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-12-06: The depth cloud and the camera's own infrared image disagree sideways by 1.7 mm, and the board views had the proof all along
+
+**What happened.** The multi-view self-correction keeps asking for a camera offset of
+(0.3, 1.7, −2.6) mm although the hand-eye was calibrated carefully on a board in the left
+infrared image. The user asked how depth could be brought into the board calibration. The
+camera-only board views of 2026-11-26 already held depth beside the infrared image, so the
+question could be put to them offline: per view, how far do the depth points sit off the
+board plane the corners give?
+
+**Evidence.**
+- 90 views, two sets, no robot: the depth cloud is displaced (+0.99, +1.74, +0.10) ±
+  (0.27, 0.11, 0.07) mm in the camera frame.
+- Image-down: 1.74 mm on the board, 1.73 mm on the parts. Views tilted one way read
+  +0.93 mm, the other way −0.59 mm; a bias by the amount of tilt explains nothing.
+- Along the view: 0.10 mm on the board against −2.56 mm on the parts.
+- Depth and the infrared image report identical intrinsics; the offset is 2.4 image rows.
+
+**What we learned.** A hand-eye made from image corners calibrates the image, not the range
+measurement taken through the same lens. Part of the remaining offset (the sideways 1.7 mm)
+belongs to the camera and can be measured on a board without the robot; the larger part
+along the view does not show on a flat matt board and is still unexplained. A board set
+needs tilts in both directions, otherwise a shift and a tilt bias cannot be told apart: the
+second set, tilted one way, could not decide it alone.
+
 ## 2026-12-03: A board-calibrated camera still stands 3 mm off for its depth clouds, and the parts themselves show it
 
 **What happened.** Every multi-view refinement asks for nearly the same shift of the camera,
