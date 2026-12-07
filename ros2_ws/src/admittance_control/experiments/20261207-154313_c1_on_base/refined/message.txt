@@ -1,0 +1,1 @@
+mode A: 1 weldable seam(s): fillet 195mm (A:-wxB:lateral+) gap 1.1..1.4mm; rejected {'confined_bore': 1}; 4 tacks (seam 0: 4), 12 mm each; weld order s0#1 > s0#3 > s0#2 > s0#4

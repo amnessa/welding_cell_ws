@@ -11,6 +11,13 @@ Publishes
   <rgb_topic>          sensor_msgs/Image       (default /camera/color/image_raw, rgb8)
   <depth_topic>        sensor_msgs/Image       (default /camera/depth/image_rect_raw, 16UC1 mm)
   <camera_info_topic>  sensor_msgs/CameraInfo  (default /camera/color/camera_info)
+  <depth_camera_info_topic>  the same CameraInfo again (default /camera/depth/camera_info):
+                       the depth image is aligned to colour, and RViz's DepthCloud looks there
+  FOR VIEWING ONLY (RViz's DepthCloud), every `view_decimation`-th pixel (default 2: 640x360,
+  a quarter of the points), same stamps and frame, published only while someone listens:
+  <view_rgb_topic>     sensor_msgs/Image       (default /camera/view/color/image_raw)
+  <view_depth_topic>   sensor_msgs/Image       (default /camera/view/depth/image_rect_raw)
+                       and a camera_info beside each. Nothing in the pipeline reads these.
 
 Design notes
 ------------
@@ -106,6 +113,32 @@ def make_camera_info(intrinsics: rs.intrinsics, stamp, frame_id: str) -> CameraI
     return info
 
 
+def decimated_camera_info(info: CameraInfo, step: int) -> CameraInfo:
+    """The CameraInfo of the image that keeps every `step`-th pixel, rows and columns from 0
+    (`image[::step, ::step]`): its pixel (u, v) is pixel (step u, step v) of the full image,
+    so the focal lengths and the image centre divide by `step`. A pixel then back-projects
+    to the same ray as in the full image. The distortion coefficients do not change."""
+    small = CameraInfo()
+    small.header = info.header
+    small.width = (int(info.width) + step - 1) // step
+    small.height = (int(info.height) + step - 1) // step
+    small.distortion_model = info.distortion_model
+    small.d = list(info.d)
+    small.r = list(info.r)
+    k, pm = list(info.k), list(info.p)
+    for i in (0, 2, 4, 5):
+        k[i] /= step
+    for i in (0, 2, 5, 6):
+        pm[i] /= step
+    small.k, small.p = k, pm
+    return small
+
+
+def _sibling_camera_info(image_topic: str) -> str:
+    """The camera_info topic beside an image topic, where image_transport looks for it."""
+    return image_topic.rsplit('/', 1)[0] + '/camera_info'
+
+
 class RealSenseCameraNode(Node):
     def __init__(self) -> None:
         super().__init__('realsense_camera')
@@ -119,6 +152,14 @@ class RealSenseCameraNode(Node):
         self.declare_parameter('rgb_topic', '/camera/color/image_raw')
         self.declare_parameter('depth_topic', '/camera/depth/image_rect_raw')
         self.declare_parameter('camera_info_topic', '/camera/color/camera_info')
+        # The depth image is aligned to the colour image, so the colour camera's CameraInfo is
+        # also the depth image's. Published a second time beside the depth topic, where
+        # image_transport consumers look for it (RViz's DepthCloud display); '' = off.
+        self.declare_parameter('depth_camera_info_topic', '/camera/depth/camera_info')
+        # A small copy of both images for looking at in RViz (see the module doc); 0 or 1 = off.
+        self.declare_parameter('view_decimation', 2)
+        self.declare_parameter('view_rgb_topic', '/camera/view/color/image_raw')
+        self.declare_parameter('view_depth_topic', '/camera/view/depth/image_rect_raw')
         self.declare_parameter('frame_id', 'camera_color_optical_frame')
         self.declare_parameter('write_camera_json', True)
         # header.stamp: 'mid_exposure' (the colour frame's mid-exposure on the host
@@ -157,6 +198,19 @@ class RealSenseCameraNode(Node):
         self._rgb_pub = self.create_publisher(Image, rgb_topic, 10)
         self._depth_pub = self.create_publisher(Image, depth_topic, 10)
         self._info_pub = self.create_publisher(CameraInfo, camera_info_topic, 10)
+        depth_info_topic = str(self.get_parameter('depth_camera_info_topic').value)
+        self._depth_info_pub = (self.create_publisher(CameraInfo, depth_info_topic, 10)
+                                if depth_info_topic and depth_info_topic != camera_info_topic else None)
+        self._view_step = max(int(self.get_parameter('view_decimation').value), 1)
+        self._view_pubs = []
+        if self._view_step > 1:
+            view_rgb = str(self.get_parameter('view_rgb_topic').value)
+            view_depth = str(self.get_parameter('view_depth_topic').value)
+            self._view_rgb_pub = self.create_publisher(Image, view_rgb, 10)
+            self._view_depth_pub = self.create_publisher(Image, view_depth, 10)
+            self._view_info_pubs = [self.create_publisher(CameraInfo, _sibling_camera_info(t), 10)
+                                    for t in (view_rgb, view_depth)]
+            self._view_pubs = [self._view_rgb_pub, self._view_depth_pub, *self._view_info_pubs]
 
         self._pipeline = rs.pipeline()
         config = rs.config()
@@ -275,8 +329,20 @@ class RealSenseCameraNode(Node):
             make_image_msg(color_image, 'rgb8', stamp, self._frame_id))
         self._depth_pub.publish(
             make_image_msg(depth_mm, '16UC1', stamp, self._frame_id))
-        self._info_pub.publish(
-            make_camera_info(self._color_intrinsics, stamp, self._frame_id))
+        info = make_camera_info(self._color_intrinsics, stamp, self._frame_id)
+        self._info_pub.publish(info)
+        if self._depth_info_pub is not None:
+            self._depth_info_pub.publish(info)
+        # the small copy for RViz, only while a display is listening
+        if self._view_pubs and any(p.get_subscription_count() for p in self._view_pubs):
+            s = self._view_step
+            self._view_rgb_pub.publish(
+                make_image_msg(color_image[::s, ::s], 'rgb8', stamp, self._frame_id))
+            self._view_depth_pub.publish(
+                make_image_msg(depth_mm[::s, ::s], '16UC1', stamp, self._frame_id))
+            small = decimated_camera_info(info, s)
+            for pub in self._view_info_pubs:
+                pub.publish(small)
 
     def _note_stamp(self, now_ns: int, stamp_ns: int, how: str,
                     color_times: FrameTimes, depth_frame) -> None:

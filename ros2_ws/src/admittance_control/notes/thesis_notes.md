@@ -12,6 +12,35 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-12-07: Showing the live cloud cost more than computing with it: 29.5 MB per frame to RViz
+
+**What happened.** With the coloured point cloud shown in RViz the display fell to about
+10 frames a second and stuttered, during the view-study runs.
+
+**Evidence.**
+- `/camera/depth/color/points` is a `PointCloud2` with one point per pixel: 1280 x 720 =
+  921,600 points of 32 bytes (16 of them padding), 29.5 MB per message, 885 MB/s at 30 Hz,
+  copied to every subscriber.
+- The display was set to Reliable with a queue of 5 and drew every point as a 1 cm square.
+  Best Effort, queue 1 and plain points: 23 fps.
+- RViz's DepthCloud display builds the same picture from the two images (4.6 MB per frame):
+  23 to 27 fps, still uneven. It showed nothing until it was given the colour camera's
+  CameraInfo (it looks beside the depth topic, where nothing was published).
+- The laptop was 60 % idle (16 threads), but single processes sat near one core each: the
+  ICP node 130 %, RViz 82 %, the cloud node 62 %, the camera node 50 %.
+
+**What we learned.** The stutter was a display cost, not a shortage of CPU, and not in the
+measurement: captures go through the ICP node. The camera node now also publishes the
+CameraInfo beside the depth topic and a 640 x 360 copy of both images for viewing only
+(`/camera/view/...`, every second pixel, intrinsics halved, only while someone listens);
+the pipeline's topics are unchanged. Run the same day: with the DepthCloud display and the
+camera image panel both on the small topics, RViz holds a constant 31 fps (its target is 30).
+The first try showed no change because the saved layout still pointed at the full-size
+topics: the new ones had no subscriber. Left for later: the ICP node unpacks the full cloud
+30 times a second even when it is idle.
+
+---
+
 ## 2026-12-06: The depth cloud and the camera's own infrared image disagree sideways by 1.7 mm, and the board views had the proof all along
 
 **What happened.** The multi-view self-correction keeps asking for a camera offset of

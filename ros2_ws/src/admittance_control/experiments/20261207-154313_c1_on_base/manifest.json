@@ -1,0 +1,99 @@
+{
+ "name": "c1_on_base",
+ "started": "2026-12-07 15:43:18",
+ "note": "",
+ "parts": [
+  "test_objv2_base.ply",
+  "C1.ply"
+ ],
+ "single_view_prior": [
+  "test_objv2_base.ply: back to the pose before the refinement of 20261207-153736",
+  "C1.ply: back to the pose before the refinement of 20261207-153736"
+ ],
+ "git": {
+  "commit": "366f5f59e390d33b0f08a8f8c1a81fb6ff6ab227",
+  "uncommitted_files": 36
+ },
+ "node_parameters": {
+  "/icp_pose_refiner": "params_icp_pose_refiner.yaml",
+  "/tack_marking": "params_tack_marking.yaml"
+ },
+ "extrinsic_sha1": "403e5af1ad9d982d0aa91ef4eff655239f584f83",
+ "stages": [
+  {
+   "stage": "refined",
+   "time": "2026-12-07 15:49:20",
+   "files": [
+    "assembly.json",
+    "welding_seams.json",
+    "welding_tacks.json",
+    "tack_reach.json",
+    "tack_marking_plan.json",
+    "tack_marks.json"
+   ],
+   "message": "capture 20261207-154814: 21 views, taken 2026-12-07 15:48:19\n  view 0: az 90 el 45 roll 180, 910039 valid pixels -> 10685 points near the parts\n  view 1: az 108 el 49 roll 180, 910271 valid pixels -> 11325 points near the parts\n  view 2: az 150 el 60 roll 180, 911918 valid pixels -> 12335 points near the parts\n  view 3: az 196 el 72 roll 180, 910315 valid pixels -> 12489 points near the parts\n  view 4: az 233 el 58 roll 180, 909036 valid pixels -> 11987 points near the parts\n  view 5: az 210 el 45 roll 270, 912793 valid pixels -> 11275 points near the parts\n  view 6: az 142 el 72 roll 270, 900710 valid pixels -> 12764 points near the parts\n  view 7: az 77 el 59 roll 270, 917512 valid pixels -> 12557 points near the parts\n  view 8: az 231 el 68 roll 0, 901043 valid pixels -> 10885 points near the parts\n  view 9: az 261 el 59 roll 90, 888123 valid pixels -> 10320 points near the parts\n  view 10: az 270 el 43 roll 90, 866418 valid pixels -> 8558 points near the parts\n  view 11: az 294 el 30 roll 90, 832696 valid pixels -> 8097 points near the parts\n  view 12: az 284 el 44 roll 0, 897604 valid pixels -> 7748 points near the parts\n  view 13: az 300 el 45 roll 0, 902427 valid pixels -> 8206 points near the parts\n  view 14: az 30 el 45 roll 180, 891881 valid pixels -> 9352 points near the parts\n  view 15: az 6 el 67 roll 0, 909644 valid pixels -> 9050 points near the parts\n  view 16: az 329 el 57 roll 270, 916355 valid pixels -> 9824 points near the parts\n  view 17: az 63 el 69 roll 0, 888010 valid pixels -> 11115 points near the parts\n  view 18: az 103 el 64 roll 90, 866841 valid pixels -> 11235 points near the parts\n  view 19: az 231 el 47 roll 90, 873084 valid pixels -> 10715 points near the parts\n  view 20: az 10 el 36 roll 0, 899050 valid pixels -> 7532 points near the parts\n  rounds 2, matching distance 10 mm, smallest parallel-face gap 104.2 mm\n  test_objv2_base.ply: ACCEPTED\n     of the correction below, 2.89 mm is the camera error at its scan pose (R_scan d, taken",
+   "capture": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/scripts/foundationpose_results/multiview/20261207-154814"
+  },
+  {
+   "stage": "refined",
+   "time": "2026-12-07 15:49:26",
+   "files": [
+    "assembly.json",
+    "welding_seams.json",
+    "welding_tacks.json",
+    "tack_reach.json",
+    "tack_marking_plan.json",
+    "tack_marks.json"
+   ],
+   "message": "mode A: 1 weldable seam(s): fillet 195mm (A:-wxB:lateral+) gap 1.1..1.4mm; rejected {'confined_bore': 1}; 4 tacks (seam 0: 4), 12 mm each; weld order s0#1 > s0#3 > s0#2 > s0#4",
+   "capture": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/scripts/foundationpose_results/multiview/20261207-154814"
+  },
+  {
+   "stage": "marked",
+   "time": "2026-12-07 15:51:28",
+   "files": [
+    "assembly.json",
+    "welding_seams.json",
+    "welding_tacks.json",
+    "tack_reach.json",
+    "tack_marking_plan.json",
+    "tack_marks.json"
+   ],
+   "message": "tack 1 (seam 0 #2): contact tack 1 (seam 0 #2) retract: done | tack 3 (seam 0 #4): contact tack 3 (seam 0 #4) retract: done | tack 2 (seam 0 #3): contact tack 2 (seam 0 #3) retract: done | tack 0 (seam 0 #1): contact tack 0 (seam 0 #1) retract: done | home: done"
+  }
+ ],
+ "captures": [
+  {
+   "stage": "refined",
+   "path": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/scripts/foundationpose_results/multiview/20261207-154814",
+   "views": 21,
+   "random_views": 8,
+   "offset_views": 8
+  },
+  {
+   "stage": "refined",
+   "path": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/scripts/foundationpose_results/multiview/20261207-154814",
+   "views": 21,
+   "random_views": 8,
+   "offset_views": 8
+  }
+ ],
+ "marks": {
+  "record": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/scripts/foundationpose_results/marks_history/tack_marks_20261207-155002.json",
+  "tacks": 4,
+  "contacts": 4,
+  "seen_late": 0,
+  "stroke_modes": [
+   "dot"
+  ],
+  "hand_sheet": null,
+  "pen_tip": {
+   "tip_tool0_m": [
+    0.0013827720937476529,
+    -1.810364575190182e-05,
+    0.1827202363626937
+   ],
+   "tip_source": "the robot's TCP read 2026-12-07 13:52:02 (active_tcp.json)"
+  }
+ }
+}

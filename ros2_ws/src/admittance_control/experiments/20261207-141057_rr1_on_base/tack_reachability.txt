@@ -1,0 +1,12 @@
+kinematics: /workspaces/welding_cell_ws/ros2_ws/src/admittance_control/config/ur5e_calibration.yaml
+pen tip [1.38, -0.02, 182.72] mm in tool0, from the robot's TCP read 2026-12-07 13:52:02 (active_tcp.json)
+4 tacks, 2 parts, table plane -117.5 mm under the base origin, tilt 2.05 deg, clearance 3 mm, standoff 35 mm
+branch lock (lift, elbow, wrist_2 signs): [-1, -1, 1]
+seam 0 (closed, roll per tack): 4/4 tacks reachable, min clearance 9.2 mm
+  tack  seam.no  ok  app clr  tack clr  lin clr  pen gap   step  reason
+     0    0.1   yes     16.5       9.2     12.5      0.0    47°  ok
+     1    0.2   yes     16.7      10.4     13.7      0.0    94°  ok
+     2    0.3   yes     16.7      10.8     14.1      0.0    62°  ok
+     3    0.4   yes     16.5      10.2     13.5      0.0    81°  ok
+ALL REACHABLE
+wrote /workspaces/welding_cell_ws/ros2_ws/src/admittance_control/scripts/foundationpose_results/tack_reach.json

@@ -1,0 +1,13 @@
+,value
+test,c1_on_base
+started,2026-12-07 15:43:18
+note,-
+parts,test_objv2_base.ply + C1.ply
+capture,"20261207-154814: 21 views, 8 of them random"
+truth points,"4 pen contacts (dot mode), 0 seen late; hand sheet: no"
+pen TCP (mm from the flange),"[1.38, -0.02, 182.72]"
+"TCP check, sideways error",0.03 mm (2026-12-07 13:55:25)
+table plane,"z -100.24 mm, tilt 2.05 deg, fit 0.17 mm (2026-11-30 16:54:37)"
+hand-eye,"2026-11-26, 54 views, sha1 403e5af1ad"
+one-view poses,test_objv2_base.ply: back to the pose before the refinement of 20261207-153736; C1.ply: back to the pose before the refinement of 20261207-153736
+code,"commit 366f5f59e3, 36 uncommitted files"
