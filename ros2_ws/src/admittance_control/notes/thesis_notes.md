@@ -12,6 +12,74 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-12-07: The view study is complete (five part pairs): 4 to 5 planned views are enough, and the camera offset is the camera's, so it can be fixed in advance
+
+**What happened.** The last two configurations (RR1 on the base, C1 on the base) were run;
+with SP3, E2 (base) and S3 on R2 the study has five. Each capture holds 20 to 22 views (4 to
+6 planned, 8 random, 8 that aim beside the centre) and 4 pen contacts in 2 opposite pairs.
+Every subset of views is refined again from the one-view poses.
+
+**Evidence.** Error across the seam by the opposite pairs (mm, mean of the two pairs),
+planned order, camera self-correction on:
+
+| views | SP3 | E2 | RR1 | C1 | S3 on R2 |
+|---|---|---|---|---|---|
+| one view (the save) | 5.37 | 2.07 | 2.66 | 5.14 | 1.02 |
+| 3 | 0.50 | 1.70 | 0.84 | 0.85 | 1.08 |
+| 4 | 0.53 | 0.53 | 0.80 | 0.28 | 0.94 |
+| 5 | 1.02 (7 of 8 accepted) | 0.26 | 0.70 | 0.27 | 0.86 |
+| 8 | 0.95 (7 of 8) | 0.29 | 0.53 | 0.21 | 0.73 |
+| all (20 to 22) | 0.13 | 0.11 | 0.14 | 0.25 | 1.04 |
+| a pair is exact to | 0.23 | 0.12 | 0.26 | 0.38 | 1.06 |
+
+(SP3 and RR1 have 4 planned views and C1 and E2 have 5: the rows above that add random
+views, mean of 8 draws. The all-views row is the floor by construction: the pen was aimed
+with that pose.)
+
+- Without the self-correction, all views: 0.68, 0.37, 1.20, 1.18, 0.98 mm. It is needed in
+  four of five; on S3 on R2 nothing changes and about 1 mm stays whatever is done.
+- Random views need 6 to 8 to be accepted every time (3 random views: 5, 5, 2, 0 and 7 of
+  8 draws accepted); the planner's order is accepted from 1 to 3 views on. Views that aim
+  beside the centre bring nothing.
+- The offset the views ask for, all views: (0.11, 1.48, -2.45), (0.01, 1.88, -2.90),
+  (0.12, 1.42, -2.75), (0.29, 1.33, -2.48), (0.34, 0.82, -2.48) mm: mean (0.17, 1.39,
+  -2.61), sd (0.14, 0.38, 0.20). With 4 planned views the same estimate scatters: y from
+  1.0 to 3.5 mm.
+- Replay with the offset FIXED beforehand (for each test the mean of the other four, put
+  into the extrinsic and into the one-view prior; no estimate in the run), same subsets:
+
+| views | SP3 | E2 | RR1 | C1 | S3 on R2 |
+|---|---|---|---|---|---|
+| 2 | 0.28 | 0.70 | 1.53 | 0.56 | 0.75 |
+| 3 | 0.23 | 0.56 | 1.02 | 0.33 | 0.75 |
+| 4 | 0.17 | 0.41 | 0.63 | 0.22 | 0.62 |
+| 5 | 0.20 | 0.15 | 0.59 | 0.09 | 0.82 |
+| 8 | 0.19 | 0.15 | 0.55 | 0.18 | 0.86 |
+| all | 0.20 | 0.08 | 0.17 | 0.17 | 0.98 |
+
+  (SP3, RR1, C1 with the correction limit at 15 mm; at 15 mm the estimate-in-the-run arm
+  gives 0.53, 0.80, 0.28 at 4 views and 0.44, 0.70, 0.27 at 5.) What the views still ask
+  for after the fixed offset: at most (0.44, 0.80, 0.60) mm (E2), under 0.3 mm elsewhere.
+- The 10 mm limit on a part's correction sits at the edge of what one view gives here: C1,
+  SP3 and RR1 subsets were refused for shifts of 10.2 to 11.5 mm. At 15 mm, 0 of 74
+  refused with the fixed offset.
+- Was the camera still during the 16 frames (new record, RR1 and C1, 41 views)? Each frame
+  against the median: first frame 0.65 and 0.76 mm, last quarter 0.55 to 0.60 mm, no view
+  with a frame that stands out. The values come in 0.5 mm steps, so this bounds a shake to
+  well under 0.5 mm; it does not measure it.
+
+**What we learned.**
+- Five views is on the flat part of every curve; four is the edge (E2 needs its fourth).
+  More than five gains 0.1 to 0.2 mm, less than a pair can tell.
+- The offset is the same for five part pairs on two days, and fixing it in advance from
+  other tests does as well with all views and better with few. It belongs in the
+  extrinsic. Estimating it inside a 4 or 5 view run is what made few views look worse.
+- The planner earns its place by being accepted, not by a wider spread of angles (rank
+  correlation of spread with error: -0.19 to +0.01).
+- Limits: 2 pairs per test; 3D-printed parts, not steel; S3 on R2 is not explained.
+- Data: `experiments/*/view_study.json`; the replay in
+  `camera_calibration/d435_022422070965/fixed_offset_replay/` (`prepare.py`, `replay.py`).
+
 ## 2026-12-07: Showing the live cloud cost more than computing with it: 29.5 MB per frame to RViz
 
 **What happened.** With the coloured point cloud shown in RViz the display fell to about

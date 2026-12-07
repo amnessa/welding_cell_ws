@@ -709,9 +709,15 @@ measured gap pick the first tack.
     (`depth_shift_check.py` reads it; the solve with a depth residual is not written yet); (b) the direct
     check of the 2.4 image rows on a plate's two horizontal edges, infrared against depth; (c) where the
     2.6 mm along the view comes from (robot side or the steel surfaces) is open.
-  - [ ] 2026-12-06, is the camera still during a view's 16 frames: `colcon build`, run any refine_pose, read
+  - [x] 2026-12-06, is the camera still during a view's 16 frames (Done 2026-12-07: read on the RR1 and C1
+    captures, 41 views: first frame 0.65 / 0.76 mm against the median, last quarter 0.55 to 0.60, none stands
+    out; `mv_settle_s` stays 0.5. accuracy_chain_log 2026-12-07): `colcon build`, run any refine_pose, read
     `frame_dev_mm` in `capture.json` (first frames against the rest). Only if they stand out: `mv_settle_s:=1.0`,
     and take the camera pose at the middle frame instead of the first.
+  - [ ] 2026-12-07, the view study is complete (five configurations) and the offline replay says the offset
+    can be fixed in advance (accuracy_chain_log 2026-12-07). Waiting for the user's decision: write the
+    corrected extrinsic (`selfcal_extrinsic.py --write`, READY on 12 runs: (0.29, 1.64, -2.54) mm), then one
+    check run with marks; make the 0.5 mm online threshold a node parameter; `mv_max_correction_mm` 10 -> 15.
   - [ ] 2026-12-03, the steady camera offset (0.32, 1.73, -2.56) mm, nine runs: NOT applied. The user holds the
     decision until the last two configurations are done: EITHER an optimal view count and view mode (planned /
     random / offset) with the correction found in the code at each run, OR the shift stored in the extrinsic for

@@ -45,6 +45,67 @@ inherited by everything after it, so they are checked in this order too.
 
 ## Log
 
+### 2026-12-07: can the camera offset be fixed in advance instead of estimated in every run? Yes, on the five view-study captures. Offline replay; nothing applied
+
+**The question.** The decision held since 12-03: correct the offset inside each run (as now),
+or put it into the extrinsic.
+
+**What was done.** For each of the five captures (SP3, E2, RR1, C1 on the base; S3 on R2) the
+offset was taken as the mean of the OTHER four tests' all-views estimates, put into the
+extrinsic (t - R_tc d) and into the one-view prior (t - R_scan d), and the study's own
+planned subsets were refined again with no estimate in the run and with one on top.
+Scripts and results: `camera_calibration/d435_022422070965/fixed_offset_replay/`
+(`prepare.py <folder>`, then `replay.py <folder> [tests]` from the package; `LIMIT=15` sets
+the correction limit, `NOFIX=1` replays with the extrinsic as it is). Replaying from the
+stored joints gives the captured camera poses back within 0.08 mm.
+
+**Result (error across the seam by opposite pairs, mm; planned order).**
+
+| | SP3 | E2 | RR1 | C1 | S3 on R2 |
+|---|---|---|---|---|---|
+| offset used (from the other four) | (0.19, 1.36, -2.65) | (0.22, 1.26, -2.54) | (0.19, 1.38, -2.58) | (0.15, 1.40, -2.64) | (0.13, 1.53, -2.65) |
+| the test's own | (0.11, 1.48, -2.45) | (0.01, 1.88, -2.90) | (0.12, 1.42, -2.75) | (0.29, 1.33, -2.48) | (0.34, 0.82, -2.48) |
+| 4 views, estimated in the run | 0.53 | 0.53 | 0.80 | 0.28 | 0.94 |
+| 4 views, fixed | 0.17 | 0.41 | 0.63 | 0.22 | 0.62 |
+| 4 views, fixed + estimate on top | 0.43 | 0.53 | 0.60 | 0.18 | 0.94 |
+| 5 views, estimated in the run | 0.44 | 0.26 | 0.70 | 0.27 | 0.86 |
+| 5 views, fixed | 0.20 | 0.15 | 0.59 | 0.09 | 0.82 |
+| 5 views, fixed + estimate on top | 0.32 | 0.26 | 0.64 | 0.22 | 0.92 |
+| all views, estimated in the run | 0.13 | 0.11 | 0.14 | 0.25 | 1.04 |
+| all views, fixed | 0.20 | 0.08 | 0.17 | 0.17 | 0.98 |
+| a pair is exact to | 0.23 | 0.12 | 0.26 | 0.38 | 1.06 |
+
+(SP3, RR1, C1: correction limit 15 mm in every arm, see below. Five views = the four
+planned plus one random, mean of 8 draws, for SP3 and RR1.)
+
+**Reading.**
+- Fixed in advance is as good with all views and equal or better with 4 and 5 views in all
+  five tests. Most differences are inside what a pair can tell; the direction is the same
+  in all five.
+- An estimate on top of the fixed offset does not help at 4 or 5 views: from so few views
+  it is noise of its own (with 4 planned views the estimate's y runs from 1.0 to 3.5 mm
+  where all views give 0.8 to 1.9).
+- At the contacts (which carry the pen's length, +-0.5 mm) no arm is told apart: 0.2 to
+  1.0 mm in all of them.
+- The 10 mm correction limit refuses subsets whose one-view pose lies 10.2 to 11.5 mm from
+  the multi-view pose (C1, SP3 with one view, RR1 with two). At 15 mm: none refused of 74
+  (C1, fixed), and the accuracy is as in the table. In the node, turning
+  `mv_online_selfcal` off does NOT give the "fixed" arm: any estimate over 0.5 mm then
+  refuses the run. The threshold is not a node parameter yet.
+- `selfcal_extrinsic.py` (dry run) over the 12 recorded runs with this extrinsic: READY,
+  d = (0.29, 1.64, -2.54) mm, spread 0.58 mm, leave-one-out 0.09 mm. The five study
+  captures alone: (0.17, 1.39, -2.61). The two differ by 0.3 mm (the 12-02 runs read y
+  higher).
+
+**Stillness record (first read).** RR1 and C1 captures, 41 views: each of the 16 frames
+against their median, mean over the views: first frame 0.65 / 0.76 mm, frames of the last
+quarter 0.55 to 0.60 mm; possible values are 0, 0.5 and 1.0 mm only. No view has a first
+frame that stands out. The first frame is taken 0.50 to 0.58 s after the stop and the 16
+frames span 0.7 s. `mv_settle_s` stays 0.5.
+
+**Decided.** Nothing applied: the extrinsic in use is unchanged, no `--write`. The choice is
+the user's.
+
 ### 2026-12-06: does the depth cloud sit where the infrared image puts the board? Sideways it does not: 1.7 mm, the same the multi-view finds. Camera only, offline
 
 **The question (the user's).** How can depth be brought into the board calibration? The

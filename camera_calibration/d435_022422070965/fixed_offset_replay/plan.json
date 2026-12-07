@@ -1,0 +1,72 @@
+{
+ "20261203-130517_sp3_on_base": {
+  "d_mm": [
+   0.18937593751315002,
+   1.3606661499639474,
+   -2.653191058206032
+  ],
+  "own_d_mm": [
+   0.11296136610306143,
+   1.4844869881666172,
+   -2.446701719345576
+  ],
+  "capture": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/scripts/foundationpose_results/multiview/20261203-131030",
+  "marks": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/experiments/20261203-130517_sp3_on_base/tack_marks_20261203-131311.json"
+ },
+ "20261203-144947_e2_on_base": {
+  "d_mm": [
+   0.21551495189928482,
+   1.2616173797066634,
+   -2.539093923772872
+  ],
+  "own_d_mm": [
+   0.00840530855852217,
+   1.8806820691957529,
+   -2.903090257078217
+  ],
+  "capture": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/scripts/foundationpose_results/multiview/20261203-145514",
+  "marks": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/experiments/20261203-144947_e2_on_base/tack_marks_20261203-145800.json"
+ },
+ "20261207-141057_rr1_on_base": {
+  "d_mm": [
+   0.18718089142438715,
+   1.377683711057334,
+   -2.577266668287836
+  ],
+  "own_d_mm": [
+   0.12174155045811287,
+   1.4164167437930708,
+   -2.7503992790183593
+  ],
+  "capture": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/scripts/foundationpose_results/multiview/20261207-141632",
+  "marks": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/experiments/20261207-141057_rr1_on_base/tack_marks_20261207-141848.json"
+ },
+ "20261207-154313_c1_on_base": {
+  "d_mm": [
+   0.14591635686324023,
+   1.3997498312858105,
+   -2.6440555363105096
+  ],
+  "own_d_mm": [
+   0.2867996887027006,
+   1.3281522628791642,
+   -2.4832438069276646
+  ],
+  "capture": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/scripts/foundationpose_results/multiview/20261207-154814",
+  "marks": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/experiments/20261207-154313_c1_on_base/tack_marks_20261207-155002.json"
+ },
+ "20261203-141556_s3_on_r2": {
+  "d_mm": [
+   0.13247697845559928,
+   1.527434516008651,
+   -2.645858765592454
+  ],
+  "own_d_mm": [
+   0.34055720233326436,
+   0.8174135239878015,
+   -2.4760308897998864
+  ],
+  "capture": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/scripts/foundationpose_results/multiview/20261203-142252",
+  "marks": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/experiments/20261203-141556_s3_on_r2/tack_marks_20261203-142624.json"
+ }
+}
