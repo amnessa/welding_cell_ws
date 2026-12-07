@@ -121,7 +121,7 @@ class RefineConfig:
     converge_mm: float = 0.2
     converge_deg: float = 0.05
     # acceptance (plan D7)
-    max_correction_mm: float = 10.0
+    max_correction_mm: float = 15.0       # 10 until 2026-12-07 (see multiview_service.DEFAULTS)
     # 3 until 2026-10-02 (an ear correction of 3.07 deg was refused), 4 until 2026-10-15 (SP3's 4.5 deg refused),
     # 5 until 2026-12-02 (SP3's 5.27 deg refused although the fit was good: fitness 0.88, rmse 0.86 mm, gap
     # 0-0.7 mm). 10: the user's decision that day - the multi-view is the refinement and must be free to correct

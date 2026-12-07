@@ -714,11 +714,16 @@ measured gap pick the first tack.
     out; `mv_settle_s` stays 0.5. accuracy_chain_log 2026-12-07): `colcon build`, run any refine_pose, read
     `frame_dev_mm` in `capture.json` (first frames against the rest). Only if they stand out: `mv_settle_s:=1.0`,
     and take the camera pose at the middle frame instead of the first.
-  - [ ] 2026-12-07, the view study is complete (five configurations) and the offline replay says the offset
-    can be fixed in advance (accuracy_chain_log 2026-12-07). Waiting for the user's decision: write the
-    corrected extrinsic (`selfcal_extrinsic.py --write`, READY on 12 runs: (0.29, 1.64, -2.54) mm), then one
-    check run with marks; make the 0.5 mm online threshold a node parameter; `mv_max_correction_mm` 10 -> 15.
-  - [ ] 2026-12-03, the steady camera offset (0.32, 1.73, -2.56) mm, nine runs: NOT applied. The user holds the
+  - [ ] 2026-12-07, CHECK RUN after the offset went into the extrinsic (user, at the bench): restart the
+    whole launch (the camera TF is read at start; until then refine_pose refuses, the file and the TF differ
+    by 3 mm), register a known pair (SP3 or E2 on the base), `refine_pose`, mark the four tacks. Expected: the
+    log's d under about 1 mm (from 5 views it is noisy), opposite pairs as before (0.2 to 0.6 mm). Then
+    `selfcal_extrinsic.py` again after a few runs: it should stay near 0.
+  - [x] 2026-12-07, the view study is complete (five configurations); the user decided the same day (Done:
+    offset (0.28, 1.46, -2.66) mm in the extrinsic from the 9 runs of 13 to 22 views, the file before kept as
+    `T_tcp_to_cam_before_selfcal_2026-12-07.npy`; `mv_n_views` 5, `mv_settle_s` 1.0, `mv_max_correction_mm` 15;
+    online self-correction stays on; random and offset views stay 0. accuracy_chain_log 2026-12-07).
+  - [x] 2026-12-03, the steady camera offset (0.32, 1.73, -2.56) mm, nine runs: NOT applied. The user holds the
     decision until the last two configurations are done: EITHER an optimal view count and view mode (planned /
     random / offset) with the correction found in the code at each run, OR the shift stored in the extrinsic for
     the Phase 9 dataset registration. For the thesis either is described as a refinement on top of the board
@@ -741,7 +746,7 @@ measured gap pick the first tack.
     opposite pairs**: with the correction on against off, all views, 0.13 against 0.68 mm (base + SP3)
     and 0.11 against 0.37 mm (base + E2); no difference on S3 on R2 (1.04 against 0.98, its pairs are
     exact to 1 mm only). Where the offset comes from is a separate open item (2026-12-06).
-  - [ ] Then set `mv_n_views` for Phase 9 from the curve (the plan says 5).
+  - [x] Then set `mv_n_views` for Phase 9 from the curve (the plan says 5). (Done 2026-12-07: 5, now the default.)
 - [x] **Table touched again** where the parts stand (2026-11-27). It is 3.6–5.4 mm lower
   there than the extrapolated 2026-10-02 plane, and the table is not one plane. It does NOT
   explain the remaining multi-view correction: 3.5 mm with either plane.

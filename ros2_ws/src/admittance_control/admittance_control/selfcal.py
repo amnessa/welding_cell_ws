@@ -48,6 +48,10 @@ class SelfcalConfig:
     max_spread_mm: float = 1.0
     max_loo_mm: float = 1.0
     max_sigma_mm: float = 0.5             # a direction is determined when its std is at most this
+    # count only runs with at least this many views (0: every run). The view study, 2026-12-07:
+    # a 4-view run's estimate scatters (y from 1.0 to 3.5 mm where 13-22 views give 0.8 to 1.9),
+    # more than its own information says
+    min_views: int = 0
 
 
 def file_sha1(path: str | Path) -> str:
@@ -129,6 +133,9 @@ def evaluate(runs: Sequence[dict[str, Any]], extrinsic_sha1: str, cfg: Optional[
         info = r.get("info_per_mm2")
         if r.get("extrinsic_sha1") != extrinsic_sha1:
             skipped["other extrinsic"] = skipped.get("other extrinsic", 0) + 1
+        elif cfg.min_views and int(r.get("n_views") or 0) < cfg.min_views:
+            key = f"fewer than {cfg.min_views} views"
+            skipped[key] = skipped.get(key, 0) + 1
         elif info is None or not _determined(np.asarray(info, float), cfg.max_sigma_mm)[0].any():
             skipped["determines nothing"] = skipped.get("determines nothing", 0) + 1
         else:

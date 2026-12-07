@@ -19,6 +19,7 @@ inherited by everything after it, so they are checked in this order too.
 | 5 | depth camera | absolute scale at the working distance | depth against the robot's table distance; depth against a board of measured size | −0.09 % against the board (44 views, −1.6 to +1.0 mm, 2026-11-26); −0.10 % (−0.48 mm) against a pen-touched point at 0.500 m (2026-11-30); within 1.5 mm of the robot at 0.63–0.79 m (2026-11-25) | checked four ways; no Tare needed | this file, `notebooks/tare_touch.json`, `camera_calibration/d435_022422070965/charuco_result_set_b.json` |
 | 5b | depth camera | flatness of the depth field away from the image centre | depth against the measured board, by image position | centre −0.41 mm, at 0.5–0.75 of the way to the corner +0.23 mm (at 0.40 m; view-to-view 0.6 mm); the pipeline uses only the central 69 % | checked 2026-11-27 | `camera_calibration/d435_022422070965/depth_field_charuco_6x5_b.json` |
 | 5c | depth camera | the depth cloud against the camera's own left infrared image, sideways and along the view | board views that hold both: the depth points against the board plane from the corners, by the board's tilt | cloud displaced (+1.0, +1.7, +0.1) ± (0.3, 0.1, 0.1) mm (90 views, 0.32–0.60 m); the 1.7 mm image-down is what the multi-view also finds | measured 2026-12-06; **not applied**; cause not known | `camera_calibration/d435_022422070965/depth_shift_check.json` |
+| 5d | camera on the flange | what is left of the camera's position after the board hand-eye, as the parts' own surfaces see it from many sides | the offset d every multi-view run estimates (`selfcal_history.json`), runs of 13 to 22 views only | d = (0.28, 1.46, −2.66) mm in the camera frame, 9 runs, spread 0.38 mm, leave-one-out 0.07 mm; fixed in advance it does as well as estimated in the run (replay on five captures) | **applied 2026-12-07** (translation only; the file before: `T_tcp_to_cam_before_selfcal_2026-12-07.npy`); check run at the bench open | `notebooks/T_tcp_to_cam_selfcal.json`, `camera_calibration/d435_022422070965/fixed_offset_replay/` |
 | 6 | depth → colour | registration of the two images | depth at an infrared corner carried to the colour image, against the corner there | 1.46 px with the factory values (0.7 mm at 0.45 m); 0.6 px possible with a full re-fit | measured 2026-11-26 | `camera_calibration/d435_022422070965/charuco_result_set_b.json` |
 | 7 | camera on the wrist | hand-eye extrinsic `T_tcp_to_cam` | 54 views in the left infrared image, flange from the joints, every corner re-projected; checked against the touched table and by replaying 26 multi-view captures | board predicted to 1.4 px (1.0 mm at 0.43 m), also on held-out views; two halves agree to 1.0 mm and 0.16°; steady multi-view correction 5.3 → 3.6 mm | **redone 2026-11-26** (the 2026-09-28 one used a stretched paper board and the colour image) | `notebooks/T_tcp_to_cam.json`, `notebooks/handeye_ir_20261126-150813/` |
 | 8 | robot | kinematics | the controller's factory-calibrated chain, loaded by every node; residual seen in the hand-eye views | about 3 mm at the tip against the nominal chain, removed 2026-09-29; what is left: about 1 mm, following the shoulder lift joint (2026-11-26) | removed; residual measured | `config/ur5e_calibration.yaml`, README §14, this file |
@@ -44,6 +45,47 @@ inherited by everything after it, so they are checked in this order too.
 - Each entry below gives the symptom, the numbers and what was decided, newest first.
 
 ## Log
+
+### 2026-12-07: the camera offset is now in the extrinsic; view count 5, settle 1 s, correction limit 15 mm (the user's decisions)
+
+**Decided (the user, after the view study and the replay below).** Five planned views; no
+random and no offset views; distance 0.40 m, elevations 45 / 60 deg, 16 frames as they
+were; wait 1.0 s after arriving (the record showed no shake at 0.5 s, the extra wait is
+cheap); the camera offset into the extrinsic once; the online self-correction stays on;
+correction limit 15 mm.
+
+**The offset.** `selfcal_extrinsic.py --min-views 13 --write`: the 9 runs of 13 to 22
+views made with the hand-eye of 11-26 agree on d = (0.28, 1.46, -2.66) mm (camera frame),
+spread 0.38 mm, leave-one-out 0.07 mm. The three 4-view runs of 12-02 are left out: they
+read y at 2.3 to 2.7 mm, and the view study showed that a 4-view estimate scatters in y
+(1.0 to 3.5 mm) by more than its own information says; with them the result is
+(0.29, 1.64, -2.54), 0.25 mm away. `--min-views` is new in the tool, with a test.
+
+| | before | now |
+|---|---|---|
+| translation tool0 -> camera (mm) | (33.16, 88.55, 55.66) | (33.41, 90.02, 58.31) |
+| rotation | hand-eye of 2026-11-26 | the same |
+| file sha1 | 403e5af1ad | c187a4c1c2 |
+
+The file before is kept as `notebooks/T_tcp_to_cam_before_selfcal_2026-12-07.npy` (+ .json);
+`T_tcp_to_cam.json` keeps the hand-eye's record and has a `selfcal` block; the nine runs are
+listed in `T_tcp_to_cam_selfcal.json`. The history counts runs per file, so it starts
+empty for the new one.
+
+**The code.** Defaults: `mv_n_views` 4 -> 5, `mv_settle_s` 0.5 -> 1.0,
+`mv_max_correction_mm` 10 -> 15 (node and `RefineConfig`; the view study's figures were
+made at 10). The planner still stops before 5 when a view adds nothing (the bench T: 4).
+Tests of the changed modules: 57 pass.
+
+**What this does not do.** It moves the camera frame by a fixed 3 mm; it does not explain
+where the 2.7 mm along the view comes from (robot side or the surfaces), and S3 on R2
+keeps its 1 mm. Saved one-view poses and assemblies from before today were made with the
+old file.
+
+**Open: the check run (bench).** Restart the launch (the camera TF is read at start;
+until then refine_pose refuses because the file and the TF differ). A known pair,
+`refine_pose`, four marks: d in the log should be small (from 5 views it is noisy, under
+about 1 mm) and the opposite pairs 0.2 to 0.6 mm as before.
 
 ### 2026-12-07: can the camera offset be fixed in advance instead of estimated in every run? Yes, on the five view-study captures. Offline replay; nothing applied
 
@@ -103,8 +145,8 @@ quarter 0.55 to 0.60 mm; possible values are 0, 0.5 and 1.0 mm only. No view has
 frame that stands out. The first frame is taken 0.50 to 0.58 s after the stop and the 16
 frames span 0.7 s. `mv_settle_s` stays 0.5.
 
-**Decided.** Nothing applied: the extrinsic in use is unchanged, no `--write`. The choice is
-the user's.
+**Decided.** Nothing applied at the time of the replay; applied the same day on the user's
+decision (entry above).
 
 ### 2026-12-06: does the depth cloud sit where the infrared image puts the board? Sideways it does not: 1.7 mm, the same the multi-view finds. Camera only, offline
 

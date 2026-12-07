@@ -130,6 +130,19 @@ def test_agreement_rules():
     assert np.allclose(v.d_cam_mm, [3.0333, -2.0, 1.0], atol=0.05) and v.spread_mm < 1.0 and v.loo_mm < 1.0
 
 
+def test_runs_with_few_views_can_be_left_out():
+    """A 4-view run reads the offset 1 mm high; with min_views it is not counted (and a run
+    that does not say how many views it had is not counted either)."""
+    many = [dict(_run((0.2, 1.4, -2.6)), n_views=20), dict(_run((0.3, 1.5, -2.5)), n_views=21),
+            dict(_run((0.1, 1.3, -2.7)), n_views=13)]
+    few = [dict(_run((0.3, 2.6, -2.4)), n_views=4), _run((0.3, 2.6, -2.4))]
+    v_all = sc.evaluate(many + few, "abc")
+    v = sc.evaluate(many + few, "abc", sc.SelfcalConfig(min_views=13))
+    assert v.ready and v.used == [0, 1, 2] and v.skipped == {"fewer than 13 views": 2}
+    assert np.allclose(v.d_cam_mm, [0.2, 1.4, -2.6], atol=0.01)
+    assert v_all.d_cam_mm[1] > v.d_cam_mm[1] + 0.3 and len(v_all.used) == 5
+
+
 def test_runs_fill_in_each_others_blind_directions():
     """A run blind along z and one blind along x together determine everything; each is
     judged only in the directions it sees."""

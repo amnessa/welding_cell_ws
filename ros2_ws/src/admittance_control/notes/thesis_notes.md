@@ -80,6 +80,15 @@ with that pose.)
 - Data: `experiments/*/view_study.json`; the replay in
   `camera_calibration/d435_022422070965/fixed_offset_replay/` (`prepare.py`, `replay.py`).
 
+**Decided and applied the same day (the user).** Five planned views, no random or offset
+views, 1 s wait after arriving, correction limit 15 mm, and the offset in the extrinsic
+once: d = (0.28, 1.46, -2.66) mm from the 9 runs of 13 to 22 views (spread 0.38 mm); the
+three 4-view runs were left out because a 4-view estimate scatters in y. Translation
+tool0 to camera (33.16, 88.55, 55.66) -> (33.41, 90.02, 58.31) mm, rotation unchanged,
+the old file kept. The online self-correction stays on as a guard. For the thesis this
+is a refinement on top of the board hand-eye, described by its size, its stability over
+runs and the on/off and fixed/estimated comparisons; the check run at the bench is open.
+
 ## 2026-12-07: Showing the live cloud cost more than computing with it: 29.5 MB per frame to RViz
 
 **What happened.** With the coloured point cloud shown in RViz the display fell to about

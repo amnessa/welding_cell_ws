@@ -59,7 +59,7 @@ class ViewConfig:
     min_elevation_spread_deg: float = 0.0
     azimuth_step_deg: float = 30.0
     roll_step_deg: float = 90.0           # about the optical axis
-    n_views: int = 4
+    n_views: int = 5                      # 4 until 2026-12-07 (the view study)
     min_views: int = 2                    # fewer feasible views -> the plan fails
     min_separation_deg: float = 30.0      # between the viewing directions of two picks
     max_incidence_deg: float = 60.0       # surface normal vs the ray to the camera

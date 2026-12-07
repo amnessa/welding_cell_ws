@@ -9,7 +9,9 @@ Each multi-view refine_pose run appends its estimate of the extrinsic translatio
 notebooks/selfcal_history.json. Runs made with a different extrinsic file (sha1) are not
 counted. The runs are combined by their information; with at least 3 that agree within
 1 mm, `--write` puts the corrected extrinsic NEXT TO the one in use (directions no run
-determines are left as they were, and named). Promote it by hand, as with the table refinement:
+determines are left as they were, and named). `--min-views N` counts only runs with at least
+N views (2026-12-07: a 4-view run reads the sideways offset up to 2 mm off). Promote it by hand,
+as with the table refinement:
 
     cp notebooks/T_tcp_to_cam.npy notebooks/T_tcp_to_cam_before_selfcal.npy
     cp notebooks/T_tcp_to_cam_selfcal.npy notebooks/T_tcp_to_cam.npy
@@ -39,11 +41,13 @@ def main() -> int:
     ap.add_argument("--extrinsic", default=str(PKG / "notebooks" / "T_tcp_to_cam.npy"))
     ap.add_argument("--min-runs", type=int, default=SelfcalConfig.min_runs)
     ap.add_argument("--max-spread-mm", type=float, default=SelfcalConfig.max_spread_mm)
+    ap.add_argument("--min-views", type=int, default=SelfcalConfig.min_views,
+                    help="count only runs with at least this many views (0: every run)")
     ap.add_argument("--write", action="store_true", help="write T_tcp_to_cam_selfcal.npy when the runs agree")
     ap.add_argument("--kinematics", default="calibrated (config/ur5e_calibration.yaml)")
     args = ap.parse_args()
 
-    cfg = SelfcalConfig(min_runs=args.min_runs, max_spread_mm=args.max_spread_mm)
+    cfg = SelfcalConfig(min_runs=args.min_runs, max_spread_mm=args.max_spread_mm, min_views=args.min_views)
     runs = load_history(args.history)
     sha = file_sha1(args.extrinsic)
     print(f"extrinsic {args.extrinsic} (sha1 {sha[:10]})\nhistory {args.history}: {len(runs)} run(s)")
@@ -52,7 +56,7 @@ def main() -> int:
         I = r.get("info_per_mm2")
         det = 0 if I is None else int((np.linalg.eigvalsh(np.asarray(I)) >= 1.0 / cfg.max_sigma_mm ** 2).sum())
         print(f"  {k}: {r.get('time', '?')}  d = {np.round(r['d_cam_mm'], 2).tolist()} mm, "
-              f"determines {det} of 3 directions, {same}")
+              f"determines {det} of 3 directions, {r.get('n_views', '?')} views, {same}")
     v = evaluate(runs, sha, cfg)
     if v.skipped:
         print("  not counted: " + ", ".join(f"{k} {n}" for k, n in v.skipped.items()))

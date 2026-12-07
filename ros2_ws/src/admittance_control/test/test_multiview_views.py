@@ -111,7 +111,9 @@ def test_plan_for_the_bench_t(plan, scene):
     surfaces, boxes, cfg, tool, model = scene
     vcfg = mv.ViewConfig()
     assert plan.ok, plan.summary()
-    assert len(plan.views) == vcfg.n_views
+    # n_views is the most it takes (5 since 2026-12-07); on this T a fifth view adds nothing
+    # the first four have not seen three times, and the planner stops - as on the bench (SP3, RR1)
+    assert len(plan.views) == 4 <= vcfg.n_views
     pts, nrm, w, _ = mv.seam_targets(surfaces, boxes, vcfg)
     seam = w >= 1.0
     ear_n = EAR[:3, 1]

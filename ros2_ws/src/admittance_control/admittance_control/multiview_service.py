@@ -61,7 +61,8 @@ PARAMS: dict[str, Any] = {
     # apply path - for testing that path on live data, or a quick "refine from here"
     "capture_here": False,
     "view_distance_m": 0.40,
-    "n_views": 4,
+    "n_views": 5,                    # 4 until 2026-12-07 (the view study: the curve is flat from 4-5 views, and
+                                     # E2 needed its fourth; the planner still stops earlier when a view adds nothing)
     "elevations_deg": [45.0, 60.0],
     "azimuth_step_deg": 30.0,
     "max_incidence_deg": 60.0,
@@ -75,7 +76,8 @@ PARAMS: dict[str, Any] = {
     "n_offset_views": 0,
     "offset_radius_m": 0.05,
     "n_frames": 16,                  # 8 until 2026-10-02 (the user: more frames, they are cheap)
-    "settle_s": 0.5,
+    "settle_s": 1.0,                 # 0.5 until 2026-12-07 (the user: the arm shakes a little on arriving; the
+                                     # frame record showed no frame standing out at 0.5, the extra wait is cheap)
     "frame_timeout_s": 8.0,          # the cloud arrives at ~6 Hz: 16 frames take ~2.7 s
     "v_joint_rad_s": 0.3,
     "extrinsic_path": str(PKG / "notebooks" / "T_tcp_to_cam.npy"),
@@ -86,7 +88,8 @@ PARAMS: dict[str, Any] = {
     "record_selfcal": True,
     "selfcal_history": str(PKG / "notebooks" / "selfcal_history.json"),
     "online_selfcal": True,
-    "max_correction_mm": 10.0,
+    "max_correction_mm": 15.0,       # 10 until 2026-12-07 (the view study: one-view poses lie 10-11 mm from the
+                                     # multi-view pose, good subsets were refused for 10.2-11.5 mm)
     "max_correction_deg": 10.0,    # 4 until 2026-10-15 (SP3's 4.5 deg refused), 5 until 2026-12-02 (SP3's 5.27 deg
                                    # refused, with fitness 0.88, rmse 0.86 mm and a 0-0.7 mm gap). 10: the user's
                                    # decision - the multi-view is the refinement, it must be free to correct what the
