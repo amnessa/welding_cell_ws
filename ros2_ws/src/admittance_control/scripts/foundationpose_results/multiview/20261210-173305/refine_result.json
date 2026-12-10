@@ -1,0 +1,79 @@
+{
+ "time": "2026-12-10 17:33:19",
+ "camera_offset_d_mm": [
+  1.4786544110147908,
+  0.5485800601329751,
+  -1.286267761883152
+ ],
+ "camera_offset_applied_mm": [
+  1.4786544110147908,
+  0.5485800601329751,
+  -1.286267761883152
+ ],
+ "parts": [
+  {
+   "model": "S76_fixed.ply",
+   "accepted": true,
+   "reason": "",
+   "pose_start": [
+    [
+     0.6050197144154841,
+     0.715037189443661,
+     0.35024700267256437,
+     -0.3603418375012869
+    ],
+    [
+     -0.7136697773175763,
+     0.2919718701010877,
+     0.6367321854698046,
+     0.36832633016709515
+    ],
+    [
+     0.3530249199590401,
+     -0.6351962254155666,
+     0.6869491692299586,
+     0.16215503680985083
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "pose_refined": [
+    [
+     0.6022172378079521,
+     0.7210507824453759,
+     0.34266626274243966,
+     -0.36419803410067164
+    ],
+    [
+     -0.6922955246862316,
+     0.2579201310626469,
+     0.6739466688782128,
+     0.3843949184222243
+    ],
+    [
+     0.39756924552381306,
+     -0.6430886215192565,
+     0.6545041786620526,
+     0.15737903629358996
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "correction_mm": 5.9172988249083245,
+   "correction_deg": 3.1910070991403305,
+   "fitness": 0.406,
+   "rmse_mm": 2.139228853756477,
+   "view_spread_mm": 1.557703103324536,
+   "not_measured": []
+  }
+ ],
+ "report": "capture 20261210-173305: 4 views, taken 2026-12-10 17:33:07\n  view 0: az 120 el 60 roll 180, 912308 valid pixels -> 2589 points near the parts\n  view 1: az 240 el 60 roll 270, 912365 valid pixels -> 1884 points near the parts\n  view 2: az 300 el 45 roll 0, 903415 valid pixels -> 1654 points near the parts\n  view 3: az 30 el 60 roll 180, 899946 valid pixels -> 2337 points near the parts\n  rounds 2, matching distance 10 mm, smallest parallel-face gap inf mm\n  S76_fixed.ply: ACCEPTED\n     of the correction below, 2.04 mm is the camera error at its scan pose (R_scan d, taken out of the saved pose first; a measured offset, not a limit); beyond it 6.71 mm / 3.19 deg (this is what the limits judge; a pipe: its axis tilt, not its spin)\n     correction 5.92 mm / 3.19 deg; fitness 0.41, rmse 2.14 mm; 7178 points owned; overlap 0.00 mm; single views spread 1.56 mm\n  extrinsic translation error d = [1.48, 0.55, -1.29] mm (camera frame; std per direction 0.20, 0.14, 0.11 mm; fit rms 2.16 mm)\n  online self-calibration: d taken out of every view and refined again; the corrected views still say [-0.04, -0.12, -0.01] mm"
+}

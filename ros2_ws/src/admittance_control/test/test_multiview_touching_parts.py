@@ -318,7 +318,7 @@ def test_acceptance_rules(tee):
 
     base_parts = [_with_pose(parts[0], truth[0]), _with_pose(parts[1], truth[1])]
     # too large a correction / an overlap -> rejected
-    rs = [result(0, _move(truth[0], mm=(0, 0, 18.0))), result(1, truth[1], max_penetration_mm=1.5)]   # limit 15 mm
+    rs = [result(0, _move(truth[0], mm=(0, 0, 24.0))), result(1, truth[1], max_penetration_mm=1.5)]   # limit 20 mm
     mr.judge(rs, base_parts, cfg)
     assert not rs[0].accepted and "correction" in rs[0].reason
     assert not rs[1].accepted and "overlaps" in rs[1].reason

@@ -714,7 +714,12 @@ measured gap pick the first tack.
     out; `mv_settle_s` stays 0.5. accuracy_chain_log 2026-12-07): `colcon build`, run any refine_pose, read
     `frame_dev_mm` in `capture.json` (first frames against the rest). Only if they stand out: `mv_settle_s:=1.0`,
     and take the camera pose at the middle frame instead of the first.
-  - [ ] 2026-12-07, CHECK RUN after the offset went into the extrinsic (user, at the bench): restart the
+  - [ ] 2026-12-10, the scanned profile parts (`*_fixed.ply`) have no entry in the part registry and their model
+    frames are not the parts' axes (RF60: box 119 x 119 x 134 mm, 380 mm from the origin). The planner is fixed
+    for that; still to check: the crop box, the seam finder and the symmetry handling on these parts. One part
+    per run for the professor's set (`reset_environment` between parts).
+  - [ ] 2026-12-07, CHECK RUN after the offset went into the extrinsic (first reading 2026-12-10: d = 0.6 mm,
+    accuracy_chain_log; the pen part is still open) (user, at the bench): restart the
     whole launch (the camera TF is read at start; until then refine_pose refuses, the file and the TF differ
     by 3 mm), register a known pair (SP3 or E2 on the base), `refine_pose`, mark the four tacks. Expected: the
     log's d under about 1 mm (from 5 views it is noisy), opposite pairs as before (0.2 to 0.6 mm). Then

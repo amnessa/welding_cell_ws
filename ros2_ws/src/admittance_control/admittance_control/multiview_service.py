@@ -88,7 +88,7 @@ PARAMS: dict[str, Any] = {
     "record_selfcal": True,
     "selfcal_history": str(PKG / "notebooks" / "selfcal_history.json"),
     "online_selfcal": True,
-    "max_correction_mm": 15.0,       # 10 until 2026-12-07 (the view study: one-view poses lie 10-11 mm from the
+    "max_correction_mm": 20.0,       # 15 until 2026-12-10 (the user: RF60 on its own needed 18.0 mm); 10 until 2026-12-07 (the view study: one-view poses lie 10-11 mm from the
                                      # multi-view pose, good subsets were refused for 10.2-11.5 mm)
     "max_correction_deg": 10.0,    # 4 until 2026-10-15 (SP3's 4.5 deg refused), 5 until 2026-12-02 (SP3's 5.27 deg
                                    # refused, with fitness 0.88, rmse 0.86 mm and a 0-0.7 mm gap). 10: the user's

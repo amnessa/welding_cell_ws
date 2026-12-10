@@ -197,3 +197,33 @@ def test_offset_views_aim_beside_the_centre(plan, scene):
         others = [u for u in p.views if u is not v]
         assert max(float(v.direction @ u.direction) for u in others) <= np.cos(np.radians(10.0)) + 1e-9
     assert "OFFSET (aims" in p.summary() and "RANDOM" in p.summary()
+
+
+def test_a_part_alone_is_planned_for_its_whole_surface(scene):
+    """No second part, so no seam region: every candidate used to be refused ("sees no seam
+    region"). The whole surface is the target then (a flat plate is seen three times over
+    after four views, where the planner stops)."""
+    _, _, cfg, tool, _ = scene
+    surfaces, boxes = mv.surfaces_from_models(OBJECTS[:1], BENCH)
+    model = CollisionModel(tool=tool, scene_boxes=boxes, table_z=cfg.table_z_m, clearance=cfg.clearance_m)
+    plan = mv.plan_views(surfaces, boxes, tool, model, cfg, cfg.home_q)
+    assert plan.ok and plan.whole_surface and 4 <= len(plan.views) <= mv.ViewConfig().n_views
+    assert "WHOLE part surfaces" in plan.summary()
+    assert plan.coverage["seam_1"] > 0.8                       # of the surface a camera above the table can see
+
+
+def test_a_loose_box_does_not_hide_its_own_part():
+    """A part with no registry entry has only the bounding box of its model, which for a
+    scanned model is far larger than the part: its surface lies INSIDE the box. Such a box
+    must not hide the part's own points (it still hides another part's)."""
+    cfg = mv.ViewConfig()
+    T = mv.look_at(np.array([0.0, 0.0, 0.40]), np.zeros(3))
+    pts, up = np.zeros((2, 3)), np.array([[0.0, 0.0, 1.0]] * 2)
+    box = {"name": "b", "type": "box", "centre": np.zeros(3), "R": np.eye(3), "half": np.full(3, 0.06),
+           "group": "scene", "part": 0}
+    own = np.array([0, 1])                                     # the first point is the box's own part, the second is not
+    assert not mv.visible(T, pts, up, [box], cfg).any()        # a tight box of a registered part hides what is inside it
+    assert not mv.visible(T, pts, up, [box], cfg, own).any()
+    seen = mv.visible(T, pts, up, [{**box, "loose": True}], cfg, own)
+    assert seen[0] and not seen[1]
+

@@ -250,7 +250,7 @@ For each part, also register each view on its own, starting from the joint resul
 ### D7. Accept, persist, show
 
 - **Reject** a part's refinement, keeping the old pose and saying why, if:
-  - the correction exceeds `mv_max_correction_mm` 15 (10 until 2026-12-07) or `mv_max_correction_deg` 10 (3 until 2026-10-02, 4 until 2026-10-15, 5 until 2026-12-02);
+  - the correction exceeds `mv_max_correction_mm` 20 (10 until 2026-12-07, 15 until 2026-12-10) or `mv_max_correction_deg` 10 (3 until 2026-10-02, 4 until 2026-10-15, 5 until 2026-12-02);
   - the fitness is below 0.2;
   - the face check fails;
   - two parts overlap by more than `mv_max_penetration_mm` 1, using the refined poses and
@@ -574,7 +574,7 @@ For each part, also register each view on its own, starting from the joint resul
 
 `mv_view_distance_m` 0.40 · `mv_n_views` 5 (4 until 2026-12-07) · `mv_elevations_deg` [45, 60] ·
 `mv_azimuth_step_deg` 30 · `mv_max_incidence_deg` 60 · `mv_n_frames` 16 · `mv_settle_s` 1.0 (0.5 until 2026-12-07) · `mv_voxel_m` 0.003 ·
-`mv_max_corr_m` 0.010 · `mv_max_correction_mm` 15 · `mv_max_correction_deg` 10 ·
+`mv_max_corr_m` 0.010 · `mv_max_correction_mm` 20 · `mv_max_correction_deg` 10 ·
 `mv_dry_run` true · `mv_v_joint_rad_s` (as the marking node) · `mv_save_views` true
 
 Touching parts (D5, D7): `mv_dead_band_m` 0.004 · `mv_prior_sigma_mm` 3 ·

@@ -73,6 +73,10 @@ class ViewConfig:
     repeat_weights: tuple[float, ...] = (1.0, 0.5, 0.25)
     occlusion_margin_m: float = 0.002     # the ray stops this short of its own surface
     n_surface_points: int = 6000          # per part, for the targets
+    # fewer seam-region points than this (a part alone, parts standing apart): there is no
+    # seam to look at, and the views are chosen to see the WHOLE part surfaces instead
+    # (2026-12-10: single profiles for the professor's set; a part alone had no candidate at all)
+    min_seam_points: int = 200
     # the view study (2026-11-27; scripts/multiview_view_study.py): after the planned views,
     # this many more at RANDOM directions - azimuth anywhere, elevation anywhere in
     # random_elevation_range_deg, a random roll step, the same distance, no seam scoring.
@@ -126,7 +130,12 @@ def surfaces_from_models(objects: Sequence[tuple[str, np.ndarray]], models_dir,
     (`<models_dir>/weldgen_objects.json`) gets its near-exact collision boxes
     (`part_shapes.Shape.boxes`: 6 per pipe, a chain per band) instead of one bounding
     box: SP3's bounding box covered the plate along the S and hid the seam region from
-    every candidate view. Every box carries `part` (the object's index)."""
+    every candidate view. Every box carries `part` (the object's index). A part WITHOUT a
+    registry entry gets the bounding box of its model in the model's own axes, marked
+    `loose`: for a scanned model those axes are not the part's, the box is far larger than
+    the part and nearly all of its surface lies inside it (2026-12-10: RF60 and ARC101,
+    4 to 20 of 12000 points counted as visible). `visible` does not let a loose box hide
+    its own part."""
     from pathlib import Path
 
     from .part_shapes import load_shapes
@@ -141,7 +150,8 @@ def surfaces_from_models(objects: Sequence[tuple[str, np.ndarray]], models_dir,
         surfaces.append((p * scale @ T[:3, :3].T + T[:3, 3], n @ T[:3, :3].T))
         label = chr(ord("A") + i)
         shape = shapes.get(name)
-        own = shape.boxes(T, label) if shape is not None else [box_from_model(v * scale, T, f"part_{label}")]
+        own = (shape.boxes(T, label) if shape is not None
+               else [{**box_from_model(v * scale, T, f"part_{label}"), "loose": True}])
         boxes.extend({**b, "part": i} for b in own)
     return surfaces, boxes
 
@@ -189,10 +199,12 @@ def seam_targets(surfaces, boxes, cfg: ViewConfig):
     return np.vstack(pts), np.vstack(nrm), np.concatenate(w), np.concatenate(own)
 
 
-def visible(T_cam: np.ndarray, pts: np.ndarray, nrm: np.ndarray, boxes, cfg: ViewConfig
-            ) -> np.ndarray:
+def visible(T_cam: np.ndarray, pts: np.ndarray, nrm: np.ndarray, boxes, cfg: ViewConfig,
+            own: Optional[np.ndarray] = None) -> np.ndarray:
     """Which points the camera at `T_cam` (base <- optical) sees: in depth range and in the
-    field of view, facing it within `max_incidence_deg`, and with no part box in the way."""
+    field of view, facing it within `max_incidence_deg`, and with no part box in the way.
+    With `own` (each point's part index) a `loose` box does not hide points of its own part:
+    it is not that part's shape, and the facing test already drops the far side."""
     R, c = T_cam[:3, :3], T_cam[:3, 3]
     pc = (pts - c) @ R
     z = pc[:, 2]
@@ -208,7 +220,10 @@ def visible(T_cam: np.ndarray, pts: np.ndarray, nrm: np.ndarray, boxes, cfg: Vie
         ends = pts[idx] + cfg.occlusion_margin_m * ray[idx] / dist[idx, None]
         hit = np.zeros(len(idx), bool)
         for b in boxes:
-            hit |= _segments_hit_box(c, ends, b)
+            h = _segments_hit_box(c, ends, b)
+            if own is not None and b.get("loose") and "part" in b:
+                h &= own[idx] != b["part"]
+            hit |= h
         ok[idx[hit]] = False
     return ok
 
@@ -246,6 +261,7 @@ class ViewPlan:
     n_feasible: int = 0                   # of the candidates the lazy pick checked
     rejected: dict[str, int] = field(default_factory=dict)
     coverage: dict[str, float] = field(default_factory=dict)
+    whole_surface: bool = False           # no seam region between the parts: the targets are the whole surfaces
 
     def summary(self) -> str:
         els = [round(v.elevation_deg, 1) for v in self.views]
@@ -260,7 +276,9 @@ class ViewPlan:
                          f"roll {v.roll_deg:4.0f} deg; sees {int(v.seen.sum()) if v.seen is not None else 0} "
                          f"targets, {what}; clearance {v.clearance_m * 1000:.0f} mm")
         if self.coverage:
-            lines.append("  of the seam region any candidate can see ({:.0%} of it): >=1 view {:.0%}, "
+            what = ("no seam region between the parts: the views are chosen for the WHOLE part surfaces\n"
+                    "  of the surface" if self.whole_surface else "  of the seam region")
+            lines.append(("  " if self.whole_surface else "") + what + " any candidate can see ({:.0%} of it): >=1 view {:.0%}, "
                          ">=2 views {:.0%}".format(self.coverage.get("seeable", 0.0),
                                                   self.coverage.get("seam_1", 0.0),
                                                   self.coverage.get("seam_2", 0.0)))
@@ -306,7 +324,10 @@ def plan_views(surfaces, boxes, tool, model: CollisionModel, mcfg: MarkingConfig
     if tool.T_tool0_cam is None:
         plan.reason = "the tool model has no camera extrinsic"
         return plan
-    pts, nrm, w, _ = seam_targets(surfaces, boxes, vcfg)
+    pts, nrm, w, own = seam_targets(surfaces, boxes, vcfg)
+    if int((w >= 1.0).sum()) < vcfg.min_seam_points:          # no seam between the parts: every surface counts
+        w = np.ones(len(w))
+        plan.whole_surface = True
     seam = w >= 1.0
     T_cam_tool0 = np.linalg.inv(tool.T_tool0_cam)
     free = dataclasses.replace(model, clearance=max(model.clearance, mcfg.transit_clearance_m))
@@ -321,7 +342,7 @@ def plan_views(surfaces, boxes, tool, model: CollisionModel, mcfg: MarkingConfig
             for roll in np.arange(0.0, 360.0, vcfg.roll_step_deg):
                 plan.n_candidates += 1
                 T_cam = look_at(cam, target, np.radians(roll))
-                seen = visible(T_cam, pts, nrm, boxes, vcfg)
+                seen = visible(T_cam, pts, nrm, boxes, vcfg, own)
                 if not (seen & seam).any():
                     _reject(plan.rejected, "sees no seam region")
                     continue
@@ -417,7 +438,7 @@ def plan_views(surfaces, boxes, tool, model: CollisionModel, mcfg: MarkingConfig
             cam = target + vcfg.distance_m * np.array([np.cos(e) * np.cos(a), np.cos(e) * np.sin(a), np.sin(e)])
             T_cam = look_at(cam, target, np.radians(roll))
             v = View(float(np.degrees(a)), float(np.degrees(e)), roll, T_cam, T_cam @ T_cam_tool0, None,
-                     visible(T_cam, pts, nrm, boxes, vcfg), kind="random")
+                     visible(T_cam, pts, nrm, boxes, vcfg, own), kind="random")
             if not v.seen.any():
                 _reject(plan.rejected, "random: sees no part surface")
             elif any(v.direction @ p.direction > cos_rsep for p in picked):
@@ -445,7 +466,7 @@ def plan_views(surfaces, boxes, tool, model: CollisionModel, mcfg: MarkingConfig
             cam = aim + vcfg.distance_m * np.array([np.cos(e) * np.cos(a), np.cos(e) * np.sin(a), np.sin(e)])
             T_cam = look_at(cam, aim, np.radians(roll))
             v = View(float(np.degrees(a)), float(np.degrees(e)), roll, T_cam, T_cam @ T_cam_tool0, None,
-                     visible(T_cam, pts, nrm, boxes, vcfg), kind="offset", aim_offset_m=off)
+                     visible(T_cam, pts, nrm, boxes, vcfg, own), kind="offset", aim_offset_m=off)
             if not v.seen.any():
                 _reject(plan.rejected, "offset: sees no part surface")
             elif any(v.direction @ p.direction > cos_rsep for p in picked):

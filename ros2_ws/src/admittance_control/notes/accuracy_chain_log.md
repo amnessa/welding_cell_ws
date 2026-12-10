@@ -46,6 +46,18 @@ inherited by everything after it, so they are checked in this order too.
 
 ## Log
 
+### 2026-12-10: first run with the offset in the extrinsic: the views ask for 0.6 mm (before: about 3 mm). Limit 20 mm
+
+**Check of 12-07's change.** Capture 20261210-165553 (RF60 and ARC101_150 standing 38 mm
+apart, 4 views, extrinsic c187a4c1c2): d = (0.28, 0.51, 0.23) mm, std (0.11, 0.07, 0.07),
+against (0.28, 1.46, -2.66) taken out on 12-07. The part of the check that needs the pen
+(opposite pairs on a known pair) is still open, and this run's four views were badly chosen
+(the planner saw 4 to 20 surface points of these scanned models; fixed the same day, see
+thesis_notes 2026-12-10), so the number is a first reading, not the final one.
+
+**Limit.** `mv_max_correction_mm` 15 -> 20 (the user): RF60 needed 18.0 mm / 7.6 deg. Replayed
+at 20 mm the cloud lies at a median 9.6 mm from its model before and 1.9 mm after.
+
 ### 2026-12-07: the camera offset is now in the extrinsic; view count 5, settle 1 s, correction limit 15 mm (the user's decisions)
 
 **Decided (the user, after the view study and the replay below).** Five planned views; no

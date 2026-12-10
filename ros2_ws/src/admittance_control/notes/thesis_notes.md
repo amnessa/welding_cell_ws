@@ -12,6 +12,46 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-12-10: The first scanned profile parts: the view planner was nearly blind to them, and nothing was saved because a moved file stopped a node
+
+**What happened.** The first runs with the Phase 9 profile parts (models from scans,
+`*_fixed.ply`). (1) Tracking worked in RViz but `save_object` and `refine_pose` were "not
+available". (2) After that was fixed, `refine_pose` took 4 views although 5 were set, and
+refused both parts.
+
+**Evidence.**
+- (1) The ICP node died 3 s after launch: its start model `test_objv2_base.ply` had moved to
+  `models/thesis_objects/` the same day. The tracker is another node, so the screen looked
+  healthy.
+- (2) The settings were live (5 views, 1.0 s, 15 mm). The planner's four views "saw" 9, 20, 4
+  and 4 of 12000 surface points, with gains 1, 2, 0, 3: it stopped because nothing more was
+  to be gained. Cause: a part without a registry entry gets the bounding box of its model
+  in the model's own axes; in a scanned model those axes are not the part's (RF60, a 60 mm
+  profile: a box of 119 x 119 x 134 mm, 380 mm from the model's origin), nearly the whole
+  surface lies inside the box, and the planner counted it as hidden by its own box.
+- With that box no longer hiding its own part: the same scene's views see 3253, 2961, 1764
+  points. RF60 alone: 5 views, 96 % of the reachable surface seen. A part alone used to have
+  no candidate view at all (no second part, no seam region to aim at); its whole surface is
+  the target now.
+- The refusal: RF60 needed 18.0 mm / 7.6 deg, over the 15 mm limit; ARC101 was held with it.
+  Replayed with a 20 mm limit both are accepted, and the measured cloud lies at a median
+  9.6 mm from RF60's model at the one-view pose and 1.9 mm at the multi-view pose: the large
+  correction was right, the one-view registration was that far off (its ICP: fitness 0.33,
+  rmse 5.8 mm).
+- First run with the offset in the extrinsic: the views ask for d = (0.28, 0.51, 0.23) mm,
+  0.6 mm in all, where every run before asked for about 3 mm.
+
+**What we learned.**
+- A node that dies at start is silent on the screen when another node draws the picture:
+  look for "process has died" in the launch terminal first.
+- A scanned model brings its own frame. Everything that assumed "the model's axes are the
+  part's axes" (boxes, crop, shapes) has to be checked for the scanned parts; the planner was
+  the first place it showed.
+- Limit 20 mm (the user): one-view poses of single profiles are 10 to 20 mm off.
+- Open: the scanned parts have no registry entry (no true shape, no symmetry); two parts
+  that only stand near each other are still tied together by the assembly's rules, so one
+  part per run (`reset_environment` between) is the clean way for the professor's set.
+
 ## 2026-12-07: The view study is complete (five part pairs): 4 to 5 planned views are enough, and the camera offset is the camera's, so it can be fixed in advance
 
 **What happened.** The last two configurations (RR1 on the base, C1 on the base) were run;
