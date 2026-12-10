@@ -236,3 +236,47 @@ def test_a_frame_taken_while_the_camera_still_swings_stands_out_from_the_median(
     med = np.nanmedian(np.stack(frames), axis=0)
     dev = mc.frame_deviation_mm(frames, med)
     assert len(dev) == 16 and dev[0] > 2.5 and max(dev[1:]) < 0.6
+
+
+def test_the_colour_image_comes_out_of_the_cloud_and_is_kept_beside_the_view(tmp_path):
+    """An organized XYZRGB cloud as the camera node sends it (32 bytes a point, the packed
+    colour at byte 16, stored B G R): the image is read out of it, written as PNG beside the
+    view and named in capture.json; the home image too. Loading the capture is unchanged."""
+    cv2 = pytest.importorskip("cv2")
+    H, W, step, off = 6, 8, 32, 16
+    rgb = np.random.default_rng(0).integers(0, 256, (H, W, 3), dtype=np.uint8)
+    buf = np.zeros((H, W, step), np.uint8)
+    buf[:, :, off:off + 3] = rgb[:, :, ::-1]                    # B, G, R
+    out = mc.cloud_rgb(buf.tobytes(), H, W, step, off)
+    assert out.dtype == np.uint8 and np.array_equal(out, rgb)
+    with pytest.raises(ValueError):
+        mc.cloud_rgb(buf.tobytes(), 1, H * W, step, off)        # not organized
+    xyz = np.full((H, W, 3), 0.4, np.float32)
+    p = mc.save_capture(tmp_path / "c", [mc.RawView(xyz, np.eye(4), {"azimuth_deg": 30.0}, rgb=rgb),
+                                         mc.RawView(xyz, np.eye(4), {"azimuth_deg": 60.0})],
+                        {"static_frame": "base_link", "objects": []}, {"home": {"q": [0.0] * 6}}, home_rgb=rgb)
+    meta = json.loads((p / "capture.json").read_text())
+    assert meta["views"][0]["rgb"] == "view_0_rgb.png" and "rgb" not in meta["views"][1]
+    assert not (p / "view_1_rgb.png").exists() and meta["home"]["q"] == [0.0] * 6
+    for name in ("view_0_rgb.png", "home_rgb.png"):
+        back = cv2.imread(str(p / name), cv2.IMREAD_COLOR)[:, :, ::-1]
+        assert np.array_equal(back, rgb)
+    cap = mc.load_capture(p)
+    assert len(cap.views) == 2 and cap.views[0].rgb is None and np.allclose(cap.views[0].xyz, 0.4)
+
+
+def test_the_result_of_a_run_is_written_beside_its_capture(tmp_path):
+    """refine_result.json: per part the verdict and the refined pose (none for a rejected
+    part), and the camera offset the run estimated and took out."""
+    T = np.eye(4); T[:3, 3] = [0.1, 0.2, 0.3]
+    good = mr.PartResult(name="S76_fixed.ply", T_saved=np.eye(4), T=T, fitness=0.8, rmse_mm=0.6,
+                         correction_mm=2.5, correction_deg=0.4)
+    bad = mr.PartResult(name="E60_fixed.ply", T_saved=np.eye(4), T=np.eye(4), accepted=False, reason="fitness 0.1 < 0.3")
+    diag = type("Diag", (), {})()                               # the two fields of AssemblyDiag that are read
+    diag.extrinsic_d_mm, diag.applied_d_mm = np.array([0.3, 0.9, -0.4]), None
+    doc = json.loads(mc.save_result(tmp_path, [good, bad], diag, "report").read_text())
+    assert doc["camera_offset_d_mm"] == [0.3, 0.9, -0.4] and doc["camera_offset_applied_mm"] is None
+    assert doc["parts"][0]["accepted"] and np.allclose(doc["parts"][0]["pose_refined"], T)
+    assert not doc["parts"][1]["accepted"] and doc["parts"][1]["pose_refined"] is None
+    assert doc["parts"][1]["reason"] == "fitness 0.1 < 0.3" and doc["parts"][1]["view_spread_mm"] is None
+

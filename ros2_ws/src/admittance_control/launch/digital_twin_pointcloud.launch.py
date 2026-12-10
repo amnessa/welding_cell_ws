@@ -74,6 +74,21 @@ CAMERA_INFO_TOPIC = "/camera/color/camera_info"
 POINTS_TOPIC = "/camera/depth/color/points"
 
 
+def _default_model(pkg_share):
+    """The CAD the nodes start with when no model path is given: models/test_objv2_base.ply
+    while it is there, else the first .ply in models/. It is only a start value - the model
+    of a detection is looked up by its name in the same folder - but a path that does not
+    exist stops the ICP node at start (2026-12-10: the old parts had moved to
+    models/thesis_objects/, and save_object / refine_pose were 'not available')."""
+    models = os.path.join(pkg_share, "models")
+    first = os.path.join(models, "test_objv2_base.ply")
+    if os.path.isfile(first):
+        return first
+    found = sorted(f for f in os.listdir(models) if f.endswith(".ply") and os.path.isfile(os.path.join(models, f))) \
+        if os.path.isdir(models) else []
+    return os.path.join(models, found[0]) if found else first
+
+
 def _default_extrinsic_path(pkg_share: str) -> str:
     """Resolve T_tcp_to_cam.npy from the source tree (it lives under notebooks/).
 
@@ -234,7 +249,7 @@ def launch_setup(context, *args, **kwargs):
     # transform into THAT mesh's local frame, so drawing a different mesh at it
     # renders a box in the wrong orientation even when the pose is perfect.
     bbox_model = LaunchConfiguration("bbox_model_path").perform(context) \
-        or os.path.join(pkg_share, "models", "test_objv2_base.ply")
+        or _default_model(pkg_share)
     nodes.append(Node(
         package="admittance_control",
         executable="detection_marker_node.py",

@@ -1131,6 +1131,35 @@
    "extrinsic_sha1": "403e5af1ad9d982d0aa91ef4eff655239f584f83",
    "capture": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/scripts/foundationpose_results/multiview/20261207-154814",
    "n_views": 21
+  },
+  {
+   "time": "2026-12-10 16:56:15",
+   "d_cam_mm": [
+    0.2821602180731719,
+    0.5090425738591123,
+    0.2310441908427521
+   ],
+   "info_per_mm2": [
+    [
+     209.24285918771403,
+     -13.366329161961977,
+     0.432311345597089
+    ],
+    [
+     -13.366329161961977,
+     101.36694230169886,
+     36.02970167819011
+    ],
+    [
+     0.4323113455970911,
+     36.029701678190115,
+     167.3307959656481
+    ]
+   ],
+   "extrinsic_file": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/notebooks/T_tcp_to_cam.npy",
+   "extrinsic_sha1": "c187a4c1c2157396fc58eee29473ded9780beebf",
+   "capture": "/workspaces/welding_cell_ws/ros2_ws/src/admittance_control/scripts/foundationpose_results/multiview/20261210-165553",
+   "n_views": 4
   }
  ]
 }

@@ -220,7 +220,8 @@ class MultiviewRefiner:
     def _grab(self, n: int, timeout: float, since_ns: int):
         """The per-pixel median of n fresh organized clouds (stamped after `since_ns`),
         their frame id and the stamp of the first."""
-        frames, stamps, last = [], [], None
+        frames, stamps, last, newest = [], [], None, None
+        self._grab_rgb = None
         t_end = time.time() + timeout
         frame_id = None
         while len(frames) < n and time.time() < t_end:
@@ -232,6 +233,7 @@ class MultiviewRefiner:
                     frames.append(arr.reshape(msg.height, msg.width, 3).astype(np.float32))
                     stamps.append(msg.header.stamp)
                     frame_id = msg.header.frame_id or self.node._camera_frame
+                    newest = msg
                 last = msg
             time.sleep(0.01)
         if len(frames) < max(1, n // 2):
@@ -241,6 +243,7 @@ class MultiviewRefiner:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", category=RuntimeWarning)
                 med = np.nanmedian(np.stack(frames), axis=0).astype(np.float32)
+        self._grab_rgb = self._cloud_rgb(newest)               # the view's colour image (its last frame)
         # was the camera still? each frame against the median, and when it was taken (a record only)
         self._grab_diag = {}
         try:
@@ -251,6 +254,31 @@ class MultiviewRefiner:
         except Exception as exc:                                   # never lose a capture to its own bookkeeping
             self.node.get_logger().warn(f"refine_pose: frame diagnostics skipped ({exc})")
         return med, frame_id, stamps[0]
+
+    def _cloud_rgb(self, msg):
+        """The colour image in an organized XYZRGB cloud message, or None (a record only)."""
+        try:
+            off = next(f.offset for f in msg.fields if f.name in ("rgb", "rgba"))
+            return mc.cloud_rgb(msg.data, msg.height, msg.width, msg.point_step, off)
+        except Exception as exc:                                   # no colour field, an odd layout, no message
+            self.node.get_logger().warn(f"refine_pose: no colour image kept ({exc})")
+            return None
+
+    def _home_image(self, q0) -> None:
+        """Keep the colour image and the camera pose from where the arm stands when refine_pose
+        is called (it comes back here afterwards): the view the parts were registered from."""
+        self._home = None
+        try:
+            node, msg = self.node, self.node._latest_cloud
+            if msg is None or msg.height < 2:
+                return
+            rgb = self._cloud_rgb(msg)
+            T = node._lookup_tf(node._static_frame, msg.header.frame_id or node._camera_frame, msg.header.stamp)
+            if rgb is not None:
+                self._home = {"rgb": rgb, "q": np.asarray(q0, float).tolist(),
+                              "T_base_cam": None if T is None else np.asarray(T, float).tolist()}
+        except Exception as exc:
+            self.node.get_logger().warn(f"refine_pose: no home image kept ({exc})")
 
     # ---------------------------------------------------------------- the run ----------
     def run(self) -> tuple[bool, str]:
@@ -281,6 +309,7 @@ class MultiviewRefiner:
             return False, err
         models = node._model_dir()
         assembly = {"static_frame": node._static_frame, "objects": [dict(o) for o in node._saved]}
+        self._home_image(q0)
         if bool(self.p("capture_here")):
             raw = self._capture_view({"capture_here": True, "q": np.asarray(q0).tolist()})
             if isinstance(raw, str):
@@ -349,22 +378,29 @@ class MultiviewRefiner:
             node.get_logger().info(f"   frames against their median: first {dev[0]:.2f} mm, second half {rest:.2f} mm "
                                    f"(settle {float(self.p('settle_s')):.1f} s; first frame "
                                    f"{diag['first_frame_after_stop_s']:.2f} s after the stop)")
-        return mc.RawView(xyz, T_bc, {**meta, **diag})
+        return mc.RawView(xyz, T_bc, {**meta, **diag}, rgb=getattr(self, "_grab_rgb", None))
 
     def _finish(self, raws, assembly, models, rcfg, pcfg, summary: str) -> tuple[bool, str]:
         """Save the capture, refine it, apply, record - after the motion."""
         node = self.node
         ext = str(self.p("extrinsic_path"))
+        home = getattr(self, "_home", None)
         out = node._save_dir / "multiview" / time.strftime("%Y%m%d-%H%M%S")
         mc.save_capture(out, raws, assembly, {
             "extrinsic_file": ext, "extrinsic_sha1": sc.file_sha1(ext), "kinematics": active_kinematics(),
             "ground_plane_file": str(node.get_parameter("ground_plane_file").value),
-            "plan": summary})
+            "plan": summary,
+            **({"home": {k: v for k, v in home.items() if k != "rgb"}} if home else {})},
+            home_rgb=home["rgb"] if home else None)
         cap = mc.load_capture(out)
         rp = mc.refine_capture(cap, models, rcfg, pcfg)
         self._publish_cloud(rp.views)
         report = mc.format_replay(rp)
         applied = node._apply_multiview(rp.results, str(out))
+        try:                                                       # the run's own record, beside its capture
+            mc.save_result(out, rp.results, rp.diag, report)
+        except Exception as exc:
+            node.get_logger().warn(f"refine_pose: refine_result.json not written ({exc})")
         lines = [report, applied]
         sig = rp.diag.extrinsic_sigma_mm
         determined = sig is not None and bool((np.asarray(sig) <= rcfg.extrinsic_max_sigma_mm).any())

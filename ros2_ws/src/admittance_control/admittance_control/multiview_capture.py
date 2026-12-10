@@ -10,6 +10,14 @@ replayed offline by scripts/multiview_refine_offline.py (step 4):
         view_<k>.npz     xyz: (H, W, 3) float32 organized cloud in the CAMERA optical frame
                          (per-pixel median over the frames, NaN where invalid), T_base_cam
         assembly.json    the saved parts at capture time (the poses being refined)
+        view_<k>_rgb.png the colour image of the view (since 2026-12-10; the cloud's own colours,
+                         pixel for pixel the same grid as xyz). A record: nothing reads it back
+        home_rgb.png     the colour image from where the arm stood when refine_pose was called
+                         (its camera pose and joints are `home` in capture.json)
+        refine_result.json  what the node's refinement of this capture gave (since 2026-12-10):
+                         per part the refined pose and the verdict, and the camera offset d it
+                         estimated and took out of the views. A record of the run itself, so
+                         the capture can be read later without the saved assembly
 
 The camera frame is kept so a capture can be replayed with a different extrinsic: the
 cloud is only moved to base_link in `preprocess_view`, with the T_base_cam that was in TF
@@ -51,6 +59,7 @@ class RawView:
     xyz: np.ndarray                       # (H, W, 3) camera optical frame, NaN invalid
     T_base_cam: np.ndarray
     meta: dict[str, Any] = field(default_factory=dict)
+    rgb: Optional[np.ndarray] = None      # (H, W, 3) uint8, R G B: the colour image of the view
 
 
 @dataclass
@@ -62,22 +71,69 @@ class Capture:
 
 
 # ---------------------------------------------------------------- disk ----------------
+def cloud_rgb(data, height: int, width: int, point_step: int, rgb_offset: int) -> np.ndarray:
+    """The colour image (H, W, 3 uint8, R G B) held in an organized PointCloud2's `rgb` field:
+    `data` is the message's byte buffer, `rgb_offset` the field's offset in a point. The field
+    is a packed 0x00RRGGBB stored little-endian, so its bytes are B, G, R."""
+    buf = np.frombuffer(data, np.uint8)
+    if height < 2 or buf.size != height * width * point_step:
+        raise ValueError(f"not an organized cloud of {height} x {width} points of {point_step} bytes")
+    bgr = buf.reshape(height, width, point_step)[:, :, rgb_offset:rgb_offset + 3]
+    return np.ascontiguousarray(bgr[:, :, ::-1])
+
+
+def write_png(path: str | Path, rgb: np.ndarray) -> bool:
+    """Write an (H, W, 3) R G B image, or a (H, W) uint16 one, as PNG. False when no image
+    library is there or it fails: a capture is never lost to a picture."""
+    try:
+        import cv2
+        img = np.asarray(rgb)
+        return bool(cv2.imwrite(str(path), img[:, :, ::-1] if img.ndim == 3 else img))
+    except Exception:
+        return False
+
+
 def save_capture(out_dir: str | Path, views: Sequence[RawView], assembly: dict[str, Any],
-                 meta: dict[str, Any]) -> Path:
+                 meta: dict[str, Any], home_rgb: Optional[np.ndarray] = None) -> Path:
     """Write one capture (see the module doc). `meta` holds extrinsic_file,
     extrinsic_sha1, kinematics, ground_plane_file, ... ; per-view metadata goes in each
-    RawView.meta."""
+    RawView.meta. A view's colour image and `home_rgb` are written as PNG beside it."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     vmeta = []
     for k, v in enumerate(views):
         np.savez_compressed(out / f"view_{k}.npz", xyz=np.asarray(v.xyz, np.float32),
                             T_base_cam=np.asarray(v.T_base_cam, float))
-        vmeta.append({"k": k, "T_base_cam": np.asarray(v.T_base_cam, float).tolist(), **v.meta})
+        has_rgb = v.rgb is not None and write_png(out / f"view_{k}_rgb.png", v.rgb)
+        vmeta.append({"k": k, "T_base_cam": np.asarray(v.T_base_cam, float).tolist(), **v.meta,
+                      **({"rgb": f"view_{k}_rgb.png"} if has_rgb else {})})
+    if home_rgb is not None:
+        write_png(out / "home_rgb.png", home_rgb)
     (out / "assembly.json").write_text(json.dumps(assembly, indent=1))
     (out / "capture.json").write_text(json.dumps({"time": time.strftime("%Y-%m-%d %H:%M:%S"),
                                                   **meta, "views": vmeta}, indent=1))
     return out
+
+
+def save_result(out_dir: str | Path, results: Sequence[Any], diag: Any, report: str = "") -> Path:
+    """Write refine_result.json beside a capture: the refinement's results (PartResult) and its
+    camera offset (RefineDiag), as the node applied them."""
+    vec = lambda a: None if a is None else [float(x) for x in np.asarray(a, float).ravel()]
+    num = lambda x: None if x is None or not np.isfinite(x) else float(x)
+    doc = {"time": time.strftime("%Y-%m-%d %H:%M:%S"),
+           "camera_offset_d_mm": vec(getattr(diag, "extrinsic_d_mm", None)),
+           "camera_offset_applied_mm": vec(getattr(diag, "applied_d_mm", None)),
+           "parts": [{"model": r.name, "accepted": bool(r.accepted), "reason": str(r.reason),
+                      "pose_start": np.asarray(r.T_saved, float).tolist(),
+                      "pose_refined": np.asarray(r.T, float).tolist() if r.accepted else None,
+                      "correction_mm": num(r.correction_mm), "correction_deg": num(r.correction_deg),
+                      "fitness": num(r.fitness), "rmse_mm": num(r.rmse_mm),
+                      "view_spread_mm": num(r.view_spread_mm), "not_measured": list(r.weak)}
+                     for r in results],
+           "report": report}
+    p = Path(out_dir) / "refine_result.json"
+    p.write_text(json.dumps(doc, indent=1))
+    return p
 
 
 def frame_deviation_mm(frames: Sequence[np.ndarray], median: np.ndarray, step: int = 4) -> list[float]:

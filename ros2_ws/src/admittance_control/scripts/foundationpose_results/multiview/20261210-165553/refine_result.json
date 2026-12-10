@@ -1,0 +1,92 @@
+{
+ "time": "2026-12-10 16:56:15",
+ "camera_offset_d_mm": [
+  0.2821602180731719,
+  0.5090425738591123,
+  0.2310441908427521
+ ],
+ "camera_offset_applied_mm": [
+  0.2821602180731719,
+  0.5090425738591123,
+  0.2310441908427521
+ ],
+ "parts": [
+  {
+   "model": "RF60_fixed.ply",
+   "accepted": false,
+   "reason": "correction too large: its shift of 18.0 mm is over the 15 mm limit (max_correction_mm / max_correction_deg; 'mv_' in front on the ICP node)",
+   "pose_start": [
+    [
+     0.5900175430073133,
+     0.41759524429817213,
+     -0.691009052678157,
+     -0.8059684564932454
+    ],
+    [
+     -0.8025830907077043,
+     0.3966057814271383,
+     -0.44560547196891365,
+     0.008842515456800593
+    ],
+    [
+     0.08797545938318617,
+     0.81750722692715,
+     0.5691592505338013,
+     0.17662927920728805
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "pose_refined": null,
+   "correction_mm": 18.33449580615545,
+   "correction_deg": 7.578717186660869,
+   "fitness": 0.42875,
+   "rmse_mm": 1.809640142907525,
+   "view_spread_mm": 4.5940164188504955,
+   "not_measured": []
+  },
+  {
+   "model": "ARC101_150_fixed.ply",
+   "accepted": false,
+   "reason": "kept as saved with RF60_fixed.ply (rejected): refined alone it would change their fit-up by 2.9 mm / 1.76 deg",
+   "pose_start": [
+    [
+     0.7621940860913089,
+     -0.46732656743252193,
+     0.4479576481088037,
+     -0.4183911713823597
+    ],
+    [
+     -0.6321491034136464,
+     -0.38824379882290705,
+     0.6705626471321533,
+     0.5223145052122266
+    ],
+    [
+     -0.1394549611191974,
+     -0.7942749096171265,
+     -0.5913371980282894,
+     -0.28790938844354474
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "pose_refined": null,
+   "correction_mm": 3.253820217291244,
+   "correction_deg": 1.7634393152271692,
+   "fitness": 0.575,
+   "rmse_mm": 0.9142391645126398,
+   "view_spread_mm": 2.422264543291927,
+   "not_measured": []
+  }
+ ],
+ "report": "capture 20261210-165553: 4 views, taken 2026-12-10 16:55:54\n  view 0: az 120 el 60 roll 180, 905704 valid pixels -> 6976 points near the parts\n  view 1: az 270 el 60 roll 0, 891218 valid pixels -> 2131 points near the parts\n  view 2: az 330 el 45 roll 90, 860555 valid pixels -> 2859 points near the parts\n  view 3: az 30 el 45 roll 180, 884099 valid pixels -> 4315 points near the parts\n  rounds 2, matching distance 10 mm, smallest parallel-face gap 38.6 mm\n  RF60_fixed.ply: KEPT AS SAVED - correction too large: its shift of 18.0 mm is over the 15 mm limit (max_correction_mm / max_correction_deg; 'mv_' in front on the ICP node)\n     of the correction below, 0.63 mm is the camera error at its scan pose (R_scan d, taken out of the saved pose first; a measured offset, not a limit); beyond it 18.02 mm / 7.58 deg (this is what the limits judge; a pipe: its axis tilt, not its spin)\n     attempted correction (not applied) 18.33 mm / 7.58 deg; fitness 0.43, rmse 1.81 mm; 6650 points owned; overlap 0.00 mm; single views spread 4.59 mm\n  ARC101_150_fixed.ply: KEPT AS SAVED - kept as saved with RF60_fixed.ply (rejected): refined alone it would change their fit-up by 2.9 mm / 1.76 deg\n     of the correction below, 0.63 mm is the camera error at its scan pose (R_scan d, taken out of the saved pose first; a measured offset, not a limit); beyond it 2.90 mm / 1.76 deg (this is what the limits judge; a pipe: its axis tilt, not its spin)\n     attempted correction (not applied) 3.25 mm / 1.76 deg; fitness 0.57, rmse 0.91 mm; 4774 points owned; overlap 0.00 mm; single views spread 2.42 mm\n  extrinsic translation error d = [0.28, 0.51, 0.23] mm (camera frame; std per direction 0.11, 0.07, 0.07 mm; fit rms 1.38 mm)\n  online self-calibration: d taken out of every view and refined again; the corrected views still say [0.01, -0.02, -0.09] mm"
+}
