@@ -197,7 +197,7 @@ Boyutlar dosyalardan okundu (eksen hizalı kutu, mm):
 | dosya | kaynak | köşe | üçgen | boyut (mm) | not |
 |---|---|---:|---:|---|---|
 | `test_objv2_ear.ply` | FreeCAD | 8 | 12 | 250 × 8 × 99 | ince plaka (kulak) |
-| `test_objv2_base.ply` | FreeCAD | 8 | 12 | 249 × 8 × 256 | ince plaka (taban) |
+| `test_objv2_base.ply` | FreeCAD | 8 | 12 | 220 × 220 × 5.5 | ince plaka (taban) |
 | `test_objv2.ply` | FreeCAD | 24 | 44 | 256 × 250 × 108 | taban + kulak birleşik |
 | `test_objv3.ply` | FreeCAD | 24 | 44 | 256 × 250 × 108 | `test_objv2` ile aynı dış boyut |
 | `test_objv1_base.ply` | FreeCAD | 40 | 76 | 180 × 4 × 100 | ince plaka |
@@ -347,11 +347,16 @@ Nokta kameranın 13.5 cm sağında, 2.7 cm aşağısında, 50 cm ilerisinde.
    nesnenin etrafında var olmayan bir "etek" oluşturur. Kenarı atmak bunu önler.
 2. **Maske biraz genişletilmiş hâliyle (4 px dilate) geri izdüşülür.** Bu genişletme
    yalnızca normaller için yapılıyor (3. madde).
-3. **Yüzey normalleri tahmin edilir.** Her noktanın en yakın 12 komşusuna bir düzlem
-   oturtulur. Düzlemin dik vektörü o noktanın normalidir (OpenCV
-   `computeNormalsPC3d`). Kenardaki bir noktanın komşuları tek taraftadır ve normali
-   içe yatar. Genişletilmiş bölgede hesaplayıp kenarı sonra atınca kalan her noktanın
-   tam bir komşuluğu olur.
+3. **Yüzey normalleri tahmin edilir.** Her noktanın **15 mm** yarıçapı içindeki tüm
+   komşularına bir düzlem oturtulur (`estimate_normals`, yarıçap `PPF_NORMAL_RADIUS`
+   ile ayarlanır). Düzlemin dik vektörü o noktanın normalidir. Komşuluk "en yakın k
+   piksel" değil, metre cinsinden bir yarıçaptır. Çünkü 0.8 m'de bir piksel 1 mm'den
+   dardır ve derinlik 1 mm'ye yuvarlanır. Yan yana bir düzine piksele oturtulan düzlem
+   yüzeyi değil bu basamakları ölçer: gerçek bir çelik plakada o normaller plakanın
+   düzleminden ortanca 20° sapıyordu. 15 mm bunu yarıya indirir. Daha büyük yarıçap
+   küçük parçaların kenarlarını yuvarlamaya başlar. Kenardaki bir noktanın komşuları
+   tek taraftadır ve normali içe yatar. Komşular genişletilmiş bölgeden alındığı için
+   kalan her noktanın iki tarafında da komşusu olur.
 4. **Normaller kameraya doğru çevrilir.** CAD'lerdeki yüzey normalleri dışa bakar.
    Sahnedekiler de dışa, yani kameraya bakmalı. Yoksa PPF'deki açılar tutmaz.
 5. **Genişletilmiş kısım atılır**, yalnızca aşındırılmış maskenin içi kalır.
@@ -424,8 +429,16 @@ azalır, gürültü artar. Yani çözülmesi gereken bir ölçek belirsizliği y
 
 ### 8.2 Hazırlık (offline): CAD → model bulutu
 
-Her CAD bir kez işlenir (`build_ppf_library.py`, `.npz` yoksa sunucu açılışta da
-yapar):
+Her CAD bir kez işlenir (`build_ppf_library.py`; `.npz` yoksa ya da sınıflandırıcının
+eski bir sürümüyle yazılmışsa sunucu açılışta da yapar).
+
+> **Bir `.ply` değişince kütüphane yeniden kurulmalı.** Sunucu CAD dosyasının
+> değiştiğini fark etmez. `build_ppf_library.py` tekrar çalıştırılana kadar `.npz`
+> içindeki eski şekle göre sınıflandırır. `test_objv2_base.ply` 220×220×5.5 mm olarak
+> yeniden dışa aktarıldığında kütüphanede hâlâ 249×256×8 mm duruyordu; taban ile kulak
+> bu yüzden karışıyordu.
+
+Adımlar:
 
 1. Mesh yüklenir, mm → m ölçeklenir.
 2. Yüzeyden **alanla orantılı 60 000 rastgele nokta** örneklenir. Her nokta, üzerine
@@ -434,8 +447,11 @@ yapar):
 3. Voksel ile **~600 noktaya** seyreltilir. Her vokselden ortalama değil, bir
    temsilci alınır. Ortalama köşeleri yuvarlar ve iki yüz arasında hiçbir yüze ait
    olmayan normaller üretir.
-4. Model bulutu (**~600×6**), çapı ve boyutları `Data/ppf_library.npz` dosyasına
-   kaydedilir.
+4. Aynı yöntemle, ama sabit 2 mm'lik vokselle (`verify_spacing`) ikinci ve **sık**
+   bir bulut üretilir. Parçanın büyüklüğüne göre birkaç bin ile ~50 000 nokta arasında
+   olur. PPF bununla oy vermez. Skor bu buluta göre ölçülür (aşağıda).
+5. Model bulutu (**~600×6**), sık doğrulama bulutu, çap ve boyutlar
+   `Data/ppf_library.npz` dosyasına kaydedilir.
 
 **Bu 600×6 hangi çerçevede?** Sahne bulutuyla aynı anlam (konum + normal), ama
 **hiçbir yere dönüştürülmemiş** hâlde: **CAD'in kendi çerçevesinde.** Orijin ve
@@ -568,13 +584,17 @@ küçük bir modelden fazla oy toplar. Bu yüzden her aday model için:
 
 1. Yukarıdaki **12 poz hipotezi** alınır.
 2. Her biri **ICP** (Iterative Closest Point, 50 iterasyon) ile birkaç milimetre
-   düzeltilir. ICP iyi bir başlangıç pozu ister, onu PPF veriyor. Ayrıca PPF'nin
+   düzeltilir (oylama gibi ICP de ~600 noktalık bulutu kullanır). ICP iyi bir başlangıç pozu ister, onu PPF veriyor. Ayrıca PPF'nin
    12°'lik açı kutuları pozda küçük bir hata bırakıyor, ICP onu kapatıyor.
-3. Model bu pozda sahneye yerleştirilir. Kameradan **görülemeyecek** noktalar
+3. Bu 24 poz (12 ham + 12 düzeltilmiş) aşağıdaki skorun hızlı bir sürümüyle
+   **sıralanır** ve en iyi 4'ü tutulur. Bu 4 poz sık buluta karşı bir kez daha
+   **inceltilir**. Böylece doğru model, birkaç milimetre kaymış durduğu için ceza
+   yemez.
+4. Model bu pozda sahneye yerleştirilir. Kameradan **görülemeyecek** noktalar
    atılır: kameraya sırtını dönen yüzler ve modelin kendi kendini örttüğü kısımlar.
    Sahne kısmi olduğu için modelin de yalnızca görünen kısmıyla karşılaştırılması
    gerekiyor.
-4. İki yönlü skor, `τ = 8 mm` (sensör gürültüsü payı):
+5. İki yönlü skor, `τ` toleransıyla (sensör gürültüsü payı):
 
 ```
 coverage  = (modele τ'dan yakın sahne noktası) / (tüm sahne noktaları)
@@ -587,6 +607,22 @@ skor      = coverage × explained          (0 ile 1 arası)
 Yalnızca `coverage` kullanılsa büyük bir model sahneyi örterek kazanır. Yalnızca
 `explained` kullanılsa küçük bir model sahnenin içine saklanarak kazanır. Çarpım
 ikisini de cezalandırır.
+
+**τ tek sayı değil, iki sayıdır.** Kamera yanlara doğru yaklaşık bir piksel
+hassasiyetindedir (0.7 m'de 1 mm'den az), ama derinlikte birkaç milimetre yanılır.
+Bu yüzden "τ'dan yakın" şu demektir: **bakış doğrultusuna dik yönde 4 mm**
+(`PPF_TAU_LATERAL`) ve **bakış doğrultusu boyunca 8 mm** (`PPF_TAU`) içinde. Tek bir
+8 mm'lik toleransla Ø50'lik bir boru Ø62'lik bir borunun sahnesine "oturur", çünkü
+duvarları arasında yalnızca 6 mm vardır. `C1`, `S3` ve `RR1` bu yüzden karışıyordu.
+Yana doğru dar tolerans, parçanın dış hattını hesaba katar.
+
+Buradaki "model", PPF'in oy verdiği ~600 nokta değil, **2 mm aralıklı sık doğrulama
+bulutudur**. "Sahne" de oylamada kullanılan 2000 nokta değil, maskedeki tüm derinlik
+noktalarının 2 mm'ye seyreltilmiş hâlidir. Sebebi şu: 220 mm'lik bir plakada 600 nokta
+birbirinden 13 mm uzakta durur. Yani tam CAD'in üstündeki bir sahne noktasının τ içinde hiç model
+noktası olmayabilir. Seyrek bulutla ölçüldüğünde **doğru pozdaki** skor kütüphanede
+0.34 (`assembly_mesh`) ile 1.00 (`smallplate`) arasında değişiyordu ve model büyüdükçe
+düşüyordu. Sık bulutla her model için 0.97–1.00.
 
 5. Her modelin skoru en iyi hipotezininkidir. **En yüksek skor kazanır.**
    Birinci ile ikinci arasındaki fark (**margin**) kararın ne kadar güvenli
@@ -916,10 +952,6 @@ kendi GPU'sunda yapıyor, bu düşüş olmuyor.
   sonra ve cevap gelmeden hareket ederse başlangıç pozu o kadar kayık oluyor.
   Küçük kaymaları takip topluyor, büyükleri LOST ve yeniden kayıtla bitiyor.
   Bridge'te düzeltme: `out.header.stamp = frozen.stamp`.
-  *Düzeltme (2026-10-22):* bu düzeltme 2026-10-06'da yapılmış: bridge tespitleri yakalanan
-  karenin damgasıyla yayınlıyor (`foundationpose_bridge_node.py`,
-  `_build_detection_array(..., frozen.stamp)`). Kameranın kendi damgası da 2026-10-22'den
-  beri yayın anı değil, pozlamanın ortası (`realsense_camera_node.py`, `frame_stamp.py`).
 - **Varsayılan tam kare.** Düğüm parçanın etrafını kırpabiliyor (`use_roi`). Ama
   takipçi aynı makinede olduğu için kazanç az.
 - ICP değişmedi ve hareketsiz adımları (`save_object`, `refine_pose`) hâlâ o
@@ -953,8 +985,10 @@ parametreler: [readme_perception.md](readme_perception.md).
 | 3 | laptop → sunucu | `camera.json` | K 3×3 + `depth_scale` | piksel | – |
 | 4 | sunucu | depth | 720×1280 float32 | m | piksel |
 | 5 | sunucu | maske | 720×1280 bool | – | piksel |
-| 6 | sunucu | sahne bulutu | N×6, N ≤ 2000 | m | kamera |
+| 6 | sunucu | sahne bulutu (PPF oylaması için) | N×6, N ≤ 2000 | m | kamera |
+| 6b | sunucu | sık sahne bulutu (yalnızca skor için) | 2 mm aralıklı, M×3 | m | kamera |
 | 7 | sunucu (offline) | model bulutu | ~600×6 her CAD için | m | CAD'in kendi çerçevesi |
+| 7b | sunucu (offline) | doğrulama bulutu (yalnızca skor için) | 2 mm aralıklı, ~2 700–53 000×6 | m | CAD'in kendi çerçevesi |
 | 8 | sunucu | PPF sonucu | isim + skor tablosu | skor 0–1 | – |
 | 9 | sunucu | poz `T` | 4×4 | m | kamera (CAD → kamera) |
 | 10 | sunucu → laptop | JSON + dosyalar | `pose` 4×4, `t` (pem) | **m** (JSON) / **mm** (pem) | kamera |
@@ -970,7 +1004,7 @@ parametreler: [readme_perception.md](readme_perception.md).
 |---|---|---|
 | Sunucu açılışı: FoundationPose ağları + PPF eğitimi + SAM2 | PPF model başına ~1–2 s | bir kez |
 | Tıklama | operatöre bağlı | `click` gönderilirse yok |
-| Nokta bulutu + PPF sınıflandırma | ~1.4 s (13 model) | ölçüldü |
+| Nokta bulutu + PPF sınıflandırma | ~1.5–4.5 s (13 model), en çok kareye bağlı: Kasım karelerinde 1.6 s / 2.2 s, Aralık karesinde 3.9 s (boru) / 4.4 s (plaka) | ölçüldü. Sürenin çoğu PPF oylaması. Yanal tolerans ve poz inceltme 0.1–0.4 s ekledi |
 | └ bunun içinde `match` (oylama), model başına | ~0.07 s | ölçüldü (CPU, test karesi) |
 | └ geri kalanı: 12 hipotez × ICP + skor, her aday model için | baskın kısım | ayrıca ölçülmedi |
 | FoundationPose `register()` | cevapta `elapsed_sec` | ayrıca ölçülmedi |
@@ -1000,8 +1034,8 @@ parametreler: [readme_perception.md](readme_perception.md).
       şu an aday.
 - [ ] **Canlı takip, gerçek parçayla.** Hareket eden gerçek bir parçanın kaydını
       al; takibin doğruluğunu ve uyum (fit) eşiğini onunla kontrol et (Bölüm 12.4).
-- [x] **Bridge'in zaman damgası:** `/perception/detections`, yakalanan karenin
-      zamanını taşımalı (`frozen.stamp`). 2026-10-06'da yapıldı.
+- [ ] **Bridge'in zaman damgası:** `/perception/detections`, yakalanan karenin
+      zamanını taşımalı (`frozen.stamp`).
 
 **Toplantıdan (1 Ekim 2026) gelen açık sorular:**
 

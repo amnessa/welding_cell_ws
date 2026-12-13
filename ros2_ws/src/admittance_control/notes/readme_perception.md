@@ -60,6 +60,7 @@ Preparation (offline, once per new part) is a separate job:
 
 ```
  FreeCAD → .ply (triangle mesh) ─▶ sample points on the surface ─▶ ~600×6 model cloud
+                                                                   + dense 2 mm cloud for scoring
                                                                    (Data/ppf_library.npz)
 ```
 
@@ -166,10 +167,10 @@ PPF is built entirely on surface normals (step 3), so this part matters:
 | operation | why |
 |---|---|
 | The mask is **eroded** by 2 px | Pixels on the silhouette straddle the object and the background. Their depth is a mix of both and forms a skirt of geometry that does not exist. |
-| Normals are computed on a slightly **dilated** region (4 px), then the border is dropped | A point on the border has neighbours on one side only, so its normal tips inward. Computing on a wider region and then dropping the border gives every kept point a full neighbourhood. |
-| Normal estimation: a plane is fitted to each point's 12 nearest neighbours (OpenCV `computeNormalsPC3d`) | |
+| Normal estimation: a plane is fitted to every point within **15 mm** (`PPF_NORMAL_RADIUS`) of each kept point (`estimate_normals`) | The radius is metric, not "the k nearest pixels". At 0.8 m a pixel is under 1 mm wide and depth is quantised to 1 mm, so a fit over a dozen neighbouring pixels measures the quantisation staircase: on a real steel plate those normals were a median 20° off the plate's plane. 15 mm halves that. Larger starts smoothing across the creases of small parts. |
+| The neighbours for that fit come from a slightly **dilated** region (4 px); only points inside the eroded mask are kept | A point on the border has neighbours on one side only, so its normal tips inward. Drawing neighbours from a wider region gives every kept point neighbours on both sides. |
 | Normals are flipped **toward the camera** | CAD face normals point outward. Scene normals must point outward too (toward the camera), or the PPF angles do not line up. |
-| Voxel downsampling, voxel = max(object diameter / 60, 1.5 mm), capped at **2000 points** | 2000 points is plenty for one object. More only costs time. |
+| Voxel downsampling, voxel = max(object diameter / 60, 1.5 mm), capped at **2000 points**. Normals are computed only for these points, but fitted to all the pixels around them | 2000 points is plenty for one object. More only costs time. |
 
 **Output:** the scene cloud, **N×6** (`x, y, z, nx, ny, nz`), N ≤ 2000, metres.
 Because it is seen from one side, this cloud is **partial**: only the faces looking
@@ -182,7 +183,11 @@ at the camera are there, not the bottom or the back (an *occluded view*).
 For PPF to compare anything, every CAD model also needs a point cloud. This is done
 once, when a part is added to the library, not in the live path
 (`build_ppf_library.py`; the server also does it at startup if the `.npz` is
-missing).
+missing or was written by an older version of the classifier).
+
+> **Rebuild after editing a `.ply`.** The server does not notice that a CAD file
+> changed. It keeps classifying against the shape stored in the `.npz` until
+> `build_ppf_library.py` is run again.
 
 **What is in a PLY file?** The `.ply` exported from FreeCAD is a **triangle mesh**:
 vertices, plus which three vertices form each triangle (faces). It is not a point
@@ -197,7 +202,12 @@ match. So:
 3. The cloud is thinned with a voxel grid to **~600 points**. One representative
    point is kept per voxel, not an average. Averaging would round off the box's
    corners and create 45° normals between two faces that belong to neither.
-4. Saved: the model cloud (**~600×6**), its diameter, and its axis-aligned extents.
+4. A second, **dense** cloud is made the same way with a fixed 2 mm voxel
+   (`verify_spacing`): a few thousand to ~50 000 points depending on the part's
+   size. PPF does not vote with it. It is what the score in step 3d is measured
+   against.
+5. Saved: the model cloud (**~600×6**), the dense verification cloud, the diameter,
+   and the axis-aligned extents.
 
 **Does the CAD have to be watertight?** Sampling is by surface area, so the mesh
 does not strictly need to be closed. But the normals **must point outward**
@@ -277,10 +287,14 @@ object in the scene. So for each candidate model:
 
 1. Take the **12 highest-voted pose hypotheses**.
 2. Refine each with **50 iterations of ICP** (to remove the error left by PPF's 12°
-   angle quantization).
-3. Place the model in the scene at that pose and keep only the points **visible**
+   angle quantization). ICP uses the ~600-point cloud, like the voting.
+3. **Rank** those 24 poses (12 raw + 12 refined) with a quick version of the score
+   below, and keep the best 4. Each of the 4 is then **polished** once more against
+   the dense cloud, so a correct model is not penalized for sitting a few
+   millimetres off.
+4. Place the model in the scene at that pose and keep only the points **visible**
    from the camera (back-facing surfaces and self-occluded parts are dropped).
-4. Compute a two-sided score with `τ = 8 mm` (sensor noise):
+5. Compute a two-sided score with tolerance `τ` (sensor noise):
 
 ```
 coverage  = (scene points within τ of the model) / (scene points)
@@ -291,7 +305,23 @@ score     = coverage × explained          (between 0 and 1)
 With `coverage` alone, a big model wins by blanketing the scene. With `explained`
 alone, a small model wins by hiding inside it. The product penalizes both.
 
-5. A model's score is the score of its best hypothesis. **The highest score wins.**
+**τ is two numbers, not one.** The camera is accurate to about a pixel sideways
+(under 1 mm at 0.7 m) but off by several millimetres in depth. So "within τ" means
+within **4 mm across the line of sight** (`PPF_TAU_LATERAL`) and within **8 mm
+along it** (`PPF_TAU`). With a single 8 mm tolerance a Ø50 tube "fits" a Ø62 tube's
+scene, because their walls are only 6 mm apart; `C1`, `S3` and `RR1` kept swapping
+for this reason. The tight sideways tolerance makes the outline of the part count.
+
+"The model" in both lines is the **dense 2 mm verification cloud**, not the ~600
+points PPF votes with, and "the scene" is likewise all the masked depth points
+thinned to 2 mm, not the 2000 used for voting. This matters because 600 points on
+a 220 mm plate sit 13 mm apart, so a scene point lying exactly on the CAD can still
+have no model point within τ. Measured against the sparse cloud, the score at the *correct* pose
+ranged from 0.34 (`assembly_mesh`) to 1.00 (`smallplate`) across the library — a
+handicap that grows with model size. Against the dense cloud it is 0.97–1.00 for
+every model.
+
+6. A model's score is the score of its best hypothesis. **The highest score wins.**
    The gap between first and second (the **margin**) says how sure we are.
 
 ### 3e. Size pre-filter (before matching)
@@ -535,9 +565,6 @@ the desktop registers on its own GPU, so this does not happen.
   time, not the captured frame's stamp. If the arm moves between capture and reply,
   the seed is off by that motion (tracking pulls in small offsets; large ones end in
   LOST and a re-seed). Fix in the bridge: `out.header.stamp = frozen.stamp`.
-  *(2026-10-22: done on 2026-10-06; the bridge stamps detections with the frozen frame's
-  stamp, `_build_detection_array(..., frozen.stamp)`. Since 2026-10-22 the camera node's
-  own stamp is the middle of the exposure, not the publish time: `frame_stamp.py`.)*
 - **Full frame by default.** The node can crop to the region around the part
   (`use_roi`), which cuts the copy and the depth filtering, but with the tracker on
   localhost there is little to gain.
@@ -574,7 +601,8 @@ step 2.
 **Where does the CAD point cloud come from? Isn't a PLY already a point cloud?**
 No. A PLY is a triangle mesh, and our parts have only a handful of vertices (a box
 has 8). 60 000 points are sampled on the surface by area and thinned to ~600; each
-point takes the normal of its triangle. See Preparation.
+point takes the normal of its triangle. A second, dense cloud (one point every
+2 mm) is sampled the same way and used only to score candidates. See Preparation.
 
 **What is the "2500×4 feature matrix"?**
 There is no such matrix; I explained it wrongly in the meeting. The 4 numbers
@@ -618,8 +646,10 @@ All in the camera frame (`camera_color_optical_frame`). Conversion to the robot
 base happens downstream, not on the server.
 
 **How long does it take?**
-- Classification (steps 2 + 3): ~1.4 s with a 13-model library; reported in the
-  reply as `elapsed_sec`.
+- Classification (steps 2 + 3): roughly 1.5–4.5 s with a 13-model library,
+  depending mostly on the frame (1.6 s and 2.2 s on the November frames, 3.9 s and
+  4.4 s on the December one); reported in the reply as `elapsed_sec`. PPF voting is
+  most of it.
 - Detector training at startup: ~1–2 s per model.
 - The whole chain (SAM2 + PPF + FoundationPose): under 10 s by observation, **not
   measured step by step.** The old SAM-6D pipeline took 1–1.5 minutes.
@@ -665,9 +695,13 @@ edges; marking targets with a laser pointer; the journal target by the new year.
 ```bash
 docker/run_container_blackwell.sh          # X11 forwarded, workspace bind-mounted
 
-# once per new part (fp_server does this automatically if the .npz is missing)
+# once per new part, and again after editing a .ply (fp_server only does this
+# automatically if the .npz is missing or in an older format)
 python scripts/build_ppf_library.py        # Data/Input/*.ply -> Data/ppf_library.npz
 python scripts/ppf_selftest.py --views 3   # test the library on synthetic views
+python scripts/ppf_tablesim.py             # test it on rendered depth images of
+                                           # parts on a table; add --cad-dir <dir>
+                                           # to try new .ply files before adding them
 
 python scripts/fp_server.py                # listens on :5000
 ```
@@ -734,9 +768,12 @@ separate those; they compete on score alone.
 | `MESH_SCALE` | `0.001` | CAD units → metres, applied to **every** model |
 | `CAD_DIR` | `Data/Input` | directory scanned for library `.ply` files |
 | `PPF_ENABLE` | `1` | `0`: classification off, always use `MESH_PATH` |
-| `PPF_TAU` | `0.008` | verification radius in metres, i.e. sensor noise |
+| `PPF_TAU` | `0.008` | verification tolerance along the line of sight, in metres, i.e. depth noise |
+| `PPF_TAU_LATERAL` | `0.004` | verification tolerance across the line of sight, in metres |
+| `PPF_NORMAL_RADIUS` | `0.015` | radius in metres of the plane fit behind each scene normal |
 | `PPF_MIN_MARGIN` / `PPF_STRICT` | `0.0` / `0` | ambiguity threshold / refuse when ambiguous |
 | `EST_REFINE_ITER` | `5` | FoundationPose refinement iterations |
+| `FP_MAX_FACES` | `20000` | CAD meshes with more triangles are simplified before FoundationPose renders them (files and PPF library untouched). `0` disables |
 | `ZFAR` | `3.0` | depth beyond this many metres is discarded |
 | `SYMMETRY_INFO` | – | BOP-style symmetry info for symmetric parts |
 | `TIMING_CSV` | `Data/Output/timings.csv` | where per-stage timings are appended |
@@ -840,9 +877,13 @@ is the only reliable check.
 | symptom | likely cause |
 |---|---|
 | size filter rejected every model | bad depth, or the mask leaked onto the background. The filter is then ignored, so the table is still readable. |
-| the right part scores near zero against itself (self-test) | that model needs a finer sampling step. `ppf_selftest.py` prints the `--add --sampling-step` command. Example: `270circle` (thin ring). |
-| two parts keep swapping, small margin | they really are similar from one view (`plate` ↔ `test_objv1_base`). Raise `PPF_MIN_MARGIN`. |
+| the right part scores near zero against itself (self-test) | that model may need a finer sampling step. `ppf_selftest.py` prints the `--add --sampling-step` command; re-run the self-test to confirm it helped, because it often does not. On the curved parts (`C1`, `R2`, `RR1`, `E2`, `S3`, `SP3`) the real cause was ICP polish sliding correct poses away, now fixed by also scoring the unpolished pose. |
+| `assembly_mesh` loses to `test_objv2_base` / `test_objv2_ear` | an assembly contains its parts' surfaces, so a view showing mostly one part is explained by that part alone. Expected from one view. |
+| two tube-like parts keep swapping (`C1` ↔ `S3` ↔ `RR1`) | fixed by the 4 mm sideways tolerance and the pose polish. If it comes back with new parts, run `ppf_tablesim.py`: parts whose surfaces differ by a millimetre or two (a Ø60 pipe next to `C1`'s Ø62) cannot be separated by depth at all. |
+| two parts keep swapping, small margin | first check the library is not older than the `.ply` files (a re-exported part is not picked up until `build_ppf_library.py` is run again; this is what confused `test_objv2_base` and `test_objv2_ear`). Otherwise they really are similar from one view (`plate` ↔ `vplate`). Raise `PPF_MIN_MARGIN`. |
+| startup log says the `.npz` is a "format-1 PPF library" | it was written before the dense verification clouds. The server rebuilds it from `CAD_DIR` on its own; nothing to do. |
 | one model never wins anywhere | check its printed extents; almost always an export-unit slip |
+| `CUDA out of memory` during `FoundationPose register` | the CAD has too many triangles. Register memory grows with triangle count (252 pose hypotheses of the mesh are transformed at once): a 300k–460k-triangle remeshed part needs about 13 GB. The server now simplifies such meshes to `FP_MAX_FACES` on load; check that it is not set to `0`. `REGISTER_CROP=1` lowers memory further. |
 | box in `vis_pose.png` is the right shape in the wrong place | classification right, pose wrong |
 | box in `vis_pose.png` is the wrong shape | classification wrong; check `classification.scores` |
 
@@ -854,8 +895,21 @@ is the only reliable check.
 - `test_objv2` and `test_objv3` have identical bounding boxes, so the size filter
   cannot help. They separate cleanly on score (~0.8 vs ~0.05).
 - The self-test is synthetic and uses exact CAD normals; real depth is noisier.
-  Read self-test accuracy as an upper bound.
-- Evaluation on real data currently rests on **a single frame** (`test_objv2_ear`,
-  margin 0.438). That is not an evaluation.
+  Read self-test accuracy as an upper bound. Its views are drawn from each model's
+  dense cloud with hidden points removed; it currently scores 39/39.
+- The table simulation (`ppf_tablesim.py`, rendered noisy depth images) scores
+  58/62 on the 13 models. The misses are `assembly_mesh` seen as its own base plate
+  (3 views) and one `SP3` view.
+- Parts whose surfaces differ by less than the depth noise cannot be told apart: in
+  a trial with stand-in CADs, a Ø60×100 pipe against `C1` (Ø62×100) and a 60×60×100
+  box against `RR1` (64×64×100) stayed coin flips. See docs/PPF.md.
+- A face tilted more than about 70° away from the camera loses coverage in the
+  score, because the visibility test makes it hide its own far edge.
+- Evaluation on real data currently rests on **two frames**. `test_objv2_ear`
+  classified with margin 0.438. On the base plate with the `E2` elbow standing on
+  it, base vs ear went from a coin flip (margin 0.001) to a base win by 0.19–0.30
+  after the 15 mm normals and the dense verification cloud; `E2` itself is still
+  fragile on that frame (margin 0.04 with the original mask). That is not an
+  evaluation.
 - Live tracking: see [Notes and limits](#notes-and-limits) (no registration on the
   8 GB laptop, the fit check on flat parts, tracking accuracy not yet measured).
