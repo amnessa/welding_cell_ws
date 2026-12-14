@@ -182,11 +182,16 @@ def seen(uv: np.ndarray, z: np.ndarray, z_model: np.ndarray) -> np.ndarray:
 
 
 # ---------------------------------------------------------------- the cell's seams and tacks
-def cell_seams(results: Path, objects: list[dict]):
+def cell_seams(results: Path, objects: list[dict], since: float = 0.0):
     """(seams, tacks, source text) from the cell's welding_seams.json / welding_tacks.json, when
     they were computed for THESE parts at THESE refined poses; else (None, None, why not)."""
     fs, ft = results / "welding_seams.json", results / "welding_tacks.json"
     if not fs.is_file():
+        fb = results / "welding_points.npy"
+        if fb.is_file() and fb.stat().st_mtime >= since:        # written after this capture, not an older one
+            return None, None, (f"NO SEAM LABEL: the parts have no registry entry (no shape), so the cell's welding_points "
+                                f"fell back to its point estimate ({len(np.load(fb))} unordered points, kept in "
+                                f"source/welding_points_fallback.npy; scattered by millimetres, not drawn into the masks)")
         return None, None, "no welding_seams.json: welding_points was not called"
     doc = json.loads(fs.read_text())
     theirs = doc.get("objects") or []
@@ -274,7 +279,7 @@ def add(c: dict, capture: Path, out: Path, results: Path, models_dir: Path, meas
     lo, hi = allv.min(0) - 100.0, allv.max(0) + 100.0
 
     # ---- the cell's seams and tacks
-    seams_doc, tacks_doc, seam_source = cell_seams(results, objects)
+    seams_doc, tacks_doc, seam_source = cell_seams(results, objects, (capture / "capture.json").stat().st_mtime)
     seams = [s for s in (seams_doc or {}).get("seams", [])]
     tacks = (tacks_doc or {}).get("tacks", []) if seams_doc else []
     arrays = {s["id"]: seam_arrays(s) for s in seams if s.get("polyline_mm")}
@@ -376,6 +381,8 @@ def add(c: dict, capture: Path, out: Path, results: Path, models_dir: Path, meas
     shutil.copy2(capture / "capture.json", run / "source" / "capture.json")
     shutil.copy2(capture / "assembly.json", run / "source" / "assembly_at_capture.json")
     shutil.copy2(rr, run / "source" / "refine_result.json")
+    if not seams_doc and "fell back" in seam_source:
+        shutil.copy2(results / "welding_points.npy", run / "source" / "welding_points_fallback.npy")
     if seams_doc:
         shutil.copy2(results / "welding_seams.json", run / "source" / "welding_seams.json")
         if tacks_doc:

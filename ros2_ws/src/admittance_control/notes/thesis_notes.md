@@ -45,6 +45,14 @@ raise the limits to 30 mm / 20 deg, or to remove them.
   not as boxes around a scan. That is now the step everything waits for; captures made
   before it keep their raw views and can be refined again offline.
 
+**Decided the same day (the user).** The limits stay at 20 mm / 10 deg. The per-run camera
+offset is switched off: it is estimated and recorded, not taken out of the views, because
+the calibrated offset is already in the extrinsic. On the next capture of S42 the views
+asked for 3.9 mm along the view; left in the data, the pipe's fit reads rmse 2.0 mm where it
+read 1.4 mm with the offset taken out. Four of five planned views were taken: the fifth
+candidate at least 30 deg from the others was out of the arm's reach (a 20 deg separation, a
+15 deg azimuth step or a 30 deg elevation each give a fifth).
+
 ## 2026-12-10: The first scanned profile parts: the view planner was nearly blind to them, and nothing was saved because a moved file stopped a node
 
 **What happened.** The first runs with the Phase 9 profile parts (models from scans,

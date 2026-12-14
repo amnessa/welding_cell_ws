@@ -96,7 +96,12 @@ PARAMS: dict[str, Any] = {
     "extrinsic_tf_tol_mm": 0.1,
     "record_selfcal": True,
     "selfcal_history": str(PKG / "notebooks" / "selfcal_history.json"),
-    "online_selfcal": True,
+    # the camera offset d that every run estimates from its own views: true = taken out of the
+    # views of THIS run when it exceeds 0.5 mm; false = estimated and recorded only, the
+    # extrinsic file is trusted as it is. False since 2026-12-14 (the user): the offset is in
+    # the extrinsic since 12-07, and with one small part and five views the estimate moved
+    # 2 mm between repeated captures (0.6 to 4.1 mm along the view on S42)
+    "online_selfcal": False,
     "max_correction_mm": 20.0,       # 15 until 2026-12-10 (the user: RF60 on its own needed 18.0 mm); 10 until 2026-12-07 (the view study: one-view poses lie 10-11 mm from the
                                      # multi-view pose, good subsets were refused for 10.2-11.5 mm)
     "max_correction_deg": 10.0,    # 4 until 2026-10-15 (SP3's 4.5 deg refused), 5 until 2026-12-02 (SP3's 5.27 deg
@@ -152,7 +157,11 @@ class MultiviewRefiner:
                              random_seed=int(self.p("random_seed")),
                              n_offset_views=int(self.p("n_offset_views")),
                              offset_radius_m=float(self.p("offset_radius_m")))
-        rcfg = mr.RefineConfig(online_selfcal=bool(self.p("online_selfcal")),
+        online = bool(self.p("online_selfcal"))
+        rcfg = mr.RefineConfig(online_selfcal=online,
+                               # off = never "large": no correction and no refusal for it either
+                               # (RefineConfig's own off refuses every part when d is large)
+                               online_selfcal_min_mm=(mr.RefineConfig.online_selfcal_min_mm if online else float("inf")),
                                max_correction_mm=float(self.p("max_correction_mm")),
                                max_correction_deg=float(self.p("max_correction_deg")),
                                prior_sigma_mm=float(self.p("prior_sigma_mm")),

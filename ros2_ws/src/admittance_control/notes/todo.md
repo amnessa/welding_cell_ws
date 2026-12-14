@@ -717,9 +717,12 @@ measured gap pick the first tack.
   - [ ] 2026-12-14, Phase 9 capture (user, at the bench): restart the launch (new node options), then
     `bash scripts/run_phase9_capture.sh`. First run: look at one folder's masks over its colour images and at
     what `welding_points` gives for two scanned parts (it has no registry entry for them).
-  - [ ] 2026-12-14, per-run camera offset on single small parts: it moves 2 mm between repeated captures of
-    S42 on B2 (thesis_notes 2026-12-14). Decide whether the Phase 9 captures should take it out at all
-    (the extrinsic already holds the calibrated offset); needs `online_selfcal_min_mm` as a node parameter.
+  - [x] 2026-12-14, per-run camera offset on single small parts: it moves 2 mm between repeated captures of
+    S42 on B2 (thesis_notes 2026-12-14). (Done the same day, the user's decision: `mv_online_selfcal` is false by
+    default - the offset is estimated and recorded, not taken out; the extrinsic is trusted as it is.)
+  - [ ] 2026-12-14, S42 on B2: the views still ask for 2.5 to 4 mm along the view on this pipe (0.6 mm on the
+    parts of 12-10). Not the camera's pose, by the 12-10 runs. Depth on a small shiny round pipe? Check on S60 and
+    E60 standing the same way, and with the pipe dulled (tape or spray) once.
   - [ ] 2026-12-14, the poses of the Phase 9 captures made before the scanned parts are real shapes are
     PROVISIONAL (pipe height off by up to 6 mm between repeats): refine them again offline afterwards.
   - [ ] 2026-12-14, Phase 9 labels: fit the generator's primitives to the scanned parts (the registry builder
