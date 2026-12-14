@@ -84,6 +84,10 @@ class ViewConfig:
     # random_min_separation_deg from every other view. 0: none (the normal run).
     n_random_views: int = 0
     random_elevation_range_deg: tuple[float, float] = (30.0, 75.0)
+    # ... and each at its own distance, drawn from this range (2026-12-14, the real test set:
+    # views that differ in range as the rendered set's do). The camera reads nothing nearer
+    # than min_depth_m (0.28), so at 0.30 the top of a tall part can fall out of range
+    random_distance_range_m: tuple[float, float] = (0.30, 0.50)
     random_min_separation_deg: float = 10.0
     random_seed: int = 0
     # a third set (2026-12-03, the user's question: does it matter that every view looks at
@@ -270,7 +274,8 @@ class ViewPlan:
                  f"of {self.n_feasible} feasible / {self.n_candidates} candidates, target "
                  f"{np.round(self.target_m * 1000).astype(int).tolist()} mm"]
         for k, v in enumerate(self.views):
-            what = (f"gain {v.gain:.0f} (pick {v.rank + 1})" if v.kind == "planned" else "RANDOM" if v.kind == "random"
+            what = (f"gain {v.gain:.0f} (pick {v.rank + 1})" if v.kind == "planned" else
+                    f"RANDOM at {np.linalg.norm(v.T_cam[:3, 3] - self.target_m) * 1000:.0f} mm" if v.kind == "random"
                     else f"OFFSET (aims {np.linalg.norm(v.aim_offset_m) * 1000:.0f} mm beside the centre)")
             lines.append(f"  view {k + 1}: azimuth {v.azimuth_deg:5.0f}, elevation {v.elevation_deg:3.0f}, "
                          f"roll {v.roll_deg:4.0f} deg; sees {int(v.seen.sum()) if v.seen is not None else 0} "
@@ -435,7 +440,8 @@ def plan_views(surfaces, boxes, tool, model: CollisionModel, mcfg: MarkingConfig
             if n_random >= vcfg.n_random_views:
                 break
             a, e, roll = rrng.uniform(0.0, 2 * np.pi), rrng.uniform(lo, hi), float(rrng.choice(rolls))
-            cam = target + vcfg.distance_m * np.array([np.cos(e) * np.cos(a), np.cos(e) * np.sin(a), np.sin(e)])
+            dist = float(rrng.uniform(*sorted(vcfg.random_distance_range_m)))
+            cam = target + dist * np.array([np.cos(e) * np.cos(a), np.cos(e) * np.sin(a), np.sin(e)])
             T_cam = look_at(cam, target, np.radians(roll))
             v = View(float(np.degrees(a)), float(np.degrees(e)), roll, T_cam, T_cam @ T_cam_tool0, None,
                      visible(T_cam, pts, nrm, boxes, vcfg, own), kind="random")

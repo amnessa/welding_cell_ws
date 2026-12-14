@@ -115,7 +115,8 @@ def save_capture(out_dir: str | Path, views: Sequence[RawView], assembly: dict[s
     return out
 
 
-def save_result(out_dir: str | Path, results: Sequence[Any], diag: Any, report: str = "") -> Path:
+def save_result(out_dir: str | Path, results: Sequence[Any], diag: Any, report: str = "",
+                views_used: Optional[Sequence[int]] = None) -> Path:
     """Write refine_result.json beside a capture: the refinement's results (PartResult) and its
     camera offset (RefineDiag), as the node applied them."""
     vec = lambda a: None if a is None else [float(x) for x in np.asarray(a, float).ravel()]
@@ -123,6 +124,7 @@ def save_result(out_dir: str | Path, results: Sequence[Any], diag: Any, report: 
     doc = {"time": time.strftime("%Y-%m-%d %H:%M:%S"),
            "camera_offset_d_mm": vec(getattr(diag, "extrinsic_d_mm", None)),
            "camera_offset_applied_mm": vec(getattr(diag, "applied_d_mm", None)),
+           "views_used": None if views_used is None else [int(k) for k in views_used],
            "parts": [{"model": r.name, "accepted": bool(r.accepted), "reason": str(r.reason),
                       "pose_start": np.asarray(r.T_saved, float).tolist(),
                       "pose_refined": np.asarray(r.T, float).tolist() if r.accepted else None,
@@ -294,10 +296,11 @@ class Replay:
     view_points: list[tuple[int, int]]    # (valid pixels, points after preprocessing) per view
     results: list
     diag: Any
+    raw_views: Optional[list] = None      # the capture's views that were used (all of them when None)
 
 
 def refine_capture(cap: Capture, models_dir: str | Path, rcfg=None, pcfg: Optional[PreprocessConfig] = None,
-                   ground_plane_file: str | Path | None = None) -> Replay:
+                   ground_plane_file: str | Path | None = None, kinds: Optional[Sequence[str]] = None) -> Replay:
     """D4 + D5-D7 on a capture: what refine_pose does after the robot has moved (step 5
     calls this right after capturing; the offline script replays saved captures)."""
     from .multiview_refine import RefineConfig, refine_assembly
@@ -305,12 +308,15 @@ def refine_capture(cap: Capture, models_dir: str | Path, rcfg=None, pcfg: Option
     parts = parts_from_assembly(cap.assembly, models_dir)
     plane = table_plane(ground_plane_file if ground_plane_file is not None else cap.meta.get("ground_plane_file"))
     views, counts = [], []
-    for raw in cap.views:
+    used = [raw for raw in cap.views if kinds is None or raw.meta.get("kind", "planned") in kinds]
+    if not used:
+        raise ValueError(f"the capture has no view of kind {list(kinds)}")
+    for raw in used:
         v = preprocess_view(raw, parts, pcfg, plane)
         views.append(v)
         counts.append((int(np.isfinite(raw.xyz).all(2).sum()), len(v.pts)))
     results, diag = refine_assembly(parts, views, rcfg)
-    return Replay(cap, parts, views, counts, results, diag)
+    return Replay(cap, parts, views, counts, results, diag, used)
 
 
 def format_replay(rp: Replay) -> str:
@@ -319,7 +325,12 @@ def format_replay(rp: Replay) -> str:
     m = rp.capture.meta
     lines.append(f"capture {rp.capture.path.name}: {len(rp.views)} views, taken {m.get('time', '?')}"
                  + (f", SYNTHETIC (injected d = {m.get('d_cam_mm_injected')} mm)" if m.get("synthetic") else ""))
-    for k, ((n_raw, n_pts), raw) in enumerate(zip(rp.view_points, rp.capture.views)):
+    used = rp.raw_views if rp.raw_views is not None else rp.capture.views
+    if len(used) < len(rp.capture.views):
+        lines.append(f"  refined from {len(used)} of the capture's {len(rp.capture.views)} views "
+                     f"({', '.join(sorted({str(r.meta.get('kind', 'planned')) for r in used}))} only); the others are kept as a record")
+    for i, ((n_raw, n_pts), raw) in enumerate(zip(rp.view_points, used)):
+        k = raw.meta.get("k", i)
         vm = raw.meta
         ang = (f"az {vm['azimuth_deg']:.0f} el {vm['elevation_deg']:.0f} roll {vm['roll_deg']:.0f}, "
                if "azimuth_deg" in vm else "")

@@ -11,6 +11,35 @@ Its rules stay:*
 *What changes: the matrix (6 configurations per stratum, not 10), the views (the cell's own
 capture), and a cut list made for what was delivered.*
 
+## 2026-12-14: where the build stands, and what changed
+
+- **The sheet is 0.8 mm, not 2 mm** (bases B1 and B2, P1-P3, T1-T3, the butt-arc pair). That is
+  below every plate draw of the generator (plates 1-12 mm, butt arc 3-10, base 4-12), and a sheet
+  lying on the table is inside the depth noise and under the cell's 2 mm table cut. **The plate
+  strata wait for thicker sheet** (to be ordered); wherever this plan says 2 or 3 mm for a sheet
+  part, it is 0.8 mm today.
+- **Capture starts with the profile strata:** profile on B2 (T pipe circle, T pipe cut, T rect.
+  tube, T rect. tube cut, T swept stiffener) and profile on the run pipe (T saddle, T box saddle):
+  7 strata x 6 = 42 configurations, listed in
+  `ros2_ws/src/admittance_control/config/phase9_configurations.json`. The 33 plate configurations
+  (T line, corner, butt square, lap, edge, butt arc) are in the same list as group `plates`, offered
+  last (`run_phase9_capture.sh --group plates`), for the 4 mm sheet.
+- **No fit-up is measured by hand** (the user, 2026-12-14): the parts rest on each other, or stand on
+  shims of known thickness. The list says what is SET (`rest`, `shim1`); what the cell measures at
+  the refined poses is stored with each seam.
+- **Ten views per configuration, not five:** 5 planned at 0.40 m, which alone refine the poses,
+  and 5 random at 0.30-0.50 m and 30-75 deg elevation, which are only recorded.
+- **The parts are scanned** (`models/*_20k.ply`) and stay PLY; no STEP is made from a scan.
+- **The capture script exists:** `scripts/run_phase9_capture.sh` asks for the next configuration,
+  takes the views, asks the cell for seams and tacks and writes
+  `weld_generator/out/real_set/<joint>/<stratum>/<id>/` through `scripts/phase9_record.py`
+  (tier-2 style `views/<k>/`, tier-1 style `cloud.npz` and `seams.npz`, `real.json`).
+- **Still to write:** the parts as generator primitives with measured dimensions
+  (`make_real_parts.py`; the registry builder accepts 2 of the 25 scanned models, the two bases,
+  because scans miss its 0.05 mm fit) and the labelling from them (`label_real_scan.py`), plus
+  the two box-profile families. Until then the seams and tacks in a recorded folder are the
+  cell's own estimate at the refined poses; every folder keeps what is needed to label it again.
+
 ## What arrived, and what it changes
 
 - **1 m of each, 304 stainless, 2 mm wall:**

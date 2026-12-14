@@ -280,3 +280,22 @@ def test_the_result_of_a_run_is_written_beside_its_capture(tmp_path):
     assert not doc["parts"][1]["accepted"] and doc["parts"][1]["pose_refined"] is None
     assert doc["parts"][1]["reason"] == "fitness 0.1 < 0.3" and doc["parts"][1]["view_spread_mm"] is None
 
+
+def test_the_refinement_can_use_the_planned_views_only(caps, tmp_path):
+    """A capture of planned and random views, refined from the planned ones: the random views
+    stay in the capture as a record, and the report and the run's record say which were used."""
+    cap = mc.load_capture(caps[0])
+    n = len(cap.views)
+    assert n >= 3
+    for k, raw in enumerate(cap.views):
+        raw.meta["kind"] = "planned" if k < n - 1 else "random"
+    rp_all = mc.refine_capture(cap, BENCH)
+    rp = mc.refine_capture(cap, BENCH, kinds=("planned",))
+    assert len(rp_all.views) == n and len(rp.views) == n - 1
+    assert [r.meta["k"] for r in rp.raw_views] == list(range(n - 1))
+    assert f"refined from {n - 1} of the capture's {n} views" in mc.format_replay(rp)
+    assert "refined from" not in mc.format_replay(rp_all)
+    with pytest.raises(ValueError):
+        mc.refine_capture(cap, BENCH, kinds=("offset",))
+    doc = json.loads(mc.save_result(tmp_path, rp.results, rp.diag, "", [r.meta["k"] for r in rp.raw_views]).read_text())
+    assert doc["views_used"] == list(range(n - 1))

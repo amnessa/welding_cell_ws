@@ -714,6 +714,12 @@ measured gap pick the first tack.
     out; `mv_settle_s` stays 0.5. accuracy_chain_log 2026-12-07): `colcon build`, run any refine_pose, read
     `frame_dev_mm` in `capture.json` (first frames against the rest). Only if they stand out: `mv_settle_s:=1.0`,
     and take the camera pose at the middle frame instead of the first.
+  - [ ] 2026-12-14, Phase 9 capture (user, at the bench): restart the launch (new node options), then
+    `bash scripts/run_phase9_capture.sh`. First run: look at one folder's masks over its colour images and at
+    what `welding_points` gives for two scanned parts (it has no registry entry for them).
+  - [ ] 2026-12-14, Phase 9 labels: fit the generator's primitives to the scanned parts (the registry builder
+    refuses 23 of 25 at its 0.05 mm tolerance; the scans are about 1 mm off an ideal tube), then relabel the
+    recorded folders from them (`label_real_scan.py` of the plan). The two box-profile families are missing.
   - [ ] 2026-12-10, the scanned profile parts (`*_fixed.ply`) have no entry in the part registry and their model
     frames are not the parts' axes (RF60: box 119 x 119 x 134 mm, 380 mm from the origin). The planner is fixed
     for that; still to check: the crop box, the seam finder and the symmetry handling on these parts. One part

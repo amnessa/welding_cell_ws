@@ -70,6 +70,10 @@ PARAMS: dict[str, Any] = {
     # directions after the planned ones (multiview.ViewConfig.n_random_views). 0: none
     "n_random_views": 0,
     "random_elevation_range_deg": [30.0, 75.0],
+    "random_distance_range_m": [0.30, 0.50],   # each random view at its own distance (2026-12-14)
+    # which views the refinement uses: "all", or "planned" (the random views are then only
+    # recorded - the real test set: refined from the 5 planned views, 10 views kept)
+    "refine_views": "all",
     "random_seed": 0,
     # ... and this many random directions that aim up to offset_radius_m BESIDE the parts'
     # centre (multiview.ViewConfig.n_offset_views; the view study's third set). 0: none
@@ -139,6 +143,7 @@ class MultiviewRefiner:
                              max_incidence_deg=float(self.p("max_incidence_deg")),
                              n_random_views=int(self.p("n_random_views")),
                              random_elevation_range_deg=tuple(float(e) for e in self.p("random_elevation_range_deg")),
+                             random_distance_range_m=tuple(float(d) for d in self.p("random_distance_range_m")),
                              random_seed=int(self.p("random_seed")),
                              n_offset_views=int(self.p("n_offset_views")),
                              offset_radius_m=float(self.p("offset_radius_m")))
@@ -343,6 +348,7 @@ class MultiviewRefiner:
                 time.sleep(float(self.p("settle_s")))
                 raw = self._capture_view({"azimuth_deg": view.azimuth_deg, "elevation_deg": view.elevation_deg,
                                           "roll_deg": view.roll_deg, "kind": view.kind,
+                                          "distance_m": float(np.linalg.norm(view.T_cam[:3, 3] - plan.target_m)),
                                           "rank": int(view.rank), "gain": float(view.gain),
                                           "aim_offset_mm": (None if view.aim_offset_m is None else
                                                             (np.asarray(view.aim_offset_m, float) * 1000.0).tolist()),
@@ -393,12 +399,14 @@ class MultiviewRefiner:
             **({"home": {k: v for k, v in home.items() if k != "rgb"}} if home else {})},
             home_rgb=home["rgb"] if home else None)
         cap = mc.load_capture(out)
-        rp = mc.refine_capture(cap, models, rcfg, pcfg)
+        kinds = ("planned",) if str(self.p("refine_views")).lower() == "planned" else None
+        rp = mc.refine_capture(cap, models, rcfg, pcfg, kinds=kinds)
         self._publish_cloud(rp.views)
         report = mc.format_replay(rp)
         applied = node._apply_multiview(rp.results, str(out))
         try:                                                       # the run's own record, beside its capture
-            mc.save_result(out, rp.results, rp.diag, report)
+            mc.save_result(out, rp.results, rp.diag, report,
+                           [int(r.meta.get("k", i)) for i, r in enumerate(rp.raw_views or cap.views)])
         except Exception as exc:
             node.get_logger().warn(f"refine_pose: refine_result.json not written ({exc})")
         lines = [report, applied]

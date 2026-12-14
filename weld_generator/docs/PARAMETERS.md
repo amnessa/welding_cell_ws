@@ -172,6 +172,15 @@ exactly the stainless in the lab, and it is exactly where §5 predicts radius-PC
 radius. Restricting edge scenes to `t ≤ 2 mm` makes the joint type a consequence of the
 standard rather than an arbitrary inclusion.
 
+> **Checked against the page on 2026-12-14, and this claim is too strong (open item, §7).**
+> Ref 1.1 sits in Table 1, *Joint preparations for butt welds, welded from one side*, and its
+> cross-section shows two sheets whose edges are BENT UP and welded along the raised lips: a
+> flanged butt weld. The generator's edge scenes are two flat plates face to face with flush
+> edges; nothing is bent. ISO 17659 defines an edge joint (3.14) by its angle, 0° to 30°, and
+> gives no thickness; ISO 9692-1 has no row for an edge weld between flat stacked plates. So
+> `t ≤ 2 mm` is the range of the raised-edge preparation, taken over as **[ours]** for the edge
+> stratum. It is not a limit the standard puts on edge joints.
+
 **Table 2 footnote `b`, p. 10: *"Dimensions given apply to the tacked condition."*** **[ISO]**
 Carry this into Phase 7: the gaps the standard specifies are gaps *after tacking*, so the tack
 rule and the fit-up parameters are coupled, not independent. One line in the tack-rule docs.
@@ -741,3 +750,6 @@ one axis, so every scene has an exact `twin_key` partner (`SCHEMA.md` §6.4).
 | Measure the real fixture plate (§3.1) | under D12 the exact dims matter less — presence and pose both vary — but `lab_fixture.yaml` should be real | Phase 3 |
 | ~~Ship `stereo_good` / `stereo_poor` in the release?~~ | **RESOLVED — yes, all three profiles ship.** The D16 sensor-quality axis is only reproducible by others if the scenes behind it are downloadable. Cost is bounded: profiles differ only in substreams 5–6, so the three arms share geometry and join on `twin_key` | done 2026-08-15 |
 | `d_min` / `d_max` / edge-margin constants from Tomków and the JRM literature | Phase 7 tack rule; deliberately absent here so they ship as a *separate versioned rule*, per D8 | Phase 7 |
+| **Edge joints: the `t ≤ 2 mm` cap and the label `iso_9692_ref: "1.1"`** (§2.6, checked 2026-12-14) | the cap is **[ours]**, not the standard's: ref 1.1 is a raised-edge (flanged) butt preparation, and the edge scenes have flat plates. All 60 edge scenes were drawn at 1–2 mm and carry `iso_9692_ref: "1.1"` with `prep: "square"`, a row whose geometry they do not have. Choices: (a) keep the cap, call it ours, and set the reference to null or reword it; (b) raise `edge_max_thickness_mm` and rebuild the edge stratum in tier 1 and tier 2 (changes the submitted numbers); (c) model raised edges. Real edge joints on 4 mm plate are a flagged extension under (a) | **the user's decision**; before the release, and before the real edge scenes are labelled |
+| **Two box-profile families are missing** (2026-12-14) | the real set has them cut and listed: a mitred rectangular profile on a plate (`T_rounded_rect_cut`: RF60, RR80, RM50) and a rectangular profile coped onto the run pipe (`T_box_saddle`: RF50, RF60, and RF60T tilted 20°), 6 configurations each. Without the families their seams have no closed form and no tier-1 or tier-2 twin. The comparison with public sets counts the second as a thirteenth stratum (no obtainable set has a rectangular section on a curved surface) and the first as a fourteenth | before the real configurations are labelled |
+| **ISO 2553 is a source, not a label** (2026-12-14) | the standard is the drawing notation for welds (symbol, size, process). The generator reads it (the fillet symbol's 90° footnote, the lap symbol) but writes no symbol: a scene's standards are `iso_17659_term`, `iso_9692_ref` and `quality_level`. That is why the comparison says WeldSet trails the Trieste generator here, which writes a symbol with size, process and position per seam. Closing it partly is small: an elementary symbol per seam from joint type and preparation, with the throat `a` the fit block already holds; process and position are not modelled. ISO 6520-1 is used as intended: its imperfection numbers (617, 5071, 508) name the fit-up quantities through ISO 5817 | optional; otherwise one sentence in the limitations |
