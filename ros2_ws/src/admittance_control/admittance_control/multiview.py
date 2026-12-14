@@ -86,8 +86,9 @@ class ViewConfig:
     random_elevation_range_deg: tuple[float, float] = (30.0, 75.0)
     # ... and each at its own distance, drawn from this range (2026-12-14, the real test set:
     # views that differ in range as the rendered set's do). The camera reads nothing nearer
-    # than min_depth_m (0.28), so at 0.30 the top of a tall part can fall out of range
-    random_distance_range_m: tuple[float, float] = (0.30, 0.50)
+    # than min_depth_m (0.28): 0.30-0.50 until the same day, 0.35 keeps the top of a tall part
+    # in range (the user). Points beyond max_depth_m (0.60) do not count as seen by the planner
+    random_distance_range_m: tuple[float, float] = (0.35, 0.55)
     random_min_separation_deg: float = 10.0
     random_seed: int = 0
     # a third set (2026-12-03, the user's question: does it matter that every view looks at

@@ -153,6 +153,11 @@ say "3. the multi-view capture: $VIEWS planned + $RANDOM_VIEWS random + $OFFSET_
 OLD_VIEWS="$(ros2 param get /icp_pose_refiner mv_n_views 2>/dev/null | grep -o '[0-9]\+' | tail -1)"
 OLD_RANDOM="$(ros2 param get /icp_pose_refiner mv_n_random_views 2>/dev/null | grep -o '[0-9]\+' | tail -1)"
 [ -n "$OLD_RANDOM" ] || stop "the ICP node has no mv_n_random_views: restart the perception launch (it was rebuilt)"
+# the study's random views stand at the planned views' distance, as in the five configurations of
+# 2026-12-03 and 12-07 (all at 0.40 m). Since 2026-12-14 the node draws a random view's distance from
+# mv_random_distance_range_m (0.35-0.55 m, for the real test set): pinned here, set back afterwards
+OLD_RANGE="$(ros2 param get /icp_pose_refiner mv_random_distance_range_m 2>/dev/null | grep -o '\[[^]]*\]' | tail -1)"
+STUDY_DIST="$(ros2 param get /icp_pose_refiner mv_view_distance_m 2>/dev/null | grep -o '[0-9.]\+' | tail -1)"
 if [ "$OFFSET_VIEWS" != 0 ]; then
   ros2 param get /icp_pose_refiner mv_n_offset_views >/dev/null 2>&1 \
     || stop "the ICP node has no mv_n_offset_views (added 2026-12-03): restart the perception launch, or run without --offset"
@@ -161,12 +166,17 @@ restore() {
   ros2 param set /icp_pose_refiner mv_n_views "${OLD_VIEWS:-4}" >/dev/null 2>&1
   ros2 param set /icp_pose_refiner mv_n_random_views "${OLD_RANDOM:-0}" >/dev/null 2>&1
   [ "$OFFSET_VIEWS" = 0 ] || ros2 param set /icp_pose_refiner mv_n_offset_views 0 >/dev/null 2>&1
+  [ -z "$OLD_RANGE" ] || ros2 param set /icp_pose_refiner mv_random_distance_range_m "$OLD_RANGE" >/dev/null 2>&1
   echo "   view counts set back to ${OLD_VIEWS:-4} planned + ${OLD_RANDOM:-0} random + 0 offset"
 }
 trap restore EXIT
 ask "THE ROBOT MOVES to about $((VIEWS + RANDOM_VIEWS + OFFSET_VIEWS)) camera poses around the parts (several minutes)"
 ros2 param set /icp_pose_refiner mv_n_views "$VIEWS" >/dev/null || stop "could not set mv_n_views"
 ros2 param set /icp_pose_refiner mv_n_random_views "$RANDOM_VIEWS" >/dev/null || stop "could not set mv_n_random_views"
+if [ -n "$OLD_RANGE" ]; then
+  ros2 param set /icp_pose_refiner mv_random_distance_range_m "[${STUDY_DIST:-0.4}, ${STUDY_DIST:-0.4}]" >/dev/null \
+    || stop "could not pin mv_random_distance_range_m"
+fi
 if [ "$OFFSET_VIEWS" != 0 ]; then
   ros2 param set /icp_pose_refiner mv_n_offset_views "$OFFSET_VIEWS" >/dev/null || stop "could not set mv_n_offset_views"
   ros2 param set /icp_pose_refiner mv_offset_radius_m "$OFFSET_RADIUS" >/dev/null || stop "could not set mv_offset_radius_m"

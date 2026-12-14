@@ -28,7 +28,8 @@ capture), and a cut list made for what was delivered.*
   shims of known thickness. The list says what is SET (`rest`, `shim1`); what the cell measures at
   the refined poses is stored with each seam.
 - **Ten views per configuration, not five:** 5 planned at 0.40 m, which alone refine the poses,
-  and 5 random at 0.30-0.50 m and 30-75 deg elevation, which are only recorded.
+  and 5 random at 0.35-0.55 m and 30-75 deg elevation, which are only recorded (0.30 would sit at
+  the camera's 0.28 m minimum range).
 - **The parts are scanned** (`models/*_20k.ply`) and stay PLY; no STEP is made from a scan.
 - **The capture script exists:** `scripts/run_phase9_capture.sh` asks for the next configuration,
   takes the views, asks the cell for seams and tacks and writes

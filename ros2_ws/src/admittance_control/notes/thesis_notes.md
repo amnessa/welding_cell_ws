@@ -117,6 +117,12 @@ with that pose.)
 - The planner earns its place by being accepted, not by a wider spread of angles (rank
   correlation of spread with error: -0.19 to +0.01).
 - Limits: 2 pairs per test; 3D-printed parts, not steel; S3 on R2 is not explained.
+- Scope of "random" (checked 2026-12-14 on the five captures): every view of the study, planned,
+  random and offset, stood 400 mm from its aim point. The random views vary direction and roll,
+  not distance. The study therefore says nothing about other distances; the cell refines from
+  planned views at 0.40 m, which is the case it measured. The real test set's random views
+  (0.35-0.55 m, since 2026-12-14) are recorded only and do not enter the refinement;
+  `run_view_study.sh` pins its random views to the planned distance so a rerun stays comparable.
 - Data: `experiments/*/view_study.json`; the replay in
   `camera_calibration/d435_022422070965/fixed_offset_replay/` (`prepare.py`, `replay.py`).
 

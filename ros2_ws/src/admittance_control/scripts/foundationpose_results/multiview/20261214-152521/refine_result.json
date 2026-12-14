@@ -1,0 +1,101 @@
+{
+ "time": "2026-12-14 15:25:50",
+ "camera_offset_d_mm": [
+  0.2946754124813521,
+  2.2695859577605293,
+  0.8420327149318315
+ ],
+ "camera_offset_applied_mm": [
+  0.2946754124813521,
+  2.2695859577605293,
+  0.8420327149318315
+ ],
+ "views_used": [
+  2,
+  3,
+  4,
+  5,
+  7
+ ],
+ "parts": [
+  {
+   "model": "base_plate_b2.ply",
+   "accepted": false,
+   "reason": "correction too large: its shift of 24.1 mm is over the 20 mm limit and its turn of 16.12 deg is over the 10 deg limit (max_correction_mm / max_correction_deg; 'mv_' in front on the ICP node); fitness 0.15 < 0.2",
+   "pose_start": [
+    [
+     0.7293643715681534,
+     0.022862456865434765,
+     -0.6837433155454377,
+     -0.510821594931115
+    ],
+    [
+     -0.6834379976031171,
+     -0.02044346502572193,
+     -0.729722254128229,
+     0.20765533794968996
+    ],
+    [
+     -0.030661326116678777,
+     0.9995295757524228,
+     0.0007143367192393347,
+     -0.09519701727538432
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "pose_refined": null,
+   "correction_mm": 23.855727885022496,
+   "correction_deg": 16.11705953444522,
+   "fitness": 0.14525,
+   "rmse_mm": 4.563898506630655,
+   "view_spread_mm": 7.936514082770024,
+   "not_measured": [
+    "turn about [0.04, -0.08, 1.0]"
+   ]
+  },
+  {
+   "model": "S42_20k.ply",
+   "accepted": false,
+   "reason": "kept as saved with base_plate_b2.ply (rejected): refined alone it would change their fit-up by 10.9 mm / 1.33 deg",
+   "pose_start": [
+    [
+     0.5786086618228726,
+     0.44800517467595236,
+     -0.6815448480673262,
+     -0.7399449744017741
+    ],
+    [
+     -0.8041387909847082,
+     0.45298487958382744,
+     -0.3849227243253863,
+     0.005233265075174132
+    ],
+    [
+     0.13628213858461757,
+     0.7707762725538424,
+     0.6223593145208064,
+     0.20446982898762084
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "pose_refined": null,
+   "correction_mm": 10.896408240176374,
+   "correction_deg": 1.3866156358682322,
+   "fitness": 0.5325,
+   "rmse_mm": 0.9028813096446733,
+   "view_spread_mm": 2.032026646230898,
+   "not_measured": []
+  }
+ ],
+ "report": "capture 20261214-152521: 5 views, taken 2026-12-14 15:25:24\n  refined from 5 of the capture's 10 views (planned only); the others are kept as a record\n  view 2: az 270 el 45 roll 270, 897814 valid pixels -> 5140 points near the parts\n  view 3: az 210 el 45 roll 270, 907812 valid pixels -> 8582 points near the parts\n  view 4: az 120 el 45 roll 180, 908812 valid pixels -> 9829 points near the parts\n  view 5: az 60 el 45 roll 90, 848799 valid pixels -> 6768 points near the parts\n  view 7: az 330 el 45 roll 180, 904415 valid pixels -> 6482 points near the parts\n  rounds 2, matching distance 10 mm, smallest parallel-face gap 68.0 mm\n  base_plate_b2.ply: KEPT AS SAVED - correction too large: its shift of 24.1 mm is over the 20 mm limit and its turn of 16.12 deg is over the 10 deg limit (max_correction_mm / max_correction_deg; 'mv_' in front on the ICP node); fitness 0.15 < 0.2\n     of the correction below, 2.44 mm is the camera error at its scan pose (R_scan d, taken out of the saved pose first; a measured offset, not a limit); beyond it 24.05 mm / 16.12 deg (this is what the limits judge; a pipe: its axis tilt, not its spin)\n     attempted correction (not applied) 23.86 mm / 16.12 deg; fitness 0.15, rmse 4.56 mm; 11238 points owned; overlap 1.91 mm; single views spread 7.94 mm\n     not measured (held at the saved pose): turn about [0.04, -0.08, 1.0]\n     WARNING: overlaps a neighbour by 1.9 mm (over 1 mm, but no worse than the saved 20.5 mm): applied\n  S42_20k.ply: KEPT AS SAVED - kept as saved with base_plate_b2.ply (rejected): refined alone it would change their fit-up by 10.9 mm / 1.33 deg\n     of the correction below, 2.44 mm is the camera error at its scan pose (R_scan d, taken out of the saved pose first; a measured offset, not a limit); beyond it 10.41 mm / 1.39 deg (this is what the limits judge; a pipe: its axis tilt, not its spin)\n     attempted correction (not applied) 10.90 mm / 1.39 deg; fitness 0.53, rmse 0.90 mm; 7219 points owned; overlap 0.00 mm; single views spread 2.03 mm\n     resting on base_plate_b2.ply: gap +0.0 .. +1.0 mm along the contact (ISO 5817 no. 617 limit 0.4 mm)\n     WARNING: fit-up gap to base_plate_b2.ply up to 1.0 mm exceeds the ISO 5817 no. 617 level C fillet limit 0.4 mm (t 0.8 mm, the thinner member's gauge; a = 0.7 t)\n  extrinsic translation error d = [0.29, 2.27, 0.84] mm (camera frame; std per direction 0.09, 0.06, 0.05 mm; fit rms 0.84 mm)\n  online self-calibration: d taken out of every view and refined again; the corrected views still say [0.02, -0.04, 0.03] mm"
+}

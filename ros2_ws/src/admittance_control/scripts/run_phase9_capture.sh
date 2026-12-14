@@ -10,7 +10,7 @@
 #   For each configuration the script
 #     1. says WHICH joint, stratum, parts and fit-up it wants next (config/phase9_configurations.json)
 #     2. waits while you place the parts and register and SAVE each part (the gestures); Enter starts it
-#     3. takes the views: 5 planned + 5 random (0.30-0.50 m), THE ROBOT MOVES; the poses are refined
+#     3. takes the views: 5 planned + 5 random (0.35-0.55 m), THE ROBOT MOVES; the poses are refined
 #        from the 5 planned views, the 5 random ones are only recorded
 #     4. has the perception node compute the seams and the tacks at the refined poses (its
 #        welding_points service; nothing is asked of you, nothing is measured by hand)

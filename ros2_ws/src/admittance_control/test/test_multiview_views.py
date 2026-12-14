@@ -232,13 +232,15 @@ def test_random_views_stand_at_their_own_distances(scene):
     """The random views of the real test set: each at a distance drawn from
     random_distance_range_m, the planned ones still at distance_m."""
     surfaces, boxes, cfg, tool, model = scene
-    vcfg = mv.ViewConfig(n_random_views=5, random_distance_range_m=(0.30, 0.50))
+    vcfg = mv.ViewConfig(n_random_views=5)
+    lo, hi = vcfg.random_distance_range_m
+    assert (lo, hi) == (0.35, 0.55)
     plan = mv.plan_views(surfaces, boxes, tool, model, cfg, cfg.home_q, vcfg)
     assert plan.ok
     dist = {k: [float(np.linalg.norm(v.T_cam[:3, 3] - plan.target_m)) for v in plan.views if v.kind == k]
             for k in ("planned", "random")}
     assert dist["planned"] and np.allclose(dist["planned"], vcfg.distance_m)
-    assert len(dist["random"]) >= 3 and all(0.30 <= d <= 0.50 for d in dist["random"])
+    assert len(dist["random"]) >= 3 and all(lo <= d <= hi for d in dist["random"])
     assert max(dist["random"]) - min(dist["random"]) > 0.03          # not one distance
     assert "RANDOM at" in plan.summary()
 

@@ -70,7 +70,8 @@ PARAMS: dict[str, Any] = {
     # directions after the planned ones (multiview.ViewConfig.n_random_views). 0: none
     "n_random_views": 0,
     "random_elevation_range_deg": [30.0, 75.0],
-    "random_distance_range_m": [0.30, 0.50],   # each random view at its own distance (2026-12-14)
+    "random_distance_range_m": [0.35, 0.55],   # each random view at its own distance (2026-12-14; 0.30 was too
+                                               # near the camera's 0.28 m minimum range)
     # which views the refinement uses: "all", or "planned" (the random views are then only
     # recorded - the real test set: refined from the 5 planned views, 10 views kept)
     "refine_views": "all",
