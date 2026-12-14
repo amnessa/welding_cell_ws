@@ -125,7 +125,8 @@ def save_result(out_dir: str | Path, results: Sequence[Any], diag: Any, report: 
            "camera_offset_d_mm": vec(getattr(diag, "extrinsic_d_mm", None)),
            "camera_offset_applied_mm": vec(getattr(diag, "applied_d_mm", None)),
            "views_used": None if views_used is None else [int(k) for k in views_used],
-           "parts": [{"model": r.name, "accepted": bool(r.accepted), "reason": str(r.reason),
+           "parts": [{"model": r.name, "accepted": bool(r.accepted), "held": bool(getattr(r, "held", False)),
+                      "reason": str(r.reason),
                       "pose_start": np.asarray(r.T_saved, float).tolist(),
                       "pose_refined": np.asarray(r.T, float).tolist() if r.accepted else None,
                       "correction_mm": num(r.correction_mm), "correction_deg": num(r.correction_deg),
@@ -340,6 +341,10 @@ def format_replay(rp: Replay) -> str:
                  f"smallest parallel-face gap {d.parallel_gap_m * 1000:.1f} mm")
     notes = {p.name: p.shape_note for p in rp.parts if p.shape_note}
     for r in rp.results:
+        if getattr(r, "held", False):
+            lines.append(f"  {r.name}: HELD at its saved pose on purpose (mv_hold_parts): not refined; "
+                         f"{r.n_owned} points owned")
+            continue
         lines.append(f"  {r.name}: {'ACCEPTED' if r.accepted else 'KEPT AS SAVED'}"
                      f"{'' if r.accepted else ' - ' + r.reason}")
         if r.name in notes:

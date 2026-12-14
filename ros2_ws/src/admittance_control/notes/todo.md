@@ -717,6 +717,11 @@ measured gap pick the first tack.
   - [ ] 2026-12-14, Phase 9 capture (user, at the bench): restart the launch (new node options), then
     `bash scripts/run_phase9_capture.sh`. First run: look at one folder's masks over its colour images and at
     what `welding_points` gives for two scanned parts (it has no registry entry for them).
+  - [ ] 2026-12-14, per-run camera offset on single small parts: it moves 2 mm between repeated captures of
+    S42 on B2 (thesis_notes 2026-12-14). Decide whether the Phase 9 captures should take it out at all
+    (the extrinsic already holds the calibrated offset); needs `online_selfcal_min_mm` as a node parameter.
+  - [ ] 2026-12-14, the poses of the Phase 9 captures made before the scanned parts are real shapes are
+    PROVISIONAL (pipe height off by up to 6 mm between repeats): refine them again offline afterwards.
   - [ ] 2026-12-14, Phase 9 labels: fit the generator's primitives to the scanned parts (the registry builder
     refuses 23 of 25 at its 0.05 mm tolerance; the scans are about 1 mm off an ideal tube), then relabel the
     recorded folders from them (`label_real_scan.py` of the plan). The two box-profile families are missing.

@@ -299,3 +299,18 @@ def test_the_refinement_can_use_the_planned_views_only(caps, tmp_path):
         mc.refine_capture(cap, BENCH, kinds=("offset",))
     doc = json.loads(mc.save_result(tmp_path, rp.results, rp.diag, "", [r.meta["k"] for r in rp.raw_views]).read_text())
     assert doc["views_used"] == list(range(n - 1))
+
+
+def test_a_held_part_stays_where_it_was_saved_and_the_other_is_refined_against_it():
+    """RefineConfig.hold: the base is neither refined nor judged (its saved pose is kept
+    exactly, whatever the fit would say), the ear is refined and accepted."""
+    parts = _tee_boxes(0.0)
+    res, _ = _refine_rendered(parts, mr.RefineConfig(hold=("base",)))
+    base, ear = res
+    assert base.held and base.accepted and np.allclose(base.T, parts[0].T_saved, atol=1e-12)
+    assert any("held" in w for w in base.warnings)
+    assert not ear.held and ear.accepted and ear.fitness > 0.5
+    assert mr.pose_delta(ear.T, parts[1].T_saved, parts[1].pts.mean(0))[0] < 1.0      # rendered at the saved poses
+    free, _ = _refine_rendered(parts)
+    assert not free[0].held and free[0].fitness > 0.5                                  # without the hold it is fitted
+

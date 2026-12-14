@@ -70,11 +70,15 @@ PARAMS: dict[str, Any] = {
     # directions after the planned ones (multiview.ViewConfig.n_random_views). 0: none
     "n_random_views": 0,
     "random_elevation_range_deg": [30.0, 75.0],
-    "random_distance_range_m": [0.35, 0.55],   # each random view at its own distance (2026-12-14; 0.30 was too
+    "random_distance_range_m": [0.35, 0.50],   # each random view at its own distance (2026-12-14; 0.30 was too
                                                # near the camera's 0.28 m minimum range)
     # which views the refinement uses: "all", or "planned" (the random views are then only
     # recorded - the real test set: refined from the 5 planned views, 10 views kept)
     "refine_views": "all",
+    # model file names, comma separated, HELD at their saved pose while the others are refined
+    # against them (RefineConfig.hold): for a part the camera cannot tell from what it lies on,
+    # such as a thin base sheet on the table. "" = none
+    "hold_parts": "",
     "random_seed": 0,
     # ... and this many random directions that aim up to offset_radius_m BESIDE the parts'
     # centre (multiview.ViewConfig.n_offset_views; the view study's third set). 0: none
@@ -156,6 +160,7 @@ class MultiviewRefiner:
                                max_relative_mm=float(self.p("max_relative_mm")),
                                max_relative_deg=float(self.p("max_relative_deg")),
                                resting_contact=bool(self.p("resting_contact")),
+                               hold=tuple(x.strip() for x in str(self.p("hold_parts")).split(",") if x.strip()),
                                quality_level=str(self.p("quality_level")))
         pcfg = mc.PreprocessConfig(voxel_m=float(self.p("voxel_m")))
         return vcfg, rcfg, pcfg

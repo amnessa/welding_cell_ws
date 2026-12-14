@@ -10,7 +10,7 @@
 #   For each configuration the script
 #     1. says WHICH joint, stratum, parts and fit-up it wants next (config/phase9_configurations.json)
 #     2. waits while you place the parts and register and SAVE each part (the gestures); Enter starts it
-#     3. takes the views: 5 planned + 5 random (0.35-0.55 m), THE ROBOT MOVES; the poses are refined
+#     3. takes the views: 5 planned + 5 random (0.35-0.50 m), THE ROBOT MOVES; the poses are refined
 #        from the 5 planned views, the 5 random ones are only recorded
 #     4. has the perception node compute the seams and the tacks at the refined poses (its
 #        welding_points service; nothing is asked of you, nothing is measured by hand)
@@ -70,6 +70,9 @@ if [ "$LIST" = 1 ]; then "${REC[@]}" list; exit $?; fi
 command -v ros2 >/dev/null || stop "ros2 is not on the PATH: source ROS and install/setup.bash first"
 ros2 node list 2>/dev/null | grep -q "^/icp_pose_refiner$" || stop "/icp_pose_refiner is not running (the perception launch)"
 OLD_VIEWS="$(getp mv_n_views)"; OLD_RANDOM="$(getp mv_n_random_views)"; OLD_REFINE="$(getp mv_refine_views)"
+ros2 param get /icp_pose_refiner mv_hold_parts >/dev/null 2>&1 \
+  || stop "the ICP node has no mv_hold_parts (added 2026-12-14): restart the perception launch"
+OLD_HOLD="$(getp mv_hold_parts)"
 [ -n "$OLD_REFINE" ] || stop "the ICP node has no mv_refine_views (added 2026-12-14): restart the perception launch"
 [ -n "$(getp mv_random_distance_range_m)" ] || stop "the ICP node has no mv_random_distance_range_m (added 2026-12-14): restart the perception launch"
 ros2 param get /icp_pose_refiner mv_dry_run 2>/dev/null | grep -qi true \
@@ -79,6 +82,7 @@ restore() {
   ros2 param set /icp_pose_refiner mv_n_views "${OLD_VIEWS:-5}" >/dev/null 2>&1
   ros2 param set /icp_pose_refiner mv_n_random_views "${OLD_RANDOM:-0}" >/dev/null 2>&1
   ros2 param set /icp_pose_refiner mv_refine_views "${OLD_REFINE:-all}" >/dev/null 2>&1
+  ros2 param set /icp_pose_refiner mv_hold_parts "'${OLD_HOLD}'" >/dev/null 2>&1
   echo "   the node's view settings are back to ${OLD_VIEWS:-5} planned + ${OLD_RANDOM:-0} random, refined from '${OLD_REFINE:-all}'"
 }
 trap restore EXIT
@@ -114,6 +118,9 @@ while true; do
   ros2 param set /icp_pose_refiner mv_n_views "$PLANNED" >/dev/null || stop "could not set mv_n_views"
   ros2 param set /icp_pose_refiner mv_n_random_views "$RANDOM_VIEWS" >/dev/null || stop "could not set mv_n_random_views"
   ros2 param set /icp_pose_refiner mv_refine_views planned >/dev/null || stop "could not set mv_refine_views"
+  HOLD="$("${REC[@]}" hold "$ID")"
+  ros2 param set /icp_pose_refiner mv_hold_parts "'${HOLD}'" >/dev/null || stop "could not set mv_hold_parts"
+  [ -z "$HOLD" ] || echo "   held at its saved pose: $HOLD"
   BEFORE="$(ls "$RESULTS/multiview" 2>/dev/null | tail -1)"
   call /icp_pose_refiner/refine_pose; REFINED=$?
   message

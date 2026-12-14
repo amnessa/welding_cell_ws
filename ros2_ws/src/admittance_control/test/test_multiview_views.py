@@ -234,7 +234,7 @@ def test_random_views_stand_at_their_own_distances(scene):
     surfaces, boxes, cfg, tool, model = scene
     vcfg = mv.ViewConfig(n_random_views=5)
     lo, hi = vcfg.random_distance_range_m
-    assert (lo, hi) == (0.35, 0.55)
+    assert (lo, hi) == (0.35, 0.50)
     plan = mv.plan_views(surfaces, boxes, tool, model, cfg, cfg.home_q, vcfg)
     assert plan.ok
     dist = {k: [float(np.linalg.norm(v.T_cam[:3, 3] - plan.target_m)) for v in plan.views if v.kind == k]

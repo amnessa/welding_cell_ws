@@ -12,6 +12,39 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-12-14: A thin sheet on the table cannot be refined, and raising the limits would have hidden it
+
+**What happened.** First Phase 9 capture (S42 standing on the 0.8 mm base sheet B2). The
+multi-view refinement refused both parts three times in a row. FoundationPose had put the
+pipe about 10 mm into the plate, so the correction looked right and the request was to
+raise the limits to 30 mm / 20 deg, or to remove them.
+
+**Evidence** (three captures of the setup, replayed offline).
+- The pipe's correction was good every time: 11 to 12 mm, fitness 0.53, rmse 0.9 to 1.1 mm.
+  It was refused only because the base was.
+- The base came out of the fit turned 14 to 17 deg, fitness 0.15 to 0.19, rmse 4.3 to 4.9 mm:
+  in the last capture its lowest point 42 mm below the table and its highest 27 mm above.
+  Its saved pose was the right one: flat, 0.4 deg off the table, 1 to 4 mm above the plane.
+- With limits of 30 mm / 20 deg nothing changes (fitness 0.19 < 0.2 still refuses the base).
+  With no limits both are accepted and the base is written 16 deg through the table.
+- With the base HELD at its saved pose (new: `mv_hold_parts`) the pipe is accepted in all
+  three. But its height is not the same thing three times: bottom at +3.9, +6.3 and -0.7 mm
+  above the table plane where the base top is at 4 to 6 mm; and the camera offset the three
+  runs ask for is (0.7, 2.5, 0.6), (1.1, 0.5, 2.5), (-0.4, 0.7, 2.5) mm.
+- "Resting contact" does not pull the pipe onto the plate here, and the overlap check reads
+  0.3 mm while the pipe is 6 mm inside: both work on the parts' boxes, and a scanned model's
+  box is not the part (see 2026-12-10).
+
+**What we learned.**
+- A refusal has a reason line: read all of it. The turn limit was named first, the fitness
+  second, and the second was the one that mattered.
+- A part the camera cannot tell from what it lies on should not be fitted at all: hold it.
+- One small part and five views do not determine a camera offset (it moves 2 mm between
+  repeats) and do not determine a pipe's height (only its top rim measures it).
+- Contact, overlap and the seam all need the scanned parts as real shapes (a tube, a plate),
+  not as boxes around a scan. That is now the step everything waits for; captures made
+  before it keep their raw views and can be refined again offline.
+
 ## 2026-12-10: The first scanned profile parts: the view planner was nearly blind to them, and nothing was saved because a moved file stopped a node
 
 **What happened.** The first runs with the Phase 9 profile parts (models from scans,
@@ -121,7 +154,7 @@ with that pose.)
   random and offset, stood 400 mm from its aim point. The random views vary direction and roll,
   not distance. The study therefore says nothing about other distances; the cell refines from
   planned views at 0.40 m, which is the case it measured. The real test set's random views
-  (0.35-0.55 m, since 2026-12-14) are recorded only and do not enter the refinement;
+  (0.35-0.50 m, since 2026-12-14) are recorded only and do not enter the refinement;
   `run_view_study.sh` pins its random views to the planned distance so a rerun stays comparable.
 - Data: `experiments/*/view_study.json`; the replay in
   `camera_calibration/d435_022422070965/fixed_offset_replay/` (`prepare.py`, `replay.py`).

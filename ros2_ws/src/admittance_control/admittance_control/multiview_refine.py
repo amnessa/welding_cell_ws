@@ -132,6 +132,12 @@ class RefineConfig:
     max_penetration_mm: float = 1.0
     max_relative_mm: float = 2.0
     max_relative_deg: float = 1.0
+    # parts (model names) HELD at their saved pose: not refined, not judged, and no part of
+    # the camera-offset estimate; the others are refined against them. For a part the depth
+    # camera cannot tell from what it lies on (2026-12-14: the 0.8 mm base sheet on the table
+    # came out of the fit turned 16 deg THROUGH the table, fitness 0.19, and took the pipe's
+    # good correction down with it). Its saved pose - flat on the table - was the right one.
+    hold: tuple = ()
 
 
 @dataclass
@@ -203,6 +209,7 @@ class PartResult:
     gaps_mm: dict = field(default_factory=dict)   # neighbour -> (min, max) gap of the faces resting on it
     gap_limit_mm: dict = field(default_factory=dict)  # neighbour -> ISO 5817 no. 617 limit used
     warnings: list = field(default_factory=list)
+    held: bool = False                    # RefineConfig.hold: kept at its saved pose on purpose
 
 
 # ---------------------------------------------------------------- small helpers -------
@@ -561,6 +568,8 @@ def refine_assembly(parts: Sequence[Part], views: Sequence[View], cfg: Optional[
         diag.rounds_run = rnd + 1
         moved = 0.0, 0.0
         for i in order:
+            if parts[i].name in cfg.hold:            # held: it still owns its points and stands in the others' way
+                continue
             mine = (owner == i) if use_ownership else np.ones(len(pts), bool)
             nbrs = [box_of(parts[j], poses[j]) for j in range(len(parts)) if j != i]
             contacts = contact_samples(parts[i], poses[i], nbrs, cfg, rng)
@@ -585,7 +594,8 @@ def refine_assembly(parts: Sequence[Part], views: Sequence[View], cfg: Optional[
                          correction_deg=cdeg, weak=weak, weak_vectors=wv,
                          max_penetration_mm=info["penetration"] * 1000, H=info["H"],
                          gaps_mm={k: (v[0] * 1000, v[1] * 1000) for k, v in info.get("gaps", {}).items()})
-        if per_view:
+        res.held = p.name in cfg.hold
+        if per_view and not res.held:
             _per_view(res, p, i, poses, parts, pts, nrm, w, lab, owner, views, cfg, max_corr, rng, use_ownership)
         results.append(res)
     for r in results:
@@ -760,7 +770,7 @@ def estimate_extrinsic(parts: Sequence[Part], poses: Sequence[np.ndarray], views
         cs = [T[:3, :3] @ p.pts.mean(0) + T[:3, 3] for p, T in zip(parts, Ts)]
         for i, (p, T) in enumerate(zip(parts, Ts)):
             mine = (owner == i) if use_ownership else np.ones(len(q), bool)
-            if mine.sum() < 6:
+            if mine.sum() < 6 or p.name in cfg.hold:     # a held part's pose is not the data's: it says nothing about d
                 continue
             qi, ni, wi, li = q[mine], nrm[mine], w[mine] / w_mean, lab[mine]
             src = p.pts @ T[:3, :3].T + T[:3, 3]
@@ -915,6 +925,9 @@ def judge(results: Sequence[PartResult], parts: Sequence[Part], cfg: RefineConfi
     saved_poses = [np.asarray(r.T_saved, float) for r in results]
     saved_pen = [penetration_mm(parts, saved_poses, i, cfg) for i in range(len(parts))]
     for i, r in enumerate(results):
+        if r.held:
+            r.warnings.append("held at its saved pose (hold): not refined, not judged")
+            continue
         why = []
         deg = r.correction_deg
         spin = _tube_spin_deg(parts[i], r.T_saved, r.T)

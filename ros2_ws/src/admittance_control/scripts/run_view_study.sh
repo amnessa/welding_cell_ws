@@ -155,7 +155,7 @@ OLD_RANDOM="$(ros2 param get /icp_pose_refiner mv_n_random_views 2>/dev/null | g
 [ -n "$OLD_RANDOM" ] || stop "the ICP node has no mv_n_random_views: restart the perception launch (it was rebuilt)"
 # the study's random views stand at the planned views' distance, as in the five configurations of
 # 2026-12-03 and 12-07 (all at 0.40 m). Since 2026-12-14 the node draws a random view's distance from
-# mv_random_distance_range_m (0.35-0.55 m, for the real test set): pinned here, set back afterwards
+# mv_random_distance_range_m (0.35-0.50 m, for the real test set): pinned here, set back afterwards
 OLD_RANGE="$(ros2 param get /icp_pose_refiner mv_random_distance_range_m 2>/dev/null | grep -o '\[[^]]*\]' | tail -1)"
 STUDY_DIST="$(ros2 param get /icp_pose_refiner mv_view_distance_m 2>/dev/null | grep -o '[0-9.]\+' | tail -1)"
 if [ "$OFFSET_VIEWS" != 0 ]; then

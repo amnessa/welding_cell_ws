@@ -86,7 +86,8 @@ def recorded(out: Path, c: dict) -> bool:
 def describe(c: dict) -> str:
     lines = [f"{c['id']}", f"  joint {c['joint']}, stratum {c['stratum']}"]
     for p in c["parts"]:
-        lines.append(f"  {p['role']:7s} {Path(p['model']).stem}" + (f": {p['placement']}" if p.get("placement") else ""))
+        lines.append(f"  {p['role']:7s} {Path(p['model']).stem}" + (f": {p['placement']}" if p.get("placement") else "")
+                     + (" [held at its saved pose in the refinement]" if p.get("hold") else ""))
     unit = lambda k: (k[:-3], " mm") if k.endswith("_mm") else (k[:-4], " deg") if k.endswith("_deg") else (k, "")
     fit = [f"{unit(k)[0]} {v:g}{unit(k)[1]}" for k, v in c["fitup"].items() if k != "how"]
     lines.append("  fit-up to set: " + ", ".join(fit) + (f" ({c['fitup']['how']})" if c["fitup"].get("how") else ""))
@@ -256,12 +257,14 @@ def add(c: dict, capture: Path, out: Path, results: Path, models_dir: Path, meas
             "id": "AB"[i] if i < 2 else str(i), "object_id": i, "model": oc["model"], "mesh": f"cad/{src.name}",
             "mesh_sha1": sha1(src), "mesh_units": "mm", "role": role[oc["model"]].get("role"),
             "placement": role[oc["model"]].get("placement"),
-            "T_world_part": T.tolist(), "pose_is": "refined" if refined is not None else "NOT refined (the single-view pose)",
+            "T_world_part": T.tolist(),
+            "pose_is": ("held at its single-view pose on purpose (not refined)" if r.get("held") else
+                        "refined" if refined is not None else "NOT refined (the single-view pose)"),
             "T_world_part_single_view": to_mm(start).tolist(),
             "T_world_part_foundationpose": None if tracker is None else to_mm(tracker).tolist(),
             "refined_before_this_capture": bool((oc.get("refine") or {}).get("accepted")),
             "pose_m": (refined if refined is not None else start).tolist(),
-            "refinement": {k: r.get(k) for k in ("accepted", "reason", "correction_mm", "correction_deg", "fitness", "rmse_mm",
+            "refinement": {k: r.get(k) for k in ("accepted", "held", "reason", "correction_mm", "correction_deg", "fitness", "rmse_mm",
                                                  "view_spread_mm", "not_measured")},
             "single_view_registration": {**stats, "icp_refine": icp}})
     np.savez_compressed(run / "cloud.npz", xyz=np.vstack(cloud["xyz"]).astype(np.float32),
@@ -413,7 +416,8 @@ def add(c: dict, capture: Path, out: Path, results: Path, models_dir: Path, meas
                   "tack": f"maskrule-0.1: the tack's arclength interval at {TACK_WIDTH_MM} mm width: tack index + 1"},
         "home": home or None, "views": views,
         "qa": {"depth_minus_model_median_abs_mm": None if not qa else {"median_over_views": float(np.median(qa)), "worst_view": float(np.max(qa))},
-               "all_parts_refined": all(o["refinement"]["accepted"] for o in objects)},
+               "all_parts_refined": all(o["refinement"]["accepted"] for o in objects),
+               "held_parts": [o["model"] for o in objects if o["refinement"].get("held")]},
     }
     (run / "real.json").write_text(json.dumps(doc, indent=1))
     write_index(out)
@@ -422,7 +426,8 @@ def add(c: dict, capture: Path, out: Path, results: Path, models_dir: Path, meas
           f"{sum(v['view_kind'] == 'random' for v in views)} random), {size:.0f} MB")
     for o in objects:
         r = o["refinement"]
-        print(f"  {o['model']}: " + (f"refined, moved {r['correction_mm']:.1f} mm, fitness {r['fitness']:.2f}, rmse {r['rmse_mm']:.2f} mm"
+        print(f"  {o['model']}: " + ("held at its saved pose (on purpose)" if r.get("held") else
+                                    f"refined, moved {r['correction_mm']:.1f} mm, fitness {r['fitness']:.2f}, rmse {r['rmse_mm']:.2f} mm"
                                     if r["accepted"] else f"NOT REFINED ({r['reason']})"))
     print(f"  seams: {len([s for s in seams if s.get('weldable')])} weldable of {len(seams)}, tacks: {len(tacks)}  [{seam_source}]")
     if qa:
@@ -471,6 +476,7 @@ def main() -> int:
     sub.add_parser("list")
     sub.add_parser("next").add_argument("--skip", default="", help="ids to pass over, comma separated")
     sub.add_parser("show").add_argument("id")
+    sub.add_parser("hold", help="the models this configuration holds at their saved pose, comma separated").add_argument("id")
     ch = sub.add_parser("check", help="does the saved assembly hold this configuration's parts?")
     ch.add_argument("id")
     ch.add_argument("--results", default=str(RESULTS))
@@ -508,6 +514,9 @@ def main() -> int:
         raise SystemExit(f"no configuration '{args.id}' in {args.configs} (python3 {Path(__file__).name} list)")
     if args.cmd == "show":
         print(describe(by[args.id]))
+        return 0
+    if args.cmd == "hold":
+        print(",".join(p["model"] for p in by[args.id]["parts"] if p.get("hold")))
         return 0
     if args.cmd == "check":
         f = Path(args.results) / "assembly.json"

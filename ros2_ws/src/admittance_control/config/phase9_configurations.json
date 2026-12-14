@@ -6,7 +6,8 @@
   "for the 4 mm sheet; its model files (P1-P3, T1-T3, R150, R200, base_plate_b1) must be those of the NEW parts before",
   "it is recorded. Record one group only with:  run_phase9_capture.sh --group plates",
   "fitup is what is SET (resting, shims, wedges); nothing is measured by hand. What the cell measures at the refined",
-  "poses is stored with the seams. Add a configuration by adding an entry; ids must be unique."
+  "poses is stored with the seams. Add a configuration by adding an entry; ids must be unique.",
+  "A part with \"hold\": true is HELD at its saved pose during the refinement (the 0.8 mm base sheet: the depth camera cannot tell it from the table, 2026-12-14). Remove it once the base is the 4 mm plate."
  ],
  "configurations": [
   {
@@ -17,7 +18,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "S42_20k.ply",
@@ -39,7 +41,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "E60_20k.ply",
@@ -60,7 +63,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "E60_20k.ply",
@@ -81,7 +85,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "E76_20k.ply",
@@ -102,7 +107,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "E101_20k.ply",
@@ -123,7 +129,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "E101_20k.ply",
@@ -144,7 +151,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "E60_20k.ply",
@@ -165,7 +173,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "E60_20k.ply",
@@ -186,7 +195,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "E76_20k.ply",
@@ -207,7 +217,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "E76_20k.ply",
@@ -228,7 +239,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "E101_20k.ply",
@@ -250,7 +262,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "E101_20k.ply",
@@ -400,7 +413,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "RF60T_20k.ply",
@@ -421,7 +435,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "RF60T_20k.ply",
@@ -442,7 +457,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "RR80_20k.ply",
@@ -463,7 +479,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "RR80_20k.ply",
@@ -484,7 +501,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "RM50_20k.ply",
@@ -506,7 +524,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "RM50_20k.ply",
@@ -528,7 +547,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "RF60_20k.ply",
@@ -550,7 +570,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "RF60_20k.ply",
@@ -572,7 +593,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "RR80_20k.ply",
@@ -594,7 +616,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "RR80_20k.ply",
@@ -616,7 +639,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "RM50_20k.ply",
@@ -638,7 +662,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "RM50_20k.ply",
@@ -792,7 +817,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "ARC101_170_20k.ply",
@@ -813,7 +839,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "ARC101_170_20k.ply",
@@ -834,7 +861,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "ARC101_150_20k.ply",
@@ -855,7 +883,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "ARC101_150_20k.ply",
@@ -876,7 +905,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "ARC76_170_20k.ply",
@@ -898,7 +928,8 @@
    "parts": [
     {
      "model": "base_plate_b2.ply",
-     "role": "base"
+     "role": "base",
+     "hold": true
     },
     {
      "model": "ARC76_170_20k.ply",
