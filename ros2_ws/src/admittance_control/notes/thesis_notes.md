@@ -12,6 +12,99 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-12-16: The generator's shapes fitted to the scans: what the parts measure, and a twin that checks the seams
+
+**What happened.** Step 4 of the mesh route. The cell works on the scans, but the synthetic
+tiers are made of primitives with a few dimensions, so each real part is also needed as
+one: for the synthetic twin of a real configuration and to say which parts lie outside the
+ranges the generator draws from. The registry builder refuses scans (it wants CAD, exact to
+0.05 mm), so a fitter was written that reports the misfit instead of refusing on it
+(`scan_primitives.py`, `scripts/fit_scan_primitives.py` -> `models/phase9_primitives.json`).
+The file is kept apart from the cell's registry on purpose: with an entry there the cell
+would compute its seams from the ideal shape and not from the scan.
+
+**Evidence: the pipes** (outer surface only; distance scan -> fitted tube, median / 95 % / worst):
+
+| part | outer radius | cut end, measured (planned) | scan -> tube | other end |
+|---|---|---|---|---|
+| S42 | 21.20 mm | saddle on R 53.7, branch tilted 15.6 deg (15) | 0.14 / 0.28 / 0.80 mm | 2.1 deg off square, cut by the scan |
+| S60 | 30.21 mm | saddle on R 52.5, tilted 20.1 deg (20) | 0.11 / 0.33 / 0.71 mm | 1.1 deg, cut by the scan |
+| S76 | 38.15 mm | saddle on R 51.7, tilted 0.7 deg (0) | 0.12 / 0.44 / 0.81 mm | 0.8 deg, cut by the scan |
+| E60 | 30.20 mm | mitre 30.0 deg (30) | 0.12 / 0.27 / 0.80 mm | 1.6 deg, cut by the scan |
+| E76 | 38.14 mm | mitre 19.6 deg (20) | 0.09 / 0.31 / 0.75 mm | 1.1 deg, cut by the scan |
+| E101 | 51.05 mm | mitre 36.0 deg (45) | 0.08 / 0.36 / 1.60 mm | 1.3 deg, cut by the scan |
+| R101 | 51.01 mm | 2.2 deg off square | 0.08 / 0.28 / 1.73 mm | 1.7 deg off square |
+
+- The cut angles came out as planned to 0.6 deg, except E101: 36 deg, not 45. That puts it
+  INSIDE the generator's 10 to 40 deg, so the "45 deg = extension" note of the plan is wrong
+  for the part as cut.
+- The saddles were cut for a run radius of 51.7 to 53.7 mm; the run pipe R101 measures 51.0.
+- Ovality of the pipes: 0.06 to 0.21 mm.
+- The end a pipe stood on in the scanner is an EXACT plane in six of seven scans (rim rms
+  0.002 to 0.004 mm, against 0.13 to 0.41 mm for a sawn end): the scan was cut there. That
+  end was not scanned. Its 1 to 2 deg "off square" is the cut plane's, and the length is to
+  the cut. So the 12-16 note "S42's square end is 2.0 deg off square" describes the scan, not
+  the pipe.
+- The wall (1.98 to 2.00 mm) is the scanning software's.
+
+**Evidence: the arc stiffeners** (rings of pipe wall, cut open):
+
+| part | outer radius (pipe) | arc (planned) | span | height | scan -> band |
+|---|---|---|---|---|---|
+| ARC101_150 | 53.47 mm (51.0) | 143.6 deg (150) | 131.6 mm | 70.0 mm | 0.05 / 0.29 / 1.09 mm |
+| ARC101_170 | 52.91 mm (51.0) | 166.3 deg (170) | 150.7 mm | 69.8 mm | 0.10 / 0.34 / 2.04 mm |
+| ARC76_170 | 39.22 mm (38.1) | 169.2 deg (170) | 113.0 mm | 68.8 mm | 0.06 / 0.40 / 1.32 mm |
+
+The rings sprang open when cut: their radius is 1.1 to 2.5 mm larger than the pipe's.
+
+**Evidence: the twin.** The same configuration made of the fitted primitives at the same
+poses, its seams by the generator's closed form, against the seams from the scans:
+
+| configuration | seams, both | twin seam to scan seam (median / 95 % / worst) |
+|---|---|---|
+| S42 on B2 (capture 16:54) | 1 weldable + bore rejected | 0.15 / 0.39 / 0.85 mm; bore 0.15 / 0.42 / 0.60 mm |
+| ARC101_170 on B2 (placed in software) | 2 fillets | 0.12 / 0.24 / 0.56 and 0.12 / 0.24 / 1.33 mm |
+| ARC101_150 on B2 (placed in software) | 2 fillets | 0.05 / 0.14 / 0.34 and 0.05 / 0.11 / 0.78 mm |
+| ARC76_170 on B2 (placed in software) | 2 fillets | 0.04 / 0.40 / 1.20 and 0.07 / 0.34 / 2.83 mm |
+
+- The twin FOUND TWO FAULTS in the mesh seams of the entry below, both on the arc bands'
+  inner wall: one seam came out as 76 of its 129 mm with a 35 mm jump (the ordering graph
+  was split where two thinned points stood 2.66 mm apart), and one came out as two pieces
+  of 76 + 28 mm (3 mm without points where the scan's inner wall is rough). Both fixed
+  (`mesh_seams._order`, `_clusters`); the five 3D-print experiments and the four S42
+  captures give the same seams as before.
+- The fit-up differs between twin and scan where the pipe stands on its scan-cut end (twin
+  -1.5 to +0.2 mm, scan -0.8 to +2.3 mm): the twin's end is square, the scan's is the cut
+  plane. Neither is the real end.
+
+**What the recorder writes now** (`real.json`): each part's primitive with its misfit,
+`extension_flags` (what lies outside the generator's draws for the stratum, from the
+measured values) and `twin` (the twin's seams and their distance to the scan's seams;
+`twin_seams.json` beside it).
+
+Flags as measured: every pipe's wall (2.0 mm, drawn 3 to 8) and band (drawn 4 to 10), with
+the note that it is the software's number; the base sheet (0.8 mm, drawn 4 to 12); S42 on a
+plate (radius 21.2, drawn 30 to 80); S76 on the run pipe (38.1, drawn up to 0.7 of the
+run's 51.0 = 35.7): new; ARC76_170's span (113, drawn 120 to 300).
+
+**What we learned.**
+- A second, independent construction of the same thing is the cheapest test there is. The
+  twin was built to feed the synthetic tiers and found two faults in the seam code on its
+  first use, on parts no gate had covered.
+- Fitting with a reported misfit beats deriving with a tolerance when the input is a
+  measurement. The misfit is itself a result: 0.1 mm median, 0.3 to 0.4 mm at 95 %.
+- A scan has edges of its own. An exactly planar end is the scanner's, and everything read
+  from it (squareness, length, fit-up at that end) is not the part's.
+- Not fitted yet: the five box profiles (the generator has no band with cut ends: an open
+  item of PARAMETERS.md section 7, so no twin is possible for them yet) and the sheet parts
+  (their models change with the 4 mm sheet). 12 of 25 parts have a primitive.
+- Tests: `test/test_scan_primitives.py` (11: a saddle, a mitred and a square tube and an arc
+  band recovered from their own meshes; S42, E101, the flags, the twins). With the other
+  suites 141 pass, 10 skipped (older tests that look for the 3D-print models where they
+  were before they moved).
+
+---
+
 ## 2026-12-16: Seams from the placed meshes, and a pipe that was saved upside down
 
 **What happened.** Step 2 of the mesh route: the seams of parts without a primitive are now

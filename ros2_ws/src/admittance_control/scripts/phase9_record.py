@@ -207,6 +207,68 @@ def cell_seams(results: Path, objects: list[dict], since: float = 0.0):
     return doc, tacks, f"the cell's welding_points, method '{how}' ({reg})"
 
 
+def twin_of(objects: list[dict], stratum: str, models_dir: Path, cell_seams_: list[dict], pose_tol_mm: float):
+    """The parts as FITTED PRIMITIVES (models/phase9_primitives.json, scripts/fit_scan_primitives.py):
+    (per-object primitive records, the range flags of this pair, the twin block, the twin's seams).
+
+    The twin is the same configuration made of the generator's primitives at the same poses; its
+    seams are the generator's closed form (the cell's mode A). How far they lie from the seams of
+    the scans says what the ideal shapes cost. Nothing here changes the labels of the folder."""
+    f = models_dir / "phase9_primitives.json"
+    if not f.is_file():
+        return [None] * len(objects), [], {"available": False, "why": f"no {f.name}: run scripts/fit_scan_primitives.py"}, None
+    from admittance_control import scan_primitives as sp
+    from admittance_control import seam_from_registration as sfr
+    lib = json.loads(f.read_text()).get("parts", {})
+    entries, records = [], []
+    for o in objects:
+        e = lib.get(Path(o["model"]).stem)
+        if e is None or e.get("primitive") is None:
+            why = "not in the file" if e is None else e.get("reason", "no primitive")
+            e = None
+        elif e.get("mesh_sha1") != o["mesh_sha1"]:
+            why, e = "fitted to another version of this model: run scripts/fit_scan_primitives.py again", None
+        entries.append(e)
+        records.append({"primitive": None, "why": why} if e is None else
+                       {"primitive": e["primitive"], "params": e.get("params"), "dims_mm": e.get("dims_mm"),
+                        "T_part_primitive": e["T_cad_prim"], "fit": e.get("fit"), "measured": sp.measured(e)})
+    by_role = {o.get("role"): e for o, e in zip(objects, entries)}
+    flags = sp.flags(stratum, by_role.get("member"), by_role.get("base"))
+    if any(e is None for e in entries):
+        return records, flags, {"available": False, "why": "not every part has a fitted primitive"}, None
+    try:
+        reg = {"parts": {Path(o["model"]).stem: e for o, e in zip(objects, entries)}}
+        parts = sfr.posed_parts([(o["model"], np.asarray(o["pose_m"], float)) for o in objects], reg, pose_units="m")
+        access = sfr.runtime_access(parts, pose_tol_mm=pose_tol_mm)
+        seams = sfr.compute_seams(parts, access)
+    except Exception as exc:  # noqa: BLE001 - the twin is extra: never lose a recording to it
+        return records, flags, {"available": False, "why": f"the twin's seams failed: {exc}"}, None
+
+    def dist(P, poly, closed):
+        A = np.vstack([poly, poly[:1]]) if closed else poly
+        a, b = A[:-1], A[1:]
+        best = np.full(len(P), np.inf)
+        for i in range(len(a)):
+            ab = b[i] - a[i]
+            t = np.clip(((P - a[i]) @ ab) / max(ab @ ab, 1e-12), 0, 1)
+            best = np.minimum(best, np.linalg.norm(P - (a[i] + t[:, None] * ab), axis=1))
+        return best
+
+    rows = []
+    for s in seams:
+        row = {k: s.get(k) for k in ("id", "seam_class", "role", "closed", "weldable", "reject_reason", "length_mm", "fitup_mm")}
+        P = np.asarray(s.get("polyline_mm") or [], float).reshape(-1, 3)
+        near = [(float(np.median(d)), c, d) for c in cell_seams_ if c.get("polyline_mm") and len(P)
+                for d in [dist(P, np.asarray(c["polyline_mm"], float), bool(c.get("closed")))]]
+        if near:
+            med, c, d = min(near, key=lambda x: x[0])
+            row["scan_seam"] = {"id": c["id"], "same_verdict": bool(c["weldable"]) == bool(s["weldable"]),
+                                "median_mm": med, "p95_mm": float(np.percentile(d, 95)), "worst_mm": float(d.max())}
+        rows.append(row)
+    return records, flags, {"available": True, "file": "twin_seams.json", "seams": rows,
+                            "what": "the same parts as the generator's primitives at the same poses; seams by the closed form"}, seams
+
+
 def seam_arrays(seam: dict) -> dict:
     """Tier-1 style arrays of one seam from the cell's record (already world, mm)."""
     p = np.asarray(seam["polyline_mm"], float)
@@ -286,6 +348,14 @@ def add(c: dict, capture: Path, out: Path, results: Path, models_dir: Path, meas
     seams = [s for s in (seams_doc or {}).get("seams", [])]
     tacks = (tacks_doc or {}).get("tacks", []) if seams_doc else []
     arrays = {s["id"]: seam_arrays(s) for s in seams if s.get("polyline_mm")}
+
+    # ---- the parts as fitted primitives: the range flags and the twin's seams
+    prim_records, ext_flags, twin, twin_seams = twin_of(
+        objects, c["stratum"], models_dir, seams, float(((seams_doc or {}).get("access") or {}).get("pose_tol_mm", 10.0)))
+    for o, rec in zip(objects, prim_records):
+        o["primitive"] = rec
+    if twin_seams is not None:
+        (run / "twin_seams.json").write_text(json.dumps({"units": "mm", "frame": "world", "seams": twin_seams}, indent=1))
 
     # ---- the views
     K = fit_intrinsics(np.asarray(cap.views[0].xyz, float))
@@ -408,6 +478,10 @@ def add(c: dict, capture: Path, out: Path, results: Path, models_dir: Path, meas
         "camera_convention": "OpenCV optical: +X right, +Y down, +Z forward",
         "configuration": {k: c[k] for k in ("parts", "fitup") if k in c} | {k: c[k] for k in ("note", "stratum_note") if c.get(k)},
         "fitup_measured": measured or None,
+        # what of the parts lies outside the ranges the generator draws for this stratum (from the fitted
+        # primitives; the "note" of the configuration is the planned value, this is the measured one)
+        "extension_flags": ext_flags,
+        "twin": twin,
         "capture": {"stamp": capture.name, "time": cap.meta.get("time"), "views": len(views),
                     "views_used_for_refinement": sorted(used), "extrinsic_sha1": cap.meta.get("extrinsic_sha1"),
                     "camera_offset_estimated_mm": res.get("camera_offset_d_mm"),
@@ -440,6 +514,16 @@ def add(c: dict, capture: Path, out: Path, results: Path, models_dir: Path, meas
                                     f"refined, moved {r['correction_mm']:.1f} mm, fitness {r['fitness']:.2f}, rmse {r['rmse_mm']:.2f} mm"
                                     if r["accepted"] else f"NOT REFINED ({r['reason']})"))
     print(f"  seams: {len([s for s in seams if s.get('weldable')])} weldable of {len(seams)}, tacks: {len(tacks)}  [{seam_source}]")
+    if twin.get("available"):
+        for t in twin["seams"]:
+            m = t.get("scan_seam")
+            print(f"  twin (primitives): {t.get('role') or t.get('seam_class')} {'weldable' if t['weldable'] else t['reject_reason']}, {t['length_mm']:.1f} mm"
+                  + (f"; {m['median_mm']:.2f} mm (median), {m['worst_mm']:.2f} mm (worst) from the scan's seam {m['id']}"
+                     f"{'' if m['same_verdict'] else ', OTHER VERDICT'}" if m else "; no scan seam to compare with"))
+    else:
+        print(f"  twin: none ({twin.get('why')})")
+    for fl in ext_flags:
+        print(f"  outside the generator's range: {fl}")
     if qa:
         print(f"  QA: measured depth against the models on the parts' pixels, median |difference| "
               f"{np.median(qa):.2f} mm (worst view {np.max(qa):.2f} mm)")

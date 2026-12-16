@@ -62,6 +62,7 @@ ITERATIONS = 14                       # alternating projections (an acute joint 
 ON_BOTH_MM = 0.75
 CLUSTER_MM = 2.5                      # seam points closer than this belong to one curve
 MIN_POINTS = 12
+JOIN_MM = 6.0                         # pieces of one seam this close, facing the same way, are one seam
 CONTINUE_MM = 3.0                     # the base's surface continues this far on both sides of the wall
 RAY_START_MM = 0.5                    # the torch cone starts this far off the seam (a mesh is not exact)
 NEAR_MISS = 2.0                       # as curved_seams.NEAR_MISS
@@ -204,6 +205,20 @@ def _clusters(x: np.ndarray, nb: np.ndarray, na: np.ndarray) -> list[np.ndarray]
         pairs = pairs[same]
     g = coo_matrix((np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), shape=(len(x), len(x)))
     _, lab = connected_components(g, directed=False)
+    # one seam with a thin spot is still one seam: pieces of at least MIN_POINTS whose points
+    # come within JOIN_MM of each other AND face the same way closely are joined (a scanned arc
+    # band's inner seam, 2026-12-16: 76 + 28 mm with 3 mm between them where the scan's wall
+    # is rough). The two sides of a wall face opposite ways and stay apart.
+    big = np.bincount(lab) >= MIN_POINTS
+    far = cKDTree(x).query_pairs(JOIN_MM, output_type="ndarray")
+    if len(far):
+        a, b = far[:, 0], far[:, 1]
+        join = (lab[a] != lab[b]) & big[lab[a]] & big[lab[b]] \
+            & (np.einsum("ij,ij->i", nb[a], nb[b]) > 0.8) & (np.einsum("ij,ij->i", na[a], na[b]) > 0.8)
+        if join.any():
+            pairs = np.vstack([pairs, far[join]])
+            g = coo_matrix((np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), shape=(len(x), len(x)))
+            _, lab = connected_components(g, directed=False)
     return [np.flatnonzero(lab == c) for c in np.unique(lab) if (lab == c).sum() >= MIN_POINTS]
 
 
@@ -226,6 +241,22 @@ def _order(pts: np.ndarray) -> tuple[np.ndarray, bool]:
     pairs = tree.query_pairs(CLUSTER_MM, output_type="ndarray")
     if n < 3 or len(pairs) < 2:                                   # a clump, not a curve
         return np.zeros(len(pts)), False, 0.0
+    # the points came as ONE cluster (linked at CLUSTER_MM point to point), but the thinned
+    # nodes are cell means and can stand a little farther apart: where that splits the graph,
+    # join the pieces by their nearest nodes (an arc band's inner seam, 2026-12-16: split in
+    # two at a 2.66 mm step, ordered as its first 76 of 129 mm and the rest folded onto it)
+    from scipy.sparse.csgraph import connected_components
+    for _ in range(8):
+        nc, lab = connected_components(coo_matrix((np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), shape=(n, n)),
+                                       directed=False)
+        if nc < 2:
+            break
+        main = int(np.argmax(np.bincount(lab)))
+        d, j = cKDTree(node[lab == main]).query(node[lab != main])
+        if d.min() > 3.0 * CLUSTER_MM:
+            break
+        k = int(np.argmin(d))
+        pairs = np.vstack([pairs, [np.flatnonzero(lab != main)[k], np.flatnonzero(lab == main)[j[k]]]])
     w = np.linalg.norm(node[pairs[:, 0]] - node[pairs[:, 1]], axis=1)
 
     def graph(keep):

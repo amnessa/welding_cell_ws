@@ -872,6 +872,16 @@ the Phase 9 recorder read it unchanged. Checked against the closed form on the f
 on four captures of the scanned pipe S42 (one weldable closed seam, radius 21.16 to
 21.19 mm against 21.2). Not covered: butt, edge, lap and corner joints of plates.
 
+**The scanned parts as generator primitives (2026-12-16).** For the synthetic twins and the
+range flags only, `scripts/fit_scan_primitives.py` fits the generator's primitives to the
+scans and writes `models/phase9_primitives.json` (registry format plus a `fit` block with
+the misfit; run it with the virtual environment's Python, and again whenever a model file
+changes). Fitted: round pipes (tube with a square, mitred or saddle end) and arc bands.
+It is not `weldgen_objects.json`: the cell keeps computing on the scans. The Phase 9
+recorder reads it and adds to `real.json` each part's primitive, `extension_flags` (what is
+outside the generator's draws for the stratum) and `twin` (the seams of the same
+configuration made of primitives, with their distance to the scan's seams).
+
 **The twin check (`mv_twin_check`, on).** A part whose model nearly maps onto itself when
 turned (a pipe with one square and one cut end, turned end for end) can be SAVED as that
 twin: one view cannot tell, and the multi-view fit is as good either way. Before refining,

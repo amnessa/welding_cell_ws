@@ -738,6 +738,24 @@ measured gap pick the first tack.
   - [ ] 2026-12-16, on the bench after a restart AND a rebuild (`mesh_seams.py` is a new module in the install
     list): capture T_circle__S42__rest again. Expect `S42_20k.ply: ACCEPTED`, a `TURNED:` line only when the
     registration had the pipe upside down, and from welding_points `mesh seams: 1 weldable seam(s) ... 6 tacks`.
+  - [x] 2026-12-16, step 4, first part: the generator's primitives FITTED to the scans, for the twins and the
+    range flags (`scan_primitives.py`, `scripts/fit_scan_primitives.py` -> `models/phase9_primitives.json`; NOT
+    the cell's registry). Done for the 7 pipes and the 3 arc bands (scan to primitive 0.05-0.14 mm median,
+    0.27-0.44 mm at 95 %); the recorder writes the primitive, `extension_flags` and the `twin` seams.
+    (thesis_notes 2026-12-16, third entry. The twin found and fixed two faults in the mesh seams.)
+  - [ ] 2026-12-16, step 4, the rest: the five box profiles (RF50, RF60, RF60T, RM50, RR80). Their cross-section
+    can be fitted for the flags now; a twin needs the generator's band with cut ends (PARAMETERS.md section 7,
+    the user's decision). The sheet parts wait for the 4 mm sheet's models.
+  - [ ] 2026-12-16, the end a pipe stood on in the scanner is the scan's cut, an exact plane (six of seven
+    pipes): length, squareness and the fit-up at that end are not the part's. Measure each pipe's length with
+    calipers once and compare with the fitted length (S42 110.4, S60 109.5, S76 118.3, E60 156.3, E76 116.0,
+    E101 111.3, R101 250.0 mm).
+  - [ ] 2026-12-16, the configuration list's notes are the PLANNED values: E101's mitre measures 36.0 deg (inside
+    10-40, not the "45 = extension" of the plan), S76 on the run pipe is outside (38.1 > 0.7 x 51.0). The
+    recorder's `extension_flags` are the measured ones; bring the list's notes in line.
+  - [ ] 2026-12-16, a full tier-1 `scene.json` for a real configuration (the plan's `label_real_scan.py`): the
+    ingredients are there (primitives, poses, the twin's closed-form seams, the camera poses); the scene writer
+    on the generator's side is not.
   - [ ] 2026-12-16, mesh seams for plate joints: butt, edge, lap and corner joints (a seam that is not a wall
     meeting a face) give NO seam yet. Needed before the 33 plate configurations (the 4 mm sheet).
   - [ ] 2026-12-16, the twin check's threshold (0.7) comes from one pipe in four captures (saved right: 5.7 and

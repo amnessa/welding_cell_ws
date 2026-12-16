@@ -35,7 +35,16 @@ capture), and a cut list made for what was delivered.*
   takes the views, asks the cell for seams and tacks and writes
   `weld_generator/out/real_set/<joint>/<stratum>/<id>/` through `scripts/phase9_record.py`
   (tier-2 style `views/<k>/`, tier-1 style `cloud.npz` and `seams.npz`, `real.json`).
-- **Still to write:** the parts as generator primitives with measured dimensions
+- **2026-12-16:** the cell computes seams and tacks for scanned parts from their meshes
+  (`mesh_seams.py`), so a recorded folder has seam and tack labels and masks. The parts as
+  generator primitives are FITTED to the scans (`scripts/fit_scan_primitives.py` ->
+  `models/phase9_primitives.json`): done for the 7 pipes and the 3 arc bands; each recorded
+  folder then carries the primitives, measured `extension_flags` and the `twin` seams.
+  Measured against planned: the cut angles are as planned to 0.6 deg except E101's mitre,
+  36.0 deg (planned 45: so it is inside the 10-40 deg draws); S76 on the run pipe is outside
+  the saddle's branch range (38.1 > 0.7 x 51.0). Open: the box profiles, the sheet parts,
+  the scene writer for a full tier-1 `scene.json`.
+- **Still to write (as of 2026-12-14; see the line above):** the parts as generator primitives with measured dimensions
   (`make_real_parts.py`; the registry builder accepts 2 of the 25 scanned models, the two bases,
   because scans miss its 0.05 mm fit) and the labelling from them (`label_real_scan.py`), plus
   the two box-profile families. Until then the seams and tacks in a recorded folder are the

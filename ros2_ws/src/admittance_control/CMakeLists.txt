@@ -108,6 +108,7 @@ install(
     admittance_control/seam_from_registration.py
     admittance_control/curved_seams.py
     admittance_control/mesh_seams.py
+    admittance_control/scan_primitives.py
     admittance_control/part_shapes.py
     admittance_control/camera_aim.py
     admittance_control/tool_model.py
@@ -152,6 +153,7 @@ install(PROGRAMS
   scripts/drawing_action_server.py
   scripts/drawing_dispatcher.py
   scripts/build_weldgen_registry.py
+  scripts/fit_scan_primitives.py
   scripts/tool_model_marker_node.py
   scripts/tack_reachability.py
   scripts/tack_reach_marker_node.py

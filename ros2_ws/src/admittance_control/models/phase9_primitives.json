@@ -1,0 +1,1164 @@
+{
+ "parts": {
+  "ARC101_150_20k": {
+   "primitive": "swept_slab",
+   "params": {
+    "spine": {
+     "kind": "arc",
+     "center_mm": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "u_dir": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "v_dir": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "radius_mm": 52.47725488279777,
+     "t0": -1.2107421702525616,
+     "t1": 1.296367066647547
+    },
+    "offset_lo_mm": -0.9948029610373439,
+    "offset_hi_mm": 0.9948029610373439,
+    "z0_mm": 0.0,
+    "z1_mm": 70.04141627266904
+   },
+   "T_cad_prim": [
+    [
+     0.27457177943700545,
+     -0.953223199563707,
+     0.12639568722992758,
+     -43.87208458011242
+    ],
+    [
+     0.5575884432132102,
+     0.26492693309467774,
+     0.7867076001387789,
+     -36.524025246013935
+    ],
+    [
+     -0.7833935574995909,
+     -0.14553093119532154,
+     0.6042476993200369,
+     -383.0060838243066
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "approx": "fitted to a scan",
+   "shape": "arc_band",
+   "fit": {
+    "outer_wall_mm": {
+     "p50": 0.043548632558291445,
+     "p95": 0.1832022478932714,
+     "max": 0.7116163453017919,
+     "n": 7477
+    },
+    "r_outer_mm": 53.47205784383512,
+    "arc_deg": 143.6467780526407,
+    "wall_is": "the scanning software's thickening, not a measurement",
+    "edges": {
+     "z0": {
+      "rms_mm": 0.296,
+      "rms_line_mm": 0.144,
+      "lean_mm": 0.793,
+      "n": 33
+     },
+     "z1": {
+      "rms_mm": 0.232,
+      "rms_line_mm": 0.175,
+      "lean_mm": 0.501,
+      "n": 34
+     },
+     "t0": {
+      "rms_mm": 0.369,
+      "rms_line_mm": 0.335,
+      "lean_mm": 0.475,
+      "n": 14
+     },
+     "t1": {
+      "rms_mm": 0.588,
+      "rms_line_mm": 0.113,
+      "lean_mm": 1.816,
+      "n": 15
+     }
+    },
+    "scan_to_primitive_mm": {
+     "p50": 0.0504011150763367,
+     "p95": 0.2897281588520789,
+     "max": 1.091133832636549
+    },
+    "primitive_to_scan_mm": {
+     "p50": 0.13037706954394748,
+     "p95": 0.7657186091764129,
+     "max": 1.4870708264994903
+    }
+   },
+   "family": "an arc band cut from a pipe",
+   "mesh_sha1": "5026b98f7ae9e4dd24f05bd3c50838128a8e5e97"
+  },
+  "ARC101_170_20k": {
+   "primitive": "swept_slab",
+   "params": {
+    "spine": {
+     "kind": "arc",
+     "center_mm": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "u_dir": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "v_dir": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "radius_mm": 51.922815443977655,
+     "t0": -1.4367585127182598,
+     "t1": 1.4655672489573497
+    },
+    "offset_lo_mm": -0.9886817835857222,
+    "offset_hi_mm": 0.9886817835857222,
+    "z0_mm": 0.0,
+    "z1_mm": 69.75266867642048
+   },
+   "T_cad_prim": [
+    [
+     0.9738500081249117,
+     -0.20054281959484427,
+     0.10676487804544658,
+     -51.30793110946635
+    ],
+    [
+     0.021413871913999082,
+     0.5488635690719394,
+     0.8356376180110989,
+     -51.802864728502016
+    ],
+    [
+     -0.22618047609101935,
+     -0.8114994516662116,
+     0.5388051894522524,
+     -377.1299934179969
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "approx": "fitted to a scan",
+   "shape": "arc_band",
+   "fit": {
+    "outer_wall_mm": {
+     "p50": 0.09434308545910497,
+     "p95": 0.21817831377977545,
+     "max": 1.5638933056939237,
+     "n": 7808
+    },
+    "r_outer_mm": 52.91149722756337,
+    "arc_deg": 166.29101691610444,
+    "wall_is": "the scanning software's thickening, not a measurement",
+    "edges": {
+     "z0": {
+      "rms_mm": 0.393,
+      "rms_line_mm": 0.158,
+      "lean_mm": 1.083,
+      "n": 40
+     },
+     "z1": {
+      "rms_mm": 0.25,
+      "rms_line_mm": 0.17,
+      "lean_mm": 0.566,
+      "n": 40
+     },
+     "t0": {
+      "rms_mm": 0.324,
+      "rms_line_mm": 0.255,
+      "lean_mm": 0.568,
+      "n": 15
+     },
+     "t1": {
+      "rms_mm": 1.208,
+      "rms_line_mm": 0.241,
+      "lean_mm": 3.717,
+      "n": 15
+     }
+    },
+    "scan_to_primitive_mm": {
+     "p50": 0.09681381611599846,
+     "p95": 0.33897131513595463,
+     "max": 2.0356040658097316
+    },
+    "primitive_to_scan_mm": {
+     "p50": 0.14859382616724953,
+     "p95": 0.854691218410772,
+     "max": 1.7097327862946545
+    }
+   },
+   "family": "an arc band cut from a pipe",
+   "mesh_sha1": "53d6b802534de214051fc1b0aa8ffe2e37a4757a"
+  },
+  "ARC76_170_20k": {
+   "primitive": "swept_slab",
+   "params": {
+    "spine": {
+     "kind": "arc",
+     "center_mm": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "u_dir": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "v_dir": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "radius_mm": 38.24618822091644,
+     "t0": -1.38888870568023,
+     "t1": 1.5646709125778437
+    },
+    "offset_lo_mm": -0.9732177677574043,
+    "offset_hi_mm": 0.9732177677574043,
+    "z0_mm": 0.0,
+    "z1_mm": 68.78667164824594
+   },
+   "T_cad_prim": [
+    [
+     0.9911652032447869,
+     0.0870595895460451,
+     0.10006082022847176,
+     -45.811065304155775
+    ],
+    [
+     -0.13024510898150932,
+     0.4963685123467567,
+     0.8582857982846172,
+     -47.122321671011036
+    ],
+    [
+     0.025054968830855652,
+     -0.8637354501343232,
+     0.5033222831527957,
+     -416.9701244591737
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "approx": "fitted to a scan",
+   "shape": "arc_band",
+   "fit": {
+    "outer_wall_mm": {
+     "p50": 0.052650610092399575,
+     "p95": 0.3399938039258692,
+     "max": 1.6721352382286838,
+     "n": 7503
+    },
+    "r_outer_mm": 39.21940598867384,
+    "arc_deg": 169.22650066645818,
+    "wall_is": "the scanning software's thickening, not a measurement",
+    "edges": {
+     "z0": {
+      "rms_mm": 0.622,
+      "rms_line_mm": 0.165,
+      "lean_mm": 1.927,
+      "n": 40
+     },
+     "z1": {
+      "rms_mm": 0.218,
+      "rms_line_mm": 0.178,
+      "lean_mm": 0.417,
+      "n": 40
+     },
+     "t0": {
+      "rms_mm": 0.55,
+      "rms_line_mm": 0.195,
+      "lean_mm": 1.544,
+      "n": 15
+     },
+     "t1": {
+      "rms_mm": 0.283,
+      "rms_line_mm": 0.173,
+      "lean_mm": 0.669,
+      "n": 14
+     }
+    },
+    "scan_to_primitive_mm": {
+     "p50": 0.06474120118952169,
+     "p95": 0.40248765363189976,
+     "max": 1.321016534038148
+    },
+    "primitive_to_scan_mm": {
+     "p50": 0.1408492913664574,
+     "p95": 0.5085169386177794,
+     "max": 1.8303783905851232
+    }
+   },
+   "family": "an arc band cut from a pipe",
+   "mesh_sha1": "b545b58e4d0516300ae2577e27c2f3bf69947937"
+  },
+  "E101_20k": {
+   "primitive": "tube",
+   "params": {
+    "r_outer_mm": 51.048798204005784,
+    "wall_mm": 1.9900097411908249,
+    "length_mm": 111.32258689782955,
+    "base_cut": {
+     "kind": "plane",
+     "n_local": [
+      0.46337667264813204,
+      -0.36117835630623124,
+      0.8092170624631408
+     ],
+     "d": 29.991648840128903
+    }
+   },
+   "T_cad_prim": [
+    [
+     0.9951461798504884,
+     -0.00011529822736171258,
+     -0.09840765943410273,
+     -46.122865177840055
+    ],
+    [
+     -0.08809969715534327,
+     -0.446604026268879,
+     -0.8903837863986311,
+     21.803073708497138
+    ],
+    [
+     -0.04384659724672356,
+     0.8947317086293216,
+     -0.4444464483862352,
+     -329.6177825237009
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "approx": "fitted to a scan",
+   "base_end": "plane",
+   "fit": {
+    "outer_wall_mm": {
+     "p50": 0.06904817004857122,
+     "p95": 0.22989873325923674,
+     "max": 1.558257665183774,
+     "n": 7342
+    },
+    "ovality_mm": 0.05552934752951065,
+    "wall_is": "the scanning software's thickening, not a measurement",
+    "base": {
+     "n_rim": 61,
+     "rim_spread_mm": 55.877,
+     "tilt_deg": 35.98,
+     "rms_flat_mm": 17.779,
+     "rms_plane_mm": 0.406,
+     "cos2_amp_mm": 0.526,
+     "rms_cylinder_mm": 0.548,
+     "saddle": {
+      "run_radius_mm": 499.99999999999994,
+      "branch_tilt_deg": -37.346842507617865,
+      "offset_mm": 30.069385373876475
+     },
+     "kind": "plane",
+     "rms_mm": 0.406,
+     "scan_cut": false
+    },
+    "top": {
+     "n_rim": 90,
+     "rim_spread_mm": 2.371,
+     "tilt_deg": 1.327,
+     "rms_flat_mm": 0.836,
+     "rms_plane_mm": 0.003,
+     "cos2_amp_mm": 0.001,
+     "kind": "plane",
+     "rms_mm": 0.003,
+     "scan_cut": true
+    },
+    "scan_to_primitive_mm": {
+     "p50": 0.08385768222506283,
+     "p95": 0.35783652831241475,
+     "max": 1.6018567479017478
+    },
+    "primitive_to_scan_mm": {
+     "p50": 0.296982030176444,
+     "p95": 1.1787039198697062,
+     "max": 1.5023542905685947
+    }
+   },
+   "family": "a round pipe",
+   "mesh_sha1": "c7484ab73af87389fc43dee12f4c3260a611f96b"
+  },
+  "E60_20k": {
+   "primitive": "tube",
+   "params": {
+    "r_outer_mm": 30.20391116479883,
+    "wall_mm": 1.9916131085227526,
+    "length_mm": 156.31245921688205,
+    "base_cut": {
+     "kind": "plane",
+     "n_local": [
+      -0.31609734843659415,
+      -0.3866737866777714,
+      0.8663520352648961
+     ],
+     "d": 15.084728430704871
+    }
+   },
+   "T_cad_prim": [
+    [
+     0.9999469724770781,
+     4.928079616877724e-06,
+     -0.010298165353093334,
+     -21.637225806378165
+    ],
+    [
+     -0.008752815492129074,
+     -0.5264740010239655,
+     -0.8501461724120026,
+     49.17330040950114
+    ],
+    [
+     -0.005425905904673055,
+     0.8501912292076012,
+     -0.5264460402772367,
+     -361.5892975546101
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "approx": "fitted to a scan",
+   "base_end": "plane",
+   "fit": {
+    "outer_wall_mm": {
+     "p50": 0.110784339487223,
+     "p95": 0.24519070769560788,
+     "max": 1.6762286529884882,
+     "n": 7438
+    },
+    "ovality_mm": 0.14719619601228073,
+    "wall_is": "the scanning software's thickening, not a measurement",
+    "base": {
+     "n_rim": 90,
+     "rim_spread_mm": 35.077,
+     "tilt_deg": 29.963,
+     "rms_flat_mm": 12.356,
+     "rms_plane_mm": 0.302,
+     "cos2_amp_mm": 0.173,
+     "kind": "plane",
+     "rms_mm": 0.302,
+     "scan_cut": false
+    },
+    "top": {
+     "n_rim": 78,
+     "rim_spread_mm": 1.656,
+     "tilt_deg": 1.57,
+     "rms_flat_mm": 0.578,
+     "rms_plane_mm": 0.003,
+     "cos2_amp_mm": 0.001,
+     "kind": "plane",
+     "rms_mm": 0.003,
+     "scan_cut": true
+    },
+    "scan_to_primitive_mm": {
+     "p50": 0.11796241471531833,
+     "p95": 0.2747969608279806,
+     "max": 0.8005438018794105
+    },
+    "primitive_to_scan_mm": {
+     "p50": 0.1886508895170975,
+     "p95": 0.8045532931237942,
+     "max": 0.8717231840770648
+    }
+   },
+   "family": "a round pipe",
+   "mesh_sha1": "923be42bfe1f8cd8d6de732c8b904bf01759527c"
+  },
+  "E76_20k": {
+   "primitive": "tube",
+   "params": {
+    "r_outer_mm": 38.138706082465724,
+    "wall_mm": 1.9917574272265242,
+    "length_mm": 116.0112344881754,
+    "base_cut": {
+     "kind": "plane",
+     "n_local": [
+      0.3004133197677611,
+      0.1481021824532268,
+      0.9422407234134513
+     ],
+     "d": 12.773927521926538
+    }
+   },
+   "T_cad_prim": [
+    [
+     0.9947652330439323,
+     9.745665184283242e-05,
+     -0.10218669986476792,
+     -23.506258763841018
+    ],
+    [
+     -0.0748163303703196,
+     -0.6804453186444532,
+     -0.7289696050212023,
+     76.34403390947587
+    ],
+    [
+     -0.06960350448770766,
+     0.7327988529173948,
+     -0.6768760546259411,
+     -303.7795121262277
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "approx": "fitted to a scan",
+   "base_end": "plane",
+   "fit": {
+    "outer_wall_mm": {
+     "p50": 0.08373707220311388,
+     "p95": 0.27709207533683433,
+     "max": 0.6928668420376809,
+     "n": 7543
+    },
+    "ovality_mm": 0.09812462248457879,
+    "wall_is": "the scanning software's thickening, not a measurement",
+    "base": {
+     "n_rim": 90,
+     "rim_spread_mm": 27.056,
+     "tilt_deg": 19.569,
+     "rms_flat_mm": 9.588,
+     "rms_plane_mm": 0.187,
+     "cos2_amp_mm": 0.008,
+     "kind": "plane",
+     "rms_mm": 0.187,
+     "scan_cut": false
+    },
+    "top": {
+     "n_rim": 86,
+     "rim_spread_mm": 1.455,
+     "tilt_deg": 1.095,
+     "rms_flat_mm": 0.509,
+     "rms_plane_mm": 0.002,
+     "cos2_amp_mm": 0.001,
+     "kind": "plane",
+     "rms_mm": 0.002,
+     "scan_cut": true
+    },
+    "scan_to_primitive_mm": {
+     "p50": 0.09257838683374049,
+     "p95": 0.3089054191581892,
+     "max": 0.7545011228860371
+    },
+    "primitive_to_scan_mm": {
+     "p50": 0.1271799605719427,
+     "p95": 0.6508408334311889,
+     "max": 0.8461395186308492
+    }
+   },
+   "family": "a round pipe",
+   "mesh_sha1": "dd95cd905f307f5c651a8ff4a4e28ecbf867d044"
+  },
+  "P1_20k": {
+   "primitive": null,
+   "reason": "a sheet part: waits for the 4 mm sheet's models",
+   "mesh_sha1": "0c552141347e3ea28ca1b5b5f2de270c15399f88"
+  },
+  "P2_20k": {
+   "primitive": null,
+   "reason": "a sheet part: waits for the 4 mm sheet's models",
+   "mesh_sha1": "6811a56d6b8397c6da186331f1e60458acf6fdb3"
+  },
+  "P3_20k": {
+   "primitive": null,
+   "reason": "a sheet part: waits for the 4 mm sheet's models",
+   "mesh_sha1": "ccff59a0c64857d070df476c1e36749baf108f1e"
+  },
+  "R101_20k": {
+   "primitive": "tube",
+   "params": {
+    "r_outer_mm": 51.012964179384596,
+    "wall_mm": 1.9797106115199625,
+    "length_mm": 250.01114902201925,
+    "base_cut": {
+     "kind": "plane",
+     "n_local": [
+      -0.02641594674509893,
+      -0.027409169936467522,
+      0.9992752049165204
+     ],
+     "d": 1.9418883346128268
+    }
+   },
+   "T_cad_prim": [
+    [
+     0.9989287194121225,
+     1.8013778332447855e-05,
+     -0.04627540609396144,
+     0.7899204060242981
+    ],
+    [
+     -0.03634634489226843,
+     -0.6186381728614683,
+     -0.7848348579743363,
+     105.72521371564642
+    ],
+    [
+     -0.028641870515549884,
+     0.7856760214962196,
+     -0.6179747830609617,
+     -327.018789982424
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "approx": "fitted to a scan",
+   "base_end": "plane",
+   "fit": {
+    "outer_wall_mm": {
+     "p50": 0.07986308123943431,
+     "p95": 0.2494560676208074,
+     "max": 1.0238499899019189,
+     "n": 8308
+    },
+    "ovality_mm": 0.12171761811827968,
+    "wall_is": "the scanning software's thickening, not a measurement",
+    "base": {
+     "n_rim": 87,
+     "rim_spread_mm": 4.511,
+     "tilt_deg": 2.182,
+     "rms_flat_mm": 1.421,
+     "rms_plane_mm": 0.412,
+     "cos2_amp_mm": 0.548,
+     "rms_cylinder_mm": 0.557,
+     "saddle": {
+      "run_radius_mm": 499.99999999999994,
+      "branch_tilt_deg": -0.628743423675659,
+      "offset_mm": 17.38877848684348
+     },
+     "kind": "plane",
+     "rms_mm": 0.412,
+     "scan_cut": false
+    },
+    "top": {
+     "n_rim": 61,
+     "rim_spread_mm": 3.099,
+     "tilt_deg": 1.701,
+     "rms_flat_mm": 1.117,
+     "rms_plane_mm": 0.27,
+     "cos2_amp_mm": 0.072,
+     "kind": "plane",
+     "rms_mm": 0.27,
+     "scan_cut": false
+    },
+    "scan_to_primitive_mm": {
+     "p50": 0.08388601951083371,
+     "p95": 0.2804182716798526,
+     "max": 1.7301885616736228
+    },
+    "primitive_to_scan_mm": {
+     "p50": 0.2794910267606675,
+     "p95": 1.2970996882451287,
+     "max": 1.413643793042096
+    }
+   },
+   "family": "a round pipe",
+   "mesh_sha1": "df3962fc2d9b52bfe989f7570b7416e171d1a92b"
+  },
+  "R150_20k": {
+   "primitive": null,
+   "reason": "a sheet part: waits for the 4 mm sheet's models",
+   "mesh_sha1": "1310daa45bc52a9b19bbaae395030205f74213ea"
+  },
+  "R200_20k": {
+   "primitive": null,
+   "reason": "a sheet part: waits for the 4 mm sheet's models",
+   "mesh_sha1": "66c5fb9d05960d4c030fc4f6b240f8561223bbbe"
+  },
+  "RF50_20k": {
+   "primitive": null,
+   "reason": "a box profile with cut ends: not fitted yet (the generator has no such primitive)",
+   "mesh_sha1": "b1af72b9c0271f4d55783dbe403d01cbfa720c79"
+  },
+  "RF60T_20k": {
+   "primitive": null,
+   "reason": "a box profile with cut ends: not fitted yet (the generator has no such primitive)",
+   "mesh_sha1": "cae32b85a48d3fe275aeba46d6be8d8fabe7698e"
+  },
+  "RF60_20k": {
+   "primitive": null,
+   "reason": "a box profile with cut ends: not fitted yet (the generator has no such primitive)",
+   "mesh_sha1": "6c2f5cd98ba82c30851b6867c3708b8e27e691be"
+  },
+  "RM50_20k": {
+   "primitive": null,
+   "reason": "a box profile with cut ends: not fitted yet (the generator has no such primitive)",
+   "mesh_sha1": "a6310a28d1e185f20b1df3dd325b75fe8c4fc798"
+  },
+  "RR80_20k": {
+   "primitive": null,
+   "reason": "a box profile with cut ends: not fitted yet (the generator has no such primitive)",
+   "mesh_sha1": "3f1404bf2bf478dc58fc796c02f56f81787c5c81"
+  },
+  "S42_20k": {
+   "primitive": "tube",
+   "params": {
+    "r_outer_mm": 21.195872929185104,
+    "wall_mm": 1.9822606561826532,
+    "length_mm": 110.4444772118647,
+    "base_cut": {
+     "kind": "cylinder",
+     "axis_local": [
+      0.3754712842718846,
+      0.8867737304853257,
+      0.2695434391862664
+     ],
+     "point_local": [
+      0.23893666310952158,
+      -0.10116882432711541,
+      -49.25859341353663
+     ],
+     "radius_mm": 53.704231805366625
+    }
+   },
+   "T_cad_prim": [
+    [
+     0.9811889662214267,
+     3.890718594852516e-05,
+     -0.19304976314815475,
+     -55.19088935800093
+    ],
+    [
+     -0.14797267987959953,
+     -0.6420925131791863,
+     -0.7522109348636764,
+     31.887108687106206
+    ],
+    [
+     -0.1239850739991606,
+     0.766627160362498,
+     -0.6300083320242322,
+     -347.60773069331566
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "approx": "fitted to a scan",
+   "base_end": "cylinder",
+   "fit": {
+    "outer_wall_mm": {
+     "p50": 0.12995068928920972,
+     "p95": 0.2767177786621353,
+     "max": 0.7308115616935673,
+     "n": 8041
+    },
+    "ovality_mm": 0.20975444558590622,
+    "wall_is": "the scanning software's thickening, not a measurement",
+    "base": {
+     "n_rim": 90,
+     "rim_spread_mm": 12.59,
+     "tilt_deg": 15.619,
+     "rms_flat_mm": 4.469,
+     "rms_plane_mm": 1.6,
+     "cos2_amp_mm": 2.263,
+     "rms_cylinder_mm": 0.133,
+     "saddle": {
+      "run_radius_mm": 53.704231805366625,
+      "branch_tilt_deg": 15.637100637108714,
+      "offset_mm": -0.25947227210945634
+     },
+     "kind": "cylinder",
+     "rms_mm": 0.133,
+     "scan_cut": false
+    },
+    "top": {
+     "n_rim": 83,
+     "rim_spread_mm": 1.536,
+     "tilt_deg": 2.069,
+     "rms_flat_mm": 0.535,
+     "rms_plane_mm": 0.004,
+     "cos2_amp_mm": 0.002,
+     "kind": "plane",
+     "rms_mm": 0.004,
+     "scan_cut": true
+    },
+    "scan_to_primitive_mm": {
+     "p50": 0.14099625829969387,
+     "p95": 0.2755944804455841,
+     "max": 0.7956887078236465
+    },
+    "primitive_to_scan_mm": {
+     "p50": 0.13536711664389228,
+     "p95": 0.6982942341511217,
+     "max": 0.7934796634015151
+    }
+   },
+   "family": "a round pipe",
+   "mesh_sha1": "bf86555a26a7ddddc2b8721c2406fe26a3f5f349"
+  },
+  "S60_20k": {
+   "primitive": "tube",
+   "params": {
+    "r_outer_mm": 30.211431634029942,
+    "wall_mm": 2.001501942856798,
+    "length_mm": 109.5055814348969,
+    "base_cut": {
+     "kind": "cylinder",
+     "axis_local": [
+      0.0602173377454691,
+      -0.9368856790751121,
+      -0.3444112317837705
+     ],
+     "point_local": [
+      -0.8116453480763413,
+      -0.05216764771439467,
+      -42.40206926869112
+     ],
+     "radius_mm": 52.475804135186046
+    }
+   },
+   "T_cad_prim": [
+    [
+     0.9990653739804976,
+     -2.90780021601246e-05,
+     -0.04322473444312231,
+     -42.345066408240214
+    ],
+    [
+     -0.0371979669143217,
+     -0.5099085428931011,
+     -0.859423986831922,
+     -1.2232248503405003
+    ],
+    [
+     -0.022015671024288173,
+     0.8602286190537399,
+     -0.5094330507439089,
+     -351.18933336721483
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "approx": "fitted to a scan",
+   "base_end": "cylinder",
+   "fit": {
+    "outer_wall_mm": {
+     "p50": 0.10975038686702909,
+     "p95": 0.3171357133836516,
+     "max": 0.5389829759456113,
+     "n": 7560
+    },
+    "ovality_mm": 0.17044419231419675,
+    "wall_is": "the scanning software's thickening, not a measurement",
+    "base": {
+     "n_rim": 90,
+     "rim_spread_mm": 24.696,
+     "tilt_deg": 20.123,
+     "rms_flat_mm": 8.554,
+     "rms_plane_mm": 3.604,
+     "cos2_amp_mm": 5.096,
+     "rms_cylinder_mm": 0.159,
+     "saddle": {
+      "run_radius_mm": 52.475804135186046,
+      "branch_tilt_deg": -20.14585931734107,
+      "offset_mm": -0.8133201304050075
+     },
+     "kind": "cylinder",
+     "rms_mm": 0.159,
+     "scan_cut": false
+    },
+    "top": {
+     "n_rim": 77,
+     "rim_spread_mm": 1.211,
+     "tilt_deg": 1.146,
+     "rms_flat_mm": 0.426,
+     "rms_plane_mm": 0.003,
+     "cos2_amp_mm": 0.001,
+     "kind": "plane",
+     "rms_mm": 0.003,
+     "scan_cut": true
+    },
+    "scan_to_primitive_mm": {
+     "p50": 0.1101765832256477,
+     "p95": 0.33142200531504196,
+     "max": 0.7057516727627929
+    },
+    "primitive_to_scan_mm": {
+     "p50": 0.16400804952391093,
+     "p95": 0.6218181696402354,
+     "max": 0.6743652979324167
+    }
+   },
+   "family": "a round pipe",
+   "mesh_sha1": "7afcd3d77f29c77a4a5e7f5261b4801aa38b5cba"
+  },
+  "S76_20k": {
+   "primitive": "tube",
+   "params": {
+    "r_outer_mm": 38.14668573512704,
+    "wall_mm": 1.9966872994163012,
+    "length_mm": 118.2611477664725,
+    "base_cut": {
+     "kind": "cylinder",
+     "axis_local": [
+      0.7696667935033388,
+      0.6383234783015722,
+      0.012496560617670696
+     ],
+     "point_local": [
+      0.030012343422574528,
+      -0.03618777142435098,
+      -34.879460651409175
+     ],
+     "radius_mm": 51.72351079385339
+    }
+   },
+   "T_cad_prim": [
+    [
+     0.9880265177530031,
+     -3.515396316509933e-05,
+     -0.15428415012914753,
+     -43.54770221420357
+    ],
+    [
+     -0.11635219893061535,
+     -0.6568808583303085,
+     -0.7449628875073225,
+     -0.5630109454775436
+    ],
+    [
+     -0.1013201165656898,
+     0.7539943877267496,
+     -0.649019797275614,
+     -309.29985840849315
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "approx": "fitted to a scan",
+   "base_end": "cylinder",
+   "fit": {
+    "outer_wall_mm": {
+     "p50": 0.11806205152841187,
+     "p95": 0.42081791613098996,
+     "max": 0.753533744578526,
+     "n": 7939
+    },
+    "ovality_mm": 0.18128506546558573,
+    "wall_is": "the scanning software's thickening, not a measurement",
+    "base": {
+     "n_rim": 90,
+     "rim_spread_mm": 17.152,
+     "tilt_deg": 0.702,
+     "rms_flat_mm": 5.928,
+     "rms_plane_mm": 5.919,
+     "cos2_amp_mm": 8.347,
+     "rms_cylinder_mm": 0.213,
+     "saddle": {
+      "run_radius_mm": 51.72351079385339,
+      "branch_tilt_deg": 0.7160188187102963,
+      "offset_mm": -0.04701378051567036
+     },
+     "kind": "cylinder",
+     "rms_mm": 0.213,
+     "scan_cut": false
+    },
+    "top": {
+     "n_rim": 79,
+     "rim_spread_mm": 1.128,
+     "tilt_deg": 0.847,
+     "rms_flat_mm": 0.405,
+     "rms_plane_mm": 0.002,
+     "cos2_amp_mm": 0.001,
+     "kind": "plane",
+     "rms_mm": 0.002,
+     "scan_cut": true
+    },
+    "scan_to_primitive_mm": {
+     "p50": 0.11660022991579302,
+     "p95": 0.44286921889765984,
+     "max": 0.8109551999708067
+    },
+    "primitive_to_scan_mm": {
+     "p50": 0.19847800145414374,
+     "p95": 0.5952627249020989,
+     "max": 0.7466785321666722
+    }
+   },
+   "family": "a round pipe",
+   "mesh_sha1": "fe9d7c96998f1ab0a2a37a8d00d4f6e48a0a90b5"
+  },
+  "T1_20k": {
+   "primitive": null,
+   "reason": "a sheet part: waits for the 4 mm sheet's models",
+   "mesh_sha1": "93c0147c63246a344b9c00f3f395e00190f2beca"
+  },
+  "T2_20k": {
+   "primitive": null,
+   "reason": "a sheet part: waits for the 4 mm sheet's models",
+   "mesh_sha1": "5bb91eaaec9346e1d4a3eb5c35f79edfc7afe406"
+  },
+  "T3_20k": {
+   "primitive": null,
+   "reason": "a sheet part: waits for the 4 mm sheet's models",
+   "mesh_sha1": "09167686ff31f13443a1204504d0afde9feefad2"
+  },
+  "base_plate_b1": {
+   "primitive": "slab",
+   "dims_mm": [
+    299.0,
+    240.0,
+    0.8000000119209622
+   ],
+   "T_cad_prim": [
+    [
+     0.0,
+     -1.0,
+     1.2246467991473532e-16,
+     -4.8985872695838466e-17
+    ],
+    [
+     0.0,
+     1.2246467991473532e-16,
+     1.0,
+     -0.4000000059604478
+    ],
+    [
+     -1.0,
+     0.0,
+     -0.0,
+     -0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "approx": "exact",
+   "max_dev_mm": 8.115730310009894e-14,
+   "volume_rel_err": 4.144436497325235e-14,
+   "family": "a CAD plate (the registry's own derivation)",
+   "mesh_sha1": "194c726d90e09edf6937ee7d1ae862d28551f990",
+   "fit": {
+    "scan_to_primitive_mm": {
+     "p50": 1.1102230246251565e-16,
+     "p95": 1.4765966227514582e-14,
+     "max": 1.4765966227514582e-14
+    },
+    "primitive_to_scan_mm": {
+     "p50": 1.4654943925052066e-14,
+     "p95": 7.08599845467006e-14,
+     "max": 8.115730310009894e-14
+    }
+   }
+  },
+  "base_plate_b2": {
+   "primitive": "slab",
+   "dims_mm": [
+    201.0,
+    201.0,
+    0.8000000119209513
+   ],
+   "T_cad_prim": [
+    [
+     0.0,
+     -1.0,
+     1.2246467991473532e-16,
+     -4.898587269583914e-17
+    ],
+    [
+     0.0,
+     1.2246467991473532e-16,
+     1.0,
+     -0.4000000059604533
+    ],
+    [
+     -1.0,
+     0.0,
+     -0.0,
+     -0.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "approx": "exact",
+   "max_dev_mm": 5.695444116327053e-14,
+   "volume_rel_err": 2.79144925470475e-14,
+   "family": "a CAD plate (the registry's own derivation)",
+   "mesh_sha1": "3ad2637e17c00734ee82e4eccf84a516248fb003",
+   "fit": {
+    "scan_to_primitive_mm": {
+     "p50": 3.1554436208840472e-30,
+     "p95": 1.2323475573339238e-14,
+     "max": 1.2323475573339238e-14
+    },
+    "primitive_to_scan_mm": {
+     "p50": 1.2323475573339238e-14,
+     "p95": 4.832800826193305e-14,
+     "max": 5.695444116327053e-14
+    }
+   }
+  }
+ },
+ "version": 1,
+ "units": "mm",
+ "written": "2026-12-16 14:51:50",
+ "note": "Generator primitives FITTED to the scanned parts, for the synthetic twins and the range flags (admittance_control/scan_primitives.py). Not the cell's registry: the cell computes on the scans. wall_mm is the scanning software's thickening; an end marked scan_cut was not scanned."
+}
