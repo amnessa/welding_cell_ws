@@ -202,7 +202,8 @@ def cell_seams(results: Path, objects: list[dict], since: float = 0.0):
             return None, None, "welding_seams.json was computed at other poses than this capture's refined ones"
     tacks = json.loads(ft.read_text()) if ft.is_file() else None
     how = doc.get("method", "?")
-    reg = "with a registry entry for the parts" if doc.get("registry") else "without the part registry"
+    reg = ("from the placed meshes, the parts having no registry entry: mesh_seams.py" if how == "mesh" else
+           "with a registry entry for the parts" if doc.get("registry") else "without the part registry")
     return doc, tacks, f"the cell's welding_points, method '{how}' ({reg})"
 
 
@@ -269,8 +270,10 @@ def add(c: dict, capture: Path, out: Path, results: Path, models_dir: Path, meas
             "T_world_part_foundationpose": None if tracker is None else to_mm(tracker).tolist(),
             "refined_before_this_capture": bool((oc.get("refine") or {}).get("accepted")),
             "pose_m": (refined if refined is not None else start).tolist(),
-            "refinement": {k: r.get(k) for k in ("accepted", "held", "reason", "correction_mm", "correction_deg", "fitness", "rmse_mm",
-                                                 "view_spread_mm", "not_measured")},
+            # "turned": the twin check found the single-view pose to be the part's twin (a pipe end for
+            # end) and turned it before refining; T_world_part_single_view is the pose as registered
+            "refinement": {k: r.get(k) for k in ("accepted", "held", "reason", "turned", "correction_mm", "correction_deg", "fitness",
+                                                 "rmse_mm", "view_spread_mm", "not_measured")},
             "single_view_registration": {**stats, "icp_refine": icp}})
     np.savez_compressed(run / "cloud.npz", xyz=np.vstack(cloud["xyz"]).astype(np.float32),
                         normals=np.vstack(cloud["normals"]).astype(np.float32), object_id=np.concatenate(cloud["object_id"]))

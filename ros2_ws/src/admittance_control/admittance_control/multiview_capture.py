@@ -128,6 +128,11 @@ def save_result(out_dir: str | Path, results: Sequence[Any], diag: Any, report: 
            "parts": [{"model": r.name, "accepted": bool(r.accepted), "held": bool(getattr(r, "held", False)),
                       "reason": str(r.reason),
                       "pose_start": np.asarray(r.T_saved, float).tolist(),
+                      # the twin check turned the saved pose before refining: pose_start is the
+                      # turned one, pose_registered what was saved
+                      "turned": str(getattr(r, "turned", "")),
+                      "pose_registered": (np.asarray(r.T_registered, float).tolist()
+                                          if getattr(r, "T_registered", None) is not None else None),
                       "pose_refined": np.asarray(r.T, float).tolist() if r.accepted else None,
                       "correction_mm": num(r.correction_mm), "correction_deg": num(r.correction_deg),
                       "fitness": num(r.fitness), "rmse_mm": num(r.rmse_mm),
@@ -220,7 +225,7 @@ def preprocess_view(raw: RawView, parts: Sequence[Part], cfg: Optional[Preproces
         keep = pb[:, 2] - (a * pb[:, 0] + b * pb[:, 1] + c) > cfg.ground_offset_m
         pb, nb = pb[keep], nb[keep]
     pb, nb = voxel_downsample(pb, cfg.voxel_m, nb)
-    return View(pb, nb, T[:3, :3].copy())
+    return View(pb, nb, T[:3, :3].copy(), T[:3, 3].copy())
 
 
 # ---------------------------------------------------------------- synthetic ------------
@@ -349,6 +354,9 @@ def format_replay(rp: Replay) -> str:
                      f"{'' if r.accepted else ' - ' + r.reason}")
         if r.name in notes:
             lines.append(f"     WARNING: {notes[r.name]}")
+        if getattr(r, "turned", ""):
+            lines.append(f"     TURNED: {r.turned}"
+                         + ("" if r.accepted else " (not applied: it keeps the pose as saved)"))
         if getattr(r, "prior_shift_mm", 0.0):
             lines.append(f"     of the correction below, {r.prior_shift_mm:.2f} mm is the camera error at its scan pose "
                          f"(R_scan d, taken out of the saved pose first; a measured offset, not a limit); beyond it "

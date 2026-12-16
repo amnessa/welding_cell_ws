@@ -79,6 +79,10 @@ PARAMS: dict[str, Any] = {
     # against them (RefineConfig.hold): for a part the camera cannot tell from what it lies on,
     # such as a thin base sheet on the table. "" = none
     "hold_parts": "",
+    # the twin check (RefineConfig.twin_check, 2026-12-16): a part saved as its near-symmetric
+    # twin - a pipe with one cut end, end for end - is turned before refining, when the views
+    # say so clearly. false: every part is refined from the pose it was saved at
+    "twin_check": True,
     "random_seed": 0,
     # ... and this many random directions that aim up to offset_radius_m BESIDE the parts'
     # centre (multiview.ViewConfig.n_offset_views; the view study's third set). 0: none
@@ -170,6 +174,7 @@ class MultiviewRefiner:
                                max_relative_deg=float(self.p("max_relative_deg")),
                                resting_contact=bool(self.p("resting_contact")),
                                hold=tuple(x.strip() for x in str(self.p("hold_parts")).split(",") if x.strip()),
+                               twin_check=bool(self.p("twin_check")),
                                quality_level=str(self.p("quality_level")))
         pcfg = mc.PreprocessConfig(voxel_m=float(self.p("voxel_m")))
         return vcfg, rcfg, pcfg

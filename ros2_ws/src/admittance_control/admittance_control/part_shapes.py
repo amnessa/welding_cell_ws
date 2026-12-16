@@ -233,7 +233,9 @@ class MeshShape:
         loc = (v - cen) @ R
         lo, hi = loc.min(0), loc.max(0)
         self._box_R, self._box_c, self._box_half = R, cen + R @ ((lo + hi) / 2.0), (hi - lo) / 2.0
+        self._cen = cen
         self._gauge = None
+        self._twins = None
 
     def sdf(self, p_cad_m: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """(signed distance (m), outward normal (CAD frame)) of points in the CAD frame."""
@@ -249,6 +251,12 @@ class MeshShape:
         n = np.where(ln > 1e-4, np.sign(sd)[:, None] * n / np.clip(ln, 1e-9, None), self._fn[cp["primitive_ids"].numpy()])
         return sd / 1000.0, n
 
+    def first_hit(self, origins_cad_m: np.ndarray, dirs_cad: np.ndarray) -> np.ndarray:
+        """Distance (m) along each ray (CAD frame, unit directions) to the mesh; inf = none."""
+        o3d = self._o3d
+        rays = np.hstack([np.atleast_2d(origins_cad_m) * 1000.0, np.atleast_2d(dirs_cad)]).astype(np.float32)
+        return self._scene.cast_rays(o3d.core.Tensor(rays))["t_hit"].numpy().astype(float) / 1000.0
+
     @property
     def gauge_mm(self) -> float:
         """The wall of the mesh: the median distance from the surface, inwards, to the
@@ -263,6 +271,113 @@ class MeshShape:
             t = t[np.isfinite(t)]
             self._gauge = float(np.median(t)) if len(t) else float(2.0 * self._box_half.min())
         return self._gauge
+
+    def near_symmetries(self, step_deg: float = 15.0, near_mm: float = 1.0, near_fraction: float = 0.9,
+                        differ_mm: float = 2.0) -> list[dict[str, Any]]:
+        """The turns that put the part ALMOST onto itself, but not exactly: the poses a
+        one-view registration cannot tell apart and that are still different parts in the
+        scene. A pipe with one square and one cut end: turned end for end its wall is the
+        same wall and only the ends differ (S42, 2026-12-16: registered upside down in two
+        of four captures, and the multi-view fit was as good either way, fitness 0.52 against
+        0.50, because the ends are a few per cent of the surface).
+
+        Returns classes, each `{"label", "F" (4x4, model frame, metres), "spins": [(deg,
+        S 4x4), ...]}`: the candidate model turns are `F @ S`. The first class is the part as
+        it is (F = identity; its spins are turns about its own axis that change it). Empty
+        when no turn does both: lies within `near_mm` on `near_fraction` of the surface AND
+        moves some of it by more than `differ_mm` (an exact symmetry needs no deciding).
+
+        The axes tried are those of the surface NORMALS (a pipe's axis is the direction no
+        normal points along), not of the vertices: a cut end pulls the vertices' axes 1-2 deg
+        off, which is 2-4 mm at the ends after a half turn. Each turn is then settled onto
+        the mesh itself (a few damped point-to-plane steps) before it is judged."""
+        if self._twins is not None:
+            return self._twins
+        o3d = self._o3d
+        rng = np.random.default_rng(0)
+        n = 3000
+        k = rng.choice(len(self._tri), n, p=self._area / self._area.sum())
+        r = rng.random((n, 2))
+        s = np.sqrt(r[:, :1])
+        a, b, c = (self._v[self._tri[k, i]] for i in range(3))
+        P = (1 - s) * a + s * (1 - r[:, 1:]) * b + s * r[:, 1:] * c
+        cen = self._cen
+        rho = float(np.percentile(np.linalg.norm(P - cen, axis=1), 90))
+
+        def rot(axis: np.ndarray, deg: float) -> np.ndarray:
+            x, y, z = axis
+            K = np.array([[0, -z, y], [z, 0, -x], [-y, x, 0]])
+            t = np.radians(deg)
+            return np.eye(3) + np.sin(t) * K + (1 - np.cos(t)) * K @ K
+
+        def about_centre(Rg: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+            return Rg, cen - Rg @ cen
+
+        def settle(Rg: np.ndarray, tg: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+            """(R, t, distances): the turn after settling onto the mesh. Damped, so what the
+            surface does not hold (a pipe's spin, its slide along the axis) stays as given."""
+            for it in range(8):
+                Q = P @ Rg.T + tg
+                cp = self._scene.compute_closest_points(o3d.core.Tensor(Q.astype(np.float32)))
+                near, fn = cp["points"].numpy().astype(float), self._fn[cp["primitive_ids"].numpy()]
+                dist = np.linalg.norm(Q - near, axis=1)
+                m = dist < (3.0 if it < 4 else 1.5)
+                if m.sum() < 0.5 * n:
+                    break
+                res = np.einsum("ij,ij->i", Q[m] - near[m], fn[m])
+                J = np.hstack([np.cross(Q[m] - cen, fn[m]) / rho, fn[m]])
+                A = J.T @ J
+                x = -np.linalg.solve(A + 1e-2 * np.trace(A) / 6.0 * np.eye(6), J.T @ res)
+                w = x[:3] / rho
+                ang = float(np.linalg.norm(w))
+                dR = rot(w / ang, np.degrees(ang)) if ang > 1e-12 else np.eye(3)
+                Rg, tg = dR @ Rg, dR @ (tg - cen) + cen + x[3:]
+            q = o3d.core.Tensor((P @ Rg.T + tg).astype(np.float32))
+            return Rg, tg, np.abs(self._scene.compute_signed_distance(q).numpy())
+
+        def judge(Rg: np.ndarray):
+            R1, t1, d = settle(*about_centre(Rg))
+            return bool(np.mean(d < near_mm) >= near_fraction), bool(np.percentile(d, 99.5) > differ_mm), R1, t1
+
+        C = (self._area[:, None, None] * self._fn[:, :, None] * self._fn[:, None, :]).sum(0)
+        axes = [v for v in np.linalg.eigh(C)[1].T]
+        angles = np.arange(step_deg, 360.0 - 1e-6, step_deg)
+        valid = [[float(t) for t in angles if judge(rot(ax, t))[0]] for ax in axes]
+        k_spin = int(np.argmax([len(v) for v in valid]))
+        long_dir = self._box_R[:, int(np.argmax(self._box_half))]
+        if len(valid[k_spin]) >= 2:           # more turns than the half turn alone: an axis to spin about
+            spins = [0.0] + valid[k_spin]
+            along = abs(float(axes[k_spin] @ long_dir)) > 0.9
+            flips = [("as registered", np.eye(3)),
+                     ("turned end for end" if along else "turned over", rot(axes[(k_spin + 1) % 3], 180.0))]
+        else:
+            spins, k_spin = [0.0], 0
+            flips = [("as registered", np.eye(3))] + [
+                ("turned half a turn about its long axis" if abs(float(ax @ long_dir)) > 0.9
+                 else "turned half a turn about a short axis", rot(ax, 180.0)) for ax in axes]
+
+        def as_T(Rg: np.ndarray, tg: np.ndarray) -> np.ndarray:
+            T = np.eye(4)
+            T[:3, :3], T[:3, 3] = Rg, tg / 1000.0
+            return T
+
+        classes, decide = [], False
+        for label, F in flips:
+            members = []
+            for t in spins:
+                G = F @ rot(axes[k_spin], t)
+                same = label == "as registered" and t == 0.0
+                if same:
+                    members.append((0.0, np.eye(4)))
+                    continue
+                near, differs, R1, t1 = judge(G)
+                if near and differs:
+                    members.append((float(t), as_T(R1, t1)))      # the whole turn F @ S, settled
+                    decide = True
+            if members:
+                classes.append({"label": label, "turns": members})
+        self._twins = classes if decide else []
+        return self._twins
 
     def boxes(self, T_world_cad_m: np.ndarray, label: str = "A") -> list[dict[str, Any]]:
         T = np.asarray(T_world_cad_m, float)

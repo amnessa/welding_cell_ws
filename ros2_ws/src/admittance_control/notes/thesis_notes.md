@@ -12,6 +12,123 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-12-16: Seams from the placed meshes, and a pipe that was saved upside down
+
+**What happened.** Step 2 of the mesh route: the seams of parts without a primitive are now
+computed from their meshes (`mesh_seams.py`), wired into `~/welding_points`, and the Phase 9
+recorder gets seam and tack labels for scanned parts. The last gate (one seam on the
+scanned pipe S42) failed on two of the four captures of 12-14, and the cause was not the
+seam code: in those two the pipe's model had been SAVED end for end, cut end down, while
+the real pipe stood on its square end in all four. Nothing had noticed.
+
+**Evidence: how the seam is built.** A member standing on a base: take the member's wall 1.5
+to 7 mm above the base, continue it straight, and intersect it with the base's surface. So
+the seam does not move when the end stops short (a gap) or is pushed into the base (the
+registration's error). The verdict is the generator's own rule (torch cone clear on 95 % of
+the seam; a seam on a wall that faces its own part is a bore seam and needs a 200 mm
+cavity), with the rays cast against the meshes.
+
+**Evidence: gate 1 and 2, against the closed form on the five 3D-print experiments** (these
+parts have primitives; distance of the mesh seam to the closed-form seam line):
+
+| experiment | seam | verdict (both) | median | 95 % | worst |
+|---|---|---|---|---|---|
+| SP3 on base | fillet 1 | weldable | 0.014 mm | 0.045 mm | 0.17 mm |
+| SP3 on base | fillet 2 | weldable | 0.016 mm | 0.038 mm | 0.06 mm |
+| S3 on R2 | outside | weldable | 0.016 mm | 0.074 mm | 0.12 mm |
+| S3 on R2 | bore | confined_bore | 0.031 mm | 0.096 mm | 0.20 mm |
+| E2 on base | outside | weldable | 0.013 mm | 0.104 mm | 0.22 mm |
+| E2 on base | bore | confined_bore | 0.018 mm | 0.124 mm | 0.21 mm |
+| RR1 on base | outside | weldable | 0.000 mm | 0.131 mm | 0.27 mm |
+| RR1 on base | bore | confined_bore | 0.000 mm | 0.112 mm | 0.34 mm |
+| C1 on base | outside | weldable | 0.008 mm | 0.067 mm | 0.15 mm |
+| C1 on base | bore | confined_bore | 0.007 mm | 0.079 mm | 0.15 mm |
+
+- Same number of seams, same roles, same verdicts in all five (the other tool's prototype
+  accepted E2's bore seam and left stray pieces on SP3).
+- Lengths within 0.6 mm, except one SP3 fillet that ends 1.3 mm short (330.5 against 331.7).
+- Fit-up along the seam: RR1 and C1 to 0.001 mm; SP3 0.20 to 1.16 against 0.19 to 1.17 mm;
+  E2 1.47 to 2.10 against 1.63 to 2.17 mm; S3 -0.67 to 0.42 against -0.54 to 0.18 mm.
+- 1.5 to 3.9 s per assembly.
+- The gate was written as "within 0.2 mm": that holds for the median and the 95 % of every
+  seam; the worst single point is 0.34 mm, at a tight corner of RR1.
+
+**Evidence: gate 3, the scanned pipe S42 on the 0.8 mm base B2 (four captures of 12-14).**
+
+| capture | saved as | weldable seam | radius (21.2 nominal) | bore seam |
+|---|---|---|---|---|
+| 15:25 | right way | 1, closed, 133.5 mm | 21.19 mm | rejected, 120.4 mm |
+| 15:39 | right way | 1, closed, 133.6 mm | 21.19 mm | rejected, 120.4 mm |
+| 15:53 | end for end | 1, closed, 133.5 mm | 21.16 mm | rejected, 120.5 mm |
+| 16:54 | end for end | 1, closed, 133.8 mm | 21.18 mm | rejected, 120.5 mm |
+
+(The circle of a 42.4 mm pipe is 133.2 mm.) Before the twin check the last two gave pieces
+of 54 + 24 mm and 74 mm: with the cut end down, the model's wall reaches the base on two
+lobes only. Six tacks of 10 mm follow from the tack rule (t = 0.8 mm, the sheet).
+
+**Evidence: the pipe that was upside down.**
+- The measured top rim of the pipe varies 11 to 16 mm in height round the pipe in all four
+  captures: the cut end is up in all four (the colour images show the same).
+- The model's top end in the two bad captures was the square one (3.3 mm of variation).
+- The fit could not tell. Refined from the saved pose and from the pose turned end for end:
+  fitness 0.52 / 0.51, 0.51 / 0.51, 0.52 / 0.50, 0.48 / 0.49. The wall is the same wall;
+  the ends are a few per cent of the surface.
+- The distance of all the pipe's measured points to the model could not tell either: 2.14
+  against 1.97 mm for a pipe that was upside down, 2.12 against 2.14 mm for one that was not.
+- Measured points alone could not tell in one capture: the fit had lifted the upside-down
+  model until its ends were where the real ends are, so every measured point lay on it. What
+  told was the wall the model has in the notches of the real cut end, where the cameras
+  saw nothing.
+
+**What was built: the twin check** (`multiview_refine.resolve_twins`, on by default,
+`mv_twin_check`).
+- The mesh shape lists the turns that put a part almost onto itself but not exactly
+  (`MeshShape.near_symmetries`): for S42, turns about its axis and end for end. Among the 25
+  models the pipes and box profiles with one cut end have such twins (S42, S60, S76, E60,
+  E76, RF60, RF60T), and some sheets a half turn; a pipe with two equal ends has none to
+  decide.
+- Before refining, the part is fitted as saved and as its twin, and the two are compared
+  only on what tells them apart, both ways: measured points (distance to each model) and
+  model surface a view should have seen (distance to that view's nearest measured point).
+- The saved pose is turned when the twin's distance is at most 0.7 of the saved model's.
+
+| capture | saved model | twin | decision | top rim misfit before -> after |
+|---|---|---|---|---|
+| 15:25 | 1.3 mm | 7.4 mm | kept | 1.5 mm |
+| 15:39 | 1.2 mm | 7.7 mm | kept | 1.0 mm |
+| 15:53 | 5.2 mm | 2.8 mm | turned | 4.3 -> 1.8 mm |
+| 16:54 | 6.4 mm | 3.3 mm | turned | 3.4 -> 2.6 mm |
+
+- With the turn, the pipe's bottom is 0.3, 1.8, 0.8 and 0.8 mm into the base and its top at
+  111.1, 109.6, 110.1 and 110.4 mm (the scan is 111.3 mm long). The check costs about 4 s
+  per run.
+- The recorded folder of 16:54, written again offline: 1 weldable seam of 2, 6 tacks, seam
+  and tack masks in all 9 views; depth against the models 1.59 mm median, 2.73 mm in the
+  worst view (4.83 mm with the model upside down).
+
+**What we learned.**
+- A registration can be wrong by a whole symmetry and still fit: the quality numbers of a
+  fit measure the surface the two candidates share. Look at what they do NOT share.
+- Evidence has two directions. Points the model does not explain are one; model the
+  camera should have seen and did not is the other. A fit that is free to slide can hide
+  the first completely.
+- The 12-14 finding that the pipe's height varied by up to 6 mm between repeats, and the
+  first row of numbers in the entry below for 15:53 and 16:54, were partly this: two of the
+  four poses were of the pipe upside down.
+- Limits: the 0.7 threshold comes from one pipe in four captures. The turn is searched in
+  15 deg steps about the axis, and what is left of it counts against the 10 deg limit of the
+  refinement (6.5 deg was the most here).
+- Not covered by the mesh seams: joints whose seam is not a wall meeting a face (butt, edge,
+  lap and corner joints of plates). The plate configurations need their own construction
+  before the 4 mm sheet arrives.
+- Tests: `test/test_mesh_seams.py` (7: the five experiments, S42, the tacks) and
+  `test/test_twin_check.py` (6); with the refinement, planner, capture, seam and tack suites
+  130 pass and 10 are skipped (older tests that look for the 3D-print models where they
+  were before they moved). The node was run alone on a separate ROS domain with a scratch
+  folder: `welding_points` answers `mesh seams: 1 weldable seam(s) ... 6 tacks`.
+
+---
+
 ## 2026-12-16: A scanned part is judged by its own mesh; a held sheet is solid downwards
 
 **What happened.** The scanned Phase 9 parts had no shape the cell could use (2026-12-14):
@@ -67,6 +184,9 @@ out; heights relative to the base's top face):
 | 15:39 | -8.6 mm | -1.8 mm | 102.7 mm | 109.6 mm |
 | 15:53 | -10.0 mm | -1.5 mm | 100.4 mm | 108.9 mm |
 | 16:54 | (not replayed before) | -0.9 mm | | 110.7 mm |
+
+(Correction, same day: in the captures of 15:53 and 16:54 the pipe's model was saved end
+for end, so those two rows are of an upside-down model; see the entry above.)
 
 The pipe's height now repeats within 2.2 mm (before: 9.8 mm over three). Its axis stands
 2.7 to 3.5 deg off the base normal in all four, which fits an end cut 2.0 deg off square.

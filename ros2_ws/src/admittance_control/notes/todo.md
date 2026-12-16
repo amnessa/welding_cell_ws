@@ -728,10 +728,25 @@ measured gap pick the first tack.
   - [x] 2026-12-16, step 1 of the mesh route: a part without a registry entry is judged by its own mesh
     (`part_shapes.MeshShape`), and a held part is solid downwards. (Done: thesis_notes 2026-12-16; the four S42
     captures replay with the pipe 0.3 to 1.8 mm into the base instead of up to 10 mm.)
-  - [ ] 2026-12-16, step 2: seams from the placed meshes, in the existing seam format, behind three gates:
-    within 0.2 mm of the closed-form seams on the five 3D-print experiments (a permanent test); the same
-    accept/reject as the closed-form method there (the prototype accepts E2's bore seam); exactly one seam on
-    S42. Then wire it into the node (step 3) and relabel the recorded folders (step 4).
+  - [x] 2026-12-16, step 2 and 3: seams from the placed meshes (`mesh_seams.py`), in the existing seam format,
+    wired into `~/welding_points` for parts without a registry entry, with the tacks. (Done: thesis_notes
+    2026-12-16, second entry. Five 3D-print experiments: same seams and verdicts as the closed form, median
+    0.03 mm or less, 95 % 0.13 mm or less, worst 0.34 mm. S42 on B2, four captures: one weldable closed seam
+    each. The node and the recorder were run on a scratch folder.)
+  - [x] 2026-12-16, the twin check: S42 was SAVED end for end in two of four captures and the fit could not
+    tell; `refine_pose` now turns such a pose before refining (`mv_twin_check`). (Done: same entry.)
+  - [ ] 2026-12-16, on the bench after a restart AND a rebuild (`mesh_seams.py` is a new module in the install
+    list): capture T_circle__S42__rest again. Expect `S42_20k.ply: ACCEPTED`, a `TURNED:` line only when the
+    registration had the pipe upside down, and from welding_points `mesh seams: 1 weldable seam(s) ... 6 tacks`.
+  - [ ] 2026-12-16, mesh seams for plate joints: butt, edge, lap and corner joints (a seam that is not a wall
+    meeting a face) give NO seam yet. Needed before the 33 plate configurations (the 4 mm sheet).
+  - [ ] 2026-12-16, the twin check's threshold (0.7) comes from one pipe in four captures (saved right: 5.7 and
+    6.2; saved upside down: 0.54 and 0.51). Watch the `TURNED:` lines and `twin_scores` on S60, E60, RF60 and
+    the mitred profiles. The turn is found in 15 deg steps about the axis; the rest counts against the 10 deg
+    limit (6.5 deg at most so far) - a finer last step would remove that.
+  - [ ] 2026-12-16, step 4: the folders recorded before today hold seams from no method and, for S42, a pose
+    that may be upside down. Capture them again, or replay and record offline (done once, in a scratch folder,
+    for the 16:54 capture).
   - [ ] 2026-12-16, after step 1: the pipe still sinks 0.3 to 1.8 mm into a held base (the overlap rule's
     tolerance). The recorded folder T_circle__S42__rest holds the OLD pose: refine it again offline.
   - [ ] 2026-12-16, the scans' wall thickness and inner surfaces come from the scanning software (0.8 mm sheets,

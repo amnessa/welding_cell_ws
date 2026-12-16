@@ -190,7 +190,7 @@ What depends on what, in one sentence each:
 - **The camera's depth** must agree with the robot's frame across the working range: the D435i read depth too long, growing with range squared (~7 mm at 0.6 m), until a Tare against a distance computed from the robot fixed it (§16).
 - **The extrinsic** (`notebooks/T_tcp_to_cam.npy`) turns camera poses into `base_link`; every registered pose, seam, tack and mark inherits its error. It is solved from `handeye_samples.npz` with the pendant TCP composed in; `T_tcp_to_cam.json` records that.
 - **The pendant TCP** must be composed into the extrinsic (the capture reads the robot at the active TCP) and is also the pen tip in `config/pen_tool.json`. `tcp_offset_probe.py` reads it from the driver.
-- **The CAD library** (`models/`) must hold the same meshes the server classifies against, and every mesh mode A should compute seams for needs an entry in `weldgen_objects.json`; a part without one makes `~/welding_points` fall back to the radius-PCA detector (the node log says which part).
+- **The CAD library** (`models/`) must hold the same meshes the server classifies against, and every mesh mode A should compute seams for needs an entry in `weldgen_objects.json`. A part without one (the scanned Phase 9 parts) gets its seams from the placed meshes instead (`mesh_seams.py`, 2026-12-16; the reply says so and names the parts): a member standing on a surface is covered, butt / edge / lap / corner joints of plates are not yet.
 - **`weld_generator`** (the sibling repo, path in the `weldgen_path` parameter) supplies the seam rule (`accessibility`), the primitives (`geom`) and the tack rule (`tacks`); it is imported at call time, nothing here forks it.
 - **`assembly.json`** is the hinge between perception and motion: it is what `~/welding_points`, `tack_reachability.py` and `tack_marking_node.py` all read. `~/reset_environment` archives it with everything derived from it.
 - **The controllers**: motion goes to `/scaled_joint_trajectory_controller/follow_joint_trajectory` (active on the UR driver), forces come from `/force_torque_sensor_broadcaster/wrench` at 500 Hz; no Servo, no switching. The drawing stack (drawing_action_server + TOTG) is a separate, older motion path for the orthogonal drawing tool.
@@ -858,6 +858,27 @@ polyline, `approach` is the torch axis. The reply prints the sequence, e.g.
 Parameters: `weldgen_path` (the `weld_generator` checkout), `weldgen_registry`
 (default `model_dir/weldgen_objects.json`), `weld_pose_tol_mm` (10 mm),
 `weld_seam_density_per_mm`, `weld_fallback_pca`.
+
+**Parts without a registry entry: seams from the placed meshes (2026-12-16).** When a saved
+part has no entry in `weldgen_objects.json` (a scanned, hand-cut part fits no primitive),
+`~/welding_points` computes the assembly's seams from the meshes at their saved poses
+(`admittance_control/mesh_seams.py`): the seam of a member on a base is where the member's
+wall, continued, meets the base's surface, so it does not move with a gap or with a
+registration that pushes the end into the base. The verdict is the generator's own rule,
+its rays cast against the meshes; the output is mode A's (`welding_seams.json` with
+`"method": "mesh"`, `welding_tacks.json`), so the tacks, the reach report, the marking and
+the Phase 9 recorder read it unchanged. Checked against the closed form on the five
+3D-print experiments (same seams and verdicts, median 0.03 mm or less, worst 0.34 mm) and
+on four captures of the scanned pipe S42 (one weldable closed seam, radius 21.16 to
+21.19 mm against 21.2). Not covered: butt, edge, lap and corner joints of plates.
+
+**The twin check (`mv_twin_check`, on).** A part whose model nearly maps onto itself when
+turned (a pipe with one square and one cut end, turned end for end) can be SAVED as that
+twin: one view cannot tell, and the multi-view fit is as good either way. Before refining,
+`refine_pose` fits both, compares them on what tells them apart (measured points the
+model has no surface for, and model surface the views should have seen and did not), and
+turns the saved pose when the twin is clearly better; the report says `TURNED: ...`.
+`ros2 param set /icp_pose_refiner mv_twin_check false` switches it off.
 
 **Registered parts do not touch.** The generator's D4 gates assume exact contact; the
 bench's ICP poses put the standing plate of the T 8-11 mm *inside* the base in one run and

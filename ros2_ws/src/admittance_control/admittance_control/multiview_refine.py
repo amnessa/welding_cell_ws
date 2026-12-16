@@ -138,6 +138,19 @@ class RefineConfig:
     # came out of the fit turned 16 deg THROUGH the table, fitness 0.19, and took the pipe's
     # good correction down with it). Its saved pose - flat on the table - was the right one.
     hold: tuple = ()
+    # twin check (2026-12-16): a part whose model has a near-symmetry (part_shapes.MeshShape.
+    # near_symmetries: a pipe with one cut end, turned end for end) may have been SAVED as its
+    # twin - one view cannot tell, and neither can the fit quality here (S42: fitness 0.52
+    # against 0.50). Before refining, both are fitted and compared on the measured points that
+    # tell them apart and on the model surface that tells them apart (`resolve_twins`); the
+    # saved pose is replaced by its twin only when there are `twin_min_points` of those and
+    # their rms distance for the twin is at most `twin_ratio` of the saved model's.
+    # 0.7 against the four S42 captures of 2026-12-14 (one pipe, cut end up in all four): the
+    # two saved upside down read 0.54 and 0.51, the two saved right 5.7 and 6.2.
+    twin_check: bool = True
+    twin_ratio: float = 0.7
+    twin_min_points: int = 40
+    twin_differ_m: float = 0.0015         # a point tells two candidates apart when its distances to them differ by this
 
 
 @dataclass
@@ -168,6 +181,7 @@ class View:
     pts: np.ndarray                       # static frame (m)
     nrm: np.ndarray                       # facing that view's camera
     R_cam: Optional[np.ndarray] = None    # camera rotation in the static frame (for the extrinsic estimate)
+    t_cam: Optional[np.ndarray] = None    # camera position in the static frame (for the twin check: what it should see)
 
 
 @dataclass
@@ -215,6 +229,12 @@ class PartResult:
     gap_limit_mm: dict = field(default_factory=dict)  # neighbour -> ISO 5817 no. 617 limit used
     warnings: list = field(default_factory=list)
     held: bool = False                    # RefineConfig.hold: kept at its saved pose on purpose
+    # twin check: what was done to the saved pose before refining ("" = nothing), the pose as
+    # it was really saved (T_saved is then the turned one: the limits judge the correction
+    # beyond the turn), and the scores (mm) of every candidate, for the record
+    turned: str = ""
+    T_registered: Optional[np.ndarray] = None
+    twin_scores: list = field(default_factory=list)
 
 
 # ---------------------------------------------------------------- small helpers -------
@@ -572,13 +592,197 @@ def _stack(views: Sequence[View]):
     return pts, nrm, w, lab
 
 
+def _unseen(p: Part, T: np.ndarray, T_other: Optional[np.ndarray], views: Sequence[View], trees: Sequence[Any],
+            cfg: RefineConfig) -> np.ndarray:
+    """Model-side evidence for the twin check: the surface of the model at pose T that the
+    model at T_other does NOT have (farther than `twin_differ_m` from it; all of it when
+    T_other is None), wherever a view
+    should have seen it - facing that camera within `normal_gate_deg` and not hidden by the
+    part itself - with the distance (clipped at `max_corr_m`) to that view's nearest
+    measured point. A pipe standing on its square end, saved cut end down: the fit lifts it
+    until its ends are where the real ends are, every measured point then lies on the model,
+    and only the wall the model has in the notches of the real cut end, where the camera saw
+    nothing, tells (S42, capture 20261214-165445).
+
+    Other parts are not checked for hiding it, nor the image border: both candidates differ
+    in the same places, so what is hidden for one is hidden for the other."""
+    xw, nw = posed(p, T)
+    far = (np.ones(len(xw), bool) if T_other is None else
+           np.abs(p.shape.sdf((xw - T_other[:3, 3]) @ T_other[:3, :3])[0]) > cfg.twin_differ_m)
+    out = [np.zeros(0)]
+    if not far.any() or not hasattr(p.shape, "first_hit"):
+        return out[0]
+    xs, ns = xw[far], nw[far]
+    cos_gate = np.cos(np.radians(cfg.normal_gate_deg))
+    for v, tree in zip(views, trees):
+        if v.t_cam is None or tree is None:
+            continue
+        ray = v.t_cam - xs
+        L = np.linalg.norm(ray, axis=1)
+        u = ray / L[:, None]
+        see = np.einsum("ij,ij->i", ns, u) > cos_gate
+        if not see.any():
+            continue
+        o = (xs[see] + 5e-4 * u[see] - T[:3, 3]) @ T[:3, :3]
+        see[np.flatnonzero(see)[p.shape.first_hit(o, u[see] @ T[:3, :3]) < L[see]]] = False
+        if see.any():
+            out.append(np.minimum(tree.query(xs[see])[1], cfg.max_corr_m))
+    return np.concatenate(out)
+
+
+def resolve_twins(parts: Sequence[Part], views: Sequence[View], cfg: RefineConfig,
+                  rng: Optional[np.random.Generator] = None,
+                  use_ownership: bool = True) -> tuple[list[Part], dict[int, dict]]:
+    """The twin check (`RefineConfig.twin_check`): for every part that is not held and whose
+    shape knows near-symmetries, fit the model as saved and as each class of twin (one
+    part alone, the others at their saved poses), take each class's best turn, and compare
+    the best of another class with the best of the saved one - and, failing that, the best
+    turn within the saved class with the saved pose - on what TELLS THEM APART, both ways:
+
+      * the measured points whose distance to the two models differs by more than
+        `twin_differ_m` (the part's points: within `own_max_m` of it in some class and
+        nearer to it than to any other part): how far are they from each model;
+      * the surface each model has and the other has not, where a view should have seen it
+        (`_unseen`): how far is the nearest measured point of that view.
+
+    Why not the fit's own numbers, nor the distance over all the points: the wall is the
+    same wall either way, so fitness and rmse hardly move (S42: 0.52 against 0.50), and over
+    all the part's points the rms distance is the sensor's noise (2.14 against 1.97 mm for
+    the pipe that WAS upside down, 2.12 against 2.14 mm for one that was not).
+
+    Returns (parts, with the saved pose of a turned part replaced by its twin; {index:
+    {"note", "T_registered", "scores"}} for the parts that were compared)."""
+    out, found = list(parts), {}
+    idx = [i for i, p in enumerate(parts)
+           if p.name not in cfg.hold and callable(getattr(p.shape, "near_symmetries", None))]
+    if not idx or not views:
+        return out, found
+    pts, nrm, w, _ = _stack(views)
+    trees = [NNIndex(v.pts) if len(v.pts) else None for v in views]
+    for i in idx:
+        classes = parts[i].shape.near_symmetries()
+        if not classes:
+            continue
+        marked = [dataclasses.replace(p, support=True) if p.name in cfg.hold and not p.support else p for p in out]
+        p = marked[i]
+        poses = [np.asarray(q.T_saved, float).copy() for q in marked]
+        nbrs = [box_of(marked[j], poses[j]) for j in range(len(marked)) if j != i]
+        d_other = (np.min([neighbour_distance(pts, b) for b in nbrs], axis=0) if nbrs
+                   else np.full(len(pts), np.inf))
+        dist = lambda T, x: np.abs(p.shape.sdf((x - T[:3, 3]) @ T[:3, :3])[0])
+
+        def fit(G: np.ndarray) -> np.ndarray:
+            """The part alone, fitted from its saved pose turned by G."""
+            T0 = p.T_saved @ G
+            T = T0.copy()
+            for _ in range(2):
+                trial = list(poses)
+                trial[i] = T
+                mine = (ownership(pts, marked, trial, cfg) == i) if use_ownership else np.ones(len(pts), bool)
+                if mine.sum() < 50:
+                    break
+                T, _info = refine_part(p, T, T0, pts[mine], nrm[mine], w[mine], nbrs,
+                                       contact_samples(p, T, nbrs, cfg, rng), cfg, cfg.max_corr_m)
+            return T
+
+        first = [fit(c["turns"][0][1]) for c in classes]
+        d_self = np.min([dist(T, pts) for T in first], axis=0)
+        use = (d_self < cfg.own_max_m) & (d_other > np.maximum(cfg.dead_band_m, d_self))
+        if use.sum() < 200:
+            continue
+        q = pts[use]
+
+        def cost(Tc: np.ndarray) -> float:
+            """How badly the model at Tc and the views disagree, both ways, over everything
+            (mm^2, summed). Only for turns of ONE class at ONE fit: there the wall is the same
+            wall, so the difference between two turns is their ends alone."""
+            u = _unseen(p, Tc, None, views, trees, cfg)
+            return float(np.sum(np.minimum(dist(Tc, q), cfg.max_corr_m) ** 2) + np.sum(u ** 2)) * 1e6
+
+        def compare(Tc: np.ndarray, Tr: np.ndarray) -> dict:
+            """The model at Tc against the model at Tr, on what tells the two apart."""
+            d, dr = np.minimum(dist(Tc, q), cfg.max_corr_m), np.minimum(dist(Tr, q), cfg.max_corr_m)
+            tell = np.abs(d - dr) > cfg.twin_differ_m
+            ur, uc = _unseen(p, Tr, Tc, views, trees, cfg), _unseen(p, Tc, Tr, views, trees, cfg)
+            nr, nc = int(tell.sum()) + len(ur), int(tell.sum()) + len(uc)
+            ssr = float(np.sum(dr[tell] ** 2) + np.sum(ur ** 2)) * 1e6
+            ssc = float(np.sum(d[tell] ** 2) + np.sum(uc ** 2)) * 1e6
+            m = {"n": min(nr, nc), "gain": ssr - ssc, "points": int(tell.sum()), "surface_saved": len(ur),
+                 "surface_turned": len(uc), "saved_mm": float(np.sqrt(ssr / nr)) if nr else float("nan"),
+                 "turned_mm": float(np.sqrt(ssc / nc)) if nc else float("nan")}
+            m["better"] = bool(m["n"] >= cfg.twin_min_points and m["turned_mm"] <= cfg.twin_ratio * m["saved_mm"])
+            return m
+
+        # 1. each class: its best turn, by the cost over everything at one fit of the class. The
+        #    class is fitted from its first turn; when another turn comes out best it is fitted
+        #    again from THAT turn and the turns are ranked once more (a cut end fitted a quarter
+        #    turn off drags the whole fit with it, and then no turn of the class looks right)
+        tops = []                                          # per class: (deg, G, pose of that turn, pose of the class's first turn)
+        for ci, c in enumerate(classes):
+            G_a, T_a = c["turns"][0][1], first[ci]
+            for again in (False, True):
+                pose = lambda G: T_a @ np.linalg.inv(G_a) @ G
+                deg, G = min(c["turns"], key=lambda t: cost(pose(t[1])))
+                if again or G is G_a:
+                    break
+                G_a, T_a = G, fit(G)
+            tops.append((float(deg), G, pose(G), pose(c["turns"][0][1])))
+        # 2. another class than the saved one (end for end, upside down): its best turn against
+        #    the saved class's best turn. 3. else another turn within the saved class, against
+        #    the saved pose AT THE SAME FIT (two fits of one model differ by more than a turn does)
+        best, scores = None, []
+        for ci in range(1, len(classes)):
+            m = compare(tops[ci][2], tops[0][2])
+            scores.append({"turn": classes[ci]["label"], "deg": tops[ci][0], **{k: (round(v, 2) if isinstance(v, float) else v)
+                                                                         for k, v in m.items() if k != "gain"}})
+            if m["better"] and (best is None or m["gain"] > best[0]):
+                best = (m["gain"], classes[ci]["label"], tops[ci][0], tops[ci][1], m["n"], m["saved_mm"], m["turned_mm"])
+        if tops[0][0] != 0.0:
+            m = compare(tops[0][2], tops[0][3])
+            scores.append({"turn": classes[0]["label"], "deg": tops[0][0], **{k: (round(v, 2) if isinstance(v, float) else v)
+                                                                        for k, v in m.items() if k != "gain"}})
+            if best is None and m["better"]:
+                best = (m["gain"], classes[0]["label"], tops[0][0], tops[0][1], m["n"], m["saved_mm"], m["turned_mm"])
+        found[i] = {"note": "", "T_registered": np.asarray(parts[i].T_saved, float).copy(), "scores": scores}
+        if best is not None:
+            _, lab, deg, G, n, r0, r1 = best
+            how = (f"turned {deg:.0f} deg about its own axis" if lab == "as registered"
+                   else lab + (f" and {deg:.0f} deg about its own axis" if deg else ""))
+            found[i]["note"] = (f"the saved pose was the part's twin, so the model was {how} before refining: what "
+                                f"tells the two apart ({n} measured points and model points the views should have "
+                                f"seen) is off by {r1:.1f} mm (rms) that way and by {r0:.1f} mm as saved (one view "
+                                f"cannot tell them apart)")
+            out[i] = dataclasses.replace(parts[i], T_saved=np.asarray(parts[i].T_saved, float) @ G)
+    return out, found
+
+
 def refine_assembly(parts: Sequence[Part], views: Sequence[View], cfg: Optional[RefineConfig] = None,
                     use_ownership: bool = True, per_view: bool = True,
                     rng: Optional[np.random.Generator] = None,
                     _inner: bool = False) -> tuple[list[PartResult], AssemblyDiag]:
     """Refine every part against all views (D5), take the per-view diagnostics (D6) and
-    judge the result (D7). `use_ownership=False` is for the tests: every part sees every
-    point."""
+    judge the result (D7), after the twin check (`resolve_twins`). `use_ownership=False` is
+    for the tests: every part sees every point."""
+    cfg = cfg or RefineConfig()
+    rng = rng or np.random.default_rng(0)
+    found: dict[int, dict] = {}
+    if cfg.twin_check and not _inner:
+        parts, found = resolve_twins(parts, views, cfg, rng, use_ownership)
+    results, diag = _refine_assembly(parts, views, cfg, use_ownership, per_view, rng, _inner)
+    for i, f in found.items():
+        r = results[i]
+        r.twin_scores = f["scores"]
+        if f["note"]:
+            r.turned, r.T_registered = f["note"], f["T_registered"]
+            if not r.accepted:                           # kept as saved means as it WAS saved
+                r.T = f["T_registered"].copy()
+    return results, diag
+
+
+def _refine_assembly(parts: Sequence[Part], views: Sequence[View], cfg: Optional[RefineConfig] = None,
+                     use_ownership: bool = True, per_view: bool = True,
+                     rng: Optional[np.random.Generator] = None,
+                     _inner: bool = False) -> tuple[list[PartResult], AssemblyDiag]:
     cfg = cfg or RefineConfig()
     rng = rng or np.random.default_rng(0)
     parts = [dataclasses.replace(p, support=True) if p.name in cfg.hold and not p.support else p for p in parts]
@@ -645,7 +849,7 @@ def refine_assembly(parts: Sequence[Part], views: Sequence[View], cfg: Optional[
                     if p.T_scan is not None:
                         Tp[:3, 3] -= np.asarray(p.T_scan, float)[:3, :3] @ d_total
                     prior.append(dataclasses.replace(p, T_saved=Tp))
-                results2, diag2 = refine_assembly(prior, fixed, cfg, use_ownership, per_view, rng, _inner=True)
+                results2, diag2 = _refine_assembly(prior, fixed, cfg, use_ownership, per_view, rng, _inner=True)
                 left = diag2.extrinsic_d_mm
                 if left is None or np.linalg.norm(left) < cfg.online_selfcal_min_mm:
                     break

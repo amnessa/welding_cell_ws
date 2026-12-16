@@ -210,7 +210,7 @@ def test_tilted_branch_on_run_pipe_is_the_saddle_of_a_mitred_fishmouth():
 
 def test_printed_s3_on_r2_as_designed():
     from admittance_control.weldgen_registry import load_registry
-    path = PKG / "models" / "weldgen_objects.json"
+    path = PKG / "models" / "thesis_objects" / "weldgen_objects.json"
     reg = load_registry(path)
     if "S3" not in reg["parts"] or "R2" not in reg["parts"]:
         pytest.skip("S3 / R2 not in the registry")
@@ -250,7 +250,7 @@ def test_open_band_has_two_fillets_with_frames_matched_to_points():
 
 def test_printed_sp3_on_the_plate_has_two_fillets():
     from admittance_control.weldgen_registry import load_registry
-    reg = load_registry(PKG / "models" / "weldgen_objects.json")
+    reg = load_registry(PKG / "models" / "thesis_objects" / "weldgen_objects.json")
     if reg["parts"].get("SP3", {}).get("primitive") != "swept_slab":
         pytest.skip("SP3 not registered as a band")
     reg = {"parts": {**reg["parts"], "plate": REG["parts"]["plate"]}}

@@ -466,8 +466,8 @@ def member_gauge_mm(part) -> float:
 
 
 def compute_tacks(parts, seams: Sequence[dict[str, Any]], scene_id: str = "cell",
-                  params: dict[str, float] | None = None, weldgen_path: str | None = None
-                  ) -> dict[str, Any]:
+                  params: dict[str, float] | None = None, weldgen_path: str | None = None,
+                  objects: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Tack welds on the weldable seams by the generator's `tackrule-0.1` (D38).
 
     The rule is a pure function of the seams (length, polyline) and the members'
@@ -475,7 +475,9 @@ def compute_tacks(parts, seams: Sequence[dict[str, Any]], scene_id: str = "cell"
     ceiling min(33t, 400), floor 10t, end margin max(2t, tack length), both effective
     ends always tacked, evenly spaced between. `t` is the gauge of the thinnest
     workpiece in the assembly (weldgen's `_member_gauge_mm`: a plate's thickness, a
-    tube's wall, a swept band's min(band, height)), read from `scene_objects(parts)`.
+    tube's wall, a swept band's min(band, height)), read from `scene_objects(parts)` - or
+    from `objects` when given (`mesh_seams.scene_objects`: parts that are meshes, not
+    primitives, with the wall of the mesh as their thickness).
 
     Every tack carries two numberings, because they answer different questions:
       * `tack_no`  - 1-based position ALONG ITS SEAM from `p0_mm` (1, 2, 3, 4 ...),
@@ -488,7 +490,7 @@ def compute_tacks(parts, seams: Sequence[dict[str, Any]], scene_id: str = "cell"
     """
     acc, _, _ = import_weldgen(weldgen_path)
     from weldgen import tacks as wt
-    objects = scene_objects(parts)
+    objects = scene_objects(parts) if objects is None else objects
     scene_seams, arrays = [], {}
     for s_ in seams:
         if not s_["weldable"] or len(s_["polyline_mm"]) < 2:

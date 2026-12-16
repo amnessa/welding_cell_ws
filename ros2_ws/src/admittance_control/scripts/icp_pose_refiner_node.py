@@ -891,7 +891,9 @@ class IcpPoseRefinerNode(Node):
             for o, r in zip(self._saved, results):
                 o['refine'] = {'capture': capture, 'accepted': bool(r.accepted), 'reason': r.reason,
                                'correction_mm': float(r.correction_mm), 'correction_deg': float(r.correction_deg),
-                               'not_measured': list(r.weak), 'view_spread_mm': float(r.view_spread_mm)}
+                               'not_measured': list(r.weak), 'view_spread_mm': float(r.view_spread_mm),
+                               # the twin check turned the saved pose before refining (a pipe end for end)
+                               'turned': str(getattr(r, 'turned', ''))}
                 if r.accepted:
                     o['pose_before_refine'] = o['pose_static']
                     o['pose_static'] = np.asarray(r.T, float).tolist()
@@ -1159,9 +1161,17 @@ class IcpPoseRefinerNode(Node):
             return False, ('mode A needs at least two saved objects (assembly.json); '
                            f'have {len(self._saved)}')
         reg_path = self._registry_path()
-        registry = load_registry(reg_path)
         objects = [(o['model'], np.asarray(o['pose_static'], dtype=np.float64).reshape(4, 4))
                    for o in self._saved]
+        try:
+            registry = load_registry(reg_path)
+        except (OSError, ValueError):
+            registry = {'parts': {}}
+        # a part without a registry entry (a scanned, hand-cut part fits no primitive): the
+        # seams of the whole assembly come from the placed meshes instead (mesh_seams.py)
+        missing = [n for n, _ in objects if Path(n).stem not in (registry.get('parts') or {})]
+        if missing:
+            return self._welding_seams_mesh(objects, Path(reg_path).parent, missing)
         # a CAD replaced after the registry was built: its entry describes another part
         # (2026-10-15: the new plate kept the old plate's entry, turned 90 deg, no seam)
         from admittance_control.part_shapes import stale_entries
@@ -1179,7 +1189,34 @@ class IcpPoseRefinerNode(Node):
         seams = sfr.compute_seams(
             parts, access, density_per_mm=float(self.get_parameter('weld_seam_density_per_mm').value),
             weldgen_path=wg)
+        return self._emit_seams(
+            seams, objects, access, 'registration', reg_path, 'mode A', settle_note,
+            lambda: sfr.compute_tacks(parts, seams, scene_id=str(self._save_dir), weldgen_path=wg))
 
+    def _welding_seams_mesh(self, objects, models_dir, missing):
+        """The seams of an assembly with parts that have no registry entry: from the placed
+        meshes (`mesh_seams`: a member's wall, continued, meeting the base's surface), judged
+        by the generator's rule and written in mode A's format, so the tacks, the reach
+        report, the marking and the Phase 9 recorder read them unchanged. Covers a member
+        standing on a surface; butt, edge, lap and corner joints of plates give no seam."""
+        from admittance_control import mesh_seams as ms
+        from admittance_control import seam_from_registration as sfr
+        wg = str(self.get_parameter('weldgen_path').value) or None
+        parts = ms.placed_meshes(objects, models_dir, pose_units='m')
+        access = ms.default_access(pose_tol_mm=float(self.get_parameter('weld_pose_tol_mm').value))
+        seams = ms.compute_seams(
+            parts, access, density_per_mm=float(self.get_parameter('weld_seam_density_per_mm').value),
+            weldgen_path=wg)
+        why = f" (from the meshes: no registry entry for {', '.join(missing)})"
+        return self._emit_seams(
+            seams, objects, access, 'mesh', None, 'mesh seams', why,
+            lambda: sfr.compute_tacks(None, seams, scene_id=str(self._save_dir), weldgen_path=wg,
+                                      objects=ms.scene_objects(parts)))
+
+    def _emit_seams(self, seams, objects, access, method, reg_path, label, extra, tacks_fn):
+        """Publish the weldable seams and their tacks and write welding_seams.json /
+        welding_tacks.json (every candidate, negatives included)."""
+        from admittance_control import seam_from_registration as sfr
         xyz, rgb, _ = sfr.seams_points_m(seams, weldable_only=True)
         header = self._make_header(self._static_frame, self.get_clock().now().to_msg())
         self._weld_pub.publish(make_xyzrgb_cloud(header, xyz, rgb))
@@ -1187,27 +1224,27 @@ class IcpPoseRefinerNode(Node):
         note = self._persist_weld(xyz)
         try:
             (self._save_dir / 'welding_seams.json').write_text(json.dumps({
-                'method': 'registration', 'registry': reg_path,
+                'method': method, 'registry': reg_path,
                 'access': access, 'frame': self._static_frame, 'units': 'mm',
                 'objects': [{'model': n, 'pose_static': T.tolist()} for n, T in objects],
                 'seams': seams}, indent=1))
         except Exception as exc:  # noqa: BLE001 - persistence is best-effort
             note += f' (warning: could not write welding_seams.json: {exc})'
-        summary = sfr.summarize(seams) + settle_note
+        summary = sfr.summarize(seams) + extra
         if bool(self.get_parameter('weld_tacks').value):
-            tacks = sfr.compute_tacks(parts, seams, scene_id=str(self._save_dir), weldgen_path=wg)
+            tacks = tacks_fn()
             txyz, trgb, _ = sfr.tacks_points_m(tacks['tacks'])
             self._tack_pub.publish(make_xyzrgb_cloud(header, txyz, trgb))
             self._tack_label_pub.publish(self._tack_labels(tacks['tacks'], header))
             try:
                 (self._save_dir / 'welding_tacks.json').write_text(json.dumps({
-                    'method': 'registration', 'frame': self._static_frame, 'units': 'mm',
+                    'method': method, 'frame': self._static_frame, 'units': 'mm',
                     **tacks}, indent=1))
             except Exception as exc:  # noqa: BLE001
                 note += f' (warning: could not write welding_tacks.json: {exc})'
             summary += '; ' + sfr.summarize_tacks(tacks['tacks'])
-        self.get_logger().info(f'mode A seams: {summary}. {note}')
-        return True, f'mode A: {summary}'
+        self.get_logger().info(f'{label}: {summary}. {note}')
+        return True, f'{label}: {summary}'
 
     def _settle_cut_spins(self, parts, access, objects, registry) -> str:
         """A pipe standing on its cut (mitre, saddle) gets the spin that rests the cut on
