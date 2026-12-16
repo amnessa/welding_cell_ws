@@ -5,9 +5,12 @@
   "group 'profiles' comes first: profile on base B2 and profile on the run pipe. group 'plates' is LAST: it waits",
   "for the 4 mm sheet; its model files (P1-P3, T1-T3, R150, R200, base_plate_b1) must be those of the NEW parts before",
   "it is recorded. Record one group only with:  run_phase9_capture.sh --group plates",
-  "fitup is what is SET (resting, shims, wedges); nothing is measured by hand. What the cell measures at the refined",
-  "poses is stored with the seams. Add a configuration by adding an entry; ids must be unique.",
-  "A part with \"hold\": true is HELD at its saved pose during the refinement (the 0.8 mm base sheet: the depth camera cannot tell it from the table, 2026-12-14). Remove it once the base is the 4 mm plate."
+  "A part with \"hold\": true is HELD at its saved pose during the refinement (the 0.8 mm base sheet: the depth camera cannot tell it from the table, 2026-12-14). Remove it once the base is the 4 mm plate.",
+  "2026-12-16 (the user): NO GAP IS SET BY HAND. Shims and set gaps or offsets cannot be placed reliably, so every",
+  "configuration is 'parts touching as placed' and the fit-up of the real set is whatever the placement gave,",
+  "measured by the cell at the refined poses (real.json: seams[].fitup_mm). Removed: the 20 '__shim1' profile",
+  "configurations and 10 plate configurations that differed only by a set gap or offset; two plate ones kept",
+  "with gap 0 (T_line P1 a75, butt P1+P3). Angles, overlaps and shifts stay: they are placements."
  ],
  "configurations": [
   {
@@ -56,28 +59,6 @@
    }
   },
   {
-   "id": "T_circle__E60__shim1",
-   "group": "profiles",
-   "joint": "T",
-   "stratum": "T_circle",
-   "parts": [
-    {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
-    },
-    {
-     "model": "E60_20k.ply",
-     "role": "member",
-     "placement": "square end down"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 1.0,
-    "how": "on 1 mm shims"
-   }
-  },
-  {
    "id": "T_circle__E76__rest",
    "group": "profiles",
    "joint": "T",
@@ -122,28 +103,6 @@
    }
   },
   {
-   "id": "T_circle__E101__shim1",
-   "group": "profiles",
-   "joint": "T",
-   "stratum": "T_circle",
-   "parts": [
-    {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
-    },
-    {
-     "model": "E101_20k.ply",
-     "role": "member",
-     "placement": "square end down"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 1.0,
-    "how": "on 1 mm shims"
-   }
-  },
-  {
    "id": "T_ellipse__E60__rest",
    "group": "profiles",
    "joint": "T",
@@ -166,28 +125,6 @@
    }
   },
   {
-   "id": "T_ellipse__E60__shim1",
-   "group": "profiles",
-   "joint": "T",
-   "stratum": "T_ellipse",
-   "parts": [
-    {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
-    },
-    {
-     "model": "E60_20k.ply",
-     "role": "member",
-     "placement": "mitred end down (30 deg)"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 1.0,
-    "how": "on 1 mm shims"
-   }
-  },
-  {
    "id": "T_ellipse__E76__rest",
    "group": "profiles",
    "joint": "T",
@@ -207,28 +144,6 @@
    "fitup": {
     "gap_mm": 0.0,
     "how": "resting on the other part, no shim"
-   }
-  },
-  {
-   "id": "T_ellipse__E76__shim1",
-   "group": "profiles",
-   "joint": "T",
-   "stratum": "T_ellipse",
-   "parts": [
-    {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
-    },
-    {
-     "model": "E76_20k.ply",
-     "role": "member",
-     "placement": "mitred end down (20 deg)"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 1.0,
-    "how": "on 1 mm shims"
    }
   },
   {
@@ -255,29 +170,6 @@
    "note": "45 deg is above the generator's 10-40 (extension)"
   },
   {
-   "id": "T_ellipse__E101__shim1",
-   "group": "profiles",
-   "joint": "T",
-   "stratum": "T_ellipse",
-   "parts": [
-    {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
-    },
-    {
-     "model": "E101_20k.ply",
-     "role": "member",
-     "placement": "mitred end down (45 deg)"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 1.0,
-    "how": "on 1 mm shims"
-   },
-   "note": "45 deg is above the generator's 10-40 (extension)"
-  },
-  {
    "id": "T_saddle__S42__rest",
    "group": "profiles",
    "joint": "T",
@@ -296,27 +188,6 @@
    "fitup": {
     "gap_mm": 0.0,
     "how": "resting on the other part, no shim"
-   }
-  },
-  {
-   "id": "T_saddle__S42__shim1",
-   "group": "profiles",
-   "joint": "T",
-   "stratum": "T_saddle",
-   "parts": [
-    {
-     "model": "R101_20k.ply",
-     "role": "base"
-    },
-    {
-     "model": "S42_20k.ply",
-     "role": "member",
-     "placement": "fishmouth on the run pipe, tilted 15 deg along it"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 1.0,
-    "how": "on 1 mm shims"
    }
   },
   {
@@ -341,27 +212,6 @@
    }
   },
   {
-   "id": "T_saddle__S60__shim1",
-   "group": "profiles",
-   "joint": "T",
-   "stratum": "T_saddle",
-   "parts": [
-    {
-     "model": "R101_20k.ply",
-     "role": "base"
-    },
-    {
-     "model": "S60_20k.ply",
-     "role": "member",
-     "placement": "fishmouth on the run pipe, tilted 20 deg along it"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 1.0,
-    "how": "on 1 mm shims"
-   }
-  },
-  {
    "id": "T_saddle__S76__rest",
    "group": "profiles",
    "joint": "T",
@@ -380,28 +230,6 @@
    "fitup": {
     "gap_mm": 0.0,
     "how": "resting on the other part, no shim"
-   },
-   "note": "r/R 0.75 is above the generator's 0.7 (extension)"
-  },
-  {
-   "id": "T_saddle__S76__shim1",
-   "group": "profiles",
-   "joint": "T",
-   "stratum": "T_saddle",
-   "parts": [
-    {
-     "model": "R101_20k.ply",
-     "role": "base"
-    },
-    {
-     "model": "S76_20k.ply",
-     "role": "member",
-     "placement": "fishmouth on the run pipe, square"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 1.0,
-    "how": "on 1 mm shims"
    },
    "note": "r/R 0.75 is above the generator's 0.7 (extension)"
   },
@@ -428,28 +256,6 @@
    }
   },
   {
-   "id": "T_rounded_rect__RF60T__shim1",
-   "group": "profiles",
-   "joint": "T",
-   "stratum": "T_rounded_rect",
-   "parts": [
-    {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
-    },
-    {
-     "model": "RF60T_20k.ply",
-     "role": "member",
-     "placement": "square end down"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 1.0,
-    "how": "on 1 mm shims"
-   }
-  },
-  {
    "id": "T_rounded_rect__RR80__rest",
    "group": "profiles",
    "joint": "T",
@@ -472,28 +278,6 @@
    }
   },
   {
-   "id": "T_rounded_rect__RR80__shim1",
-   "group": "profiles",
-   "joint": "T",
-   "stratum": "T_rounded_rect",
-   "parts": [
-    {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
-    },
-    {
-     "model": "RR80_20k.ply",
-     "role": "member",
-     "placement": "square end down"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 1.0,
-    "how": "on 1 mm shims"
-   }
-  },
-  {
    "id": "T_rounded_rect__RM50__rest",
    "group": "profiles",
    "joint": "T",
@@ -513,29 +297,6 @@
    "fitup": {
     "gap_mm": 0.0,
     "how": "resting on the other part, no shim"
-   },
-   "note": "50 mm side is below the generator's 60-160 (extension)"
-  },
-  {
-   "id": "T_rounded_rect__RM50__shim1",
-   "group": "profiles",
-   "joint": "T",
-   "stratum": "T_rounded_rect",
-   "parts": [
-    {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
-    },
-    {
-     "model": "RM50_20k.ply",
-     "role": "member",
-     "placement": "square end down"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 1.0,
-    "how": "on 1 mm shims"
    },
    "note": "50 mm side is below the generator's 60-160 (extension)"
   },
@@ -563,29 +324,6 @@
    "stratum_note": "extension stratum: the generator has no family for it yet"
   },
   {
-   "id": "T_rounded_rect_cut__RF60__shim1",
-   "group": "profiles",
-   "joint": "T",
-   "stratum": "T_rounded_rect_cut",
-   "parts": [
-    {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
-    },
-    {
-     "model": "RF60_20k.ply",
-     "role": "member",
-     "placement": "mitred end down (20 deg)"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 1.0,
-    "how": "on 1 mm shims"
-   },
-   "stratum_note": "extension stratum: the generator has no family for it yet"
-  },
-  {
    "id": "T_rounded_rect_cut__RR80__rest",
    "group": "profiles",
    "joint": "T",
@@ -605,29 +343,6 @@
    "fitup": {
     "gap_mm": 0.0,
     "how": "resting on the other part, no shim"
-   },
-   "stratum_note": "extension stratum: the generator has no family for it yet"
-  },
-  {
-   "id": "T_rounded_rect_cut__RR80__shim1",
-   "group": "profiles",
-   "joint": "T",
-   "stratum": "T_rounded_rect_cut",
-   "parts": [
-    {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
-    },
-    {
-     "model": "RR80_20k.ply",
-     "role": "member",
-     "placement": "mitred end down (15 deg)"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 1.0,
-    "how": "on 1 mm shims"
    },
    "stratum_note": "extension stratum: the generator has no family for it yet"
   },
@@ -655,29 +370,6 @@
    "stratum_note": "extension stratum: the generator has no family for it yet"
   },
   {
-   "id": "T_rounded_rect_cut__RM50__shim1",
-   "group": "profiles",
-   "joint": "T",
-   "stratum": "T_rounded_rect_cut",
-   "parts": [
-    {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
-    },
-    {
-     "model": "RM50_20k.ply",
-     "role": "member",
-     "placement": "mitred end down (30 deg)"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 1.0,
-    "how": "on 1 mm shims"
-   },
-   "stratum_note": "extension stratum: the generator has no family for it yet"
-  },
-  {
    "id": "T_box_saddle__RF50__rest",
    "group": "profiles",
    "joint": "T",
@@ -696,28 +388,6 @@
    "fitup": {
     "gap_mm": 0.0,
     "how": "resting on the other part, no shim"
-   },
-   "stratum_note": "extension stratum: the generator has no family for it yet"
-  },
-  {
-   "id": "T_box_saddle__RF50__shim1",
-   "group": "profiles",
-   "joint": "T",
-   "stratum": "T_box_saddle",
-   "parts": [
-    {
-     "model": "R101_20k.ply",
-     "role": "base"
-    },
-    {
-     "model": "RF50_20k.ply",
-     "role": "member",
-     "placement": "fishmouth on the run pipe, 50 mm side across the run"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 1.0,
-    "how": "on 1 mm shims"
    },
    "stratum_note": "extension stratum: the generator has no family for it yet"
   },
@@ -744,28 +414,6 @@
    "stratum_note": "extension stratum: the generator has no family for it yet"
   },
   {
-   "id": "T_box_saddle__RF60__shim1",
-   "group": "profiles",
-   "joint": "T",
-   "stratum": "T_box_saddle",
-   "parts": [
-    {
-     "model": "R101_20k.ply",
-     "role": "base"
-    },
-    {
-     "model": "RF60_20k.ply",
-     "role": "member",
-     "placement": "fishmouth on the run pipe, square"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 1.0,
-    "how": "on 1 mm shims"
-   },
-   "stratum_note": "extension stratum: the generator has no family for it yet"
-  },
-  {
    "id": "T_box_saddle__RF60T__rest",
    "group": "profiles",
    "joint": "T",
@@ -784,28 +432,6 @@
    "fitup": {
     "gap_mm": 0.0,
     "how": "resting on the other part, no shim"
-   },
-   "stratum_note": "extension stratum: the generator has no family for it yet"
-  },
-  {
-   "id": "T_box_saddle__RF60T__shim1",
-   "group": "profiles",
-   "joint": "T",
-   "stratum": "T_box_saddle",
-   "parts": [
-    {
-     "model": "R101_20k.ply",
-     "role": "base"
-    },
-    {
-     "model": "RF60T_20k.ply",
-     "role": "member",
-     "placement": "fishmouth on the run pipe, tilted 20 deg along it"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 1.0,
-    "how": "on 1 mm shims"
    },
    "stratum_note": "extension stratum: the generator has no family for it yet"
   },
@@ -832,28 +458,6 @@
    }
   },
   {
-   "id": "T_swept_path__ARC101_170__shim1",
-   "group": "profiles",
-   "joint": "T",
-   "stratum": "T_swept_path",
-   "parts": [
-    {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
-    },
-    {
-     "model": "ARC101_170_20k.ply",
-     "role": "member",
-     "placement": "arc standing on its edge"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 1.0,
-    "how": "on 1 mm shims"
-   }
-  },
-  {
    "id": "T_swept_path__ARC101_150__rest",
    "group": "profiles",
    "joint": "T",
@@ -873,28 +477,6 @@
    "fitup": {
     "gap_mm": 0.0,
     "how": "resting on the other part, no shim"
-   }
-  },
-  {
-   "id": "T_swept_path__ARC101_150__shim1",
-   "group": "profiles",
-   "joint": "T",
-   "stratum": "T_swept_path",
-   "parts": [
-    {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
-    },
-    {
-     "model": "ARC101_150_20k.ply",
-     "role": "member",
-     "placement": "arc standing on its edge"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 1.0,
-    "how": "on 1 mm shims"
    }
   },
   {
@@ -921,29 +503,6 @@
    "note": "span about 110 mm is below the generator's 120-300 (extension)"
   },
   {
-   "id": "T_swept_path__ARC76_170__shim1",
-   "group": "profiles",
-   "joint": "T",
-   "stratum": "T_swept_path",
-   "parts": [
-    {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
-    },
-    {
-     "model": "ARC76_170_20k.ply",
-     "role": "member",
-     "placement": "arc standing on its edge"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 1.0,
-    "how": "on 1 mm shims"
-   },
-   "note": "span about 110 mm is below the generator's 120-300 (extension)"
-  },
-  {
    "id": "T_line__P1__a90_gap0",
    "group": "plates",
    "joint": "T",
@@ -961,11 +520,12 @@
    ],
    "fitup": {
     "angle_deg": 90,
-    "gap_mm": 0.0
+    "gap_mm": 0.0,
+    "how": "touching as placed; no gap is set by hand"
    }
   },
   {
-   "id": "T_line__P1__a75_gap1",
+   "id": "T_line__P1__a75_gap0",
    "group": "plates",
    "joint": "T",
    "stratum": "T_line",
@@ -982,7 +542,8 @@
    ],
    "fitup": {
     "angle_deg": 75,
-    "gap_mm": 1.0
+    "gap_mm": 0.0,
+    "how": "touching as placed; no gap is set by hand"
    }
   },
   {
@@ -1003,7 +564,8 @@
    ],
    "fitup": {
     "angle_deg": 90,
-    "gap_mm": 0.0
+    "gap_mm": 0.0,
+    "how": "touching as placed; no gap is set by hand"
    }
   },
   {
@@ -1024,7 +586,8 @@
    ],
    "fitup": {
     "angle_deg": 110,
-    "gap_mm": 0.0
+    "gap_mm": 0.0,
+    "how": "touching as placed; no gap is set by hand"
    }
   },
   {
@@ -1045,28 +608,8 @@
    ],
    "fitup": {
     "angle_deg": 90,
-    "gap_mm": 0.0
-   }
-  },
-  {
-   "id": "T_line__P3__a90_gap2",
-   "group": "plates",
-   "joint": "T",
-   "stratum": "T_line",
-   "parts": [
-    {
-     "model": "base_plate_b1.ply",
-     "role": "base"
-    },
-    {
-     "model": "P3_20k.ply",
-     "role": "member",
-     "placement": "standing on B1 on its seam edge, at a yaw to B1's edges"
-    }
-   ],
-   "fitup": {
-    "angle_deg": 90,
-    "gap_mm": 2.0
+    "gap_mm": 0.0,
+    "how": "touching as placed; no gap is set by hand"
    }
   },
   {
@@ -1086,7 +629,8 @@
    ],
    "fitup": {
     "angle_deg": 90,
-    "gap_mm": 0.0
+    "gap_mm": 0.0,
+    "how": "touching as placed; no gap is set by hand"
    }
   },
   {
@@ -1106,27 +650,8 @@
    ],
    "fitup": {
     "angle_deg": 75,
-    "gap_mm": 0.0
-   }
-  },
-  {
-   "id": "corner_line__P1+P2__a90_gap1",
-   "group": "plates",
-   "joint": "corner",
-   "stratum": "corner_line",
-   "parts": [
-    {
-     "model": "P1_20k.ply",
-     "role": "flat (on a spacer of its own thickness)"
-    },
-    {
-     "model": "P2_20k.ply",
-     "role": "standing, its bottom edge level with the flat plate's top face"
-    }
-   ],
-   "fitup": {
-    "angle_deg": 90,
-    "gap_mm": 1.0
+    "gap_mm": 0.0,
+    "how": "touching as placed; no gap is set by hand"
    }
   },
   {
@@ -1146,7 +671,8 @@
    ],
    "fitup": {
     "angle_deg": 90,
-    "gap_mm": 0.0
+    "gap_mm": 0.0,
+    "how": "touching as placed; no gap is set by hand"
    }
   },
   {
@@ -1166,7 +692,8 @@
    ],
    "fitup": {
     "angle_deg": 110,
-    "gap_mm": 0.0
+    "gap_mm": 0.0,
+    "how": "touching as placed; no gap is set by hand"
    }
   },
   {
@@ -1186,7 +713,8 @@
    ],
    "fitup": {
     "angle_deg": 90,
-    "gap_mm": 0.0
+    "gap_mm": 0.0,
+    "how": "touching as placed; no gap is set by hand"
    }
   },
   {
@@ -1205,65 +733,8 @@
     }
    ],
    "fitup": {
-    "gap_mm": 0.0
-   }
-  },
-  {
-   "id": "butt_line_square__P1+P2__gap1",
-   "group": "plates",
-   "joint": "butt",
-   "stratum": "butt_line_square",
-   "parts": [
-    {
-     "model": "P1_20k.ply",
-     "role": "flat"
-    },
-    {
-     "model": "P2_20k.ply",
-     "role": "flat, seam edge to seam edge"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 1.0
-   }
-  },
-  {
-   "id": "butt_line_square__P1+P2__gap3",
-   "group": "plates",
-   "joint": "butt",
-   "stratum": "butt_line_square",
-   "parts": [
-    {
-     "model": "P1_20k.ply",
-     "role": "flat"
-    },
-    {
-     "model": "P2_20k.ply",
-     "role": "flat, seam edge to seam edge"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 3.0
-   }
-  },
-  {
-   "id": "butt_line_square__P1+P2__gap0_mis1",
-   "group": "plates",
-   "joint": "butt",
-   "stratum": "butt_line_square",
-   "parts": [
-    {
-     "model": "P1_20k.ply",
-     "role": "flat"
-    },
-    {
-     "model": "P2_20k.ply",
-     "role": "flat, seam edge to seam edge"
-    }
-   ],
-   "fitup": {
     "gap_mm": 0.0,
-    "misalignment_mm": 1.0
+    "how": "touching as placed; no gap is set by hand"
    }
   },
   {
@@ -1282,11 +753,12 @@
     }
    ],
    "fitup": {
-    "gap_mm": 0.0
+    "gap_mm": 0.0,
+    "how": "touching as placed; no gap is set by hand"
    }
   },
   {
-   "id": "butt_line_square__P1+P3__gap1",
+   "id": "butt_line_square__P1+P3__gap0",
    "group": "plates",
    "joint": "butt",
    "stratum": "butt_line_square",
@@ -1301,7 +773,8 @@
     }
    ],
    "fitup": {
-    "gap_mm": 1.0
+    "gap_mm": 0.0,
+    "how": "touching as placed; no gap is set by hand"
    }
   },
   {
@@ -1322,7 +795,8 @@
    ],
    "fitup": {
     "overlap_mm": 30,
-    "gap_mm": 0.0
+    "gap_mm": 0.0,
+    "how": "touching as placed; no gap is set by hand"
    }
   },
   {
@@ -1343,28 +817,8 @@
    ],
    "fitup": {
     "overlap_mm": 60,
-    "gap_mm": 0.0
-   }
-  },
-  {
-   "id": "lap_line__P1__ov30_shim1",
-   "group": "plates",
-   "joint": "lap",
-   "stratum": "lap_line",
-   "parts": [
-    {
-     "model": "base_plate_b1.ply",
-     "role": "base"
-    },
-    {
-     "model": "P1_20k.ply",
-     "role": "member",
-     "placement": "lying on B1 by its overlap, hanging over B1's edge on a spacer, at a yaw"
-    }
-   ],
-   "fitup": {
-    "overlap_mm": 30,
-    "gap_mm": 1.0
+    "gap_mm": 0.0,
+    "how": "touching as placed; no gap is set by hand"
    }
   },
   {
@@ -1385,28 +839,8 @@
    ],
    "fitup": {
     "overlap_mm": 40,
-    "gap_mm": 0.0
-   }
-  },
-  {
-   "id": "lap_line__P2__ov40_shim1",
-   "group": "plates",
-   "joint": "lap",
-   "stratum": "lap_line",
-   "parts": [
-    {
-     "model": "base_plate_b1.ply",
-     "role": "base"
-    },
-    {
-     "model": "P2_20k.ply",
-     "role": "member",
-     "placement": "lying on B1 by its overlap, hanging over B1's edge on a spacer, at a yaw"
-    }
-   ],
-   "fitup": {
-    "overlap_mm": 40,
-    "gap_mm": 1.0
+    "gap_mm": 0.0,
+    "how": "touching as placed; no gap is set by hand"
    }
   },
   {
@@ -1427,7 +861,8 @@
    ],
    "fitup": {
     "overlap_mm": 40,
-    "gap_mm": 0.0
+    "gap_mm": 0.0,
+    "how": "touching as placed; no gap is set by hand"
    }
   },
   {
@@ -1447,7 +882,8 @@
    ],
    "fitup": {
     "gap_mm": 0.0,
-    "shift_mm": 0
+    "shift_mm": 0,
+    "how": "touching as placed; no gap is set by hand"
    },
    "note": "the generator makes edge joints at 2 mm or less: with 4 mm plates this is a flagged extension"
   },
@@ -1468,28 +904,8 @@
    ],
    "fitup": {
     "gap_mm": 0.0,
-    "shift_mm": 5
-   },
-   "note": "the generator makes edge joints at 2 mm or less: with 4 mm plates this is a flagged extension"
-  },
-  {
-   "id": "edge_line__T1+T2__gap1",
-   "group": "plates",
-   "joint": "edge",
-   "stratum": "edge_line",
-   "parts": [
-    {
-     "model": "T1_20k.ply",
-     "role": "face to face"
-    },
-    {
-     "model": "T2_20k.ply",
-     "role": "face to face, seam edges flush"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 1.0,
-    "shift_mm": 0
+    "shift_mm": 5,
+    "how": "touching as placed; no gap is set by hand"
    },
    "note": "the generator makes edge joints at 2 mm or less: with 4 mm plates this is a flagged extension"
   },
@@ -1510,7 +926,8 @@
    ],
    "fitup": {
     "gap_mm": 0.0,
-    "shift_mm": 0
+    "shift_mm": 0,
+    "how": "touching as placed; no gap is set by hand"
    },
    "note": "the generator makes edge joints at 2 mm or less: with 4 mm plates this is a flagged extension"
   },
@@ -1531,7 +948,8 @@
    ],
    "fitup": {
     "gap_mm": 0.0,
-    "shift_mm": 5
+    "shift_mm": 5,
+    "how": "touching as placed; no gap is set by hand"
    },
    "note": "the generator makes edge joints at 2 mm or less: with 4 mm plates this is a flagged extension"
   },
@@ -1552,7 +970,8 @@
    ],
    "fitup": {
     "gap_mm": 0.0,
-    "shift_mm": 0
+    "shift_mm": 0,
+    "how": "touching as placed; no gap is set by hand"
    },
    "note": "the generator makes edge joints at 2 mm or less: with 4 mm plates this is a flagged extension"
   },
@@ -1574,48 +993,6 @@
    "fitup": {
     "gap_mm": 1.2,
     "how": "concentric: the gap is the cut's kerf"
-   },
-   "note": "one geometry only: outside the held-out-geometry split"
-  },
-  {
-   "id": "butt_arc__R150+R200__closer",
-   "group": "plates",
-   "joint": "butt",
-   "stratum": "butt_arc",
-   "parts": [
-    {
-     "model": "R150_20k.ply",
-     "role": "flat (the inner band)"
-    },
-    {
-     "model": "R200_20k.ply",
-     "role": "flat (the outer band)"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 0.5,
-    "how": "one plate moved 0.7 mm toward the other"
-   },
-   "note": "one geometry only: outside the held-out-geometry split"
-  },
-  {
-   "id": "butt_arc__R150+R200__wider",
-   "group": "plates",
-   "joint": "butt",
-   "stratum": "butt_arc",
-   "parts": [
-    {
-     "model": "R150_20k.ply",
-     "role": "flat (the inner band)"
-    },
-    {
-     "model": "R200_20k.ply",
-     "role": "flat (the outer band)"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 1.9,
-    "how": "one plate moved 0.7 mm away"
    },
    "note": "one geometry only: outside the held-out-geometry split"
   }

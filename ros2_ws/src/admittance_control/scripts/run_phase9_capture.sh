@@ -96,7 +96,7 @@ while true; do
   say "NEXT CONFIGURATION"
   "${REC[@]}" show "$ID" || stop "no such configuration"
   echo
-  echo "   Place the parts and set the fit-up. Register and SAVE each part (the gestures), unless they are"
+  echo "   Place the parts, touching (no gap is set by hand). Register and SAVE each part (the gestures), unless they are"
   echo "   still saved from the configuration before. Enter then takes the views: THE ROBOT MOVES to about"
   echo "   $((PLANNED + RANDOM_VIEWS)) camera poses around the parts."
   read -r -p "   Enter = ready, THE ROBOT MOVES | s = skip this one | an id = record that one instead | q = quit: " ans || { echo; echo "   end of input: stopping"; exit 0; }
@@ -153,7 +153,7 @@ while true; do
 
   # ---------------------------------------------------------------- 6. what stays saved
   echo
-  echo "   Next. If the SAME parts stay and only the fit-up changes, keep them saved: nothing is registered"
+  echo "   Next. If the SAME parts stay and only their placement changes, keep them saved: nothing is registered"
   echo "   again and the next refinement starts from these poses."
   read -r -p "   Enter = forget the saved parts (new parts next) | k = keep them | q = quit: " ans || { echo; echo "   end of input: stopping"; exit 0; }
   case "$ans" in

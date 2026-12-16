@@ -12,6 +12,39 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-12-16: The first recorded configuration with labels (S42 on B2, on the bench)
+
+**What happened.** After a rebuild and a restart, `T_circle__S42__rest` was captured again
+(15:26) with everything of this day in place: mesh as shape, the base held, the twin check,
+seams and tacks from the meshes, the fitted primitives.
+
+**Evidence.**
+- Refinement: pipe accepted, moved 13.7 mm / 3.7 deg, fitness 0.47, rmse 1.80 mm; not turned
+  (the registration had the cut end up this time). Five planned views.
+- Seams: one weldable closed seam of 133.6 mm, the bore seam rejected. Six tacks of 10 mm.
+- Twin: the primitives' seam lies 0.16 mm (median), 0.62 mm (worst) from the scan's seam.
+- The measured points on the seam mask's own pixels, per view: 0.9 mm below to 3.0 mm above
+  the base's top face (within 1 mm in seven of ten views), and 0.6 mm inside to 0.9 mm
+  outside the pipe's wall. One pixel is 0.44 mm at 0.40 m; the seam mask is 2 mm wide.
+- Depth against the models: 1.06 to 1.44 mm (median, absolute) in views 0 to 4 and 2.1 to
+  3.3 mm in views 5 to 9, where the measured surface lies 2 to 3.2 mm BEHIND the models.
+  The views ask for a camera offset of (-1.25, 0.10, 4.46) mm, which is not taken out.
+- Tack count: the rule spaces tacks at most 33 t apart, t the thinnest part: 0.8 mm gives
+  26.4 mm and six tacks on 133.6 mm. With a 4 mm base, t is the pipe's 2 mm: four tacks.
+
+**Decision the same afternoon (the user): no gap is set by hand.** The list asked for the same
+parts once resting and once on 1 mm shims. A 1 mm gap under a pipe or between two plates
+cannot be set reliably by hand, so those variants were removed (75 -> 45 configurations).
+The real set's fit-up is what placing the parts gives, and the cell measures it per seam
+(here -0.9 to +1.1 mm). The root gap as a controlled variable stays with the synthetic tiers.
+
+**What we learned.**
+- The chain works end to end on the bench: capture, refine, seams, tacks, masks, twin, flags.
+- The labels are as good as the poses, and the poses of this pipe carry an unexplained 4 mm
+  along the view. Sideways, at the seam, that is about 1 mm here.
+
+---
+
 ## 2026-12-16: The generator's shapes fitted to the scans: what the parts measure, and a twin that checks the seams
 
 **What happened.** Step 4 of the mesh route. The cell works on the scans, but the synthetic

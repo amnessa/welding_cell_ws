@@ -89,8 +89,9 @@ def describe(c: dict) -> str:
         lines.append(f"  {p['role']:7s} {Path(p['model']).stem}" + (f": {p['placement']}" if p.get("placement") else "")
                      + (" [held at its saved pose in the refinement]" if p.get("hold") else ""))
     unit = lambda k: (k[:-3], " mm") if k.endswith("_mm") else (k[:-4], " deg") if k.endswith("_deg") else (k, "")
-    fit = [f"{unit(k)[0]} {v:g}{unit(k)[1]}" for k, v in c["fitup"].items() if k != "how"]
-    lines.append("  fit-up to set: " + ", ".join(fit) + (f" ({c['fitup']['how']})" if c["fitup"].get("how") else ""))
+    # no gap is set by hand (2026-12-16): a gap of 0 is "touching as placed", only placements are named
+    fit = [f"{unit(k)[0]} {v:g}{unit(k)[1]}" for k, v in c["fitup"].items() if k != "how" and not (k == "gap_mm" and v == 0)]
+    lines.append("  placement: " + ", ".join(fit + [c["fitup"].get("how") or "touching as placed"]))
     for k in ("note", "stratum_note"):
         if c.get(k):
             lines.append(f"  note: {c[k]}")

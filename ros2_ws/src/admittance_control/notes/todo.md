@@ -735,9 +735,17 @@ measured gap pick the first tack.
     each. The node and the recorder were run on a scratch folder.)
   - [x] 2026-12-16, the twin check: S42 was SAVED end for end in two of four captures and the fit could not
     tell; `refine_pose` now turns such a pose before refining (`mv_twin_check`). (Done: same entry.)
-  - [ ] 2026-12-16, on the bench after a restart AND a rebuild (`mesh_seams.py` is a new module in the install
-    list): capture T_circle__S42__rest again. Expect `S42_20k.ply: ACCEPTED`, a `TURNED:` line only when the
-    registration had the pipe upside down, and from welding_points `mesh seams: 1 weldable seam(s) ... 6 tacks`.
+  - [x] 2026-12-16, on the bench after a restart AND a rebuild (`mesh_seams.py` is a new module in the install
+    list): capture T_circle__S42__rest again. (Done 15:26: pipe ACCEPTED, not turned, `mesh seams: 1 weldable
+    seam(s)`, 6 tacks, twin 0.16 mm median from the scan's seam; thesis_notes 2026-12-16, first bench record.)
+  - [x] 2026-12-16 (the user): no gap is set by hand in the real set. The configuration list is 45 long now (22
+    profile, 23 plate; was 75): shim and set-gap variants removed, every configuration is "touching as placed".
+    The fit-up of the real set is what the cell measures per seam. Consequence to state in the paper: the real
+    set does not sample the root gap on purpose, the synthetic tiers do (0 to 2 mm, and 3 mm over range).
+  - [ ] 2026-12-16, same capture: the views again ask for a camera offset of 4.5 mm along the view (not taken out,
+    by decision), and the measured depth is 2 to 3.3 mm behind the models in the five views that see the pipe
+    from one side (0.3 to 1.3 mm in the others). Is it the shiny pipe? One capture with the pipe dulled
+    (masking tape or spray) answers it; S60 standing the same way is the second check.
   - [x] 2026-12-16, step 4, first part: the generator's primitives FITTED to the scans, for the twins and the
     range flags (`scan_primitives.py`, `scripts/fit_scan_primitives.py` -> `models/phase9_primitives.json`; NOT
     the cell's registry). Done for the 7 pipes and the 3 arc bands (scan to primitive 0.05-0.14 mm median,
@@ -826,17 +834,24 @@ measured gap pick the first tack.
   0.6 px but needs our own alignment in place of `rs.align`. Not planned unless mask edges
   turn out to matter.
 
-## OPEN — parts, data, paper
+## OPEN — fixing the generator (`weld_generator`), collected 2026-12-16
 
-- **Phase 9 real subset** (the metal arrived 2026-10-27; build plan
-  `weld_generator/notes/phase9_real_set_plan.md`, everything cut by hand since 2026-11-05, a
-  Turkish cut list beside it): `label_real_scan.py`, the view planner (`multiview.py` can
-  serve), a fiducial-board pose bound, `d435i_measured` (README §16), a 3-configuration pilot.
-  - 2026-11-09: the pipes and box profiles are cut, as 15 two-role parts ("As cut" in the
-    plan). E101 is mitred at 45°, a flagged extension. The sheet parts wait for
-    `export_templates.py`.
-- [ ] **weldgen: two new strata for box profiles** (decided 2026-11-05; the parts are cut now,
-  as real-only extensions, and labelled once these exist):
+The user's list of 2026-12-16. Items 1 to 3 change labels or add scenes, so tier 1 AND tier 2 are
+regenerated in part (the strata concerned, not the whole set); the others add options or checks.
+Background for 1 to 3: `weld_generator/docs/PARAMETERS.md` section 7.
+
+- [ ] **1. Edge joints: fix the limit, regenerate the edge stratum** (decided 2026-12-16: not the cheap way of
+  only renaming it).
+  - The `t <= 2 mm` cap (`edge_max_thickness_mm`) is the generator's own, not ISO's: ISO 9692-1 ref 1.1 is a
+    raised-edge (flanged) butt preparation, and ISO 17659 defines an edge joint by geometry only.
+  - All 60 edge scenes carry `iso_9692_ref: "1.1"` with `prep: "square"`: a row whose geometry they do not have.
+  - To decide first: the new thickness range for edge scenes, and what the reference becomes (null, or a
+    wording that says "ours").
+  - Then rebuild the edge stratum in tier 1 and tier 2, and redo the numbers that depend on it. This changes
+    numbers in the submitted paper for that stratum.
+- [ ] **2. Two new strata for box profiles with a cut end** (decided 2026-11-05; the parts are cut). The generator
+  HAS box profiles: family #5, a rounded-rectangle tube standing square on a plate. What it lacks is a box
+  profile whose end is CUT:
   - **T rect. tube cut:** a rectangular tube standing tilted on a plate with a mitred end.
     This is family #5 with a tilt, as #3 does for pipes (10–40°). The seam is the plate
     plane ∩ the tilted rounded-rectangle prism: lines and elliptical arcs. Real parts: RM60
@@ -849,6 +864,40 @@ measured gap pick the first tack.
     draw-range table that `label_real_scan.py` flags from.
   - Tilted pipe saddles need nothing new: the tube's cylinder base cut takes any main axis,
     so S42 (15°) and S60 (20°) are inside #4.
+  - Then generate the two strata in tier 1 and tier 2.
+  - Until then: the five scanned box profiles (RF50, RF60, RF60T, RM50, RR80) get no fitted primitive with
+    their cut and no synthetic twin; the cell still gives them seams from their scans.
+- [ ] **3. ISO 2553: write a weld symbol per seam.** The standard is read but no symbol is written, which is why
+  the comparison with public sets says WeldSet trails there. An elementary symbol per seam from the joint type
+  and preparation, with the throat the labels already hold. Process and position are not modelled: say so.
+- [ ] **4. Clutter in tier 2, as an OPTION** (no regeneration of the set): other objects placed in the scene
+  around the parts. Gather a set of clutter objects first. Then a switch in the renderer, and one or two
+  example scenes for the WeldSet report.
+- [ ] **5. The frame count.** The rendered set should be 36,000 frames (3600 scenes x 10 views); 24 are
+  reported missing. On the desktop (the set is not in git): count the views per scene, name the 24, render
+  them - or, if they cannot exist, correct the number wherever it is stated.
+- [ ] **6. Check every generation limit for where it comes from.** The edge cap was written as a standard's
+  limit and was ours. Go through every draw range (plates, gaps, misalignments, pipes, mitres, saddles, box
+  profiles, bands, the butt arc) and mark each as from a standard (with the row), from a data sheet, or ours.
+  The plan already asks for one table of the ranges with a source line each, and a test that samples every
+  family against it; `admittance_control/scan_primitives.DRAW_RANGES` has the first four strata.
+- [ ] **7. The script that fuses a scene's ten views** (from the comparison with public sets: "ship a script
+  that fuses the ten views of a scene using the stored camera poses; no new data"). Written:
+  `weld_generator/scripts/fuse_views.py` with `tests/test_fuse_views.py` (committed). Left: pull on the desktop, run
+  `python scripts/fuse_views.py <scene_dir> --check` on two or three rendered scenes on the desktop (a few
+  tenths of a millimetre is right; millimetres mean a pose or pixel convention is off), then name it in the
+  report.
+
+## OPEN — parts, data, paper
+
+- **Phase 9 real subset** (the metal arrived 2026-10-27; build plan
+  `weld_generator/notes/phase9_real_set_plan.md`, everything cut by hand since 2026-11-05, a
+  Turkish cut list beside it): `label_real_scan.py`, the view planner (`multiview.py` can
+  serve), a fiducial-board pose bound, `d435i_measured` (README §16), a 3-configuration pilot.
+  - 2026-11-09: the pipes and box profiles are cut, as 15 two-role parts ("As cut" in the
+    plan). E101 is mitred at 45°, a flagged extension. The sheet parts wait for
+    `export_templates.py`.
+- (The generator's two box-profile strata moved to "OPEN — fixing the generator" above, 2026-12-16.)
 - [ ] **The cell, for the same box profiles:**
   - the band's cut ends, at **either end** (as the tube's `base_height`, settled like
     `settle_cut_spins`; RF60 has both ends cut);

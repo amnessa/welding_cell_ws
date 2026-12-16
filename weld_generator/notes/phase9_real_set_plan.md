@@ -44,6 +44,13 @@ capture), and a cut list made for what was delivered.*
   36.0 deg (planned 45: so it is inside the 10-40 deg draws); S76 on the run pipe is outside
   the saddle's branch range (38.1 > 0.7 x 51.0). Open: the box profiles, the sheet parts,
   the scene writer for a full tier-1 `scene.json`.
+- **2026-12-16 (the user): no gap is set by hand.** A shim or a set gap cannot be placed reliably
+  on these parts, so the real set has no fit-up axis of its own: every configuration is "parts
+  touching as placed", and its fit-up is what the placement gave, measured by the cell at the
+  refined poses (`real.json`, per seam). The list went from 75 to 45 configurations (22 profile,
+  23 plate): the 20 shim variants and 10 plate variants that differed only by a set gap or
+  offset are gone; angles, overlaps and shifts stay. Strata now hold 3 to 5 configurations, the
+  butt arc 1. Where the tables below still list shims or gaps, this line decides.
 - **Still to write (as of 2026-12-14; see the line above):** the parts as generator primitives with measured dimensions
   (`make_real_parts.py`; the registry builder accepts 2 of the 25 scanned models, the two bases,
   because scans miss its 0.05 mm fit) and the labelling from them (`label_real_scan.py`), plus
