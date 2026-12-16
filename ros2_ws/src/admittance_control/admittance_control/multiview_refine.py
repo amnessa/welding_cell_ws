@@ -156,6 +156,11 @@ class Part:
     # step 5); None keeps the box
     shape: Optional[Any] = None
     shape_note: str = ""                  # why it has no shape (e.g. a stale registry entry)
+    # a HELD part (RefineConfig.hold) is a support: what lies under it is the table, so it is
+    # solid downwards. Without this a pipe pushed THROUGH a 0.8 mm base sheet reads at most
+    # 0.4 mm of overlap (half the sheet) however far its end is below it (2026-12-16: 6 mm
+    # below, reported 0.39 mm, accepted)
+    support: bool = False
 
 
 @dataclass
@@ -236,6 +241,10 @@ def pose_delta(Ta: np.ndarray, Tb: np.ndarray, about: Optional[np.ndarray] = Non
     return float(np.linalg.norm(pb - pa) * 1000), float(np.degrees(np.linalg.norm(_rotvec(Tb[:3, :3] @ Ta[:3, :3].T))))
 
 
+#: how far below its top face a held part counts as solid (the table is under it)
+SUPPORT_DEPTH_M = 0.05
+
+
 def box_of(part: Part, T: np.ndarray) -> dict[str, Any]:
     """A neighbour as the overlap rule sees it: its bounding box, plus - when the part has
     a registered `shape` - that shape at pose T, which `signed_distance_box` and
@@ -245,12 +254,23 @@ def box_of(part: Part, T: np.ndarray) -> dict[str, Any]:
            "R": T[:3, :3].copy(), "half": (hi - lo) / 2, "group": "scene"}
     if part.shape is not None:
         out["shape"], out["T"] = part.shape, np.asarray(T, float).copy()
+    if part.support:
+        # the same footprint, from the part's top face SUPPORT_DEPTH_M downwards (its thin axis,
+        # turned towards the ground): the part and the table under it as one block
+        k = int(np.argmin(out["half"]))
+        down = -np.sign(out["R"][2, k]) or -1.0
+        half = out["half"].copy()
+        half[k] = out["half"][k] + SUPPORT_DEPTH_M / 2.0
+        out["support"] = {"centre": out["centre"] + out["R"][:, k] * down * SUPPORT_DEPTH_M / 2.0,
+                          "R": out["R"], "half": half}
     return out
 
 
 def _shifted(bx: dict[str, Any], c: np.ndarray) -> dict[str, Any]:
     """The neighbour in coordinates shifted by -c (refine_part works about a part's centre)."""
     out = {**bx, "centre": bx["centre"] - c}
+    if "support" in bx:
+        out["support"] = {**bx["support"], "centre": bx["support"]["centre"] - c}
     if "T" in bx:
         T = bx["T"].copy()
         T[:3, 3] = T[:3, 3] - c
@@ -260,7 +280,7 @@ def _shifted(bx: dict[str, Any], c: np.ndarray) -> dict[str, Any]:
 
 def neighbour_distance(p: np.ndarray, bx: dict[str, Any]) -> np.ndarray:
     """Unsigned distance of points to a neighbour (0 inside): its shape, else its box."""
-    if "shape" in bx:
+    if "shape" in bx or "support" in bx:
         return np.maximum(signed_distance_box(p, bx)[0], 0.0)
     return _points_box_distance(p, bx)
 
@@ -269,6 +289,12 @@ def signed_distance_box(p: np.ndarray, bx: dict[str, Any]) -> tuple[np.ndarray, 
     """Signed distance of points to a neighbour (negative inside) and the outward normal of
     the surface that distance is measured to: the neighbour's registered shape when it has
     one (`box_of`), else its box (the nearest face from inside)."""
+    if "support" in bx:                         # a held part: its own surface or the block under it
+        own = {k: v for k, v in bx.items() if k != "support"}
+        sd, n = signed_distance_box(p, own)
+        sd2, n2 = signed_distance_box(p, {**bx["support"], "name": bx["name"]})
+        deeper = sd2 < sd
+        return np.where(deeper, sd2, sd), np.where(deeper[:, None], n2, n)
     if "shape" in bx:
         T = bx["T"]
         sd, n_cad = bx["shape"].sdf((np.asarray(p, float) - T[:3, 3]) @ T[:3, :3])
@@ -555,6 +581,7 @@ def refine_assembly(parts: Sequence[Part], views: Sequence[View], cfg: Optional[
     point."""
     cfg = cfg or RefineConfig()
     rng = rng or np.random.default_rng(0)
+    parts = [dataclasses.replace(p, support=True) if p.name in cfg.hold and not p.support else p for p in parts]
     pts, nrm, w, lab = _stack(views)
     poses = [np.asarray(p.T_saved, float).copy() for p in parts]
     view_dirs = np.array([v.R_cam[:, 2] for v in views if v.R_cam is not None])
@@ -841,9 +868,11 @@ def _gauge_mm(part: Part) -> float:
     falls back to the smallest extent of its bounding box, right for a plate only. Until
     2026-10-22 every part used the box: a pipe counted as its diameter (C1: 62 mm, not
     its 3 mm wall), so the plate under it set a limit three times too loose."""
-    if part.shape is not None:
+    if part.shape is not None and getattr(part.shape, "prim", None) is not None:
         from .seam_from_registration import member_gauge_mm
         return member_gauge_mm(part.shape.prim)
+    if part.shape is not None and hasattr(part.shape, "gauge_mm"):     # its own mesh: the mesh's wall
+        return float(part.shape.gauge_mm)
     return float((part.verts.max(0) - part.verts.min(0)).min() * 1000)
 
 

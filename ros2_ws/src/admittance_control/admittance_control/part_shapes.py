@@ -181,6 +181,95 @@ class Shape:
         return boxes_from_parts([prim])
 
 
+class MeshShape:
+    """A part WITHOUT a registry entry, as its own watertight mesh (2026-12-16).
+
+    The Phase 9 parts are scanned: a hand-cut pipe or profile fits no ideal primitive to the
+    registry's 0.05 mm, so such a part used to be judged by the bounding box of its model in
+    the model's own axes - which for a scan are not the part's axes (RF60, a 60 mm profile: a
+    box of 119 x 119 x 134 mm). The mesh itself is the shape instead: the same two answers as
+    `Shape`, from Open3D's ray-casting scene.
+
+      * `sdf(points)`: signed distance to the mesh (metres, negative inside the material)
+        and the outward normal there. The scans are shells with a wall, so a bore is hollow,
+        as in `Shape`;
+      * `boxes(T)`: ONE tight box (the principal axes of the vertices) for the planner's
+        collision test, marked `loose` so it does not hide the part's own surface.
+
+    What it is not: the part. The scans are of the OUTER surface, thickened to a wall in the
+    scanning software (the user, 2026-12-16), so the inner surface and `gauge_mm` are that
+    software's, not measurements; and a 0.8 mm sheet bends, so its scanned bow is the bow it
+    had on the scanner."""
+
+    kind = "Mesh"
+    prim = None
+    entry = None
+    symmetry_axis = None
+
+    def __init__(self, name: str, verts_mm: np.ndarray, faces):
+        import open3d as o3d
+        self.name = name
+        self._o3d = o3d
+        v = np.asarray(verts_mm, np.float64)
+        tri = []
+        for f in faces:
+            tri += [(f[0], f[i], f[i + 1]) for i in range(1, len(f) - 1)]
+        self._v, self._tri = v, np.asarray(tri, np.int64)
+        e = np.sort(np.vstack([self._tri[:, [0, 1]], self._tri[:, [1, 2]], self._tri[:, [2, 0]]]), axis=1)
+        _, counts = np.unique(e, axis=0, return_counts=True)
+        self.watertight = bool(len(counts) and np.all(counts == 2))
+        self._scene = o3d.t.geometry.RaycastingScene()
+        self._scene.add_triangles(o3d.core.Tensor(v.astype(np.float32)), o3d.core.Tensor(self._tri.astype(np.uint32)))
+        a, b, c = v[self._tri[:, 0]], v[self._tri[:, 1]], v[self._tri[:, 2]]
+        n = np.cross(b - a, c - a)
+        self._area = 0.5 * np.linalg.norm(n, axis=1)
+        self._fn = n / np.clip(np.linalg.norm(n, axis=1, keepdims=True), 1e-12, None)
+        # the principal axes of the surface: the tight box's axes
+        cen = (self._area[:, None] * (a + b + c) / 3.0).sum(0) / max(self._area.sum(), 1e-12)
+        _, _, vt = np.linalg.svd(v - cen, full_matrices=False)
+        R = vt.T
+        if np.linalg.det(R) < 0:
+            R[:, 2] = -R[:, 2]
+        loc = (v - cen) @ R
+        lo, hi = loc.min(0), loc.max(0)
+        self._box_R, self._box_c, self._box_half = R, cen + R @ ((lo + hi) / 2.0), (hi - lo) / 2.0
+        self._gauge = None
+
+    def sdf(self, p_cad_m: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """(signed distance (m), outward normal (CAD frame)) of points in the CAD frame."""
+        o3d = self._o3d
+        p = np.atleast_2d(np.asarray(p_cad_m, float)) * 1000.0
+        q = o3d.core.Tensor(p.astype(np.float32))
+        sd = self._scene.compute_signed_distance(q).numpy().astype(float)
+        cp = self._scene.compute_closest_points(q)
+        near = cp["points"].numpy().astype(float)
+        n = p - near
+        ln = np.linalg.norm(n, axis=1, keepdims=True)
+        # outward: away from the surface outside, back towards it inside; on the surface the face's own
+        n = np.where(ln > 1e-4, np.sign(sd)[:, None] * n / np.clip(ln, 1e-9, None), self._fn[cp["primitive_ids"].numpy()])
+        return sd / 1000.0, n
+
+    @property
+    def gauge_mm(self) -> float:
+        """The wall of the mesh: the median distance from the surface, inwards, to the
+        opposite surface. For a thickened scan this is the thickening that was typed in."""
+        if self._gauge is None:
+            o3d = self._o3d
+            rng = np.random.default_rng(0)
+            k = rng.choice(len(self._tri), min(600, len(self._tri)), p=self._area / self._area.sum())
+            c = self._v[self._tri[k]].mean(axis=1)
+            rays = np.hstack([c - 1e-3 * self._fn[k], -self._fn[k]]).astype(np.float32)
+            t = self._scene.cast_rays(o3d.core.Tensor(rays))["t_hit"].numpy()
+            t = t[np.isfinite(t)]
+            self._gauge = float(np.median(t)) if len(t) else float(2.0 * self._box_half.min())
+        return self._gauge
+
+    def boxes(self, T_world_cad_m: np.ndarray, label: str = "A") -> list[dict[str, Any]]:
+        T = np.asarray(T_world_cad_m, float)
+        return [{"name": f"part_{label}", "type": "box", "centre": T[:3, :3] @ (self._box_c / 1000.0) + T[:3, 3],
+                 "R": T[:3, :3] @ self._box_R, "half": self._box_half / 1000.0, "group": "scene", "loose": True}]
+
+
 #: A registry entry describes its CAD when every CAD vertex lies this close to the
 #: primitive (they verify at 0.00-0.07 mm). A CAD replaced after the registry was built
 #: does not: 2026-10-15 the new 220 x 220 x 5.5 mm plate kept the old 256 x 249 x 8 mm
@@ -202,7 +291,7 @@ def stale_entries(models_dir, names, weldgen_path: Optional[str] = None,
     """{model name: deviation mm} for the parts whose registry entry no longer describes
     their CAD file (the CAD changed after `build_weldgen_registry.py`)."""
     out = {}
-    for n, shape in load_shapes(models_dir, names, weldgen_path, check=False).items():
+    for n, shape in load_shapes(models_dir, names, weldgen_path, check=False, mesh_fallback=False).items():
         if shape is None:
             continue
         dev = mesh_deviation_mm(shape, Path(models_dir) / n)
@@ -211,21 +300,45 @@ def stale_entries(models_dir, names, weldgen_path: Optional[str] = None,
     return out
 
 
+def _mesh_shape(models_dir, name: str) -> Optional[MeshShape]:
+    """The part's own mesh as its shape, when it is watertight and Open3D is there."""
+    path = Path(models_dir) / name
+    if not path.is_file():
+        return None
+    try:
+        from .icp import load_ply_mesh
+        v, f = load_ply_mesh(path)
+        v = np.asarray(v, float)
+        shape = MeshShape(name, v if np.abs(v).max() > 5 else v * 1000.0, f)
+    except Exception:  # noqa: BLE001 - no Open3D, an unreadable file: the box stays
+        return None
+    return shape if shape.watertight else None
+
+
 def load_shapes(models_dir, names, weldgen_path: Optional[str] = None, check: bool = True,
-                notes: Optional[dict[str, str]] = None) -> dict[str, Optional[Shape]]:
-    """{model name: Shape or None} from `<models_dir>/weldgen_objects.json`. None for a part
-    without a usable entry (or no registry, or weld_generator not importable): it keeps its
-    bounding box. With `check`, an entry that no longer describes its CAD file (a vertex
-    more than `STALE_TOL_MM` off) is not used either; `notes` collects why."""
+                notes: Optional[dict[str, str]] = None, mesh_fallback: bool = True) -> dict[str, Optional[Shape]]:
+    """{model name: Shape, MeshShape or None}. A part with a usable entry in
+    `<models_dir>/weldgen_objects.json` gets its registered `Shape`. With `check`, an entry
+    that no longer describes its CAD file (a vertex more than `STALE_TOL_MM` off) is not
+    used; `notes` collects why. A part left without one gets its own mesh as its shape
+    (`MeshShape`, with `mesh_fallback`) when the mesh is watertight and Open3D is there;
+    else None, and it keeps its bounding box."""
     out: dict[str, Optional[Shape]] = {n: None for n in names}
     path = Path(models_dir) / REGISTRY_NAME
-    if not path.is_file():
-        return out
     try:
-        reg = json.loads(path.read_text())
+        reg = json.loads(path.read_text()) if path.is_file() else {}
     except (OSError, ValueError):
-        return out
+        reg = {}
     parts = reg.get("parts", reg)
+    out = _registered(models_dir, names, parts, weldgen_path, check, notes, out)
+    if mesh_fallback:                    # a part with no usable entry: its own mesh, when watertight
+        for n in names:
+            if out[n] is None:
+                out[n] = _mesh_shape(models_dir, n)
+    return out
+
+
+def _registered(models_dir, names, parts, weldgen_path, check, notes, out):
     for n in names:
         entry = parts.get(Path(n).stem)
         if not entry or not entry.get("primitive"):
@@ -239,7 +352,7 @@ def load_shapes(models_dir, names, weldgen_path: Optional[str] = None, check: bo
             if dev > STALE_TOL_MM:
                 if notes is not None:
                     notes[n] = (f"registry entry stale (the CAD is {dev:.0f} mm off it): judged by its "
-                                "bounding box - run scripts/build_weldgen_registry.py --verify")
+                                "own mesh or bounding box - run scripts/build_weldgen_registry.py --verify")
                 continue
         out[n] = shape
     return out

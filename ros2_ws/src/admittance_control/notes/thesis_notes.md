@@ -12,6 +12,80 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-12-16: A scanned part is judged by its own mesh; a held sheet is solid downwards
+
+**What happened.** The scanned Phase 9 parts had no shape the cell could use (2026-12-14):
+the pipe ended up to 10 mm inside the base sheet and the overlap check did not see it. A
+second tool's report proposed using the scan meshes directly instead of fitting ideal
+shapes to them. Its claims were checked, the direction taken, and the first step built.
+
+**Evidence: what the scans are.**
+- All 25 models are closed (watertight) meshes of 20,000 faces.
+- They are scans of the OUTER surface, given a wall in the scanning software (the user). The
+  sheet models are 0.800 mm thick everywhere (5 to 95 %: 0.79 to 0.81) and S42's wall is
+  2.01 mm: those are the numbers typed in, not measurements. Inner surfaces are not scanned.
+- Outer radii against nominal: S42 21.18 (21.2), E60 30.05 (30.15), R101 51.00 (50.8) mm.
+- The sheet models bow 0.7 to 1.8 mm (P2 1.78, T1 1.44, P1 0.68): the bow a 0.8 mm sheet
+  had on the scanner, not the shape it takes in a joint.
+- S42's square end is 2.0 deg off square in its scan; its length is 111.3 mm.
+
+**Evidence: the report's prototype (seams from the placed meshes), re-measured.** Against
+the closed-form seams of the five 3D-print experiments, distance to the seam line:
+
+| experiment | median | 95 % |
+|---|---|---|
+| RR1 on base | 0.000 mm | 0.008 mm |
+| C1 on base | 0.004 mm | 0.007 mm |
+| SP3 on base | 0.016 mm | 0.06 mm |
+| E2 on base | 0.048 mm | 0.12 mm |
+| S3 on R2 | 0.132 mm | 0.26 mm |
+
+Every seam is covered in full. But which seams count as weldable is wrong in 3 of 6 cases:
+E2's bore seam is accepted (the closed-form method rejects it, `confined_bore`), SP3 gets a
+stray 7-point cluster up to 2.3 mm off, and S42 gets three "seams" (the real one, a
+119-point phantom, a 7-point one). The report named only the last.
+
+**Evidence: why the overlap check was blind.** Not the bounding box, as first thought (and
+as the report says). The check measures how deep one part's surface lies INSIDE the other.
+Inside a 0.8 mm sheet nothing can be deeper than 0.4 mm, and below the sheet a point is
+outside it again. So a pipe pushed 6 mm through the sheet read 0.39 mm, under the 1 mm rule.
+
+**What was built (step 1).**
+- `part_shapes.MeshShape`: a part without a registry entry is judged by its own mesh
+  (distance and outward normal by ray casting; a bore is hollow; one tight box for the
+  planner). Parts WITH an entry are untouched: the 12-07 capture of C1 replays to the same
+  2.71 and 3.76 mm.
+- A HELD part is a support: it counts as solid for 50 mm below its top face, because the
+  table is under it.
+
+**Evidence: the four S42 captures of 12-14, replayed** (base held, no camera offset taken
+out; heights relative to the base's top face):
+
+| capture | pipe bottom, before | after | pipe top, before | after |
+|---|---|---|---|---|
+| 15:25 | -1.2 mm | -0.3 mm | 110.2 mm | 111.1 mm |
+| 15:39 | -8.6 mm | -1.8 mm | 102.7 mm | 109.6 mm |
+| 15:53 | -10.0 mm | -1.5 mm | 100.4 mm | 108.9 mm |
+| 16:54 | (not replayed before) | -0.9 mm | | 110.7 mm |
+
+The pipe's height now repeats within 2.2 mm (before: 9.8 mm over three). Its axis stands
+2.7 to 3.5 deg off the base normal in all four, which fits an end cut 2.0 deg off square.
+Resting contact, switched on, changes nothing more. The planner, with the tight box, finds
+five planned views on this scene where it found four.
+
+**What we learned.**
+- An overlap rule based on depth inside the other part cannot see a part that passes
+  THROUGH a thin one. What makes a thin base solid is what it lies on.
+- A scan is a better model of a hand-cut part than an ideal shape, but only of what was
+  scanned: here the outside. Wall thickness and inner surfaces are assumptions.
+- A second opinion's numbers were right and its conclusions too wide: reproduce the table,
+  then look at what the table does not count (here, the seams it should have rejected).
+- Left: the pipe still sinks 0.3 to 1.8 mm (the overlap rule's own tolerance); the seams
+  (step 2) with three gates: agreement with the closed-form seams, the same accept/reject as
+  the closed-form method, and one seam on S42.
+- Tests: `test/test_mesh_shape.py` (4); the refinement, planner and capture suites pass (59;
+  8 skipped because the 3D-print models moved to `models/thesis_objects/`).
+
 ## 2026-12-14: A thin sheet on the table cannot be refined, and raising the limits would have hidden it
 
 **What happened.** First Phase 9 capture (S42 standing on the 0.8 mm base sheet B2). The
@@ -34,6 +108,7 @@ raise the limits to 30 mm / 20 deg, or to remove them.
 - "Resting contact" does not pull the pipe onto the plate here, and the overlap check reads
   0.3 mm while the pipe is 6 mm inside: both work on the parts' boxes, and a scanned model's
   box is not the part (see 2026-12-10).
+  (Corrected 2026-12-16: the 0.3 mm is the thin sheet, not the box. See that entry.)
 
 **What we learned.**
 - A refusal has a reason line: read all of it. The turn limit was named first, the fitness

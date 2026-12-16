@@ -725,6 +725,18 @@ measured gap pick the first tack.
     E60 standing the same way, and with the pipe dulled (tape or spray) once.
   - [ ] 2026-12-14, the poses of the Phase 9 captures made before the scanned parts are real shapes are
     PROVISIONAL (pipe height off by up to 6 mm between repeats): refine them again offline afterwards.
+  - [x] 2026-12-16, step 1 of the mesh route: a part without a registry entry is judged by its own mesh
+    (`part_shapes.MeshShape`), and a held part is solid downwards. (Done: thesis_notes 2026-12-16; the four S42
+    captures replay with the pipe 0.3 to 1.8 mm into the base instead of up to 10 mm.)
+  - [ ] 2026-12-16, step 2: seams from the placed meshes, in the existing seam format, behind three gates:
+    within 0.2 mm of the closed-form seams on the five 3D-print experiments (a permanent test); the same
+    accept/reject as the closed-form method there (the prototype accepts E2's bore seam); exactly one seam on
+    S42. Then wire it into the node (step 3) and relabel the recorded folders (step 4).
+  - [ ] 2026-12-16, after step 1: the pipe still sinks 0.3 to 1.8 mm into a held base (the overlap rule's
+    tolerance). The recorded folder T_circle__S42__rest holds the OLD pose: refine it again offline.
+  - [ ] 2026-12-16, the scans' wall thickness and inner surfaces come from the scanning software (0.8 mm sheets,
+    2.0 mm pipe wall as typed in): say so wherever a gauge or an inner seam is reported. Measure one pipe's
+    wall and one sheet with calipers.
   - [ ] 2026-12-14, Phase 9 labels: fit the generator's primitives to the scanned parts (the registry builder
     refuses 23 of 25 at its 0.05 mm tolerance; the scans are about 1 mm off an ideal tube), then relabel the
     recorded folders from them (`label_real_scan.py` of the plan). The two box-profile families are missing.
