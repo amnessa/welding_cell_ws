@@ -59,6 +59,9 @@ def check(doc: dict) -> list[str]:
                 errs.append(f"ölçüt {o.get('numara')}: durum '{o.get('durum')}' geçersiz ({' | '.join(OLCUT)})")
             if o.get("durum") in ("saglandi", "saglanmadi", "on_olcum") and not o.get("olculen"):
                 errs.append(f"ölçüt {o.get('numara')}: durum '{o.get('durum')}' ama `olculen` boş")
+        for x in ip.get("xtool_entegrasyon") or []:
+            if x.get("durum") not in GOREV:
+                errs.append(f"xtool {x.get('numara')}: durum '{x.get('durum')}' geçersiz ({' | '.join(GOREV)})")
     if not doc.get("is_paketleri"):
         errs.append("is_paketleri boş")
     for ip in doc.get("is_paketleri") or []:                 # YAML, tırnaksız `no` / `yes` / `on` yazılırsa onu doğru/yanlış sayar
@@ -163,12 +166,26 @@ def render(doc: dict) -> str:
             + f'</td><td class="hedef">{e(o["hedef"])}</td><td class="olculen">{e(o.get("olculen") or "—")}</td>'
             f'<td class="durum">{chip(OLCUT, o["durum"])}' + (f'<div class="tarih">{e(o["tarih"])}</div>' if o.get("tarih") else "")
             + "</td></tr>" for o in ip["olcutler"])
+        xt_items = ip.get("xtool_entegrasyon") or []
+        xt_html = ""
+        if xt_items:
+            xt_rows = "".join(
+                f'<tr><td class="no">{e(x["numara"])}</td><td><div class="ad">{e(x["ad"])}</div>'
+                + (f'<div class="aciklama">Kaynak: {e(x["kaynak"])}</div>' if x.get("kaynak") else "")
+                + f'</td><td class="durum">{chip(GOREV, x["durum"])}</td></tr>'
+                for x in xt_items
+            )
+            xt_html = (
+                '<h3>xTool MetalFab &amp; Robotik Parça Toplama (Ön Başvuru Aşama 1–3 Entegrasyonu)</h3>'
+                f'<table class="list"><thead><tr><th>No</th><th>Uygulama Adımı</th><th>Durum</th></tr></thead><tbody>{xt_rows}</tbody></table>'
+            )
         sections.append(
             f'<section id="ip{ip["numara"]}"><h2><span class="ipno">İP {ip["numara"]}</span> {e(ip["ad"])}</h2>'
             f'<p class="meta">Ay {ip["aylar"][0]}–{ip["aylar"][1]} · {e(ip.get("kisiler", ""))}</p>'
             + (f'<p class="plan"><b>Uygulama planı'
                + (f' ({e(ip["plan_tarih"])})' if ip.get("plan_tarih") else "") + f':</b> {e(ip["plan"])}</p>' if ip.get("plan") else "") +
             f'<h3>Görevler</h3><table class="list"><thead><tr><th>No</th><th>Görev</th><th>Durum</th></tr></thead><tbody>{g_rows}</tbody></table>'
+            + xt_html +
             f'<h3>Başarı ölçütleri</h3><table class="list"><thead><tr><th>No</th><th>Ölçüt</th><th>Hedef</th><th>Ölçülen</th><th>Durum</th></tr></thead>'
             f'<tbody>{o_rows}</tbody></table></section>')
 

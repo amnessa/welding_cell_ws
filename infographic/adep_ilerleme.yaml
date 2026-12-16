@@ -20,7 +20,7 @@ proje:
   birim: ODTÜ ROMER
   sure_ay: 24
   baslangic: 2026-11-17    # projenin resmi başlangıç tarihi (YYYY-AA-GG): takvimdeki "bugün" çizgisi buradan hesaplanır
-  guncelleme: 2026-12-13
+  guncelleme: 2026-12-16
   taslak: true             # durumlar onaylanınca false yap: sayfadaki TASLAK etiketi kalkar
 
 is_paketleri:
@@ -72,8 +72,31 @@ is_paketleri:
   - numara: 2
     ad: Yörünge Hesaplaması ve Otonom Lazer Kesim İcrası
     aylar: [3, 12]
-    plan: Kesim, robotla değil, yeni alınan CNC lazer kesicide (xTool MetalFab) yapılacak. Nesting'in ürettiği dosya kesiciye gidecek; aynı dosya robota bağlı kalemle sac üzerine çizilerek yörünge planlama, hız profili ve admitans kontrolü robot üzerinde doğrulanacak. Bu iş paketindeki yazılım adımları (ör. ROS 2 görev dağıtıcı ve eylem sunucusu) diğer iş paketleri için de gerekli olduğundan sürdürülüyor.
-    plan_tarih: 2026-12-13
+    plan: >-
+      Kesim işlemi UR5e robotla değil, xTool MetalFab CNC lazer kesici/kaynak makinesinde yapılacak (nesting ve gerçek lazer kesim burada yürütülecek).
+      Robot tarafında ise İP 2 yazılım ve kontrol altyapısı (ROS 2 görev dağıtıcı, kartezyen yörünge, hız profili, admitans kontrolü ve projeksiyon)
+      korunarak lazer yerine kalem/işaretleyici (marker) uç ile sac üzerinde çizim yapılarak algoritmalar doğrulanacak ve tüm nicel metrikler toplanacak.
+      Buna paralel olarak Ön Başvuru Aşama 1–3 fikirleri uyarlanacak: xTool MetalFab makine API erişimi/modifikasyonu ile dahili eyleyiciler üzerinden
+      kamera kullanımı araştırılacak; kesim sonrası makinenin kapağı açıldıktan sonra UR5e robot kesilmiş parçaları makine içinden toplayıp kaynak/operatör
+      alanına aktaracak.
+    plan_tarih: 2026-12-16
+    xtool_entegrasyon:
+      - numara: "2.M1"
+        ad: xTool MetalFab CNC lazer kesicide nesting uygulaması ve gerçek lazer kesim parametrelerinin belirlenmesi
+        kaynak: "Ön Başvuru Aşama 1–2"
+        durum: baslamadi
+      - numara: "2.M2"
+        ad: xTool MetalFab makine API erişimi/modifikasyonu ile dahili eyleyicilerin kamera kullanımı için kontrol edilmesi
+        kaynak: "Ön Başvuru Aşama 1"
+        durum: baslamadi
+      - numara: "2.M3"
+        ad: Kesim sonrası makine kapağının açılması ve UR5e robotla kesilmiş parçaların makine yatağından toplanması
+        kaynak: "Ön Başvuru Aşama 3"
+        durum: baslamadi
+      - numara: "2.M4"
+        ad: Toplanan parçaların operatör/kaynak çalışma alanına güvenli aktarımı (İP 3 girdisi)
+        kaynak: "Ön Başvuru Aşama 3"
+        durum: baslamadi
     kisiler: Çağdaş Güven, Tolga Özaslan, Ahmet Buğra Koku
     gorevler:
       - numara: "2.1"
@@ -90,9 +113,9 @@ is_paketleri:
         ad: Endüstriyel projeksiyon ile görsel doğrulama arayüzünün geliştirilmesi
         durum: baslamadi
       - numara: "2.4"
-        ad: Tahribatsız testlerin icrası ve lazer kesim parametrelerinin optimizasyonu
+        ad: Kalem/işaretleyici (marker) ile tahribatsız algoritma doğrulama, metrik toplama ve xTool MetalFab kesim parametre optimizasyonu
         durum: altyapi
-        not: Kalem uçla tahribatsız temas ve işaretleme düzeni çalışıyor (punta noktaları için kullanıldı). Kesim dosyasının robotla kalemle çizimi ve CNC lazer kesicide (xTool MetalFab) kesim parametrelerinin belirlenmesi başlamadı.
+        not: Kalem uçla tahribatsız temas ve işaretleme düzeni çalışıyor (punta noktaları için kullanıldı). Nesting kesim dosyasının robotla kalem/marker ile çizilip metriklerin toplanması ve xTool MetalFab CNC lazer kesicide kesim parametrelerinin belirlenmesi henüz başlamadı.
         kanit: [ros2_ws/src/admittance_control/scripts/tack_marking_node.py, ros2_ws/src/admittance_control/notes/pen_marking_plan.md]
     olcutler:
       - numara: "2.1"
