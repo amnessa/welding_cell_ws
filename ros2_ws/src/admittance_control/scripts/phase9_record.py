@@ -283,7 +283,8 @@ def seam_arrays(seam: dict) -> dict:
 
 
 # ---------------------------------------------------------------- add
-def add(c: dict, capture: Path, out: Path, results: Path, models_dir: Path, measured: dict, note: str, force: bool) -> Path:
+def add(c: dict, capture: Path, out: Path, results: Path, models_dir: Path, measured: dict, note: str, force: bool,
+        dump_params: bool = True) -> Path:
     cap = mc.load_capture(capture)
     rr = capture / "refine_result.json"
     if not rr.is_file():
@@ -462,6 +463,8 @@ def add(c: dict, capture: Path, out: Path, results: Path, models_dir: Path, meas
         if tacks_doc:
             shutil.copy2(results / "welding_tacks.json", run / "source" / "welding_tacks.json")
     try:
+        if not dump_params:                      # an offline rebuild: the live node's parameters are not this record's
+            raise RuntimeError("no dump")
         r = subprocess.run(["ros2", "param", "dump", "/icp_pose_refiner"], capture_output=True, text=True, timeout=15)
         if r.returncode == 0 and r.stdout.strip():
             (run / "source" / "params_icp_pose_refiner.yaml").write_text(r.stdout)

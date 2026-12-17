@@ -63,7 +63,7 @@ ON_BOTH_MM = 0.75
 CLUSTER_MM = 2.5                      # seam points closer than this belong to one curve
 MIN_POINTS = 12
 JOIN_MM = 6.0                         # pieces of one seam this close, facing the same way, are one seam
-SHEET_LINK_MM = 2.0                   # band points of ONE wall surface: this close, facing the same way
+SHEET_LINK_MM = 3.0                   # band points of ONE wall surface: this close, not facing opposite ways
 LOCAL_FLOOR_MM = 8.0                  # the wall's end is looked for this far round each wall point (> BAND_HI_MM)
 #: a loop may miss this much of its length (as one gap) and still be a loop: a scan's wall can be
 #: too rough there to give seam points. Larger gaps are a C-shaped seam (open)
@@ -555,7 +555,11 @@ def pair_seams(A: PlacedMesh, B: PlacedMesh, scene_all, access: dict[str, Any], 
         sd = B.closest(q.reshape(-1, 3))[2].reshape(len(pts), len(grid))
         inside = sd < 0.0
         # start in the band, at the height of each point's own band point: material for certain
-        starts = np.clip(np.searchsorted(grid, np.einsum("ij,ij->i", bp[kk] - pts, up)), 1, len(grid) - 2)
+        # (never below the band's foot: near a mitre's tip the nearest band point can lie below
+        # the seam point along the wall, and a walk started there found a 24 mm "gap" and threw
+        # the whole bore seam of E60 tilted 30 deg away, 2026-12-17)
+        along = np.maximum(np.einsum("ij,ij->i", bp[kk] - pts, up), BAND_LO_MM)
+        starts = np.clip(np.searchsorted(grid, along), 1, len(grid) - 2)
         support, gap = np.zeros(len(pts)), np.full(len(pts), np.inf)
         for i in range(len(pts)):
             start = int(starts[i])
