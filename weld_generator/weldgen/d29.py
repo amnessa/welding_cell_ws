@@ -84,12 +84,23 @@ def _config_2(rng) -> tuple[Any, dict]:
     return curve, realization
 
 
-def _config_3(rng) -> tuple[Any, dict]:
+#: The tilted pipe's draw: 10 deg up to `pipe_tilt_max_deg` (None = the stored corpora's 40).
+PIPE_TILT_DEG = (10.0, 40.0)
+
+
+def _config_3(rng, tilt_max_deg: float | None = None) -> tuple[Any, dict]:
     """Ellipse family: draw the CURVE (centre, semi-minor b, aspect via tilt,
     in-plane orientation); the tilted pipe is derived — radius = b, tilt =
-    arccos(b/a), axis in the plane of the base normal and the major direction."""
+    arccos(b/a), axis in the plane of the base normal and the major direction.
+    `tilt_max_deg` (config `pipe_tilt_max_deg`, A12) lowers the top of the tilt draw;
+    the draw sequence is the same, so None reproduces the stored scenes."""
+    lo, hi = PIPE_TILT_DEG
+    if tilt_max_deg is not None:
+        if not lo < float(tilt_max_deg) <= hi:
+            raise ValueError(f"pipe_tilt_max_deg {tilt_max_deg!r} is not in ({lo}, {hi}]")
+        hi = float(tilt_max_deg)
     b = float(rng.uniform(MIN_RADIUS_MM, 70.0))
-    tilt = float(rng.uniform(np.radians(10.0), np.radians(40.0)))
+    tilt = float(rng.uniform(np.radians(lo), np.radians(hi)))
     psi = float(rng.uniform(0.0, 2.0 * np.pi))
     cx, cy = rng.uniform(-30.0, 30.0, 2)
     u = np.array([np.cos(psi), np.sin(psi), 0.0])         # major direction
@@ -315,7 +326,8 @@ _LIMITED_FAMILIES = (5,)
 def sample_d29_seam(rng: np.random.Generator,
                     config: int | None = None,
                     weights: dict[int, float] | None = None,
-                    limits: str | None = None) -> dict[str, Any]:
+                    limits: str | None = None,
+                    tilt_max_deg: float | None = None) -> dict[str, Any]:
     """One D29 draw: pick a curve FAMILY (or take the given id), draw its curve
     parameters, derive the realization. Returns
     `{config, name, joint_type, curve, realization}` — `curve` is the weldgen.curves
@@ -326,7 +338,11 @@ def sample_d29_seam(rng: np.random.Generator,
         w = np.array([float((weights or {}).get(i, 1.0)) for i in ids])
         config = int(rng.choice(ids, p=w / w.sum()))
     name, joint_type = D29_TABLE[config]
-    curve, realization = (_SAMPLERS[config](rng, limits) if config in _LIMITED_FAMILIES
-                          else _SAMPLERS[config](rng))
+    if config in _LIMITED_FAMILIES:
+        curve, realization = _SAMPLERS[config](rng, limits)
+    elif config == 3:
+        curve, realization = _config_3(rng, tilt_max_deg)
+    else:
+        curve, realization = _SAMPLERS[config](rng)
     return {"config": int(config), "name": name, "joint_type": joint_type,
             "curve": curve, "realization": realization}

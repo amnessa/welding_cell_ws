@@ -128,7 +128,7 @@ proportions.
 | Family | Limits |
 |---|---|
 | Pipe on plate (circle) | outer radius 30 to 80 mm; centre within ±40 mm |
-| Pipe on plate, cut (ellipse) | radius 30 to 70 mm; tilt DRAWN at 10 to 40°, KEPT up to about 30.6° (A12); centre within ±30 mm |
+| Pipe on plate, cut (ellipse) | radius 30 to 70 mm; tilt 10 to 30° (A12, decided 2026-12-17; drawn at 10 to 40° until then, kept only up to about 30.6°); centre within ±30 mm |
 | Saddle | run radius 40 to 80 mm; branch radius max(15, 0.3 R) to 0.7 R; branch tilt 0 to 30°; offset across the run ±0.4 (R − r); run length = saddle + 2 × (40 + 0 to 120) mm. A draw outside EN 1993-1-8 Table 7.1, 7.1.1, 7.1.2 is not emitted (§5) |
 | Box profile (rounded rectangle) | sides 60 to 160 mm each; wall 3 to 8 mm; outer corner radius by EN 10219-2 Table 3 (1.6 to 2.4 × wall up to 6 mm, 2.0 to 3.0 × wall above); height 80 to 220 mm. Under `hollow_section_limits: EN` (§5); without the key, the draw of the stored corpora: radius 8 mm to 0.25 × the shorter side, wall min(3 to 8, 0.8 × radius) |
 | Box profile, mitred on a plate (`rounded_rect_cut`, 2026-12-17) | sides 40 to 160 mm each; wall 3 to min(8, short side / 8) mm; outer corner radius by EN 10219-2 Table 3; tilt 10 to 30°, toward the `w` side; centre within ±30 mm; short side of the profile 80 to 220 mm above the mitre |
@@ -224,10 +224,12 @@ corpora are regenerated and relabelled once every fix to the generator is in.
 | A7 | Arc-butt thickness = the material gauge (accepted) | every primitive has `gauge_mm`; a swept band's is min(band, height). `scene_curved` uses it for the throat and the quality level |
 | A6 | A butt joint's quality level has no gap term; T, corner, lap keep no. 617; edge keeps it as ours | `config.GAP_JUDGED_JOINTS`, `classify_quality(..., joint_type)` |
 | A11 | The grooved sampler is fixed and the stratum regenerated | preset key `groove_at_joint_thickness: true` in `configs/grooved_butt.yaml`: the groove is drawn at part A's thickness, the one both plates take |
+| A12 | The tilted pipe on a plate is drawn at 10 to 30° (decided 2026-12-17, with the regeneration) | preset key `pipe_tilt_max_deg: 30` for family 3 (`make_bench6b.CURVED_KEYS`, `d29._config_3`): the same uniform on the same stream, so without the key the stored scenes reproduce |
 | §5 | The hollow-section families are held to EN 10219-2 and EN 1993-1-8 | box profile: preset key `hollow_section_limits: EN` (`make_bench6b.CURVED_KEYS`), wall first, corner radius from Table 3. Saddle: `scene_curved` does not emit a joint outside EN 1993-1-8 section 7 (`constructors.en1993_chs_joint_violations`) |
 
-Four strata changed a geometry key, so they get a new `config_id` and new scene ids and are
-regenerated: **T line, edge, butt grooved, T box profile**. The other eight keep their ids
+Five strata changed a geometry key, so they get a new `config_id` and new scene ids and are
+regenerated: **T line, edge, butt grooved, T box profile**, and since A12 **T tilted pipe**
+(`T/ellipse`). The other seven keep their ids
 and their scenes (`tests/test_limits.py` checks both halves against `out/bench_phase4`), and
 take the changed labels from the relabel below. The defaults in `config.py` are NOT changed:
 `config_id` hashes the resolved config, so a new default would re-identify every corpus on
@@ -322,7 +324,7 @@ Not applied, and why:
   two" around the perimeter). The plate strata are inside it (T 70 to 100°, corner 60 to
   120°), and so, in practice, is the tilted pipe: see A12.
 
-**A12, found on the way (not changed).** The tilted pipe on a plate is drawn at 10 to 40° of
+**A12, found on the way; decided 2026-12-17 (the user): redraw at 10 to 30°.** The tilted pipe on a plate was drawn at 10 to 40° of
 tilt, but no stored scene has more than 30.6° (bench_phase4 60 of 60, train_v1 300 of 300).
 Above that, the acute side's faces are closer than 60° and the 30° torch cone does not clear,
 so the seam is not weldable and the seed is rejected (`NoVisibleSeams`). The stratum's real
@@ -355,10 +357,8 @@ against the table of §3, is `tests/test_limits.py` on `weldgen/limits.py`.
 
 Left:
 
-1. **The tilted pipe's range** (A12). Either draw the tilt at 10 to 30° (a geometry key, so
-   the stratum is regenerated: nothing is rejected for its angle any more and every scene
-   validates), or keep the stratum and lower the schema's minimum for a T to what the access
-   rule lets through. The mitred box-profile stratum takes the first form.
+1. ~~**The tilted pipe's range** (A12)~~. Decided 2026-12-17: drawn at 10 to 30°
+   (`pipe_tilt_max_deg`), and the stratum is regenerated with the others.
 2. **The profile's name** (§6). Renaming `d435i` to `d435` is not free: the name is in every
    preset's `sensor_profiles`, `config_id` hashes it, so every scene id of every corpus would
    change (not the geometry: `twin_key` does not see it). Proposed: keep the name, and say

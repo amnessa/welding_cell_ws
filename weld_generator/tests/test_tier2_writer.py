@@ -277,3 +277,71 @@ def test_id_buffer_lookup_spans_declared_ids_not_only_visible_ones():
     out = labels_from_ids(ids, {"1": "/World/part_A", "3": "/World/substrate", "6": "/World/part_B"},
                           {"/World/part_A": 1, "/World/part_B": 2, "/World/substrate": LABEL_ENV})
     assert out.tolist() == [[0, 1, 1], [LABEL_ENV, LABEL_ENV, 0]]
+
+
+# ---------------------------------------------------------------- view-retry-1 (draw 9)
+
+def test_a_view_the_main_stream_cannot_draw_is_drawn_from_its_own_stream():
+    """Draw 9: views the main stream draws are the same with or without the retry, a failed
+    view is drawn from a stream that depends on (scene, render, view) only, and the retry is
+    never consulted for a view the main stream draws."""
+    from weldgen.render.draws import RETRY_RULE, retry_rng
+    cfg = _cfg(); scene, seams, parts, T = _scene_with_seam()
+    prim = {0: (seams["seam_0"].astype(float), seams["seam_0_approach"].astype(float))}
+    cfg["drawn_views"] = {**cfg["drawn_views"], "max_attempts": 1, "min_visible_fraction": 0.97}
+    plain = draw_views(render_rng("s", "r"), cfg, scene, prim, parts, n_views=10)
+    asked = []
+
+    def retry(k):
+        asked.append(k)
+        return retry_rng("s", "r", k)
+
+    new = draw_views(render_rng("s", "r"), cfg, scene, prim, parts, n_views=10, retry=retry)
+    failed = [v["view"] for v in plain if v["view_kind"] == "undrawable"]
+    assert failed and len(failed) < 9, "the setting must make the main stream fail on some views only"
+    assert asked == failed
+    for a, b in zip(plain, new):
+        if a["view_kind"] != "undrawable":
+            assert json.dumps(a) == json.dumps(b)
+        else:
+            assert b["view_kind"] == "drawn" and b["draw_stream"] == "retry" and b["retry_rule"] == RETRY_RULE
+            assert b["best_primary_visible"] >= 0.97 and b["attempts"] == 1 and b["retry_attempts"] >= 1
+    # the retried view is a function of its own stream: the same with fewer views drawn before it
+    k = failed[-1]
+    again = draw_views(render_rng("other", "r"), cfg, scene, prim, parts, n_views=k + 1,
+                       retry=lambda j: retry_rng("s", "r", j))
+    if again[k]["view_kind"] == "drawn" and again[k].get("draw_stream") == "retry":
+        assert again[k]["T_world_cam"] == new[k]["T_world_cam"]
+
+
+STORED = ROOT / "out" / "train_v1" / "butt" / "80c0b152-0003000436"
+
+
+@pytest.mark.skipif(not (STORED / "render.json").exists(), reason="train_v1 not on disk")
+def test_the_stored_undrawable_views_are_drawn_and_the_others_kept():
+    """The rule on a stored render made before it: the main-stream draws reproduce the stored
+    views; with the retry the two undrawable views (1, 9) are drawn and nothing else moves."""
+    from weldgen.geom import from_object
+    from weldgen.render.config import load_backgrounds, load_render_assets
+    from weldgen.render.draws import primary_seams, retry_rng
+    cfg = _cfg(); scene = json.loads((STORED / "scene.json").read_text())
+    rj = json.loads((STORED / "render.json").read_text())
+    if "views" not in rj or any(v.get("draw_stream") == "retry" for v in rj["views"]):
+        pytest.skip("the stored render was already made with the rule")
+    bgs, assets = load_backgrounds(cfg, ROOT), load_render_assets(cfg, ROOT)
+    parts = [from_object(o) for o in scene["objects"]]
+    seams = primary_seams(scene, dict(np.load(STORED / "seams.npz")))
+    out = {}
+    for name, retry in (("plain", None), ("retry", lambda k: retry_rng(scene["scene_id"], rj["render_id"], k))):
+        rng = render_rng(scene["scene_id"], rj["render_id"])
+        draw_appearance(rng, cfg, scene, bgs, assets)
+        out[name] = draw_views(rng, cfg, scene, seams, parts, retry=retry)
+    stored = {v["view"]: v for v in rj["views"]}
+    assert [v["view"] for v in rj["views"] if v["view_kind"] == "undrawable"] == [1, 9]
+    for p, r in zip(out["plain"], out["retry"]):
+        s = stored[p["view"]]
+        assert p["view_kind"] == s["view_kind"]
+        if s["view_kind"] == "undrawable":
+            assert r["view_kind"] == "drawn" and r["draw_stream"] == "retry"
+        else:
+            assert p["T_world_cam"] == s["T_world_cam"] == r["T_world_cam"]

@@ -523,6 +523,16 @@ Placement keeps view 0 a twin: no clutter hides, from the tier-1 camera, a point
 in a drawn view clutter may hide at most half of the visible primary seam, and the masks drop
 the hidden part (`masks.seam_points_hidden_by_clutter` per view in `view.json`).
 
+**Drawn views and the retry stream (`view-retry-1`, 2026-12-17).** Views 1..N-1 are drawn
+in order from one stream, each until a primary seam is visible enough (`drawn_views` in the
+render config), at most `max_attempts` times. A view still not drawn then is drawn the same
+way from its OWN stream, sha256(scene_id | render_id | view-retry | k), up to 2000 times, and
+`view.json` records `draw_stream: "retry"` with `retry_attempts`; only a view that fails that
+too is `view_kind: "undrawable"` (no files). The main stream is never touched, so every view
+drawn before the rule is drawn exactly as before. Before it, `train_v1` had 24 undrawable
+views of 36 000 (short seams on a large plate: one attempt in a few hundred succeeds); the
+retry draws all of them, in 2 to 380 attempts, so the corpus has its 36 000 frames.
+
 Meshes are **not** written per scene. Parts are parametric primitives; `scene.json`
 carries the primitive and its dims, and the generator reconstructs the exact mesh. Only
 non-primitive geometry (Phase 6) writes a `.ply`, into the shared `assets/parts/` library

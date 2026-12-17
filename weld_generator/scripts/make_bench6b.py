@@ -64,9 +64,10 @@ def _plate(cfg_name):
 
 
 #: Keys a curved family's stratum sets over `curved_smoke.yaml`. The box profile (#5)
-#: draws its corner radius from EN 10219-2 Table 3 (2026-12-17, docs/LIMITS.md section 5):
-#: a geometry key, so the stratum is re-identified. The others are unchanged.
-CURVED_KEYS: dict[int, dict] = {5: {"hollow_section_limits": "EN"}}
+#: draws its corner radius from EN 10219-2 Table 3 (2026-12-17, docs/LIMITS.md section 5);
+#: the tilted pipe (#3) is drawn at 10 to 30 deg (A12, the user, 2026-12-17). Both are
+#: geometry keys, so those two strata are re-identified. The others are unchanged.
+CURVED_KEYS: dict[int, dict] = {3: {"pipe_tilt_max_deg": 30.0}, 5: {"hollow_section_limits": "EN"}}
 
 
 def _curved(family: int):

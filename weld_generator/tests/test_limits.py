@@ -51,7 +51,8 @@ def _draws(jt: str, name: str, n: int = N):
         else:
             cfg, _ = _curved(loader[1])
             draw = sample_d29_seam(st["seam_curve"], config=loader[1],
-                                   limits=cfg.get("hollow_section_limits"))
+                                   limits=cfg.get("hollow_section_limits"),
+                                   tilt_max_deg=cfg.get("pipe_tilt_max_deg"))
             built = build_d29(draw, st["joint_config"])
             if loader[1] == 4 and en1993_chs_joint_violations(built["realization"]):
                 continue                                         # scene_curved's gate
@@ -193,10 +194,11 @@ def test_with_the_key_a_groove_is_drawn_for_the_thickness_the_joint_has():
 
 #: Strata whose stored scenes must keep their ids (`config_id` is the first 8 characters
 #: of a scene id).
-UNCHANGED = {("T", "circle"), ("T", "ellipse"), ("T", "saddle"), ("T", "swept_path"),
+UNCHANGED = {("T", "circle"), ("T", "saddle"), ("T", "swept_path"),
              ("butt", "line_square"), ("butt", "arc"), ("corner", "line"), ("lap", "line")}
 #: Strata re-identified on 2026-12-17: their presets set a geometry key.
-REBUILT = {("T", "line"), ("edge", "line"), ("butt", "line_grooved"), ("T", "rounded_rect")}
+REBUILT = {("T", "line"), ("edge", "line"), ("butt", "line_grooved"), ("T", "rounded_rect"),
+           ("T", "ellipse")}
 #: Strata added on 2026-12-17 (the box profile with a cut end): in no stored corpus yet.
 NEW = {("T", "rounded_rect_cut"), ("T", "box_saddle")}
 
@@ -205,14 +207,14 @@ def test_optional_keys_are_not_defaults():
     """A new default would change `config_id` for every corpus on disk."""
     for k in OPTIONAL_KEYS:
         assert k not in DEFAULT_CONFIG
-    assert CURVED_KEYS == {5: {"hollow_section_limits": "EN"}}
+    assert CURVED_KEYS == {3: {"pipe_tilt_max_deg": 30.0}, 5: {"hollow_section_limits": "EN"}}
     assert UNCHANGED | REBUILT | NEW == set(ALL)
     assert not UNCHANGED & REBUILT and not NEW & (UNCHANGED | REBUILT)
 
 
 @pytest.mark.skipif(not (ROOT / "out" / "bench_phase4").exists(),
                     reason="tier-1 benchmark not on disk")
-def test_only_the_four_rebuilt_strata_change_their_config_id():
+def test_only_the_rebuilt_strata_change_their_config_id():
     import json
     bench = ROOT / "out" / "bench_phase4"
     stored: dict[tuple[str, str], set[str]] = {}
@@ -229,3 +231,13 @@ def test_only_the_four_rebuilt_strata_change_their_config_id():
         cfg, _ = _plate(loader[1]) if loader[0] == "plate" else _curved(loader[1])
         same = stored[(jt, name)] == {config_id(cfg)}
         assert same == ((jt, name) in UNCHANGED), (jt, name, stored[(jt, name)], config_id(cfg))
+
+
+def test_the_tilted_pipe_is_drawn_to_its_new_top_and_the_old_draw_is_kept_without_the_key():
+    from weldgen.d29 import _config_3
+    for s in range(200):
+        new = _config_3(np.random.default_rng(s), 30.0)[1]["tilt_deg"]
+        old = _config_3(np.random.default_rng(s))[1]["tilt_deg"]
+        assert 10.0 <= new <= 30.0 and 10.0 <= old <= 40.0
+        # one uniform on the same stream: the new tilt is the old one's quantile, rescaled
+        assert abs((new - 10.0) / 20.0 - (old - 10.0) / 30.0) < 1e-9

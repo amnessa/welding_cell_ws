@@ -98,8 +98,9 @@ DRAW_LIMITS: dict[str, list[Row]] = {
     ],
     "T/ellipse": [
         ("pipe_radius_mm", 30.0, 70.0, "ours; inside EN 10219-2 scope (D <= 2500 mm)"),
-        ("tilt_deg", 10.0, 40.0, "ours; the access rule keeps scenes up to about 30.6 "
-                                 "(fusion faces at 60 deg or more)"),
+        ("tilt_deg", 10.0, 30.0, "ours; the top is where the acute side's fusion faces "
+                                 "reach 60 deg, the least EN 1993-1-8 4.3.2.1 gives a fillet "
+                                 "weld (A12, 2026-12-17; was drawn to 40)"),
         _WALL, ("root_gap_mm", 0.1, 1.2, _GAP_T), _PLATE_T,
     ],
     "T/saddle": [

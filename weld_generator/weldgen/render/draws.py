@@ -18,6 +18,13 @@ two different metals. A rule change is a new render_id, so draws 2 and 6 could b
 within a rule the order above stays append-only.
     8. drawn views 1..N-1, each: aim jitter (3), elevation, azimuth, roll, framing
        - redrawn until a primary seam is >= min_visible_fraction visible AND >= min_seam_px
+    9. `view-retry-1` (2026-12-17, the frame count): a view the main stream cannot draw in
+       `max_attempts` is drawn again, the same way, from ITS OWN stream
+       sha256(scene_id | render_id | view-retry | k), up to RETRY_ATTEMPTS times. The main
+       stream is never touched, so every view drawn before the rule is drawn exactly as
+       before, and the views after a retried one too; only views that were `undrawable`
+       change. train_v1 had 24 such views of 36 000 (short seams on a large plate, where one
+       attempt in a few hundred succeeds), all in plate scenes.
 """
 
 from __future__ import annotations
@@ -34,6 +41,16 @@ from ..visibility import visible_mask
 def render_rng(scene_id: str, render_id: str) -> np.random.Generator:
     h = hashlib.sha256(f"{scene_id}|{render_id}".encode()).digest()
     return np.random.default_rng(int.from_bytes(h[:8], "big"))
+
+
+#: Draw 9: the retry stream of a view the main stream could not draw.
+RETRY_RULE = "view-retry-1"
+RETRY_ATTEMPTS = 2000
+
+
+def retry_rng(scene_id: str, render_id: str, view: int) -> np.random.Generator:
+    """Draw 9's stream for view `view`: a pure function of the three, never of other views."""
+    return render_rng(scene_id, f"{render_id}|view-retry|{int(view)}")
 
 
 def _u(rng, lo_hi):
@@ -110,9 +127,28 @@ def seam_visibility(T, K, W, H, parts, seams: dict) -> tuple[float, int]:
     return best_f, best_px
 
 
+def _try_view(rng, k, dv, centre, span, K, fx, W, H, parts, seams, cam) -> dict | None:
+    """One attempt of draw 8 (or 9) for view `k`: the drawn view, or None if it fails the rules."""
+    aim = centre + rng.uniform(-1.0, 1.0, 3) * float(dv["aim_jitter_frac"]) * span
+    el, az, roll, fr = _u(rng, dv["elevation_deg"]), _u(rng, (0.0, 360.0)), _u(rng, dv["roll_deg"]), _u(rng, dv["framing_frac"])
+    standoff = float(np.clip(standoff_for_framing(span, fr, fx, W, H), *dv["standoff_mm"]))
+    T = sample_pose(aim, standoff, el, az, roll)
+    f, px = seam_visibility(T, K, W, H, parts, seams)
+    if f >= float(dv["min_visible_fraction"]) and px >= int(dv["min_seam_px"]):
+        return {"view": k, "view_kind": "drawn", "K": cam["K"], "T_world_cam": T.tolist(),
+                "width": W, "height": H, "elevation_deg": el, "azimuth_deg": az, "roll_deg": roll,
+                "framing_frac": fr, "standoff_mm": standoff, "aim_mm": aim.tolist(),
+                "best_primary_visible": f, "best_primary_seam_px": px}
+    return None
+
+
 def draw_views(rng: np.random.Generator, cfg: dict, scene: dict, seams: dict, parts,
-               n_views: int | None = None) -> list[dict]:
-    """View 0 = the tier-1 camera verbatim; views 1..N-1 drawn with the training ranges."""
+               n_views: int | None = None, retry=None) -> list[dict]:
+    """View 0 = the tier-1 camera verbatim; views 1..N-1 drawn with the training ranges.
+
+    `retry(k)` -> the generator of draw 9 for view k (`retry_rng` bound to the scene and the
+    render id); None draws no retries, as renders made before `view-retry-1` did.
+    """
     cam = scene["camera"]; K = np.asarray(cam["K"], float); W, H = int(cam["width"]), int(cam["height"])
     dv = cfg["drawn_views"]; n_views = int(cfg["views"] if n_views is None else n_views)
     f0, px0 = seam_visibility(np.asarray(cam["T_world_cam"], float), K, W, H, parts, seams)
@@ -124,21 +160,26 @@ def draw_views(rng: np.random.Generator, cfg: dict, scene: dict, seams: dict, pa
     centre = (np.mean([p.mean(0) for p, _ in seams.values()], 0) if seams
               else np.mean([np.asarray(o["T_world_part"], float)[:3, 3] for o in scene["objects"]], 0))
     fx = float(K[0, 0])
+    n_main = int(dv["max_attempts"])
     for k in range(1, n_views):
         chosen = None
-        for attempt in range(1, int(dv["max_attempts"]) + 1):
-            aim = centre + rng.uniform(-1.0, 1.0, 3) * float(dv["aim_jitter_frac"]) * span
-            el, az, roll, fr = _u(rng, dv["elevation_deg"]), _u(rng, (0.0, 360.0)), _u(rng, dv["roll_deg"]), _u(rng, dv["framing_frac"])
-            standoff = float(np.clip(standoff_for_framing(span, fr, fx, W, H), *dv["standoff_mm"]))
-            T = sample_pose(aim, standoff, el, az, roll)
-            f, px = seam_visibility(T, K, W, H, parts, seams)
-            if f >= float(dv["min_visible_fraction"]) and px >= int(dv["min_seam_px"]):
-                chosen = {"view": k, "view_kind": "drawn", "K": cam["K"], "T_world_cam": T.tolist(),
-                          "width": W, "height": H, "elevation_deg": el, "azimuth_deg": az, "roll_deg": roll,
-                          "framing_frac": fr, "standoff_mm": standoff, "aim_mm": aim.tolist(),
-                          "attempts": attempt, "best_primary_visible": f, "best_primary_seam_px": px}
+        for attempt in range(1, n_main + 1):
+            chosen = _try_view(rng, k, dv, centre, span, K, fx, W, H, parts, seams, cam)
+            if chosen is not None:
+                chosen["attempts"] = attempt
                 break
+        if chosen is None and retry is not None and seams:
+            rr = retry(k)
+            for attempt in range(1, RETRY_ATTEMPTS + 1):
+                chosen = _try_view(rr, k, dv, centre, span, K, fx, W, H, parts, seams, cam)
+                if chosen is not None:
+                    chosen.update(attempts=n_main, draw_stream="retry", retry_rule=RETRY_RULE,
+                                  retry_attempts=attempt)
+                    break
+            if chosen is None:
+                chosen = {"view": k, "view_kind": "undrawable", "attempts": n_main,
+                          "retry_rule": RETRY_RULE, "retry_attempts": RETRY_ATTEMPTS}
         if chosen is None:
-            chosen = {"view": k, "view_kind": "undrawable", "attempts": int(dv["max_attempts"])}
+            chosen = {"view": k, "view_kind": "undrawable", "attempts": n_main}
         views.append(chosen)
     return views

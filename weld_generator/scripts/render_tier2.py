@@ -15,6 +15,10 @@ of that scene - then places clutter from its own render_id; `render.json` record
 (`render_id`, `base_render_id`) and the clutter under `draws.clutter`, and every view gets a
 `mask_clutter.png`.
 
+A view the main draw stream cannot draw in `max_attempts` is drawn from its own retry stream
+(`view-retry-1`, render/draws.py draw 9); every other draw is unchanged, so re-rendering a
+scene that was rendered before the rule changes only its formerly `undrawable` views.
+
 A scene folder holds ONE render. A scene whose `render.json` has another render_id (a plain
 render, when the config has clutter, or the reverse) is skipped unless `--overwrite`, so a
 second config can never silently replace a stored corpus's renders.
@@ -37,7 +41,7 @@ from weldgen.geom import from_object  # noqa: E402
 from weldgen.render.clutter import place_clutter  # noqa: E402
 from weldgen.render.config import (base_config, hashable_config, load_backgrounds, load_clutter_assets,  # noqa: E402
                                    load_render_assets, load_render_config, render_id)
-from weldgen.render.draws import draw_appearance, draw_views, primary_seams, render_rng  # noqa: E402
+from weldgen.render.draws import draw_appearance, draw_views, primary_seams, render_rng, retry_rng  # noqa: E402
 from weldgen.render.gate import format_report, twin_gate  # noqa: E402
 from weldgen.render.masks import seam_and_tack_masks  # noqa: E402
 from weldgen.render.hdr import dome_intensity_for  # noqa: E402
@@ -104,7 +108,8 @@ def main() -> int:
         rng = render_rng(scene["scene_id"], base_rid)
         draws = draw_appearance(rng, bcfg, scene, bgs, assets)
         seams = primary_seams(scene, seams_npz)
-        views = draw_views(rng, bcfg, scene, seams, parts, args.views)
+        views = draw_views(rng, bcfg, scene, seams, parts, args.views,
+                           retry=lambda k, sid=scene["scene_id"]: retry_rng(sid, base_rid, k))
         clutter = []
         if ccfg:
             clutter, draws["clutter"] = place_clutter(render_rng(scene["scene_id"], rid), ccfg, scene, parts, meshes, views,

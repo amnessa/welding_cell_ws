@@ -171,7 +171,7 @@ GEOMETRY_KEYS = (
     "stack_offset_frac", "edge_max_thickness_mm", "stacked_max_beta_deg",
     "edge_equal_width_p",
     "quality_mix", "root_gap_mm", "root_gap_over_range_mm",
-    "groove_at_joint_thickness", "hollow_section_limits",
+    "groove_at_joint_thickness", "hollow_section_limits", "pipe_tilt_max_deg",
 )
 
 #: Keys that are NOT in `DEFAULT_CONFIG`, on purpose. `config_id` hashes the whole
@@ -185,6 +185,11 @@ OPTIONAL_KEYS = {
     # 2026-12-17: None | "EN". "EN" draws a box profile's wall first and its outer corner
     # radius from EN 10219-2:2019 Table 3 (d29._config_5). docs/LIMITS.md section 5.
     "hollow_section_limits": None,
+    # 2026-12-17 (A12): the tilted pipe on a plate (D29 family 3) is drawn at 10 deg up to
+    # this tilt; None keeps the old 40 deg. Above about 30.6 deg the acute side's fusion faces
+    # close below 60 deg and the torch cone no longer clears, so the old upper third was
+    # all rejected seeds and 15 stored scenes sat at 59.4-60 deg. docs/LIMITS.md section 4.
+    "pipe_tilt_max_deg": None,
 }
 
 

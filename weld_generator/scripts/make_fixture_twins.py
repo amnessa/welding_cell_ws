@@ -18,12 +18,17 @@ Usage:
     python scripts/make_fixture_twins.py out/bench_phase4                 # all strata -> out/bench_phase4_fx
     python scripts/make_fixture_twins.py out/bench_phase4 --only curved --append
         # add the curved twins to an existing plate-only `_fx` corpus; plate twins untouched
+    python scripts/make_fixture_twins.py out/bench_phase4 --append --replace \
+        --sources T/line,edge/line --archive out/bench_phase4_fx_pre_limits
+        # after rebuild_stratum.py: retire those sources' twins (rows out of the index,
+        # folders to the archive) and replay them from the rebuilt base (2026-12-17)
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -69,17 +74,61 @@ def main():
     ap.add_argument("--append", action="store_true",
                     help="add to an existing _fx corpus; sources already in its index are skipped")
     ap.add_argument("--workers", type=int, default=6, help="one source per worker")
+    ap.add_argument("--sources", default=None,
+                    help="comma list of joint_type/source to replay (default: every source --only selects)")
+    ap.add_argument("--replace", action="store_true",
+                    help="with --append and --sources: retire those sources' twins first, then replay them")
+    ap.add_argument("--archive", default=None,
+                    help="with --replace: move the retired twins here (DIR/<joint_type>/) instead of deleting them")
     args = ap.parse_args()
     base = Path(args.base)
     out = Path(args.out) if args.out else base.parent / (base.name + "_fx")
     if out.exists() and any(out.iterdir()) and not args.append:
         sys.exit(f"{out} exists and is not empty - refusing to mix corpora (use --append)")
+    wanted = None if args.sources is None else {tuple(s.split("/")) for s in args.sources.split(",")}
+    if args.replace and not (args.append and wanted):
+        sys.exit("--replace needs --append and --sources")
     man_path = out / "manifest.json"
     manifest = (json.loads(man_path.read_text()) if args.append and man_path.exists()
                 else {"twin_of": str(base), "fixture_present": True, "classes": {}})
 
+    replaced = []
+    for jt, name in sorted(wanted or []) if args.replace else []:
+        idx = out / jt / "index.jsonl"
+        rows = [json.loads(ln) for ln in idx.read_text().splitlines()] if idx.exists() else []
+        old = [r for r in rows if r["source"] == name]
+        if not old:
+            continue
+        if args.archive:
+            arch = Path(args.archive) / jt
+            arch.mkdir(parents=True, exist_ok=True)
+            with open(arch / f"index_{name}_retired.jsonl", "a") as f:
+                for r in old:
+                    f.write(json.dumps(r) + "\n")
+        for r in old:
+            d = out / jt / r["scene_id"] if r.get("emitted") else None
+            if d is None or not d.exists():
+                continue
+            if args.archive:
+                dest = Path(args.archive) / jt / r["scene_id"]
+                if dest.exists():
+                    sys.exit(f"{dest} exists - refusing to overwrite an archived twin")
+                shutil.move(str(d), str(dest))
+            else:
+                shutil.rmtree(d)
+        with open(idx, "w") as f:
+            for r in rows:
+                if r["source"] != name:
+                    f.write(json.dumps(r) + "\n")
+        manifest.get("classes", {}).get(jt, {}).get("sources", {}).pop(name, None)
+        replaced.append(f"{jt}/{name}")
+        print(f"[{jt}/{name}] retired {sum(1 for r in old if r.get('emitted'))} twins"
+              f"{' (moved to ' + args.archive + ')' if args.archive else ''}", flush=True)
+
     jobs = []
     for jt, sources in STRATA.items():
+        if wanted is not None and jt not in {j for j, _ in wanted}:
+            continue
         base_rows = [json.loads(ln) for ln in (base / jt / "index.jsonl").read_text().splitlines()]
         idx = out / jt / "index.jsonl"
         have = ({json.loads(ln)["source"] for ln in idx.read_text().splitlines()}
@@ -88,6 +137,8 @@ def main():
         for name, loader, *_ in sources:
             kind = loader[0]
             if args.only != "all" and kind != args.only:
+                continue
+            if wanted is not None and (jt, name) not in wanted:
                 continue
             if name in have:
                 print(f"[{jt}/{name}] already in {idx} - skipped")
@@ -114,7 +165,8 @@ def main():
                                 "emitted": sum(r["emitted"] for r in rows), "seconds": sec}
     manifest.setdefault("history", []).append(
         {"utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "only": args.only,
-         "append": bool(args.append), "sources": [f"{jt}/{n}" for jt, n, *_ in results]})
+         "append": bool(args.append), "sources": [f"{jt}/{n}" for jt, n, *_ in results],
+         **({"replaced": replaced, "archive": args.archive} if replaced else {})})
     man_path.write_text(json.dumps(manifest, indent=2))
     print("done:", out)
 

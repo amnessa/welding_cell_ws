@@ -207,7 +207,16 @@ def stream(dirs, spec, per_type_cap=None):
     return pd.concat(rows, ignore_index=True) if rows else pd.DataFrame()
 
 
+#: The primitives of the plate strata (slabs, bevelled prisms, grooved `prepared_prism`s).
+FIXTURE_STUDY_PRIMS = {"slab", "prism", "prepared_prism"}
+
+
 def fixture_pairs(bench_dirs, facts, per_type, corpus_root):
+    """The first `per_type` base scenes of each joint type (index order) that have a twin -
+    PLATE scenes only: the fixture study is the plate study the paper reports (dataset_plan
+    Step 2b). Until 2026-10-19 only plate strata had twins, so this is the rule every fixture
+    chunk so far was run with; written out on 2026-12-17, when the chunks were re-run after
+    the stratum rebuild and the curved twins would otherwise have entered the pairs."""
     fx_root = corpus_root.parent / (corpus_root.name + "_fx")
     fx_dirs = [d for jt in ("T", "corner", "butt", "lap", "edge")
                for d in scene_dirs(fx_root / jt)]
@@ -215,6 +224,8 @@ def fixture_pairs(bench_dirs, facts, per_type, corpus_root):
     by_key = {f["twin_key"]: d for f, d in zip(fx_facts, fx_dirs)}
     off, on, per = [], [], {}
     for f, d in zip(facts, bench_dirs):
+        if not set(f["primitives"].split(",")) <= FIXTURE_STUDY_PRIMS:
+            continue
         if f["twin_key"] in by_key and per.get(f["joint_type"], 0) < per_type:
             off.append(d)
             on.append(by_key[f["twin_key"]])
@@ -243,6 +254,11 @@ def main():
                     help="JSON with `scene_ids` (a rebuild_stratum.py retired-ids file): "
                          "drop those scenes' rows from every chunk file, archive them to "
                          "retired_rows_<stem>.csv.gz, rewrite the concat, and exit")
+    ap.add_argument("--no-concat", action="store_true",
+                    help="do not rewrite phase4_batch.csv.gz at the end (several chunk "
+                         "processes in parallel, each --only one chunk; then --concat once)")
+    ap.add_argument("--concat", action="store_true",
+                    help="only rewrite phase4_batch.csv.gz from the chunk files, and exit")
     ap.add_argument("--corpus", default=str(ROOT / "out" / "bench_phase4"),
                     help="benchmark corpus root (per-joint-type subdirs); the fixture "
                          "chunks read its sibling '<corpus>_fx' for the twins")
@@ -286,6 +302,9 @@ def main():
     outdir = Path(args.out)
     outdir.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
+    if args.concat:
+        _concat(outdir, t0)
+        return
 
     if args.retire:
         spec = json.loads(Path(args.retire).read_text())
@@ -352,10 +371,13 @@ def main():
                 df = pd.concat([old_df, df], ignore_index=True)
         df["chunk"] = c["name"]
         df["condition"] = c["view"]
-        df.to_csv(f, index=False)
+        tmp = f.with_name(f.name + ".part")     # atomic: a reader (the *.csv.gz globs) never sees half a chunk
+        df.to_csv(tmp, index=False, compression="gzip")
+        tmp.replace(f)
         print(f"[done] {c['name']}  {len(df)} rows  {time.time() - tc:.0f}s", flush=True)
 
-    _concat(outdir, t0)
+    if not args.no_concat:
+        _concat(outdir, t0)
 
 
 def _concat(outdir: Path, t0: float):

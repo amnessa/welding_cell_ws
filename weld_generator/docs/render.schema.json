@@ -139,6 +139,19 @@
           },
           "masks": {
             "type": "object"
+          },
+          "draw_stream": {
+            "enum": [
+              "retry"
+            ],
+            "description": "present on a view drawn by render/draws.py draw 9 (view-retry-1): the main stream failed max_attempts times and the view was drawn from its own stream sha256(scene_id|render_id|view-retry|k)"
+          },
+          "retry_rule": {
+            "type": "string"
+          },
+          "retry_attempts": {
+            "type": "integer",
+            "minimum": 1
           }
         }
       }

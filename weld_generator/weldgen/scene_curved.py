@@ -214,7 +214,8 @@ def generate_curved_scene(cfg: dict[str, Any],
     g_curve = streams["seam_curve"]
     fam = int(g_curve.choice(fams)) if len(fams) > 1 else int(fams[0])
     draw = sample_d29_seam(g_curve, config=fam,
-                           limits=cfg.get("hollow_section_limits"))
+                           limits=cfg.get("hollow_section_limits"),
+                           tilt_max_deg=cfg.get("pipe_tilt_max_deg"))
     built = build_d29(draw, streams["joint_config"])
 
     # --- EN 1993-1-8 section 7: a pipe-to-pipe joint outside its range of validity is
