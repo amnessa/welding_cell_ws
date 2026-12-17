@@ -1,0 +1,155 @@
+{
+ "time": "2026-12-17 16:25:42",
+ "camera_offset_d_mm": [
+  0.5308656402949018,
+  5.225839981144905,
+  -3.125739423952865
+ ],
+ "camera_offset_applied_mm": null,
+ "views_used": [
+  2,
+  5,
+  7,
+  8,
+  9
+ ],
+ "parts": [
+  {
+   "model": "base_plate_b2.ply",
+   "accepted": true,
+   "held": true,
+   "reason": "",
+   "pose_start": [
+    [
+     -0.6256923192758013,
+     -0.026662037876039615,
+     -0.7796141720976896,
+     -0.5397949248980212
+    ],
+    [
+     0.7792264885657295,
+     0.025100720964568387,
+     -0.6262395973783376,
+     0.24086958536597056
+    ],
+    [
+     0.03626570165862403,
+     -0.9993293198657565,
+     0.005070437836337392,
+     -0.09598015957567652
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "turned": "",
+   "settled": "",
+   "pose_registered": null,
+   "pose_refined": [
+    [
+     -0.6256923192758013,
+     -0.026662037876039615,
+     -0.7796141720976896,
+     -0.5397949248980212
+    ],
+    [
+     0.7792264885657295,
+     0.025100720964568387,
+     -0.6262395973783376,
+     0.24086958536597056
+    ],
+    [
+     0.03626570165862403,
+     -0.9993293198657565,
+     0.005070437836337392,
+     -0.09598015957567652
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "correction_mm": 0.0,
+   "correction_deg": 0.0,
+   "fitness": 0.0,
+   "rmse_mm": null,
+   "view_spread_mm": null,
+   "not_measured": [
+    "nothing measured"
+   ]
+  },
+  {
+   "model": "RF60T_20k.ply",
+   "accepted": true,
+   "held": false,
+   "reason": "",
+   "pose_start": [
+    [
+     -0.30158893310053664,
+     -0.7175848503406838,
+     0.6277866659883903,
+     -0.21762644542534781
+    ],
+    [
+     0.9510524421126578,
+     -0.2729661623950325,
+     0.14487486510391745,
+     0.32206683088530524
+    ],
+    [
+     0.06740450862390165,
+     0.6407506978137967,
+     0.764784398028819,
+     0.2292207616604106
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "turned": "",
+   "settled": "",
+   "pose_registered": null,
+   "pose_refined": [
+    [
+     -0.31358872159780793,
+     -0.7003441000199615,
+     0.6412333859476451,
+     -0.21240398857974135
+    ],
+    [
+     0.9457679521559474,
+     -0.2906450997005961,
+     0.14508069028915108,
+     0.32565325785697113
+    ],
+    [
+     0.08476493591927402,
+     0.6519536544780318,
+     0.7535060305341564,
+     0.23279650619589537
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "correction_mm": 8.98695241477141,
+   "correction_deg": 1.5778480589267634,
+   "fitness": 0.5615,
+   "rmse_mm": 1.494816457802242,
+   "view_spread_mm": 2.5825019900810613,
+   "not_measured": []
+  }
+ ],
+ "report": "capture 20261217-162510: 5 views, taken 2026-12-17 16:25:13\n  refined from 5 of the capture's 10 views (planned only); the others are kept as a record\n  view 2: az 240 el 45 roll 270, 868790 valid pixels -> 3907 points near the parts\n  view 5: az 30 el 45 roll 180, 875327 valid pixels -> 4754 points near the parts\n  view 7: az 330 el 45 roll 90, 839733 valid pixels -> 2377 points near the parts\n  view 8: az 90 el 45 roll 180, 887433 valid pixels -> 7774 points near the parts\n  view 9: az 150 el 60 roll 180, 894844 valid pixels -> 7847 points near the parts\n  rounds 2, matching distance 10 mm, smallest parallel-face gap 82.5 mm\n  base_plate_b2.ply: HELD at its saved pose on purpose (mv_hold_parts): not refined; 11788 points owned\n  RF60T_20k.ply: ACCEPTED\n     correction 8.99 mm / 1.58 deg; fitness 0.56, rmse 1.49 mm; 10481 points owned; overlap 0.00 mm; single views spread 2.58 mm\n     resting on base_plate_b2.ply: gap +1.2 .. +2.0 mm along the contact (ISO 5817 no. 617 limit 0.4 mm)\n     WARNING: fit-up gap to base_plate_b2.ply up to 2.0 mm exceeds the ISO 5817 no. 617 level C fillet limit 0.4 mm (t 0.8 mm, the thinner member's gauge; a = 0.7 t)\n  extrinsic translation error d = [0.53, 5.23, -3.13] mm (camera frame; std per direction 0.18, 0.08, 0.06 mm; fit rms 1.48 mm)"
+}
