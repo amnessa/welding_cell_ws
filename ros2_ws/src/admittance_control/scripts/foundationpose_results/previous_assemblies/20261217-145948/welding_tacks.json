@@ -1,0 +1,51 @@
+{
+ "method": "mesh",
+ "frame": "base_link",
+ "units": "mm",
+ "rule_version": "tackrule-0.1",
+ "params": {
+  "tack_len_per_t": 4.0,
+  "tack_len_min_mm": 10.0,
+  "tack_len_max_mm": 50.0,
+  "k_max": 33.0,
+  "d_abs_mm": 400.0,
+  "k_min": 10.0,
+  "margin_per_t": 2.0,
+  "t_mm": 2.009368896484375,
+  "phase_by_seam": {}
+ },
+ "tacks": [
+  {
+   "id": 0,
+   "seam_id": 0,
+   "seam_class": "fillet",
+   "order": 0,
+   "arclength_mm": 7.029594783245824,
+   "point_mm": [
+    -493.07938738544357,
+    354.4492677562233,
+    1.2774228917163568
+   ],
+   "p0_mm": [
+    -497.72831094271504,
+    354.3237419063558,
+    3.0894693700998883
+   ],
+   "p1_mm": [
+    -489.181494466484,
+    354.1771498678596,
+    -0.4334724412513866
+   ],
+   "tack_length_mm": 10.0,
+   "approach": [
+    0.2697228910520679,
+    0.7665252111667745,
+    0.5828281587983255
+   ],
+   "seam_closed": false,
+   "seam_curved": true,
+   "tack_no": 1,
+   "n_on_seam": 1
+  }
+ ]
+}
