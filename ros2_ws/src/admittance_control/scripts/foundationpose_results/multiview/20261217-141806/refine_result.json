@@ -1,0 +1,176 @@
+{
+ "time": "2026-12-17 14:19:07",
+ "camera_offset_d_mm": [
+  -0.6827506439589079,
+  -0.13781176737762402,
+  2.1426808524187377
+ ],
+ "camera_offset_applied_mm": null,
+ "views_used": [
+  0,
+  1,
+  2,
+  5,
+  7
+ ],
+ "parts": [
+  {
+   "model": "R101_20k.ply",
+   "accepted": true,
+   "held": false,
+   "reason": "",
+   "pose_start": [
+    [
+     0.446167125680703,
+     -0.13340215107576392,
+     -0.8849512766532287,
+     -0.8653092834142578
+    ],
+    [
+     -0.4045053647987842,
+     -0.9121188538246371,
+     -0.06644250406655063,
+     0.20089786426736028
+    ],
+    [
+     -0.7983171711862538,
+     0.38761200005416524,
+     -0.4609193330759597,
+     -0.24798064935547826
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "turned": "",
+   "pose_registered": null,
+   "pose_refined": [
+    [
+     0.43830600193454233,
+     -0.12147599474953164,
+     -0.8905792673130063,
+     -0.867548680053354
+    ],
+    [
+     -0.3948396030444088,
+     -0.9161279930593891,
+     -0.06936272919019612,
+     0.20114173075452804
+    ],
+    [
+     -0.8074586902968424,
+     0.3820380649000698,
+     -0.4495079314445062,
+     -0.2371889675826794
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "correction_mm": 6.319429633127548,
+   "correction_deg": 0.9912366536239646,
+   "fitness": 0.38275,
+   "rmse_mm": 2.1563161231910164,
+   "view_spread_mm": 1.709456404906357,
+   "not_measured": []
+  },
+  {
+   "model": "S42_20k.ply",
+   "accepted": true,
+   "held": false,
+   "reason": "",
+   "pose_start": [
+    [
+     -0.5647885373996828,
+     -0.2561924583495954,
+     0.7844611732308473,
+     -0.2582974159342138
+    ],
+    [
+     -0.6614108348671941,
+     0.7090016659211484,
+     -0.24464738960658775,
+     0.08216462407693415
+    ],
+    [
+     -0.4935074624990065,
+     -0.6570251608620686,
+     -0.5698844816732287,
+     -0.2152116638558806
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "turned": "the saved pose was the part's twin, so the model was turned 165 deg about its own axis before refining: what tells the two apart (408 measured points and model points the views should have seen) is off by 3.9 mm (rms) that way and by 5.7 mm as saved (one view cannot tell them apart)",
+   "pose_registered": [
+    [
+     0.41771173421512137,
+     0.6662776154268639,
+     -0.6177305612320697,
+     -0.720647054183865
+    ],
+    [
+     0.900639600536974,
+     -0.21395164799563174,
+     0.3782499203761361,
+     0.4146033081445526
+    ],
+    [
+     0.11985498339074528,
+     -0.7143520361145792,
+     -0.6894461193272169,
+     -0.22222680179350207
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "pose_refined": [
+    [
+     -0.5520789145366972,
+     -0.29212775742278657,
+     0.7809418963451233,
+     -0.2565437156433779
+    ],
+    [
+     -0.6875781600381535,
+     0.6893109432540402,
+     -0.2282251023633762,
+     0.08885348952271327
+    ],
+    [
+     -0.47164090785525664,
+     -0.6629568589684851,
+     -0.5814147032747881,
+     -0.21732025050860362
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "correction_mm": 3.6446079098923065,
+   "correction_deg": 2.3811152992894655,
+   "fitness": 0.4735,
+   "rmse_mm": 1.5098151783330698,
+   "view_spread_mm": 2.3570824865258246,
+   "not_measured": []
+  }
+ ],
+ "report": "capture 20261217-141806: 5 views, taken 2026-12-17 14:18:09\n  refined from 5 of the capture's 10 views (planned only); the others are kept as a record\n  view 0: az 90 el 45 roll 180, 887365 valid pixels -> 8255 points near the parts\n  view 1: az 150 el 60 roll 180, 884718 valid pixels -> 8534 points near the parts\n  view 2: az 270 el 45 roll 270, 871710 valid pixels -> 7374 points near the parts\n  view 5: az 30 el 45 roll 180, 867268 valid pixels -> 6949 points near the parts\n  view 7: az 330 el 45 roll 180, 883340 valid pixels -> 7102 points near the parts\n  rounds 2, matching distance 10 mm, smallest parallel-face gap inf mm\n  R101_20k.ply: ACCEPTED\n     correction 6.32 mm / 0.99 deg; fitness 0.38, rmse 2.16 mm; 24042 points owned; overlap 0.95 mm; single views spread 1.71 mm\n  S42_20k.ply: ACCEPTED\n     TURNED: the saved pose was the part's twin, so the model was turned 165 deg about its own axis before refining: what tells the two apart (408 measured points and model points the views should have seen) is off by 3.9 mm (rms) that way and by 5.7 mm as saved (one view cannot tell them apart)\n     correction 3.64 mm / 2.38 deg; fitness 0.47, rmse 1.51 mm; 5801 points owned; overlap 0.93 mm; single views spread 2.36 mm\n  extrinsic translation error d = [-0.68, -0.14, 2.14] mm (camera frame; std per direction 0.15, 0.06, 0.05 mm; fit rms 1.77 mm)"
+}

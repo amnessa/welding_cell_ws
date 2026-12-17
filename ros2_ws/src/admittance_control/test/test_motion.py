@@ -9,6 +9,7 @@ parameter prefix that lets the marking node ('') and the ICP node ('mv_') share 
 from __future__ import annotations
 
 import pathlib
+import time
 import sys
 
 import numpy as np
@@ -299,3 +300,51 @@ def test_a_move_toward_a_surface_stops_when_the_force_goes_stale(arm):
     arm.e._force_rx = 0.0                                       # as if no wrench had ever arrived
     ok, msg = arm.move([(0.0, None)])
     assert ok and arm.e.data_age() == 0.0
+
+
+class _DeadThenAliveRtde:
+    """The robot interface after the robot restarted: it keeps answering with the last
+    values and a clock that stands still, until it is reconnected."""
+
+    def __init__(self):
+        self.alive, self.t, self.reconnects = False, 100.0, 0
+
+    def getActualQ(self):
+        return [0.0, -1.5, 1.5, 0.0, 0.0, 0.0]
+
+    def getActualTCPPose(self):
+        return [0.3, 0.0, 0.3, 0.0, 0.0, 0.0]
+
+    def getActualTCPForce(self):
+        return [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+
+    def getTimestamp(self):
+        if self.alive:
+            self.t += 0.002
+        return self.t
+
+    def reconnect(self):
+        self.reconnects += 1
+        self.alive = True
+        return True
+
+
+def test_a_dead_connection_to_the_robot_is_renewed(ex, monkeypatch):
+    """2026-12-17: the robot was restarted while the nodes ran. Their RTDE connection was
+    dead, the library kept returning the last values, and every move was cancelled within
+    milliseconds as "the force reading is too old" until the nodes were restarted."""
+    from admittance_control import motion
+    monkeypatch.setattr(motion, "RTDE_DEAD_S", 0.05)
+    monkeypatch.setattr(motion, "RTDE_RETRY_S", 0.05)
+    fake = _DeadThenAliveRtde()
+    ex._rtde, ex._drop_subs = fake, False
+    ex._read_rtde()                                   # the first reading: the clock's value is new
+    assert ex.data_age() < 0.05 and fake.reconnects == 0
+    time.sleep(0.12)
+    ex._read_rtde()                                   # the clock has not moved: dead -> renewed
+    assert fake.reconnects == 1 and any("dead" in s for s in ex.said)
+    ex._read_rtde()
+    assert ex.data_age() < 0.05                       # readings are fresh again
+    time.sleep(0.12)
+    ex._read_rtde()
+    assert fake.reconnects == 1                       # a live connection is left alone

@@ -1,0 +1,178 @@
+{
+ "time": "2026-12-17 12:23:30",
+ "camera_offset_d_mm": [
+  -0.5084837727989191,
+  0.48778137465665417,
+  1.9813133060851345
+ ],
+ "camera_offset_applied_mm": null,
+ "views_used": [
+  0,
+  1,
+  2,
+  4,
+  7
+ ],
+ "parts": [
+  {
+   "model": "base_plate_b2.ply",
+   "accepted": true,
+   "held": true,
+   "reason": "",
+   "pose_start": [
+    [
+     0.9645969519397903,
+     0.013829720154240745,
+     -0.2633656377527661,
+     -0.5479473671169184
+    ],
+    [
+     -0.2624127784333063,
+     -0.04929678471476916,
+     -0.9636956784855369,
+     0.22386803334476138
+    ],
+    [
+     -0.026310720692872002,
+     0.9986884228112599,
+     -0.04392243298566876,
+     -0.05318623641881204
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "turned": "",
+   "pose_registered": null,
+   "pose_refined": [
+    [
+     0.9645969519397903,
+     0.013829720154240745,
+     -0.2633656377527661,
+     -0.5479473671169184
+    ],
+    [
+     -0.2624127784333063,
+     -0.04929678471476916,
+     -0.9636956784855369,
+     0.22386803334476138
+    ],
+    [
+     -0.026310720692872002,
+     0.9986884228112599,
+     -0.04392243298566876,
+     -0.05318623641881204
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "correction_mm": 0.0,
+   "correction_deg": 0.0,
+   "fitness": 0.0,
+   "rmse_mm": null,
+   "view_spread_mm": null,
+   "not_measured": [
+    "nothing measured"
+   ]
+  },
+  {
+   "model": "E101_20k.ply",
+   "accepted": true,
+   "held": false,
+   "reason": "",
+   "pose_start": [
+    [
+     -0.6564354245396167,
+     0.39130700222849185,
+     -0.6449584199128219,
+     -0.7942569020204567
+    ],
+    [
+     -0.7497765041858762,
+     -0.24409320488371908,
+     0.615023333785314,
+     0.3992032341125729
+    ],
+    [
+     0.08323296931084427,
+     0.8872977726426151,
+     0.45362422276941317,
+     0.18555760488631803
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "turned": "the saved pose was the part's twin, so the model was turned 345 deg about its own axis before refining: what tells the two apart (822 measured points and model points the views should have seen) is off by 4.0 mm (rms) that way and by 6.1 mm as saved (one view cannot tell them apart)",
+   "pose_registered": [
+    [
+     -0.571182633764246,
+     0.4141586027323709,
+     -0.7086769720182169,
+     -0.811789795535782
+    ],
+    [
+     -0.8166371934531033,
+     -0.19964794379449666,
+     0.5415204454198087,
+     0.37094450936818796
+    ],
+    [
+     0.08278945074813214,
+     0.8880390477458745,
+     0.45225275734197895,
+     0.18542642649308466
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "pose_refined": [
+    [
+     -0.6439722319515193,
+     0.4267339693857977,
+     -0.6349786483399403,
+     -0.789950618370483
+    ],
+    [
+     -0.756698173225495,
+     -0.2329820392996603,
+     0.6108414229576873,
+     0.3991647437996815
+    ],
+    [
+     0.11272816468202117,
+     0.873852097746531,
+     0.47294277893991604,
+     0.20108952372466632
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "correction_mm": 7.858173236543368,
+   "correction_deg": 2.264168942574946,
+   "fitness": 0.43375,
+   "rmse_mm": 0.8931230640482382,
+   "view_spread_mm": 2.593983436554814,
+   "not_measured": []
+  }
+ ],
+ "report": "capture 20261217-122307: 5 views, taken 2026-12-17 12:23:10\n  refined from 5 of the capture's 10 views (planned only); the others are kept as a record\n  view 0: az 90 el 45 roll 180, 890870 valid pixels -> 7591 points near the parts\n  view 1: az 150 el 60 roll 180, 892282 valid pixels -> 7168 points near the parts\n  view 2: az 240 el 45 roll 270, 889320 valid pixels -> 6463 points near the parts\n  view 4: az 300 el 45 roll 0, 886516 valid pixels -> 6715 points near the parts\n  view 7: az 30 el 45 roll 180, 876253 valid pixels -> 7358 points near the parts\n  rounds 2, matching distance 10 mm, smallest parallel-face gap 28.8 mm\n  base_plate_b2.ply: HELD at its saved pose on purpose (mv_hold_parts): not refined; 19935 points owned\n  E101_20k.ply: ACCEPTED\n     TURNED: the saved pose was the part's twin, so the model was turned 345 deg about its own axis before refining: what tells the two apart (822 measured points and model points the views should have seen) is off by 4.0 mm (rms) that way and by 6.1 mm as saved (one view cannot tell them apart)\n     correction 7.86 mm / 2.26 deg; fitness 0.43, rmse 0.89 mm; 14556 points owned; overlap 0.69 mm; single views spread 2.59 mm\n     resting on base_plate_b2.ply: gap -0.7 .. +2.3 mm along the contact (ISO 5817 no. 617 limit 0.4 mm)\n     WARNING: fit-up gap to base_plate_b2.ply up to 2.3 mm exceeds the ISO 5817 no. 617 level C fillet limit 0.4 mm (t 0.8 mm, the thinner member's gauge; a = 0.7 t)\n  extrinsic translation error d = [-0.51, 0.49, 1.98] mm (camera frame; std per direction 0.12, 0.08, 0.05 mm; fit rms 0.78 mm)"
+}

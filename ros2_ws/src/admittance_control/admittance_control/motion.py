@@ -106,6 +106,11 @@ PARAMS: dict[str, Any] = {
 Timed = Sequence[tuple[np.ndarray, float]]
 
 
+#: A connection whose controller clock has not moved for this long is dead, and is renewed at
+#: most this often.
+RTDE_DEAD_S, RTDE_RETRY_S = 0.5, 2.0
+
+
 class TrajectoryExecutor:
     """Send joint trajectories and watch the wrench while they run (see the module doc).
 
@@ -139,6 +144,7 @@ class TrajectoryExecutor:
         self._rtde = None                      # in use (decided in _on_joints)
         self._rtde_candidate = None            # connected, not yet compared with /joint_states
         self._rtde_seen = (None, time.monotonic())     # (controller time, when it last changed)
+        self._rtde_retry = 0.0                 # when a dead RTDE connection was last reconnected
         self._drop_subs = False
         self._force_rx = 0.0                   # when the last wrench message arrived
         ip = str(self.param('rtde_ip') or '')
@@ -226,6 +232,21 @@ class TrajectoryExecutor:
             return
         f_tool = Rotation.from_rotvec(pose[3:6]).as_matrix().T @ F[:3]
         now = time.monotonic()
+        if ts == self._rtde_seen[0] and now - self._rtde_seen[1] > RTDE_DEAD_S and now - self._rtde_retry > RTDE_RETRY_S:
+            # the controller's clock stands still: the connection is dead (the robot was restarted
+            # or its controller rebooted). The library keeps answering with the last values, so
+            # every move was cancelled at once as "force reading too old", for as long as the node
+            # lived (2026-12-17). A live connection renews the clock 500 times a second.
+            self._rtde_retry = now
+            try:
+                ok = bool(r.reconnect())
+            except Exception as exc:  # noqa: BLE001
+                ok = False
+                self._say(f'RTDE: the connection to the robot is dead and could not be renewed ({exc})')
+            else:
+                self._say('RTDE: the connection to the robot was dead (robot restarted?) and is '
+                          + ('renewed' if ok else 'NOT renewed yet'))
+            return
         with self._q_lock:
             self._q = q
         with self._force_lock:

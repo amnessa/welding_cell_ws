@@ -12,6 +12,85 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-12-17: After a robot restart every move was cancelled within milliseconds
+
+**What happened.** The arm refused to move: the controller accepted each trajectory and
+cancelled it 6 ms later on the client's request. Zeroing the force sensor changed nothing.
+
+**Evidence.**
+- Controller log: "Accepted new action goal", then "Got request to cancel goal" 6 ms later,
+  twice (two attempts, two and a half minutes apart).
+- The robot itself was fine: mode RUNNING, safety NORMAL, program running, all controllers
+  active, 0.13 N on the wrench topic.
+- The robot controller's clock read 1560 s: it had been restarted about 26 minutes before,
+  while the perception and gesture nodes kept running. The driver log shows the reconnect
+  ("Connection to reverse interface dropped ... Robot requested program").
+- The nodes read joints and force straight from the robot (RTDE) and had dropped their topic
+  subscriptions for it. Their connection died with the restart. The library does not raise:
+  it keeps returning the last values, with a clock that stands still. The move guard reads
+  that as "the force reading is too old to see a contact in time" and cancels.
+
+**What was changed.** The executor now notices a clock that has not moved for 0.5 s and
+renews the connection itself (`motion.py`, at most every 2 s, with a line in the log).
+Test: `test_a_dead_connection_to_the_robot_is_renewed`.
+
+**What we learned.**
+- A guard that fails safe still has to say why in a place the operator looks. The reason was
+  in the service's reply; the controller's log, which was looked at, only said "cancel".
+- A direct connection that replaced a topic needs its own way back after the other side
+  restarts. A topic would have recovered by itself.
+
+---
+
+## 2026-12-17: Five records in: the tack counts are the rule's, and the held base is the weak link
+
+**What happened.** The user doubted 14 tacks on the Ø101.6 pipe. Checking it showed the count
+is the generator's rule, and a look at the same record's quality numbers showed something
+else: the base sheet's pose, which is held at its one-view value, is off by millimetres.
+
+**Evidence: the tacks.** The rule (`tackrule-0.1`, closed seam): n = L / min(33 t, 400 mm),
+rounded up, at least 4, made even; t the thinnest part. The base is 0.8 mm, so the pitch is
+26.4 mm at most:
+
+| pipe | seam | tacks at t = 0.8 | at t = 2 (4 mm base, 2 mm wall) | at t = 3 (the generator's least) |
+|---|---|---|---|---|
+| S42 | 133.6 mm | 6 | 4 | 4 |
+| E60 | 190.0 mm | 8 | 4 | 4 |
+| E76 | 240.8 mm | 10 | 4 | 4 |
+| E101 | 326.9 mm | 14 | 6 | 4 |
+
+The generator never draws a base under 4 mm or a wall under 3 mm, so its own scenes of
+these sizes carry 4 tacks. The real counts are high because the sheet is thin, and are
+flagged with it (base thickness outside 4 to 12 mm).
+
+**Evidence: the base.** Measured depth against the models, per part, over the ten views:
+
+| record | base: measured surface against the model's top face | base normal against the table's | pipe: depth minus model (per view) |
+|---|---|---|---|
+| S42 | 1.2 mm below (views: 0.4 above to 3.1 below) | 0.06 deg | -0.1 to +13 mm |
+| E60 | 1.7 mm below | 0.07 deg | -0.1 to +3.3 mm |
+| E76 | 1.5 mm below | 0.78 deg | +0.2 to +2.8 mm |
+| E101 | 3.6 mm ABOVE (2.7 to 5.8) | 1.59 deg | -0.1 to +6.7 mm |
+| E60, mitre down | 1.9 mm below | 0.10 deg | -0.3 to +4.6 mm |
+
+- The seam is computed on the base's top face, so the seam labels carry the base's error:
+  1.2 to 1.9 mm in four records, 3.6 mm in E101.
+- The recorder's one QA number (depth against the models over both parts) had shown E101 as
+  worse (4.3 mm against 1.8 mm for S42) without saying which part.
+- E101's seam length reads 326.9 mm for a circle of 320.7 mm: about 0.1 mm of jitter from
+  point to point on the scan's seam. Its position is within 0.4 mm of the twin's seam.
+- The twin check fired on E101 for a turn about the axis only (345 deg): 4.0 against 6.1 mm.
+  The model's outline follows the mitred top in the ten colour views.
+
+**What we learned.**
+- One quality number over two parts hides which one is wrong. Per part, it took one look.
+- Holding a part that cannot be fitted freely does not make its saved pose right. What the
+  views DO measure well of a flat sheet, its height and tilt, should still be taken from them.
+- A rule applied outside the range it was written for still gives a number. The count is
+  "correct" and says more about the 0.8 mm sheet than about the joint.
+
+---
+
 ## 2026-12-16: The first recorded configuration with labels (S42 on B2, on the bench)
 
 **What happened.** After a rebuild and a restart, `T_circle__S42__rest` was captured again

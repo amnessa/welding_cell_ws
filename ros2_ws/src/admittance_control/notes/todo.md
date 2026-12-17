@@ -742,6 +742,31 @@ measured gap pick the first tack.
     profile, 23 plate; was 75): shim and set-gap variants removed, every configuration is "touching as placed".
     The fit-up of the real set is what the cell measures per seam. Consequence to state in the paper: the real
     set does not sample the root gap on purpose, the synthetic tiers do (0 to 2 mm, and 3 mm over range).
+  - [x] 2026-12-17, the arm refused every move after the robot was restarted: the nodes' own connection to the
+    robot (RTDE) was dead and kept returning old values, so the move guard cancelled each goal as "force reading
+    too old". The executor now renews a dead connection by itself (`motion.py`); until the nodes are restarted
+    once, restart them. (thesis_notes 2026-12-17.) Two older tests of `test_motion.py` fail now and then on the
+    loaded bench PC, with the committed code too (they count a cancel before it has arrived): make them wait.
+  - [ ] **2026-12-17, the HELD base's pose is the weakest link of the recorded labels.** It is the one-view pose,
+    and the seam lies on its top face. Against the depth of all ten views, the base's measured surface is
+    1.2 to 1.9 mm BELOW the model in S42, E60, E76 and T_ellipse E60, and 3.6 mm ABOVE it in E101, whose base
+    is also 1.6 deg off the table's normal (E76: 0.8 deg; the others 0.1 deg). Per-object numbers, which the
+    recorder's single QA figure hid: `scratchpad/per_object_qa.py` of 2026-12-17.
+    - Proposed: a held part keeps its position in its own plane and its turn about its normal, but takes its
+      HEIGHT AND TILT from a plane fitted to its measured points (inside its outline, away from the other part).
+      Three well-measured numbers; the free fit that went through the table (12-14) had six.
+    - Then record the folders again offline from their captures (no new capture is needed).
+    - The recorder's QA should report depth against the models per part, not one number for both.
+    - In the E76 and E101 captures the base's model is 41 to 53 mm above the table plane (raised on something?):
+      confirm with the user; the "solid downwards" rule does not mind.
+  - [ ] 2026-12-17, mesh seams: the polyline of a seam on a scan carries about 0.1 mm of point-to-point jitter,
+    which makes `length_mm` too long (E101 on B2: 326.9 mm for a circle of 320.7; the twin's seam is 320.9 and
+    lies within 0.4 mm of it). Position is right, length is 1.9 % long. Smooth the resampled curve along its
+    length, or take the length from a smoothed copy. (It did not change the tack count here: 14 either way.)
+  - [ ] 2026-12-17 (the user asked): tack counts on the 0.8 mm base are high because the rule spaces tacks by the
+    thinnest part (33 t = 26.4 mm): 6, 8, 10, 14 tacks for S42, E60, E76, E101. The generator itself never draws
+    a base under 4 mm (t >= 3 there: 4 tacks on each of these). Counts drop with the 4 mm base (t = the pipe's
+    2 mm wall: 4, 4, 4, 6). The real pipe wall is still to measure: 2.0 mm is the scanning software's number.
   - [ ] 2026-12-16, same capture: the views again ask for a camera offset of 4.5 mm along the view (not taken out,
     by decision), and the measured depth is 2 to 3.3 mm behind the models in the five views that see the pipe
     from one side (0.3 to 1.3 mm in the others). Is it the shiny pipe? One capture with the pipe dulled
