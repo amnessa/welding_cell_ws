@@ -30,13 +30,20 @@ from typing import Any
 import numpy as np
 
 from .accessibility import DEFAULT_ACCESS, _cone_directions
-from .curves import OffsetCurve, ellipse_from_plane_cylinder, saddle_from_cylinders
+from .curves import (
+    OffsetCurve, SectionTraceCurve, ellipse_from_plane_cylinder,
+    mitred_rounded_rect_curve, rounded_rect_curve, saddle_from_cylinders,
+)
 from .geom import SweptSlab, Tube
 from .visibility import ray_hits_part
 
 #: Ray origins lift this far off the seam along the cone axis before casting, mirroring
 #: visibility.SURFACE_EPS_MM's role for surfaces.
 _EPS_MM = 1e-3
+
+#: Two forms of one closed seam must have one length, to the accuracy of the arclength
+#: tables (8192 samples; measured 2e-4 mm on a 300-500 mm seam).
+_LENGTH_TOL_MM = 1e-2
 
 
 def curve_distance(c1, c2, n: int = 720) -> float:
@@ -70,8 +77,65 @@ def rediscover_seam(built: dict[str, Any]):
         # pointing toward it
         return saddle_from_cylinders(Tb[:3, 3], -Tb[:3, 2], branch.r_outer_mm,
                                      Tm[:3, 3], Tm[:3, 2], main.r_outer_mm)
+    if cfg in (8, 9):
+        return _box_trace(built, inner=False)
     raise ValueError(f"family {cfg} is constructed, not intersected - "
                      f"verify by containment instead")
+
+
+def _box_trace(built: dict[str, Any], inner: bool) -> SectionTraceCurve:
+    """The line a cut box profile's wall meets its base along (#8-#9), from the
+    PLACED parts alone: the band's pose and section, and the plate's face plane or
+    the run pipe's cylinder. `inner` takes the bore wall instead of the outer one."""
+    parts = built["parts"]
+    band = next(p for p in parts if isinstance(p, SweptSlab))
+    base = next(p for p in parts if p.id == "A")
+    T = band.T_world_part
+    section = band.spine
+    if inner:
+        section = _inner_section(band)
+    if isinstance(base, Tube):
+        Tm = base.T_world_part
+        target = {"kind": "cylinder", "point_mm": Tm[:3, 3], "axis": Tm[:3, 2],
+                  "radius_mm": base.r_outer_mm, "root_sign": -1.0}
+    else:
+        pl = base.face_plane("+w")
+        target = {"kind": "plane", "point_mm": -pl.d * pl.n, "normal": pl.n}
+    # the band's local +z points away from the base; the trace runs toward it
+    return SectionTraceCurve(section, T[:3, 3], T[:3, 0], T[:3, 1], -T[:3, 2], target)
+
+
+def _inner_section(band: SweptSlab):
+    """A box band's bore outline: its rounded rectangle, one wall in on every side."""
+    pts = band.spine.point(np.linspace(0.0, band.spine.t_period, 2048,
+                                       endpoint=False))
+    w, h = float(np.ptp(pts[:, 0])), float(np.ptp(pts[:, 1]))
+    rc = float(next(s.radius_mm for s in band.spine.segments
+                    if hasattr(s, "radius_mm")))
+    wall = band.offset_hi_mm
+    return rounded_rect_curve([0.0, 0.0, 0.0], [1.0, 0, 0], [0, 1.0, 0],
+                              w - 2.0 * wall, h - 2.0 * wall, rc - wall)
+
+
+def box_cut_residual(built: dict[str, Any], n: int = 720) -> float:
+    """The gate for the mitred box profile (#8), whose seam is DRAWN as lines and
+    elliptical arcs and rediscovered as a trace - two forms of one curve with two
+    parametrizations, so they are compared on the surfaces, not point for point:
+
+      * every drawn point lies on the placed band's outer wall and on the plate;
+      * the two curves have one length (a closed curve lying on the meeting line of
+        the two surfaces, and as long as it, is that line).
+
+    Returns the worst distance of a drawn point from the surfaces (measured 8e-14 mm
+    over 300 draws). The lengths come from arclength tables and agree to 2e-4 mm; a
+    difference above `_LENGTH_TOL_MM` is returned in its place, which fails the gate.
+    """
+    curve = built["curve"]
+    trace = rediscover_seam(built)
+    pts = curve.point(np.linspace(0.0, curve.t_period, n, endpoint=False))
+    d_len = abs(curve.length_mm - trace.length_mm)
+    return float(max(trace.residual_mm(pts).max(),
+                     d_len if d_len > _LENGTH_TOL_MM else 0.0))
 
 
 def containment_residual(built: dict[str, Any], n: int = 361) -> float:
@@ -116,6 +180,21 @@ def _radial_normal(tube: Tube, pts: np.ndarray, outward: bool = True) -> np.ndar
     if not outward:
         n2 = -n2
     return n2 @ T[:3, :3].T
+
+
+def _ruled_wall_normal(band: SweptSlab, pts: np.ndarray, tangent: np.ndarray,
+                       outward: bool = True) -> np.ndarray:
+    """Normal of a box band's wall at points of a curve lying in it (#8-#9).
+
+    The wall is ruled along the band's axis and the curve's tangent lies in it, so
+    their cross product is the wall's normal whatever the curve's parametrization. It
+    is signed away from the axis, the outline being convex about it.
+    """
+    T = band.T_world_part
+    n = np.cross(tangent, T[:3, 2])
+    n /= np.linalg.norm(n, axis=1, keepdims=True)
+    n *= np.sign(np.einsum("ij,ij->i", n, pts - T[:3, 3]))[:, None]
+    return n if outward else -n
 
 
 def _band_normal(band: SweptSlab, ts: np.ndarray, side: float) -> np.ndarray:
@@ -208,6 +287,30 @@ def curved_seam_set(built: dict[str, Any], n: int = 96,
         r = built["realization"]
         out[-1]["cavity_width_mm"] = (min(r["tube_w_mm"], r["tube_h_mm"])
                                       - 2.0 * band.offset_hi_mm)
+    elif cfg in (8, 9):
+        # the box profile with a cut end: the base is the plate (#8) or the run pipe
+        # (#9), the wall is ruled along the profile's axis
+        band = next(p for p in parts if isinstance(p, SweptSlab))
+        base = next(p for p in parts if p.id == "A")
+        base_n = plate_n if cfg == 8 else \
+            (lambda ts, pts: _radial_normal(base, pts, outward=True))
+        weld = built["curve"]
+        entry(weld, "weld", base_n,
+              lambda ts, pts: _ruled_wall_normal(band, pts, weld.tangent(ts)))
+        r = built["realization"]
+        wall = band.offset_hi_mm
+        if cfg == 8:               # the bore's outline, stretched as the seam is
+            c = band.T_world_part[:3, 3]
+            bore = mitred_rounded_rect_curve(
+                c, [1.0, 0, 0], [0, 1.0, 0], r["tube_w_mm"] - 2.0 * wall,
+                r["tube_h_mm"] - 2.0 * wall, r["corner_r_mm"] - wall,
+                r["tilt_deg"], lean="x")
+        else:
+            bore = _box_trace(built, inner=True)
+        entry(bore, "bore", base_n,
+              lambda ts, pts: _ruled_wall_normal(band, pts, bore.tangent(ts),
+                                                 outward=False))
+        out[-1]["cavity_width_mm"] = min(r["tube_w_mm"], r["tube_h_mm"]) - 2.0 * wall
     elif cfg == 6:
         band = next(p for p in parts if isinstance(p, SweptSlab))
         for off, side in ((band.offset_hi_mm, +1.0), (band.offset_lo_mm, -1.0)):

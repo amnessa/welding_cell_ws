@@ -7,6 +7,10 @@ width projected at the point's own depth. Tacks are arclength intervals of the s
 polyline from the `tacks` block (D38): `[s - L/2, s + L/2]`, wrapped on closed seams.
 
 Values: `mask_seam` = seam id + 1 for weldable seams, `mask_tack` = tack index + 1, 0 = none.
+
+With tier-2 clutter (`render/clutter.py`) the placed objects are extra occluders: a seam point
+the parts leave visible is dropped when a clutter object's exact triangles cross its line of
+sight (any crossing: the models are open, double-sided surfaces). The stats count those.
 """
 
 from __future__ import annotations
@@ -15,7 +19,7 @@ import numpy as np
 from scipy import ndimage
 
 from ..camera import project
-from ..visibility import visible_mask
+from ..visibility import occluded, visible_mask
 
 
 def stamp(mask: np.ndarray, uv: np.ndarray, z: np.ndarray, fx: float, width_mm: float,
@@ -36,18 +40,27 @@ def stamp(mask: np.ndarray, uv: np.ndarray, z: np.ndarray, fx: float, width_mm: 
 
 
 def seam_and_tack_masks(scene: dict, seams_npz, parts, K, T_world_cam, width: int, height: int,
-                        seam_width_mm: float = 2.0, tack_width_mm: float = 3.0) -> tuple[np.ndarray, np.ndarray, dict]:
+                        seam_width_mm: float = 2.0, tack_width_mm: float = 3.0,
+                        occluders=None) -> tuple[np.ndarray, np.ndarray, dict]:
     K = np.asarray(K, float); T = np.asarray(T_world_cam, float); fx = float(K[0, 0])
     mseam = np.zeros((height, width), np.uint8); mtack = np.zeros((height, width), np.uint8)
     tacks = scene.get("tacks") or {}
     t_seam = list(tacks.get("seam_id", [])); t_s = list(tacks.get("arclength_mm", [])); t_len = list(tacks.get("tack_length_mm", []))
     stats = {"seams_drawn": 0, "tacks_drawn": 0, "tacks_total": len(t_seam)}
+    if occluders:
+        stats.update(seam_points_visible_without_clutter=0, seam_points_hidden_by_clutter=0)
     for s in scene["seams"]:
         if not s["weldable"]:
             continue
         pts = np.asarray(seams_npz[f"seam_{s['id']}"], float)
         ap = np.asarray(seams_npz[f"seam_{s['id']}_approach"], float)
         vis = visible_mask(pts, ap, parts, T, K, width, height, 0.0, face_test=False)
+        if occluders and vis.any():
+            idx = np.flatnonzero(vis)
+            hid = occluded(pts[idx], T[:3, 3], occluders, ap[idx])
+            stats["seam_points_visible_without_clutter"] += int(len(idx))
+            stats["seam_points_hidden_by_clutter"] += int(hid.sum())
+            vis[idx[hid]] = False
         if not vis.any():
             continue
         uv, z = project(pts, T, K)

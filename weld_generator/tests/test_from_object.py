@@ -95,6 +95,21 @@ def test_swept_slab_roundtrip_open_and_closed_spine():
     _roundtrip(SweptSlab("B", "workpiece", 1, ring, -6.0, 0.0, 0.0, 90.0, _pose()))
 
 
+def test_swept_slab_roundtrip_with_a_cut_end():
+    """The box profile's mitre (a plane) and fishmouth (a cylinder), D29 #8-#9."""
+    from weldgen.curves import rounded_rect_curve
+    box = rounded_rect_curve([0, 0, 0.0], [1.0, 0, 0], [0, 1.0, 0], 80.0, 60.0, 8.0)
+    n = np.array([-np.sin(0.35), 0.0, np.cos(0.35)])
+    r = _roundtrip(SweptSlab("B", "workpiece", 1, box, 0.0, 4.0, 0.4, 150.0, _pose(),
+                             base_cut={"kind": "plane", "n_local": n.tolist(), "d": 0.0}))
+    assert r.base_cut["kind"] == "plane"
+    cut = {"kind": "cylinder", "point_local": [0.0, 5.0, -60.0],
+           "axis_local": [1.0, 0.0, 0.0], "radius_mm": 70.0}
+    r = _roundtrip(SweptSlab("B", "workpiece", 1, box, 0.0, 4.0, 0.4, 150.0, _pose(),
+                             base_cut=cut))
+    assert r.base_cut == cut
+
+
 def test_unknown_primitive_is_an_error():
     with pytest.raises(ValueError, match="unknown primitive"):
         from_object({"primitive": "torus", "id": "X", "role": "workpiece",

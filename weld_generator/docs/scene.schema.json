@@ -59,9 +59,11 @@
     "schema_version": {
       "enum": [
         "2.3.0",
-        "2.4.0"
+        "2.4.0",
+        "2.4.1",
+        "2.5.0"
       ],
-      "description": "2.4.0 adds contact_mode \"line\" (a pipe resting on the fixture table); 2.3.0 scenes stay valid - a new enum member is a minor, backward-compatible bump."
+      "description": "2.5.0 adds the seams[].parametric.kind members ellipse_arc and section_trace and the optional base_cut of a swept_slab (the box profile with a cut end; a minor bump, older scenes stay valid). 2.4.1 adds the optional seams[].iso_2553 (the ISO 2553 welding symbol of a weld seam; a patch bump, older scenes stay valid). 2.4.0 adds contact_mode \"line\" (a pipe resting on the fixture table); 2.3.0 scenes stay valid - a new enum member is a minor, backward-compatible bump."
     },
     "generator_version": {
       "type": "string",
@@ -200,11 +202,11 @@
             "string",
             "null"
           ],
-          "description": "Derived ISO 9692-1:2013 preparation sub-clause the sampled geometry satisfies (square prep); null where the standard has no row (lap, out-of-scope thickness)."
+          "description": "Derived ISO 9692-1:2013 row(s) whose joint, thickness, angle and gap the sampled geometry satisfies, joined by '/' (weldgen.scene._iso_9692_ref; a grooved butt: the row its groove was drawn from, if the thickness is in that row's scope). Null where no row holds: edge joints, the single-U, the curved families, a gap or angle outside the row."
         },
         "seam_family": {
           "type": "string",
-          "description": "Phase 6b: the D29 curve family this scene realises (circle, ellipse, saddle, rounded_rect, swept_path, arc_butt); absent for the plate pipeline."
+          "description": "Phase 6b: the D29 curve family this scene realises (circle, ellipse, saddle, rounded_rect, swept_path, arc_butt, rounded_rect_cut, box_saddle); absent for the plate pipeline."
         },
         "realization": {
           "type": "object",
@@ -415,7 +417,7 @@
           },
           "params": {
             "type": "object",
-            "description": "Phase 6b primitives: the exact solid parameters (tube: r_outer/wall/length/base_cut/gap; swept_slab: spine parametric (part-local) + offsets + z-range). Slabs and prisms carry theirs in dims_mm/outline_uv instead."
+            "description": "Phase 6b primitives: the exact solid parameters (tube: r_outer/wall/length/base_cut/gap; swept_slab: spine parametric (part-local) + offsets + z-range, and base_cut where the band's end is cut). Slabs and prisms carry theirs in dims_mm/outline_uv instead."
           }
         }
       }
@@ -582,11 +584,13 @@
                   "saddle",
                   "bspline",
                   "composite",
-                  "offset"
+                  "offset",
+                  "ellipse_arc",
+                  "section_trace"
                 ]
               }
             },
-            "description": "Exact form of the seam (D1/D33): line, arc, circle, ellipse (plane-cylinder), saddle (cylinder-cylinder, branch-parametrized quadratic), bspline (CONSTRUCTED input only, never a fitted intersection). Per-kind parameters as written by weldgen.curves.to_parametric; weldgen.curves.from_parametric rebuilds the curve."
+            "description": "Exact form of the seam (D1/D33): line, arc, circle, ellipse (plane-cylinder), saddle (cylinder-cylinder, branch-parametrized quadratic), bspline (CONSTRUCTED input only, never a fitted intersection), ellipse_arc (an open elliptical arc: a member of the composite a mitred box profile meets a plate along), section_trace (a profile's outline traced along its axis onto a plane or a cylinder: the box saddle). Per-kind parameters as written by weldgen.curves.to_parametric; weldgen.curves.from_parametric rebuilds the curve."
           },
           "length_mm": {
             "type": "number",
@@ -703,6 +707,136 @@
               "null"
             ],
             "description": "Phase 6b: fraction of seam samples whose torch cone clears every part - a curved seam can be partially reachable. Null for plate seams (their verdict is all-or-nothing at the candidate level)."
+          },
+          "iso_2553": {
+            "description": "Schema 2.4.1 - the ISO 2553:2013 welding symbol of this seam (weldgen/symbols.py). Null when the seam is not a weld of the joint (weldable and matches_joint_type must both hold). Absent in scenes written before 2.4.1.",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "rule_version",
+                  "elementary",
+                  "table_1_no",
+                  "side",
+                  "size",
+                  "all_around",
+                  "root_gap_mm",
+                  "groove_angle_deg",
+                  "tail"
+                ],
+                "properties": {
+                  "rule_version": {
+                    "type": "string",
+                    "pattern": "^weldsymbol-\\d+\\.\\d+$"
+                  },
+                  "elementary": {
+                    "enum": [
+                      "square_butt",
+                      "single_V_butt",
+                      "single_V_butt_broad_root_face",
+                      "single_bevel_butt",
+                      "single_U_butt",
+                      "fillet",
+                      "edge"
+                    ],
+                    "description": "Elementary symbol, by its designation in ISO 2553 Table 1."
+                  },
+                  "table_1_no": {
+                    "enum": [
+                      1,
+                      2,
+                      3,
+                      4,
+                      6,
+                      10,
+                      19
+                    ],
+                    "description": "Its number in ISO 2553 Table 1."
+                  },
+                  "side": {
+                    "enum": [
+                      "arrow",
+                      "other"
+                    ],
+                    "description": "4.7.2.1, with the arrow pointing at THIS seam: 'arrow' when the weld is made from this seam's side, 'other' for the root-side seam of a groove welded from the opposite face."
+                  },
+                  "size": {
+                    "description": "Cross-sectional dimension left of the symbol (clause 5). Fillet: letter 'a', the nominal throat (5.5.1) = fit.throat_thickness_mm. Null for a butt (5.4.1: no dimension means full penetration) and for an edge weld (5.10: the weld metal thickness is not modelled).",
+                    "oneOf": [
+                      {
+                        "type": "null"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "letter",
+                          "mm"
+                        ],
+                        "properties": {
+                          "letter": {
+                            "enum": [
+                              "a"
+                            ]
+                          },
+                          "mm": {
+                            "type": "number",
+                            "exclusiveMinimum": 0
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "all_around": {
+                    "type": "boolean",
+                    "description": "4.5.2 weld all-around symbol: true for a closed seam around a non-circular section (the box profile). A seam around a circular section does not take it."
+                  },
+                  "root_gap_mm": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Clause 6.2: a butt joint's root gap, which may be written inside the symbol (= fit.root_gap_mm). Null for other welds."
+                  },
+                  "groove_angle_deg": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "Clause 6.3: the included angle of a V or the angle of a bevel, which may be written outside the symbol. Null otherwise (6.4: a U's radius and root face are not part of a symbol)."
+                  },
+                  "tail": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "process_iso_4063",
+                      "position_iso_6947",
+                      "filler",
+                      "quality_iso_5817"
+                    ],
+                    "description": "4.8: complementary information. All null: the generator models no process, position, filler or REQUIRED quality (joint.quality_level is the level the fit-up satisfies).",
+                    "properties": {
+                      "process_iso_4063": {
+                        "type": "null"
+                      },
+                      "position_iso_6947": {
+                        "type": "null"
+                      },
+                      "filler": {
+                        "type": "null"
+                      },
+                      "quality_iso_5817": {
+                        "type": "null"
+                      }
+                    }
+                  }
+                }
+              }
+            ]
           }
         },
         "allOf": [

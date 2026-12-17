@@ -115,14 +115,65 @@ def test_iso_derived_fields_map_by_sub_clause():
     assert _iso_17659_term("T", 90.0) == "T-joint (3.10)"
     assert _iso_17659_term("T", 72.0) == "angle joint (3.12)"
     assert _iso_17659_term("edge", 0.0) == "edge joint (3.14)"
-    assert _iso_9692_ref("T", 90.0, 8.0, "square") == "3.1.1/4.1.1"
-    assert _iso_9692_ref("T", 65.0, 8.0, "square") == "3.1.3/4.1.2"
-    assert _iso_9692_ref("T", 90.0, 1.8, "square") is None      # Table 3 wants t > 2
-    assert _iso_9692_ref("butt", 180.0, 3.0, "square") == "1.2.1"
-    assert _iso_9692_ref("butt", 180.0, 6.0, "square") == "2.1"
-    assert _iso_9692_ref("butt", 180.0, 10.0, "square") is None
-    assert _iso_9692_ref("edge", 0.0, 1.5, "square") == "1.1"
-    assert _iso_9692_ref("lap", 0.0, 6.0, "square") is None
+
+
+def test_iso_9692_rows_are_named_by_joint_thickness_angle_and_gap():
+    """Each row as read off the page with its cross-section (docs/LIMITS.md, 2026-12-17):
+    the label names a row only when the scene has that row's joint AND its dimensions."""
+    from weldgen.scene import _iso_9692_ref as ref
+
+    def r(jt, a, tA, tB, gap=0.5, prep="square"):
+        return ref(jt, a, tA, tB, prep, gap)
+
+    # T: 3.1.1 (t > 2, 70-100 deg); 4.1.3 as well where both plates are 2-4 mm
+    assert r("T", 90.0, 8.0, 8.0) == "3.1.1"
+    assert r("T", 90.0, 3.0, 4.0) == "3.1.1/4.1.3"
+    assert r("T", 90.0, 2.0, 2.0) == "4.1.3"            # 3.1.1 wants t > 2, 4.1.3 takes 2
+    assert r("T", 90.0, 1.8, 8.0) is None
+    assert r("T", 65.0, 8.0, 8.0) is None               # 60-120 is the CORNER row, not T's
+    assert r("T", 100.0, 8.0, 8.0) == "3.1.1" and r("T", 100.1, 8.0, 8.0) is None
+    assert r("T", 90.0, 8.0, 8.0, gap=2.5) is None      # the rows stop at b = 2
+    # corner: 3.1.3 (t > 2, 60-120 deg); 4.1.1 as well at t > 3 and 70-100 deg
+    assert r("corner", 90.0, 8.0, 8.0) == "3.1.3/4.1.1"
+    assert r("corner", 65.0, 8.0, 8.0) == "3.1.3"
+    assert r("corner", 90.0, 2.5, 8.0) == "3.1.3"
+    assert r("corner", 90.0, 2.0, 8.0) is None
+    # lap: Table 3 ref 3.1.2 IS a lap joint (the code said "no row" until 2026-12-17)
+    assert r("lap", 0.0, 6.0, 3.0) == "3.1.2"
+    assert r("lap", 0.0, 6.0, 2.0) is None
+    assert r("lap", 0.0, 6.0, 6.0, gap=2.1) is None
+    # butt: the row's GAP decides, not the thickness alone
+    assert r("butt", 180.0, 3.0, 3.0, gap=3.0) == "1.2.1"          # b ~ t
+    assert r("butt", 180.0, 3.0, 3.0, gap=1.4) == "2.1"            # b <= t/2
+    assert r("butt", 180.0, 3.0, 3.0, gap=2.0) is None             # between the two rows
+    assert r("butt", 180.0, 6.0, 6.0, gap=3.0) == "2.1"
+    assert r("butt", 180.0, 6.0, 6.0, gap=3.1) is None
+    assert r("butt", 180.0, 6.0, 9.0, gap=1.0) == "2.1"            # read at the thinner plate
+    assert r("butt", 180.0, 10.0, 10.0, gap=1.0) is None           # square prep stops at 8 mm
+    # edge: flat stacked plates have no row (1.1 is a raised-edge butt preparation)
+    assert r("edge", 0.0, 1.5, 1.5) is None
+    assert r("edge", 0.0, 8.0, 8.0) is None
+    assert r("butt", 180.0, 6.0, 6.0, prep="single_V") is None     # grooves: groove.iso_ref
+
+
+def test_the_t_and_edge_presets_draw_the_ranges_decided_2026_12_17():
+    """T at its own row's 70-100 deg; edge joints over the plate range, 1-12 mm."""
+    from weldgen.config import load_config, sample_joint
+    root = pathlib.Path(__file__).resolve().parents[1] / "configs"
+    cfg_t = load_config(str(root / "bench6a_T.yaml"))
+    cfg_e = load_config(str(root / "bench6a_edge.yaml"))
+    assert cfg_t["included_angle_deg"] == [70.0, 100.0]
+    assert load_config(str(root / "bench6a_corner.yaml"))["included_angle_deg"] == [60.0, 120.0]
+    angles, thick = [], []
+    for seed in range(400):
+        spec, _, _ = sample_joint(cfg_t, Streams(seed))
+        angles.append(spec.included_angle_deg)
+        spec, _, jt = sample_joint(cfg_e, Streams(seed))
+        assert jt == "edge"
+        thick += [spec.t_A, spec.t_B]
+    assert 70.0 <= min(angles) < 72.0 and 98.0 < max(angles) <= 100.0
+    assert 1.0 <= min(thick) < 1.5 and 11.0 < max(thick) <= 12.0
+    assert sum(t > 2.0 for t in thick) > 0.8 * len(thick)
 
 
 def test_corner_and_butt_have_no_bands():

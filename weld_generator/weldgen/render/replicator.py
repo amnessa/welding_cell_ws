@@ -37,8 +37,10 @@ class Renderer:
             a = rep.AnnotatorRegistry.get_annotator(n, init_params={"colorize": False} if "segmentation" in n else None)
             a.attach(self.rp); self.ann[n] = a
 
-    def render(self, label_by_path: dict, warmup_steps: int = 1) -> dict:
-        """Step until the frame is settled; return rgb, depth_mm, valid, mask_object, normals."""
+    def render(self, label_by_path: dict, warmup_steps: int = 1, extra_labels: dict | None = None) -> dict:
+        """Step until the frame is settled; return rgb, depth_mm, valid, mask_object, normals,
+        and with `extra_labels` (prim path -> value, e.g. the clutter instances) `mask_clutter`
+        read from the same id buffer."""
         for _ in range(warmup_steps + 1):
             self.rep.orchestrator.step(rt_subframes=self.rt_subframes)
         rgb = np.asarray(self.ann["rgb"].get_data())[..., :3].astype(np.uint8)
@@ -48,7 +50,10 @@ class Renderer:
         seg = self.ann["instance_id_segmentation_fast"].get_data()
         mask_object = labels_from_ids(np.asarray(seg["data"]), seg["info"]["idToLabels"], label_by_path)
         normals = np.asarray(self.ann["normals"].get_data(), dtype=np.float32)[..., :3]
-        return {"rgb": rgb, "depth_mm": d, "valid": valid, "mask_object": mask_object, "normals": normals}
+        out = {"rgb": rgb, "depth_mm": d, "valid": valid, "mask_object": mask_object, "normals": normals}
+        if extra_labels is not None:
+            out["mask_clutter"] = labels_from_ids(np.asarray(seg["data"]), seg["info"]["idToLabels"], extra_labels)
+        return out
 
 
 def close_app(app) -> None:

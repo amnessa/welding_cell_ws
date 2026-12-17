@@ -14,6 +14,13 @@ configurations (D29 #6–#7) never intersect anything: their seam is CONSTRUCTED
 (`Arc3D`, `BSplineCurve`) and the parts are swept along it, the same D3 move that made
 every straight seam exact.
 
+The two box-profile families with a cut end (D29 #8-#9, 2026-12-17) use the same
+substitution along a different ruling: a box profile's wall is ruled along its axis, so
+each point of its outline, traced along the axis, meets a plane in one linear solve and a
+cylinder in one quadratic (`SectionTraceCurve`). On a plate the result has a simpler
+closed form still - the outline stretched by 1 / cos(tilt) along the lean: straight runs
+and quarter ELLIPSES (`mitred_rounded_rect_curve`, `EllipseArc3D`).
+
 Positions and tangents are analytic everywhere. The arclength PARAMETRIZATION of the
 non-circular forms is numeric (a fine cumulative-chord table over the exact curve): the
 resampled points still lie exactly on the curve — only their spacing is approximate —
@@ -207,6 +214,55 @@ class Arc3D(_CurveBase):
                 "u_dir": [float(v) for v in self.u_dir],
                 "v_dir": [float(v) for v in self.v_dir],
                 "radius_mm": float(self.radius_mm),
+                "t0": float(self.t0), "t1": float(self.t1)}
+
+
+@dataclass
+class EllipseArc3D(_CurveBase):
+    """Open elliptical arc `P(t) = c + a·cos t·û + b·sin t·v̂`, `t ∈ [t0, t1]` (D29 #8).
+
+    What a box profile's rounded corner becomes where the profile meets a plate at a
+    tilt: the corner is a quarter cylinder, and plane ∩ cylinder is an ellipse. `û`, `v̂`
+    are orthonormal and need not be ordered by size (the lean decides which axis is
+    stretched). `t` is the ellipse's own angle, not arclength; the arclength table of
+    the base class maps one to the other, as for every non-circular form.
+    """
+
+    center: np.ndarray
+    u_dir: np.ndarray
+    v_dir: np.ndarray
+    a_mm: float
+    b_mm: float
+    t0: float
+    t1: float
+
+    closed = False
+
+    def __post_init__(self):
+        if self.t1 <= self.t0:
+            raise ValueError("arc needs t1 > t0")
+        if min(self.a_mm, self.b_mm) <= 0.0:
+            raise ValueError("semi-axes must be positive")
+        self.t_period = self.t1 - self.t0
+
+    def point(self, t):
+        t = np.atleast_1d(np.asarray(t, dtype=float)) + self.t0
+        return (self.center[None, :]
+                + self.a_mm * np.cos(t)[:, None] * self.u_dir[None, :]
+                + self.b_mm * np.sin(t)[:, None] * self.v_dir[None, :])
+
+    def tangent(self, t):
+        t = np.atleast_1d(np.asarray(t, dtype=float)) + self.t0
+        d = (-self.a_mm * np.sin(t)[:, None] * self.u_dir[None, :]
+             + self.b_mm * np.cos(t)[:, None] * self.v_dir[None, :])
+        return d / np.linalg.norm(d, axis=1, keepdims=True)
+
+    def to_parametric(self) -> dict:
+        return {"kind": "ellipse_arc",
+                "center_mm": [float(v) for v in self.center],
+                "u_dir": [float(v) for v in self.u_dir],
+                "v_dir": [float(v) for v in self.v_dir],
+                "a_mm": float(self.a_mm), "b_mm": float(self.b_mm),
                 "t0": float(self.t0), "t1": float(self.t1)}
 
 
@@ -472,6 +528,189 @@ def rounded_rect_curve(center, x_dir, y_dir, w_mm: float, h_mm: float,
     return CompositeCurve(segs, closed=True)
 
 
+def mitred_rounded_rect_curve(center, x_dir, y_dir, w_mm: float, h_mm: float,
+                              corner_r_mm: float, tilt_deg: float,
+                              lean: str = "x") -> CompositeCurve:
+    """The closed seam of a box profile standing TILTED on a plate with a mitred end
+    (D29 #8): the profile's outline stretched by `1 / cos(tilt)` along the lean.
+
+    `w_mm`, `h_mm`, `corner_r_mm` are the profile's OWN section (measured square to its
+    axis), `w` along `x_dir` and `h` along `y_dir` before the tilt. The axis leans by
+    `tilt_deg` from the plate normal toward `x_dir` (`lean="x"`) or `y_dir` (`"y"`). A
+    section point at `(ξ, η)` traced along the axis meets the plate at `(ξ / cos τ, η)`
+    (lean x), so the straight sides stay straight and each quarter-circle corner becomes
+    a quarter ellipse with semi-axes `r / cos τ` along the lean and `r` across it.
+    Four segments and four elliptical arcs, CCW in the `(x_dir, y_dir)` plane, starting
+    mid-bottom like `rounded_rect_curve`; at zero tilt it is that curve.
+    """
+    if lean not in ("x", "y"):
+        raise ValueError("lean must be 'x' or 'y'")
+    c = np.asarray(center, dtype=float)
+    x = _unit(x_dir)
+    y = _unit(y_dir)
+    k = 1.0 / np.cos(np.radians(float(tilt_deg)))
+    kx, ky = (k, 1.0) if lean == "x" else (1.0, k)
+    r = float(corner_r_mm)
+    if not (0.0 < r < min(w_mm, h_mm) / 2.0):
+        raise ValueError("corner radius must be positive and under half the sides")
+    hw, hh = kx * w_mm / 2.0, ky * h_mm / 2.0           # stretched half sides
+    rx, ry = kx * r, ky * r                             # the corner ellipse's semi-axes
+    corners = [(+1, -1, -0.5 * np.pi), (+1, +1, 0.0),
+               (-1, +1, 0.5 * np.pi), (-1, -1, np.pi)]
+    runs = [(c - (hw - rx) * x - hh * y, c + (hw - rx) * x - hh * y),
+            (c + hw * x - (hh - ry) * y, c + hw * x + (hh - ry) * y),
+            (c + (hw - rx) * x + hh * y, c - (hw - rx) * x + hh * y),
+            (c - hw * x + (hh - ry) * y, c - hw * x - (hh - ry) * y)]
+    segs = []
+    for (p0, p1), (sx, sy, a0) in zip(runs, corners):
+        segs.append(Segment3D(p0, p1))
+        cc = c + sx * (hw - rx) * x + sy * (hh - ry) * y
+        segs.append(EllipseArc3D(cc, x, y, rx, ry, a0, a0 + 0.5 * np.pi))
+    return CompositeCurve(segs, closed=True)
+
+
+@dataclass
+class SectionTraceCurve(_CurveBase):
+    """A profile's outline traced along the profile's axis onto a plane or a cylinder
+    (D29 #8-#9): `P(t) = O + ξ(t)·ê₁ + η(t)·ê₂ + s(t)·â`.
+
+    `section` is the outline, a closed curve in its own z = 0 plane parametrized by
+    arclength (a `CompositeCurve`: the rounded rectangle), with `(ξ, η)` its x and y.
+    `(ê₁, ê₂, â)` is the profile's frame at `O`, `â` the axis. `s(t)` is where the
+    line through the outline point along `â` meets the target:
+
+      * `{"kind": "plane", "point_mm", "normal"}` - one linear solve (a mitre);
+      * `{"kind": "cylinder", "point_mm", "axis", "radius_mm", "root_sign"}` - the D33
+        quadratic, one square root per point (a fishmouth: the box profile coped onto
+        the run pipe). `root_sign = -1` takes the first contact for an axis `â` that
+        points toward the cylinder, as `SaddleCurve` does.
+
+    The parameter is the SECTION's arclength, so a wall normal of the profile at `t`
+    is the normal at the trace point `P(t)`; the trace's own arclength comes from the
+    base class's table. Exact: a line into a plane or a quadric, never a fit.
+    """
+
+    section: object
+    origin: np.ndarray
+    e1: np.ndarray
+    e2: np.ndarray
+    axis: np.ndarray
+    target: dict
+
+    def __post_init__(self):
+        self.origin = np.asarray(self.origin, dtype=float)
+        self.e1, self.e2, self.axis = _unit(self.e1), _unit(self.e2), _unit(self.axis)
+        if self.target["kind"] not in ("plane", "cylinder"):
+            raise ValueError(f"unknown trace target {self.target['kind']!r}")
+        self.closed = bool(self.section.closed)
+        self.t_period = float(self.section.t_period)
+
+    # --- the outline point and its derivative, in the profile's frame -------------
+    def _base(self, t):
+        t = np.atleast_1d(np.asarray(t, dtype=float))
+        q = self.section.point(t)
+        d = self.section.tangent(t)
+        c = (self.origin[None, :] + q[:, :1] * self.e1[None, :]
+             + q[:, 1:2] * self.e2[None, :])
+        cp = d[:, :1] * self.e1[None, :] + d[:, 1:2] * self.e2[None, :]
+        return c, cp
+
+    def _solve(self, c):
+        """`s` per outline point, and the target's gradient at the trace point."""
+        tg = self.target
+        p0 = np.asarray(tg["point_mm"], dtype=float)
+        if tg["kind"] == "plane":
+            n = _unit(tg["normal"])
+            den = float(self.axis @ n)
+            if abs(den) < 1e-9:
+                raise ValueError("profile axis parallel to the plane")
+            s = ((p0[None, :] - c) @ n) / den
+            return s, np.tile(n, (len(c), 1))
+        m = _unit(tg["axis"])
+        R = float(tg["radius_mm"])
+        d = c - p0[None, :]
+        am = float(self.axis @ m)
+        dm = d @ m
+        A = 1.0 - am * am
+        if A < 1e-9:
+            raise ValueError("profile axis parallel to the cylinder's")
+        B = 2.0 * (d @ self.axis - dm * am)
+        C = np.einsum("ij,ij->i", d, d) - dm * dm - R * R
+        disc = B * B - 4.0 * A * C
+        if np.any(disc <= 0.0):
+            raise ValueError("profile does not fully meet the cylinder")
+        s = (-B + float(tg.get("root_sign", -1.0)) * np.sqrt(disc)) / (2.0 * A)
+        e = d + s[:, None] * self.axis[None, :]
+        return s, e - (e @ m)[:, None] * m[None, :]         # radial: the gradient / 2
+
+    def s_of(self, t):
+        c, _ = self._base(t)
+        return c, self._solve(c)[0]
+
+    def point(self, t):
+        c, s = self.s_of(t)
+        return c + s[:, None] * self.axis[None, :]
+
+    def tangent(self, t):
+        # F(P) = 0 on the target and P = c(t) + s(t) a, so grad F . (c' + s' a) = 0:
+        # s' = -(grad F . c') / (grad F . a). Closed form for both targets.
+        c, cp = self._base(t)
+        _, g = self._solve(c)
+        sp = -np.einsum("ij,ij->i", g, cp) / (g @ self.axis)
+        out = cp + sp[:, None] * self.axis[None, :]
+        return out / np.linalg.norm(out, axis=1, keepdims=True)
+
+    def residual_mm(self, points: np.ndarray) -> np.ndarray:
+        """How far each point is from lying on BOTH surfaces the trace is the meeting
+        line of: the profile's wall (distance to the outline, in the profile's frame)
+        and the target (plane or cylinder). Zero on the trace, to machine precision.
+
+        The gate for a seam that was drawn in another form (#8's lines and elliptical
+        arcs): it tests the drawn points against the placed surfaces, with no
+        correspondence of parameters needed.
+        """
+        p = np.atleast_2d(np.asarray(points, dtype=float))
+        d = p - self.origin[None, :]
+        q = np.column_stack([d @ self.e1, d @ self.e2])
+        # nearest outline point: a coarse start, then the arclength fixed point
+        # t <- t + (q - c(t)) . T(t), which lands on a straight run in one step and
+        # contracts on an arc
+        grid = np.linspace(0.0, self.section.t_period, 2048, endpoint=False)
+        ref = self.section.point(grid)[:, :2]
+        t = grid[np.argmin(((q[:, None, :] - ref[None, :, :]) ** 2).sum(-1), axis=1)]
+        for _ in range(12):
+            c = self.section.point(t)[:, :2]
+            t = t + np.einsum("ij,ij->i", q - c, self.section.tangent(t)[:, :2])
+            if self.closed:
+                t = np.mod(t, self.section.t_period)
+        wall = np.linalg.norm(q - self.section.point(t)[:, :2], axis=1)
+        tg = self.target
+        e = p - np.asarray(tg["point_mm"], dtype=float)[None, :]
+        if tg["kind"] == "plane":
+            surf = np.abs(e @ _unit(tg["normal"]))
+        else:
+            m = _unit(tg["axis"])
+            surf = np.abs(np.linalg.norm(e - (e @ m)[:, None] * m[None, :], axis=1)
+                          - float(tg["radius_mm"]))
+        return np.maximum(wall, surf)
+
+    def to_parametric(self) -> dict:
+        tg = {"kind": self.target["kind"],
+              "point_mm": [float(v) for v in self.target["point_mm"]]}
+        if tg["kind"] == "plane":
+            tg["normal"] = [float(v) for v in _unit(self.target["normal"])]
+        else:
+            tg["axis"] = [float(v) for v in _unit(self.target["axis"])]
+            tg["radius_mm"] = float(self.target["radius_mm"])
+            tg["root_sign"] = float(self.target.get("root_sign", -1.0))
+        return {"kind": "section_trace",
+                "section": self.section.to_parametric(),     # in the profile's frame
+                "origin_mm": [float(v) for v in self.origin],
+                "e1": [float(v) for v in self.e1], "e2": [float(v) for v in self.e2],
+                "axis": [float(v) for v in self.axis],
+                "target": tg}
+
+
 @dataclass
 class OffsetCurve(_CurveBase):
     """The in-plane parallel of a spine at signed `offset_mm` along `n̂ = ẑ × T̂`.
@@ -576,7 +815,7 @@ def transform_parametric(d: dict, T: np.ndarray) -> dict:
 
     k = d["kind"]
     out = dict(d)
-    if k in ("circle", "ellipse", "arc"):
+    if k in ("circle", "ellipse", "arc", "ellipse_arc"):
         out["center_mm"] = pt(d["center_mm"])
         out["u_dir"] = vec(d["u_dir"])
         out["v_dir"] = vec(d["v_dir"])
@@ -592,6 +831,16 @@ def transform_parametric(d: dict, T: np.ndarray) -> dict:
         out["control_mm"] = [pt(row) for row in d["control_mm"]]
     elif k == "composite":
         out["segments"] = [transform_parametric(seg, T) for seg in d["segments"]]
+    elif k == "section_trace":
+        # the outline stays in the profile's frame; the frame and the target move
+        out["origin_mm"] = pt(d["origin_mm"])
+        for key in ("e1", "e2", "axis"):
+            out[key] = vec(d[key])
+        tg = dict(d["target"])
+        tg["point_mm"] = pt(tg["point_mm"])
+        dir_key = "normal" if tg["kind"] == "plane" else "axis"
+        tg[dir_key] = vec(tg[dir_key])
+        out["target"] = tg
     elif k == "offset":
         z_img = R @ np.array([0.0, 0.0, 1.0])
         if abs(float(z_img[2]) - 1.0) > 1e-9:
@@ -617,6 +866,16 @@ def from_parametric(d: dict):
         return Arc3D(np.asarray(d["center_mm"], float),
                      np.asarray(d["u_dir"], float), np.asarray(d["v_dir"], float),
                      float(d["radius_mm"]), float(d["t0"]), float(d["t1"]))
+    if k == "ellipse_arc":
+        return EllipseArc3D(np.asarray(d["center_mm"], float),
+                            np.asarray(d["u_dir"], float), np.asarray(d["v_dir"], float),
+                            float(d["a_mm"]), float(d["b_mm"]),
+                            float(d["t0"]), float(d["t1"]))
+    if k == "section_trace":
+        return SectionTraceCurve(from_parametric(d["section"]),
+                                 np.asarray(d["origin_mm"], float),
+                                 np.asarray(d["e1"], float), np.asarray(d["e2"], float),
+                                 np.asarray(d["axis"], float), dict(d["target"]))
     if k == "saddle":
         return SaddleCurve(np.asarray(d["branch_origin_mm"], float),
                            np.asarray(d["branch_axis"], float),

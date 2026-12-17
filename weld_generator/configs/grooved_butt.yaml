@@ -19,3 +19,6 @@ class_disjoint: true
 # this config is re-identified.
 in_plane_yaw: true
 polygon_outlines: true
+# The groove is drawn at the thickness both plates take (2026-12-17, docs/LIMITS.md A11).
+# A geometry key: every scene of this config is re-identified.
+groove_at_joint_thickness: true

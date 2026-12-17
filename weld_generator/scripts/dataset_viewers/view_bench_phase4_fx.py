@@ -52,6 +52,7 @@ SOURCE_TO_STRATUM = {("T", "line"): "T/line", ("corner", "line"): "corner/line",
                      ("lap", "line"): "lap/line", ("edge", "line"): "edge/line",
                      ("T", "circle"): "T/circle", ("T", "ellipse"): "T/ellipse", ("T", "saddle"): "T/saddle",
                      ("T", "rounded_rect"): "T/rounded_rect", ("T", "swept_path"): "T/swept_path",
+                     ("T", "rounded_rect_cut"): "T/rounded_rect_cut", ("T", "box_saddle"): "T/box_saddle",
                      ("butt", "arc"): "butt/arc_butt"}
 REST = {"flat": "parts rest flat on the table", "line": "the main pipe lies on the table (line contact)"}
 

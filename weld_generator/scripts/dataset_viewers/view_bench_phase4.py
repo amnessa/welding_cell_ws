@@ -49,6 +49,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 
 STRATA = ["T/line", "T/circle", "T/ellipse", "T/saddle", "T/rounded_rect", "T/swept_path",
+          "T/rounded_rect_cut", "T/box_saddle",
           "corner/line", "butt/line", "butt/line_grooved", "butt/arc_butt", "lap/line", "edge/line"]
 DESCRIBE = {
     "T/line": "T-joint of two plates, straight seams (incl. angled T)",
@@ -57,6 +58,8 @@ DESCRIBE = {
     "T/saddle": "pipe branching from a pipe, saddle seam",
     "T/rounded_rect": "rectangular tube on a plate, rounded-rectangle seam",
     "T/swept_path": "curved strip standing on a plate, arc / B-spline seam",
+    "T/rounded_rect_cut": "rectangular tube tilted on a plate, mitred end (lines + elliptical arcs)",
+    "T/box_saddle": "rectangular tube on a pipe, coped end (box saddle seam)",
     "corner/line": "corner joint of two plates",
     "butt/line": "square butt joint of two plates",
     "butt/line_grooved": "grooved butt joint (ISO 9692-1 single V / U / bevel)",

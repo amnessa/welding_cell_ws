@@ -6,6 +6,11 @@ so the renderer's ray cast hits the tier-1 surface and nothing else). The enviro
 rests every assembly flat on the working surface, so the plane never occludes a joint -
 and a dome light. Materials are a hook: M2 binds one neutral PBR to every part; M5 draws
 alloys, surface conditions, lights and the substrate photo from the render substream.
+
+Clutter (`render/clutter.py`, optional) is added as `/World/clutter_<k>_<g>` mesh prims, one per
+material group, labelled environment (254) in `label_by_path` and k in `clutter_by_path`.
+CC0 models keep their own glTF material (`_gltf_pbr`); offcuts get the workpieces'
+materials-1.1 recipe, magnets a painted finish.
 """
 
 from __future__ import annotations
@@ -27,6 +32,7 @@ SUBSTRATE_PATH = "/World/substrate"
 class StageHandles:
     """What the renderer needs after the build: label per prim path, the camera op, plane."""
     label_by_path: dict = field(default_factory=dict)      # prim path -> mask_object value
+    clutter_by_path: dict = field(default_factory=dict)    # prim path -> clutter instance (mask_clutter)
     z_table_mm: float = 0.0
     substrate_half_m: float = 2.0
     _cam_op: object = None
@@ -123,6 +129,70 @@ def _pbr(stage, path: str, base=(0.45, 0.45, 0.47), metallic=1.0, roughness=0.45
     return mat
 
 
+def _gltf_pbr(stage, path: str, m: dict, tex_dir: str):
+    """UsdPreviewSurface from a glTF metallic-roughness material (`render/gltf.material_of`):
+    base colour (sRGB) x factor, roughness = G and metallic = B of the metallicRoughness map x
+    their factors, tangent-space normal map scaled by `normal_scale` (glTF 2.0 section 3.9)."""
+    from pxr import Gf, Sdf, UsdShade
+    mat = UsdShade.Material.Define(stage, path)
+    sh = UsdShade.Shader.Define(stage, path + "/pbr"); sh.CreateIdAttr("UsdPreviewSurface")
+    rd = UsdShade.Shader.Define(stage, path + "/st"); rd.CreateIdAttr("UsdPrimvarReader_float2")
+    rd.CreateInput("varname", Sdf.ValueTypeNames.Token).Set("st")
+
+    def tex(name, file, colorspace, scale4, bias4):
+        t = UsdShade.Shader.Define(stage, f"{path}/{name}"); t.CreateIdAttr("UsdUVTexture")
+        t.CreateInput("file", Sdf.ValueTypeNames.Asset).Set(str(Path(tex_dir) / file))
+        t.CreateInput("sourceColorSpace", Sdf.ValueTypeNames.Token).Set(colorspace)
+        t.CreateInput("wrapS", Sdf.ValueTypeNames.Token).Set("repeat"); t.CreateInput("wrapT", Sdf.ValueTypeNames.Token).Set("repeat")
+        t.CreateInput("st", Sdf.ValueTypeNames.Float2).ConnectToSource(rd.ConnectableAPI(), "result")
+        t.CreateInput("scale", Sdf.ValueTypeNames.Float4).Set(Gf.Vec4f(*scale4)); t.CreateInput("bias", Sdf.ValueTypeNames.Float4).Set(Gf.Vec4f(*bias4))
+        t.CreateOutput("rgb", Sdf.ValueTypeNames.Float3)
+        for ch in ("r", "g", "b"):
+            t.CreateOutput(ch, Sdf.ValueTypeNames.Float)
+        return t
+
+    bc = [float(v) for v in m["base_color_factor"]]
+    if m.get("base_color_texture"):
+        tb = tex("base", m["base_color_texture"], "sRGB", [bc[0], bc[1], bc[2], 1.0], [0.0, 0.0, 0.0, 0.0])
+        sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).ConnectToSource(tb.ConnectableAPI(), "rgb")
+    else:
+        sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*bc[:3]))
+    mf, rf = float(m["metallic_factor"]), float(m["roughness_factor"])
+    if m.get("metallic_roughness_texture"):
+        tm = tex("mr", m["metallic_roughness_texture"], "raw", [1.0, rf, mf, 1.0], [0.0, 0.0, 0.0, 0.0])
+        sh.CreateInput("roughness", Sdf.ValueTypeNames.Float).ConnectToSource(tm.ConnectableAPI(), "g")
+        sh.CreateInput("metallic", Sdf.ValueTypeNames.Float).ConnectToSource(tm.ConnectableAPI(), "b")
+    else:
+        sh.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(rf)
+        sh.CreateInput("metallic", Sdf.ValueTypeNames.Float).Set(mf)
+    if m.get("normal_texture"):
+        s = float(m.get("normal_scale", 1.0))
+        tn = tex("normal", m["normal_texture"], "raw", [2.0 * s, 2.0 * s, 2.0, 1.0], [-s, -s, -1.0, 0.0])
+        sh.CreateInput("normal", Sdf.ValueTypeNames.Normal3f).ConnectToSource(tn.ConnectableAPI(), "rgb")
+    mat.CreateSurfaceOutput().ConnectToSource(sh.ConnectableAPI(), "surface")
+    return mat
+
+
+def _clutter_prim(stage, path: str, group: dict, label: int, material, double_sided: bool):
+    """A clutter mesh with per-vertex normals and texture coordinates (glTF models)."""
+    from pxr import Gf, Sdf, UsdGeom, UsdShade
+    um = UsdGeom.Mesh.Define(stage, path)
+    um.GetPointsAttr().Set([Gf.Vec3f(*(v * M_PER_MM)) for v in np.asarray(group["vertices"], float)])
+    um.GetFaceVertexCountsAttr().Set([3] * len(group["faces"]))
+    um.GetFaceVertexIndicesAttr().Set(np.asarray(group["faces"]).ravel().tolist())
+    um.GetSubdivisionSchemeAttr().Set("none")
+    um.GetDoubleSidedAttr().Set(bool(double_sided))
+    if group.get("normals") is not None:
+        um.GetNormalsAttr().Set([Gf.Vec3f(*n) for n in np.asarray(group["normals"], float)])
+        um.SetNormalsInterpolation(UsdGeom.Tokens.vertex)
+    if group.get("uv") is not None:
+        pv = UsdGeom.PrimvarsAPI(um.GetPrim()).CreatePrimvar("st", Sdf.ValueTypeNames.TexCoord2fArray, UsdGeom.Tokens.vertex)
+        pv.Set([Gf.Vec2f(float(a), float(b)) for a, b in np.asarray(group["uv"], float)])
+    um.GetPrim().CreateAttribute("weldgen:label", Sdf.ValueTypeNames.Int).Set(int(label))
+    UsdShade.MaterialBindingAPI.Apply(um.GetPrim()).Bind(material)
+    return um
+
+
 def _mesh_prim(stage, path: str, mesh, label: int, material, st: np.ndarray | None = None):
     from pxr import Gf, Sdf, UsdGeom, UsdShade
     um = UsdGeom.Mesh.Define(stage, path)
@@ -140,8 +210,9 @@ def _mesh_prim(stage, path: str, mesh, label: int, material, st: np.ndarray | No
 
 
 def build_stage(parts, meshes, *, substrate: dict | None = None, dome: dict | None = None,
-                key_light: dict | None = None, material_for=None) -> StageHandles:
-    """Populate the live stage. `parts`/`meshes` from `geom.from_object` / `.mesh()`.
+                key_light: dict | None = None, material_for=None, clutter=None) -> StageHandles:
+    """Populate the live stage. `parts`/`meshes` from `geom.from_object` / `.mesh()`;
+    `clutter` = placed `render.clutter.ClutterItem`s (world frame) or None.
 
     substrate: {"photo": path | None, "span_m": (Lx, Ly), "rotation_rad": a, "roughness": r,
                 "half_m": 2.0} or None for no plane (the void - never for a dataset view).
@@ -182,6 +253,28 @@ def build_stage(parts, meshes, *, substrate: dict | None = None, dome: dict | No
         path = f"{WORLD}/part_{p.id}"
         _mesh_prim(stage, path, m, object_label(p.object_id), mat, st)
         h.label_by_path[path] = object_label(p.object_id)
+
+    for item in clutter or []:
+        import trimesh
+        for gi, g in enumerate(item.groups):
+            path = f"{WORLD}/clutter_{item.instance:02d}_{gi}"
+            mpath = f"{WORLD}/mat_clutter_{item.instance:02d}_{gi}"
+            sh = g["shader"]
+            if sh["type"] == "gltf":
+                mat = _gltf_pbr(stage, mpath, sh["material"], sh["tex_dir"])
+                _clutter_prim(stage, path, g, LABEL_ENV, mat, sh["material"].get("double_sided", False))
+            else:
+                tm = trimesh.Trimesh(vertices=g["vertices"], faces=g["faces"], process=False)
+                st = None
+                if sh["type"] == "recipe":
+                    spec = sh["spec"]
+                    mat = _textured_pbr(stage, mpath, spec, spec["assets_dir"], sh["uv_rotation_deg"], sh["uv_offset"])
+                    st = planar_st(tm, item.T_world_model, spec["tile_mm"])
+                else:
+                    mat = _pbr(stage, mpath, base=sh["base"], metallic=sh["metallic"], roughness=sh["roughness"])
+                _mesh_prim(stage, path, tm, LABEL_ENV, mat, st)
+            h.label_by_path[path] = LABEL_ENV
+            h.clutter_by_path[path] = int(item.instance)
 
     h.z_table_mm = float(min(m.vertices[:, 2].min() for m in meshes))
     if substrate is not None:

@@ -2,29 +2,144 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "weldgen render.json - the tier-2 layer of a scene (Phase 8)",
   "type": "object",
-  "required": ["render_schema_version", "render_id", "scene_id", "backend", "draws", "config", "views", "twin_gate"],
+  "required": [
+    "render_schema_version",
+    "render_id",
+    "scene_id",
+    "backend",
+    "draws",
+    "config",
+    "views",
+    "twin_gate"
+  ],
   "properties": {
-    "render_schema_version": {"const": "1.0.0"},
-    "render_id": {"type": "string", "pattern": "^[0-9a-f]{8}$"},
-    "scene_id": {"type": "string"},
-    "backend": {"type": "object", "required": ["name", "version"]},
-    "draws": {"type": "object", "required": ["alloy", "surface_condition", "substrate", "dome", "key_light"]},
-    "config": {"type": "object"},
-    "twin_gate": {"type": "object", "required": ["pass", "residual_p99_mm", "coverage", "objects"]},
-    "provenance": {"type": "object"},
+    "render_schema_version": {
+      "enum": [
+        "1.0.0",
+        "1.1.0"
+      ],
+      "description": "1.0.0 = a plain render; 1.1.0 = a render with clutter (base_render_id, draws.clutter, mask_clutter.png per view)"
+    },
+    "render_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}$"
+    },
+    "base_render_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}$",
+      "description": "clutter renders only: render_id of the config without its clutter block; the appearance and camera draws come from it"
+    },
+    "scene_id": {
+      "type": "string"
+    },
+    "backend": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "kit": {
+          "type": "string",
+          "description": "Isaac Sim / Kit build version, as scripts/render_tier2.py writes it"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "description": "required was ['name', 'version'] until 2026-12-17, while every render ever written carries 'kit': the schema now follows the files"
+    },
+    "draws": {
+      "type": "object",
+      "required": [
+        "alloy",
+        "surface_condition",
+        "substrate",
+        "dome",
+        "key_light"
+      ],
+      "properties": {
+        "clutter": {
+          "type": "object",
+          "required": [
+            "rule",
+            "present",
+            "placed",
+            "skipped"
+          ],
+          "description": "clutter renders only (render/clutter.py): one record per placed object, and the objects that found no place"
+        }
+      }
+    },
+    "config": {
+      "type": "object"
+    },
+    "twin_gate": {
+      "type": "object",
+      "required": [
+        "pass",
+        "residual_p99_mm",
+        "coverage",
+        "objects"
+      ]
+    },
+    "provenance": {
+      "type": "object"
+    },
     "views": {
-      "type": "array", "minItems": 1,
+      "type": "array",
+      "minItems": 1,
       "items": {
         "type": "object",
-        "required": ["view", "view_kind"],
+        "required": [
+          "view",
+          "view_kind"
+        ],
         "properties": {
-          "view": {"type": "integer", "minimum": 0},
-          "view_kind": {"enum": ["tier1", "drawn", "undrawable"]},
-          "K": {"type": "array"}, "T_world_cam": {"type": "array"},
-          "width": {"type": "integer"}, "height": {"type": "integer"},
-          "files": {"type": "array"}, "hashed": {"type": "object"}, "rgb_sha256": {"type": "string"},
-          "depth": {"type": "object", "required": ["scale_mm", "invalid_value"]},
-          "masks": {"type": "object"}
+          "view": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "view_kind": {
+            "enum": [
+              "tier1",
+              "drawn",
+              "undrawable"
+            ]
+          },
+          "K": {
+            "type": "array"
+          },
+          "T_world_cam": {
+            "type": "array"
+          },
+          "width": {
+            "type": "integer"
+          },
+          "height": {
+            "type": "integer"
+          },
+          "files": {
+            "type": "array"
+          },
+          "hashed": {
+            "type": "object"
+          },
+          "rgb_sha256": {
+            "type": "string"
+          },
+          "depth": {
+            "type": "object",
+            "required": [
+              "scale_mm",
+              "invalid_value"
+            ]
+          },
+          "masks": {
+            "type": "object"
+          }
         }
       }
     }

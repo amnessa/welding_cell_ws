@@ -89,22 +89,35 @@ def test_fixture_arm_is_deterministic_and_schema_valid():
     seed, (s1, a1) = _first_emitting_seed(7, True)
     s2, a2 = generate_curved_scene(_cfg(7, True), seed)
     assert content_hash(s1, a1) == content_hash(s2, a2)
-    assert s1["schema_version"] == "2.4.0"
+    assert s1["schema_version"] == "2.5.0"
     if jsonschema is not None:
         jsonschema.validate(s1, SCHEMA)
         s_line = dict(s1); s_line["joint"] = {**s1["joint"], "contact_mode": "line"}
         jsonschema.validate(s_line, SCHEMA)           # the 2.4.0 member is accepted
-        s_old = dict(s1); s_old["schema_version"] = "2.3.0"
-        jsonschema.validate(s_old, SCHEMA)            # 2.3.0 scenes stay valid
+        for old in ("2.3.0", "2.4.0"):                # older scenes stay valid
+            s_old = dict(s1); s_old["schema_version"] = old
+            jsonschema.validate(s_old, SCHEMA)
 
 
 @pytest.mark.skipif(not BENCH.exists(), reason="tier-1 benchmark not on disk")
-def test_fixture_off_reproduces_a_stored_benchmark_scene():
+@pytest.mark.parametrize("jt,source,family", [("butt", "arc", 7), ("T", "saddle", 4)])
+def test_fixture_off_reproduces_a_stored_benchmark_scene(jt, source, family):
+    """The saddle is here since 2026-12-17: its EN 1993-1-8 gate (scene_curved) must not
+    touch a scene that exists."""
     from baselines.dataset import load_scene
-    rows = [json.loads(ln) for ln in (BENCH / "butt" / "index.jsonl").read_text().splitlines()]
-    r = next(r for r in rows if r["source"] == "arc" and r.get("emitted"))
-    s, a = generate_curved_scene(_cfg(7, False), r["seed"])
-    st, sa = load_scene(BENCH / "butt" / r["scene_id"])
+    rows = [json.loads(ln) for ln in (BENCH / jt / "index.jsonl").read_text().splitlines()]
+    r = next(r for r in rows if r["source"] == source and r.get("emitted"))
+    s, a = generate_curved_scene(_cfg(family, False), r["seed"])
+    st, sa = load_scene(BENCH / jt / r["scene_id"])
+    # The DERIVED labels (ISO 9692-1 row, throat, quality level, ISO 2553 symbol) follow
+    # today's rule, so the stored scene is brought to it first: the arc-butt throat was
+    # 0.7 x the band WIDTH until 2026-12-17 (docs/LIMITS.md A7), and the symbols are new
+    # with schema 2.4.1. A no-op once the corpus is relabelled
+    # (`scripts/relabel_derived.py --write`); everything else must match bit for bit.
+    from relabel_derived import relabel
+    changed = relabel(st)
+    assert set(changed) <= {"iso_9692_ref", "throat_thickness_mm", "quality_level",
+                            "iso_2553"}
     drop = ("schema_version", "provenance", "mps", "tacks")   # version bump + rule blocks applied later
     assert json.dumps({k: v for k, v in s.items() if k not in drop}, sort_keys=True) == \
         json.dumps({k: v for k, v in st.items() if k not in drop}, sort_keys=True)

@@ -102,7 +102,7 @@ def _part_mesh(part):
 
 
 def ray_hits_mesh(origins, directions, t_max, mesh, max_pairs: int = 3_000_000,
-                  t_min_mm: float = 0.25) -> np.ndarray:
+                  t_min_mm: float = 0.25, entering_only: bool = True) -> np.ndarray:
     """Exact ray-vs-triangle-mesh test (Moller-Trumbore), pure numpy, no rtree (D9).
 
     True where the ray ENTERS the solid strictly inside (t_min, t_max). Rays are first clipped
@@ -121,6 +121,10 @@ def ray_hits_mesh(origins, directions, t_max, mesh, max_pairs: int = 3_000_000,
     0.1 mm off such a point met the chord at 0.12 mm and the bore verdicts flipped
     (`test_bore_verdict_is_the_cavity_gate_not_the_cone`, 2026-09-11). No real wall is
     thinner than 2 mm, so nothing physical hides below a quarter millimetre.
+
+    `entering_only=False` counts ANY crossing: for open, double-sided surfaces (the tier-2
+    clutter models, `render/clutter.py`), which have no inside, so no entry side, and which
+    the renderer draws from both sides.
     """
     o = np.asarray(origins, dtype=float); d = np.asarray(directions, dtype=float)
     t_max = np.asarray(t_max, dtype=float)
@@ -141,7 +145,7 @@ def ray_hits_mesh(origins, directions, t_max, mesh, max_pairs: int = 3_000_000,
         return out
     tri = np.asarray(mesh.triangles, dtype=float)
     v0, e1, e2 = tri[:, 0], tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]
-    outward = float(mesh.volume) > 0.0            # D21 meshes are winding-consistent; sign says which way
+    outward = float(mesh.volume) > 0.0 if entering_only else True   # D21 meshes are winding-consistent
     F = len(tri); chunk = max(1, max_pairs // F)
     for c0 in range(0, len(cand), chunk):
         idx = cand[c0:c0 + chunk]
@@ -164,7 +168,7 @@ def ray_hits_mesh(origins, directions, t_max, mesh, max_pairs: int = 3_000_000,
         # the ray runs AGAINST the outward normal, i.e. it is entering (checked against the
         # containment-marching reference in test_constructors: a ray ending inside the solid
         # has an entry and no exit, and the inverted sign missed it).
-        entering = det > 0.0 if outward else det < 0.0
+        entering = (det > 0.0 if outward else det < 0.0) if entering_only else True
         hit = ok & entering & (u >= 0.0) & (v >= 0.0) & (u + v <= 1.0) & (t > float(t_min_mm)) & (t < tt[:, None] - 1e-9)
         out[idx] = hit.any(axis=1)
     return out
@@ -265,7 +269,11 @@ def _ray_aabb_refine(origins, directions, t_max, part, lo3, hi3,
 def ray_hits_part(origins, directions, t_max, part) -> np.ndarray:
     """Dispatch: exact local-frame clip for slabs, half-space clip for prisms,
     analytic-interval-plus-exact-containment for tubes, AABB-plus-containment for
-    swept bands and prepared (grooved) plates."""
+    swept bands and prepared (grooved) plates. An occluder that carries its own world-frame
+    `occluder_mesh` (tier-2 clutter, `render/clutter.py`) is cast against it, any crossing."""
+    occluder = getattr(part, "occluder_mesh", None)
+    if occluder is not None:
+        return ray_hits_mesh(origins, directions, t_max, occluder, entering_only=False)
     if isinstance(part, Slab):
         return ray_hits_slab(origins, directions, t_max, part)
     if isinstance(part, Tube):

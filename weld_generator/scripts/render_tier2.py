@@ -1,13 +1,23 @@
 """Render the tier-2 layer of scenes - Phase 8 M3 (batching in M6 builds on this).
 
     cd /tmp && PYTHONUNBUFFERED=1 /isaac-sim/python.sh scripts/render_tier2.py \
-        --config configs/render/lab_v1.yaml <scene_dir>... [--views N] [--resume] [--no-gate-abort]
+        --config configs/render/lab_v1.yaml <scene_dir>... [--views N] [--resume] [--no-gate-abort] [--overwrite]
 
 Per scene, in one Isaac app: draws (appearance, environment, cameras) from
 sha256(scene_id, render_id); stage; view 0 from the tier-1 camera, twin-gated; views 1..N-1
 drawn; masks from the truth; `views/<k>/...`, `render.json`, `render.sha256`. Tier-1 files are
 never opened for writing. A scene whose view-0 gate fails is written with `twin_gate.pass =
 false` and the run aborts unless `--no-gate-abort`.
+
+A config with a `clutter:` block (configs/render/lab_v1_clutter.yaml, render/clutter.py) draws
+appearance and cameras from its BASE config's render_id - the same draws as the plain render
+of that scene - then places clutter from its own render_id; `render.json` records both ids
+(`render_id`, `base_render_id`) and the clutter under `draws.clutter`, and every view gets a
+`mask_clutter.png`.
+
+A scene folder holds ONE render. A scene whose `render.json` has another render_id (a plain
+render, when the config has clutter, or the reverse) is skipped unless `--overwrite`, so a
+second config can never silently replace a stored corpus's renders.
 """
 
 from __future__ import annotations
@@ -24,14 +34,16 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 
 from weldgen.geom import from_object  # noqa: E402
-from weldgen.render.config import hashable_config, load_backgrounds, load_render_assets, load_render_config, render_id  # noqa: E402
+from weldgen.render.clutter import place_clutter  # noqa: E402
+from weldgen.render.config import (base_config, hashable_config, load_backgrounds, load_clutter_assets,  # noqa: E402
+                                   load_render_assets, load_render_config, render_id)
 from weldgen.render.draws import draw_appearance, draw_views, primary_seams, render_rng  # noqa: E402
 from weldgen.render.gate import format_report, twin_gate  # noqa: E402
 from weldgen.render.masks import seam_and_tack_masks  # noqa: E402
 from weldgen.render.hdr import dome_intensity_for  # noqa: E402
 from weldgen.render.materials import recipe  # noqa: E402
 from weldgen.render.sensor import sensor_validity, tier_comparison  # noqa: E402
-from weldgen.render.writer import write_render, write_view  # noqa: E402
+from weldgen.render.writer import existing_render_id, write_render, write_view  # noqa: E402
 
 
 def material_spec(part, draws: dict, tex_by_id: dict, assets: dict | None):
@@ -52,14 +64,20 @@ def main() -> int:
     ap.add_argument("--views", type=int, default=None, help="override the config's view count")
     ap.add_argument("--resume", action="store_true", help="skip scenes that already have render.sha256")
     ap.add_argument("--no-gate-abort", action="store_true")
+    ap.add_argument("--overwrite", action="store_true", help="replace a render made with another render_id")
     args = ap.parse_args()
 
     cfg = load_render_config(args.config)
     bgs = load_backgrounds(cfg, ROOT); assets = load_render_assets(cfg, ROOT)
-    rid = render_id(cfg, bgs, assets); hcfg = hashable_config(cfg, bgs, assets)
+    ccfg = cfg.get("clutter"); clutter_assets = load_clutter_assets(cfg, ROOT)
+    rid = render_id(cfg, bgs, assets, clutter_assets); hcfg = hashable_config(cfg, bgs, assets, clutter_assets)
+    bcfg = base_config(cfg); base_rid = render_id(bcfg, bgs, assets) if ccfg else rid
     asset_note = "none" if assets is None else f"{len(assets['hdris'])} HDRIs / {len(assets['textures'])} surface sets ({assets['set_hash']})"
     print(f"render_id {rid} ({cfg['_source']}), backgrounds {len(bgs['photos'])} photos / {len(bgs['_panoramas'])} panoramas, "
           f"assets: {asset_note}", flush=True)
+    if ccfg:
+        print(f"clutter {ccfg['rule']}: base render_id {base_rid}, "
+              f"{len((clutter_assets or {}).get('assets', []))} models ({(clutter_assets or {}).get('set_hash')})", flush=True)
     tex_by_id = {t["asset_id"]: t for t in (assets or {}).get("textures", [])}
     hdri_by_name = {h["name"]: h for h in (assets or {}).get("hdris", [])}
 
@@ -70,17 +88,27 @@ def main() -> int:
     from weldgen.render.replicator import Renderer
     from weldgen.render.usd_stage import CAMERA_PATH, build_stage, clear_stage
 
-    renderer, n_fail = None, 0
+    renderer, n_fail, n_other = None, 0, 0
     for sd in args.scenes:
         sd = pathlib.Path(sd); t0 = time.time()
+        had = existing_render_id(sd)
+        if had is not None and had != rid and not args.overwrite:
+            n_other += 1
+            print(f"{sd.name}: holds render {had}, this config is {rid}: skipped (--overwrite replaces it)", flush=True)
+            continue
         if args.resume and (sd / "render.sha256").exists():
             print(f"{sd.name}: exists, skipped", flush=True); continue
         scene = json.loads((sd / "scene.json").read_text())
         cloud = dict(np.load(sd / "cloud.npz")); seams_npz = dict(np.load(sd / "seams.npz"))
         parts = [from_object(o) for o in scene["objects"]]; meshes = [p.mesh() for p in parts]
-        rng = render_rng(scene["scene_id"], rid)
-        draws = draw_appearance(rng, cfg, scene, bgs, assets)
-        views = draw_views(rng, cfg, scene, primary_seams(scene, seams_npz), parts, args.views)
+        rng = render_rng(scene["scene_id"], base_rid)
+        draws = draw_appearance(rng, bcfg, scene, bgs, assets)
+        seams = primary_seams(scene, seams_npz)
+        views = draw_views(rng, bcfg, scene, seams, parts, args.views)
+        clutter = []
+        if ccfg:
+            clutter, draws["clutter"] = place_clutter(render_rng(scene["scene_id"], rid), ccfg, scene, parts, meshes, views,
+                                                      cloud, seams, clutter_assets, assets, cfg["materials"])
         sub = draws["substrate"]; dome = draws["dome"]; key = draws["key_light"]
         clear_stage()
         h = build_stage(parts, meshes,
@@ -92,7 +120,7 @@ def main() -> int:
                               "rotation_deg": dome.get("rotation_deg", 0.0)},
                         key_light={"intensity": key["intensity"],
                                    "rotation_xyz_deg": (-key["elevation_deg"], key["azimuth_deg"], 0.0)},
-                        material_for=lambda p: material_spec(p, draws, tex_by_id, assets))
+                        material_for=lambda p: material_spec(p, draws, tex_by_id, assets), clutter=clutter)
         cam = scene["camera"]; W, H = cam["width"], cam["height"]
         if renderer is None or (renderer.width, renderer.height) != (W, H):
             renderer = Renderer(CAMERA_PATH, W, H, int(cfg["rt_subframes"]))
@@ -101,9 +129,13 @@ def main() -> int:
             if v["view_kind"] == "undrawable":
                 entries.append(v); continue
             h.set_camera(v["K"], v["T_world_cam"], W, H)
-            out = renderer.render(h.label_by_path)
+            out = renderer.render(h.label_by_path, extra_labels=h.clutter_by_path if ccfg else None)
             ms, mt, mstats = seam_and_tack_masks(scene, seams_npz, parts, v["K"], v["T_world_cam"], W, H,
-                                                 cfg["masks"]["seam_width_mm"], cfg["masks"]["tack_width_mm"])
+                                                 cfg["masks"]["seam_width_mm"], cfg["masks"]["tack_width_mm"],
+                                                 occluders=clutter or None)
+            if ccfg:      # the analytic seam mask against the rendered clutter: should be ~0 off silhouettes
+                mc = out["mask_clutter"]
+                mstats.update(clutter_pixels=int((mc > 0).sum()), seam_px_on_clutter=int(((ms > 0) & (mc > 0)).sum()))
             sv = sensor_validity(out["depth_mm"], out["valid"], out["normals"], v["K"], v["T_world_cam"], scene["noise_model"])
             if v["view"] == 0:
                 gate = twin_gate(scene, cloud, meshes, out["depth_mm"], out["valid"], out["mask_object"], seams_npz)
@@ -112,12 +144,16 @@ def main() -> int:
                                       out["mask_object"], {**v, "masks": {"rule": cfg["masks"]["rule"], **mstats},
                                                             "sensor": {"profile": scene["noise_model"].get("profile"), "rule": "D16 deterministic validity; realisation via render.sensor.realise",
                                                                        "realisation_seed": int(scene["noise_model"]["seed"]) + int(v["view"])}},
-                                      sensor_valid=sv))
-        meta = {"render_id": rid, "scene_id": scene["scene_id"], "backend": {"name": "isaac_replicator", "kit": kit_ver},
+                                      sensor_valid=sv, mask_clutter=out.get("mask_clutter")))
+        meta = {"render_id": rid, **({"base_render_id": base_rid} if ccfg else {}),
+                "scene_id": scene["scene_id"], "backend": {"name": "isaac_replicator", "kit": kit_ver},
                 "draws": draws, "twin_gate": gate,
                 "provenance": {"created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "config_source": cfg["_source"]}}
         digest = write_render(sd, meta, entries, hcfg)
         n_ok = sum(e.get("view_kind") != "undrawable" for e in entries)
+        if ccfg:
+            print(f"   clutter: {len(clutter)} placed of {draws['clutter']['n_drawn']} drawn "
+                  f"({', '.join(it.record.get('asset_id', it.kind) for it in clutter)})", flush=True)
         print(f"{sd.parent.name}/{sd.name}: {n_ok}/{len(views)} views, alloy {draws['alloy']}, {sub['photo']}, "
               f"{format_report(gate)}  sensor agree={gate['sensor']['agreement']:.3f} (t1 {gate['sensor']['tier1_valid_fraction']:.3f} vs t2 {gate['sensor']['tier2_valid_fraction_at_those_pixels']:.3f} on {gate['sensor']['compared_points']} pts)  "
               f"render.sha256 {digest[:12]}  [{time.time() - t0:.1f}s]", flush=True)
@@ -126,6 +162,8 @@ def main() -> int:
             if not args.no_gate_abort:
                 print("twin gate FAILED - aborting (use --no-gate-abort to continue)", flush=True); break
     app.close()
+    if n_other:
+        print(f"{n_other} scene(s) skipped: they hold a render with another render_id", flush=True)
     return 1 if n_fail else 0
 
 

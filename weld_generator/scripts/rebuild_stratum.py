@@ -9,12 +9,16 @@ Phase 4 batch rows computed on them can be labelled as the pre-fix stratum (the 
 ruled the methods are NOT re-run on it: the groove, which is what defeats them, did not
 change - only the plate outline).
 
-Same seed policy as the builder: the source walks its own residues modulo the class
-stride from BASE_SEED, rejected seeds recorded never backfilled, source predicate
-applied. Refuses to run if the class index does not contain the source.
+Same seed policy as the builder (`make_bench6b.source_seeds`): the source walks its own
+residues modulo the class stride from the corpus's base seed (read from its manifest:
+`train_v1` was built from 3 000 000), rejected seeds recorded never backfilled, source
+predicate applied. Refuses to run if the class index does not contain the source, unless
+`--add` says the source is new to the corpus (the two box-profile strata of 2026-12-17);
+then nothing is retired.
 
 Usage:
     python scripts/rebuild_stratum.py out/bench_phase4 butt line_grooved
+    python scripts/rebuild_stratum.py out/bench_phase4 T box_saddle --add
 """
 
 from __future__ import annotations
@@ -30,7 +34,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from make_bench6b import ATTEMPT_CAP, STRATA, _curved, _plate, _seeds  # noqa: E402
+from make_bench6b import (  # noqa: E402
+    ATTEMPT_CAP, BASE_SEED, STRATA, _curved, _plate, source_seeds,
+)
 from weldgen.scene import SceneRejected  # noqa: E402
 from weldgen.writer import write_scene  # noqa: E402
 
@@ -40,13 +46,16 @@ def main():
     ap.add_argument("corpus")
     ap.add_argument("joint_type")
     ap.add_argument("source")
+    ap.add_argument("--add", action="store_true",
+                    help="the source is new to this corpus: build it, retire nothing")
     args = ap.parse_args()
     root = Path(args.corpus)
     class_dir = root / args.joint_type
     manifest = json.loads((root / "manifest.json").read_text())
     per_family = manifest.get("per_family")
     sources = STRATA[args.joint_type]
-    stride = sum(len(res) for _, _, res, _, _ in sources)
+    # the corpus's own base: train_v1 was built from 3 000 000, not BASE_SEED
+    base_seed = int(manifest.get("base_seed") or BASE_SEED)
     entry = next((s for s in sources if s[0] == args.source), None)
     if entry is None:
         sys.exit(f"no source {args.source!r} in class {args.joint_type!r}")
@@ -56,8 +65,11 @@ def main():
 
     rows = [json.loads(ln) for ln in (class_dir / "index.jsonl").read_text().splitlines()]
     old = [r for r in rows if r["source"] == name]
-    if not old:
-        sys.exit(f"index has no rows for source {name!r} - refusing")
+    if not old and not args.add:
+        sys.exit(f"index has no rows for source {name!r} - refusing (--add builds a "
+                 f"source that is new to the corpus)")
+    if old and args.add:
+        sys.exit(f"--add: the index already has rows for source {name!r} - refusing")
     old_ids = [r["scene_id"] for r in old if r.get("emitted")]
     (root / f"retired_{args.joint_type}_{name}_scene_ids.json").write_text(
         json.dumps({"retired_at": time.strftime("%Y-%m-%d"), "source": name,
@@ -70,7 +82,7 @@ def main():
 
     cfg, gen = (_plate(loader[1]) if loader[0] == "plate" else _curved(loader[1]))
     new_rows, emitted, attempts, t0 = [], 0, 0, time.time()
-    for seed in _seeds(residues, stride):
+    for seed in source_seeds(args.joint_type, name, base_seed):
         if emitted >= target or attempts >= ATTEMPT_CAP * target:
             break
         attempts += 1

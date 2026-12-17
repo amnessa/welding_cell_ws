@@ -35,8 +35,8 @@ from typing import Any
 import numpy as np
 
 from .curves import (
-    Arc3D, BSplineCurve, Ellipse3D, Segment3D, rounded_rect_curve,
-    saddle_from_cylinders,
+    Arc3D, BSplineCurve, Ellipse3D, SectionTraceCurve, Segment3D,
+    mitred_rounded_rect_curve, rounded_rect_curve, saddle_from_cylinders,
 )
 
 #: Minimum seam curvature radius for the DRAWN families (#6-#7), mm.
@@ -53,6 +53,10 @@ D29_TABLE = {
     5: ("rounded_rect", "T"),
     6: ("swept_path", "T"),
     7: ("arc_butt", "butt"),
+    # the box profile with a CUT end (2026-12-17): #5 with a tilt, as #3 is #2 with one,
+    # and #4 with a box profile for a branch
+    8: ("rounded_rect_cut", "T"),
+    9: ("box_saddle", "T"),
 }
 
 
@@ -121,14 +125,140 @@ def _config_4(rng) -> tuple[Any, dict]:
     return curve, realization
 
 
-def _config_5(rng) -> tuple[Any, dict]:
+#: Wall thickness of a drawn hollow section, mm. [ours]; the low end is above the 2.5 mm
+#: that EN 1993-1-8:2005 7.1.1(5) asks of a hollow section in a welded joint.
+SECTION_WALL_MM = (3.0, 8.0)
+
+
+def en10219_corner_band(wall_mm: float) -> tuple[float, float]:
+    """EN 10219-2:2019 Table 3: the external corner profile of a cold-formed square or
+    rectangular hollow section, as (low, high) multiples of the wall thickness T."""
+    if wall_mm <= 6.0:
+        return 1.6, 2.4
+    if wall_mm <= 10.0:
+        return 2.0, 3.0
+    return 2.4, 3.6
+
+
+def draw_box_section(rng, limits: str | None) -> dict[str, float]:
+    """A box profile's cross-section: sides, outer corner radius and, under `limits`,
+    its wall. Shared by every family whose member is a box profile.
+
+    `limits=None` is the draw the corpora up to 2026-12 were made with: the radius is
+    drawn on its own (8 mm to a quarter of the short side) and the wall later, in the
+    constructor, so radius / wall ran from 1.3 to 8.6. `limits="EN"` draws the WALL
+    first and the radius inside EN 10219-2 Table 3's band for that wall.
+    """
     w = float(rng.uniform(60.0, 160.0))
     h = float(rng.uniform(60.0, 160.0))
-    rc = float(rng.uniform(8.0, 0.25 * min(w, h)))
+    if limits is None:
+        return {"tube_w_mm": w, "tube_h_mm": h,
+                "corner_r_mm": float(rng.uniform(8.0, 0.25 * min(w, h)))}
+    if limits != "EN":
+        raise ValueError(f"hollow_section_limits: {limits!r} is not None or 'EN'")
+    wall = float(rng.uniform(*SECTION_WALL_MM))
+    k = float(rng.uniform(*en10219_corner_band(wall)))
+    return {"tube_w_mm": w, "tube_h_mm": h, "corner_r_mm": k * wall, "wall_mm": wall}
+
+
+#: Sides of a box profile with a cut end (#8-#9), mm. [ours]; the low end takes in the
+#: 50 mm side of the real set's 50 x 100 profile, which #5's 60-160 leaves out.
+CUT_SECTION_SIDE_MM = (40.0, 160.0)
+
+#: A box profile's wall is at most this fraction of its short side. [ours]: it keeps the
+#: wall of a 40 mm profile at 5 mm, where the 3-8 mm of `SECTION_WALL_MM` would draw a
+#: section no mill rolls, and it binds below a 64 mm side only.
+SECTION_WALL_MAX_FRAC = 1.0 / 8.0
+
+
+def _wall_and_corner(rng, short_side_mm: float) -> tuple[float, float]:
+    """A wall and the outer corner radius EN 10219-2 Table 3 allows for it."""
+    wall = float(rng.uniform(SECTION_WALL_MM[0],
+                             min(SECTION_WALL_MM[1],
+                                 SECTION_WALL_MAX_FRAC * short_side_mm)))
+    return wall, float(rng.uniform(*en10219_corner_band(wall))) * wall
+
+
+#: Tilt of a mitred box profile on a plate (#8), degrees. [ours] at the low end, as #3's.
+#: The high end is where the acute side's fusion faces reach 60 degrees, the least a
+#: fillet weld is designed for (EN 1993-1-8:2005 4.3.2.1) and the least the torch cone
+#: clears: a tilt above it is rejected by the access rule, as #3's draws above 30.6 are.
+MITRE_TILT_DEG = (10.0, 30.0)
+
+
+def _config_8(rng) -> tuple[Any, dict]:
+    """Mitred rounded rectangle: a box profile standing TILTED on a plate.
+
+    The curve is drawn first, as #3's ellipse is: the profile's own section, its tilt
+    and the centre fix the outline stretched by `1 / cos(tilt)` along the lean - four
+    lines and four quarter ellipses. The profile leans toward its `w` side (`+x`); `w`
+    and `h` are drawn alike, so leaning toward `h` would be the same distribution.
+    """
+    w = float(rng.uniform(*CUT_SECTION_SIDE_MM))
+    h = float(rng.uniform(*CUT_SECTION_SIDE_MM))
+    wall, rc = _wall_and_corner(rng, min(w, h))
+    tilt = float(rng.uniform(*MITRE_TILT_DEG))
+    cx, cy = rng.uniform(-30.0, 30.0, 2)
+    curve = mitred_rounded_rect_curve([cx, cy, 0.0], [1.0, 0, 0], [0, 1.0, 0],
+                                      w, h, rc, tilt, lean="x")
+    t = np.radians(tilt)
+    realization = {"tube_w_mm": w, "tube_h_mm": h, "corner_r_mm": rc, "wall_mm": wall,
+                   "center_mm": [float(cx), float(cy), 0.0], "tilt_deg": tilt,
+                   "tube_axis": [float(np.sin(t)), 0.0, float(np.cos(t))]}
+    return curve, realization
+
+
+#: Box saddle (#9): the profile's width ACROSS the run over the run's diameter.
+#: Low end: EN 1993-1-8:2005 Table 7.4 (beta >= 0.4). High end [ours], #4's 0.7.
+BOX_SADDLE_BETA = (0.4, 0.7)
+
+
+def box_saddle_frame(tilt_rad: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """`(e1, e2, axis)` of a box branch on a run pipe along x: `axis` points at the
+    run and is tilted ALONG it, `e1` is the profile's `w` direction (along the run,
+    tilted with it), `e2` its `h` direction (across the run)."""
+    axis = np.array([np.sin(tilt_rad), 0.0, -np.cos(tilt_rad)])
+    e1 = np.array([np.cos(tilt_rad), 0.0, np.sin(tilt_rad)])
+    return e1, np.array([0.0, 1.0, 0.0]), axis
+
+
+def _config_9(rng) -> tuple[Any, dict]:
+    """Box saddle: a box profile coped onto a run pipe, square or tilted along it.
+
+    As #4: the family's parameters ARE the two members', and the curve is its closed
+    form - each point of the profile's outline traced along the profile's axis onto
+    the run cylinder, one D33 quadratic per point (`SectionTraceCurve`).
+    """
+    R = float(rng.uniform(40.0, 80.0))
+    h = 2.0 * R * float(rng.uniform(*BOX_SADDLE_BETA))        # across the run
+    # along the run: the cut-section range, kept within 3:1 of the other side [ours]
+    w = float(rng.uniform(max(CUT_SECTION_SIDE_MM[0], h / 3.0),
+                          min(CUT_SECTION_SIDE_MM[1], 3.0 * h)))
+    wall, rc = _wall_and_corner(rng, min(w, h))
+    tilt = float(rng.uniform(0.0, np.radians(30.0)))
+    off = float(rng.uniform(-0.4, 0.4)) * (R - h / 2.0)
+    e1, e2, axis = box_saddle_frame(tilt)
+    origin = np.array([0.0, off, R + 0.5 * w + 60.0])
+    section = rounded_rect_curve([0.0, 0.0, 0.0], [1.0, 0, 0], [0, 1.0, 0], w, h, rc)
+    curve = SectionTraceCurve(section, origin, e1, e2, axis,
+                              {"kind": "cylinder", "point_mm": [0.0, 0.0, 0.0],
+                               "axis": [1.0, 0.0, 0.0], "radius_mm": R,
+                               "root_sign": -1.0})
+    realization = {"main_radius_mm": R, "main_axis": [1.0, 0.0, 0.0],
+                   "main_point_mm": [0.0, 0.0, 0.0],
+                   "tube_w_mm": w, "tube_h_mm": h, "corner_r_mm": rc, "wall_mm": wall,
+                   "branch_axis": [float(v) for v in axis],
+                   "branch_origin_mm": [float(v) for v in origin],
+                   "tilt_deg": float(np.degrees(tilt)), "offset_mm": off}
+    return curve, realization
+
+
+def _config_5(rng, limits: str | None = None) -> tuple[Any, dict]:
+    sec = draw_box_section(rng, limits)
+    w, h, rc = sec["tube_w_mm"], sec["tube_h_mm"], sec["corner_r_mm"]
     cx, cy = rng.uniform(-30.0, 30.0, 2)
     curve = rounded_rect_curve([cx, cy, 0.0], [1.0, 0, 0], [0, 1.0, 0], w, h, rc)
-    realization = {"tube_w_mm": w, "tube_h_mm": h, "corner_r_mm": rc,
-                   "center_mm": [float(cx), float(cy), 0.0]}
+    realization = {**sec, "center_mm": [float(cx), float(cy), 0.0]}
     return curve, realization
 
 
@@ -175,12 +305,17 @@ def _config_1(rng) -> tuple[Any, dict]:
 
 
 _SAMPLERS = {1: _config_1, 2: _config_2, 3: _config_3, 4: _config_4,
-             5: _config_5, 6: _config_6, 7: _config_7}
+             5: _config_5, 6: _config_6, 7: _config_7, 8: _config_8, 9: _config_9}
+
+
+#: Families whose member is a hollow section drawn under `hollow_section_limits`.
+_LIMITED_FAMILIES = (5,)
 
 
 def sample_d29_seam(rng: np.random.Generator,
                     config: int | None = None,
-                    weights: dict[int, float] | None = None) -> dict[str, Any]:
+                    weights: dict[int, float] | None = None,
+                    limits: str | None = None) -> dict[str, Any]:
     """One D29 draw: pick a curve FAMILY (or take the given id), draw its curve
     parameters, derive the realization. Returns
     `{config, name, joint_type, curve, realization}` — `curve` is the weldgen.curves
@@ -191,6 +326,7 @@ def sample_d29_seam(rng: np.random.Generator,
         w = np.array([float((weights or {}).get(i, 1.0)) for i in ids])
         config = int(rng.choice(ids, p=w / w.sum()))
     name, joint_type = D29_TABLE[config]
-    curve, realization = _SAMPLERS[config](rng)
+    curve, realization = (_SAMPLERS[config](rng, limits) if config in _LIMITED_FAMILIES
+                          else _SAMPLERS[config](rng))
     return {"config": int(config), "name": name, "joint_type": joint_type,
             "curve": curve, "realization": realization}

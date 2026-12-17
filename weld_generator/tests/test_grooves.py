@@ -156,7 +156,10 @@ def test_groove_root_replaces_the_d19_triple_exactly(tmp_path):
     # seams.npz is stored float32: at ~10 mm magnitudes its resolution is ~1e-6, so
     # the exact derivation is checked at 1e-5 (a real error is O(gap) ~ 1 mm)
     assert abs(depth - (t - g["root_face_mm"])) < 1e-5
-    assert scene["joint"]["iso_9692_ref"] == g["iso_ref"]
+    # the row is named only while the plate is inside its thickness scope (LIMITS.md)
+    from weldgen.config import groove_row_for
+    assert scene["joint"]["iso_9692_ref"] == groove_row_for(g, t)
+    assert scene["joint"]["iso_9692_ref"] in (None, g["iso_ref"])
 
 
 def test_square_scenes_keep_the_d19_triple():
@@ -197,3 +200,19 @@ def test_flag_off_reproduces_pre_6b_draws():
     for seed in (0, 5, 11):
         spec, _, _ = sample_joint(cfg_off, Streams(seed))
         assert spec.prep == "square" and spec.groove is None
+
+
+def test_a_groove_row_is_named_only_inside_its_thickness_scope():
+    """ISO 9692-1 Table 1: 1.3 and 1.9.1 hold for 3 < t <= 10, 1.5 for 5 <= t <= 40.
+    The single-U is [ours] since 2026-12-17 and names no row (docs/LIMITS.md A8)."""
+    from weldgen.config import groove_row_for
+    assert groove_row_for({"iso_ref": "1.3"}, 8.0) == "1.3"
+    assert groove_row_for({"iso_ref": "1.3"}, 10.0) == "1.3"
+    assert groove_row_for({"iso_ref": "1.3"}, 15.6) is None
+    assert groove_row_for({"iso_ref": "1.3"}, 3.0) is None
+    assert groove_row_for({"iso_ref": "1.9.1"}, 17.0) is None
+    assert groove_row_for({"iso_ref": "1.5"}, 5.0) == "1.5"
+    assert groove_row_for({"iso_ref": "1.5"}, 19.0) == "1.5"
+    assert groove_row_for({"iso_ref": None}, 16.0) is None
+    assert groove_row_for(None, 6.0) is None
+    assert valid_preps(16.0)[1]["single_U"] is None

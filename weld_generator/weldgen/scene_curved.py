@@ -34,19 +34,27 @@ from .accessibility import ALLOWED_CLASSES, DEFAULT_ACCESS
 from .camera import intrinsics, sample_pose, standoff_for_framing
 from . import GENERATOR_VERSION, SCHEMA_VERSION
 from .config import SENSOR_PROFILES, classify_quality, geometry_config
-from .constructors import build_d29
+from .constructors import (
+    build_d29, en1993_box_on_chs_violations, en1993_chs_joint_violations,
+)
 from .curves import transform_parametric
 from .d29 import sample_d29_seam
 from .geom import Slab, SweptSlab, Tube, rot_z, translate
 from .hashing import config_id, twin_key
 from .rng import Streams
 from .sampling import sample_slab_surface
+from .symbols import apply_weld_symbols
 from .scene import NoVisibleSeams, SceneRejected, _git_commit, _iso_17659_term
 from .verify_curved import (
-    containment_residual, curve_distance, curved_seam_set, rediscover_seam,
-    seam_verdict,
+    box_cut_residual, containment_residual, curve_distance, curved_seam_set,
+    rediscover_seam, seam_verdict,
 )
 from .visibility import exterior_scan_subsampled, seam_masks, visible_mask
+
+
+class OutsideStandardRange(SceneRejected):
+    """A drawn joint lies outside the range of validity of the standard its family is
+    held to (pipe-to-pipe: EN 1993-1-8:2005 Table 7.1, 7.1.1, 7.1.2)."""
 
 
 class CurvedGateFailed(SceneRejected):
@@ -66,7 +74,7 @@ _SEAM_CLASS = {"weld": None, "bore": None, "toe": "lap_toe"}   # None -> by join
 
 
 def _included_angle(built: dict[str, Any]) -> float:
-    if built["config"] in (3, 4):
+    if built["config"] in (3, 4, 8, 9):
         return 90.0 - float(built["realization"].get("tilt_deg", 0.0))
     return 180.0 if built["config"] == 7 else 90.0
 
@@ -84,8 +92,10 @@ def _face_pair(built: dict[str, Any], role: str) -> list[str]:
         return ["A:+w", "B:lateral+" if role == "weld" else "B:lateral-"]
     if cfg == 4:
         return ["A:lateral+", "B:lateral+" if role == "weld" else "B:lateral-"]
-    if cfg == 5:
+    if cfg in (5, 8):
         return ["A:+w", "B:-w" if role == "weld" else "B:+w"]
+    if cfg == 9:
+        return ["A:lateral+", "B:-w" if role == "weld" else "B:+w"]
     if cfg == 6:
         return ["A:+w", "B:+w" if role == "weld" else "B:-w"]  # per-offset; cosmetic
     return ["A:-w", "B:+w"]                                    # 7: the two edge faces
@@ -114,6 +124,8 @@ def _objects_block(parts) -> list[dict[str, Any]]:
                                "offset_lo_mm": float(p.offset_lo_mm),
                                "offset_hi_mm": float(p.offset_hi_mm),
                                "z0_mm": float(p.z0_mm), "z1_mm": float(p.z1_mm)}
+            if p.base_cut is not None:      # #8-#9 only: older scenes have no such key
+                entry["params"]["base_cut"] = p.base_cut
         else:
             entry["primitive"] = "slab"
         out.append(entry)
@@ -201,16 +213,35 @@ def generate_curved_scene(cfg: dict[str, Any],
     fams = list(cfg.get("seam_families") or [2, 3, 4, 5, 6, 7])
     g_curve = streams["seam_curve"]
     fam = int(g_curve.choice(fams)) if len(fams) > 1 else int(fams[0])
-    draw = sample_d29_seam(g_curve, config=fam)
+    draw = sample_d29_seam(g_curve, config=fam,
+                           limits=cfg.get("hollow_section_limits"))
     built = build_d29(draw, streams["joint_config"])
 
+    # --- EN 1993-1-8 section 7: a pipe-to-pipe joint outside its range of validity is
+    # not emitted. The draws reach just past one bound (d0/t0 up to 53.3 against 50, about
+    # 3 draws in 1000); no scene of bench_phase4, its fixture twins or train_v1 is
+    # outside, so every stored scene reproduces under its id (checked 2026-12-17).
+    if built["config"] in (4, 9):
+        bad = (en1993_chs_joint_violations if built["config"] == 4
+               else en1993_box_on_chs_violations)(built["realization"])
+        if bad:
+            raise OutsideStandardRange(f"family {fam} seed {seed}: " + "; ".join(bad))
+
     # --- the generation gate (verification BEFORE pose, in the joint frame) ------
-    if built["config"] in (2, 3, 4):
+    if built["config"] in (2, 3, 4, 9):
         gap = curve_distance(rediscover_seam(built), built["curve"])
         if gap > _GATE_MM:
             raise CurvedGateFailed(
                 f"family {fam} seed {seed}: rediscovered seam departs the record "
                 f"by {gap:.3e} mm")
+    elif built["config"] == 8:
+        # drawn as lines and elliptical arcs, rediscovered as a trace: compared on
+        # the placed surfaces (verify_curved.box_cut_residual)
+        res = box_cut_residual(built)
+        if res > _GATE_MM:
+            raise CurvedGateFailed(
+                f"family {fam} seed {seed}: drawn seam is {res:.3e} mm off the "
+                f"placed wall and plate")
     else:
         res = containment_residual(built)
         if res > _GATE_MM:
@@ -410,7 +441,11 @@ def generate_curved_scene(cfg: dict[str, Any],
     for k, v in cloud.items():
         arrays[f"cloud.npz:{k}"] = v
 
-    t_min = min(p.thickness_mm for p in parts if p.role == "workpiece")
+    # The GAUGE, not `thickness_mm`: a swept band's w-extent is its band width, which
+    # for an arc-butt plate is its in-plane WIDTH (50-150 mm), not the sheet. Until
+    # 2026-12-17 this read 0.7 x 104 mm as the throat of a 4.4 mm plate and made every
+    # arc butt level B whatever its gap (docs/LIMITS.md A7).
+    t_min = min(p.gauge_mm for p in parts if p.role == "workpiece")
     included = _included_angle(built)
     chord = max((p.max_chord_error_mm for p in parts
                  if hasattr(p, "max_chord_error_mm")), default=0.0)
@@ -431,7 +466,7 @@ def generate_curved_scene(cfg: dict[str, Any],
             "seam_family": built["name"],                       # D29, curve-first
             "realization": built["realization"],
             "quality_level": classify_quality(t_min, 0.0, 0.0, gap_mm,
-                                              0.7 * t_min),
+                                              0.7 * t_min, built["joint_type"]),
             "contact_mode": contact_mode,    # D12: "free" iff no fixture
             "included_angle_deg": included,
             "in_plane_yaw_deg": 0.0,
@@ -488,6 +523,9 @@ def generate_curved_scene(cfg: dict[str, Any],
         raise CurvedGateFailed(
             f"family {fam} seed {seed}: chord error {chord:.3f} mm exceeds the "
             f"D34 gate")
+    # ISO 2553 welding symbol per weld seam: derived from the blocks above, no draw
+    # (weldgen/symbols.py; schema 2.4.1).
+    apply_weld_symbols(scene)
     if cfg.get("emit_mps", False):        # D25, Phase 6c: derived, no random draw
         from .mps import mps_rule
         scene["mps"] = mps_rule(scene)

@@ -102,6 +102,11 @@ class Slab:
         return float(self.dims_mm[2])
 
     @property
+    def gauge_mm(self) -> float:
+        """The material thickness a fit-up or tack rule reads. Here it is `thickness_mm`."""
+        return self.thickness_mm
+
+    @property
     def part_geometry_id(self) -> str:
         L, W, t = self.dims_mm
         return f"slab_{L}x{W}x{t}"
@@ -320,6 +325,11 @@ class Prism:
     @property
     def thickness_mm(self) -> float:
         return float(self.thickness)
+
+    @property
+    def gauge_mm(self) -> float:
+        """The material thickness a fit-up or tack rule reads. Here it is `thickness_mm`."""
+        return self.thickness_mm
 
     @property
     def dims_mm(self) -> tuple[float, float, float]:
@@ -600,6 +610,11 @@ class Tube:
         return float(self.wall_mm)
 
     @property
+    def gauge_mm(self) -> float:
+        """The material thickness a fit-up or tack rule reads. Here it is `thickness_mm`."""
+        return self.thickness_mm
+
+    @property
     def dims_mm(self) -> tuple[float, float, float]:
         d = 2.0 * self.r_outer_mm
         return (d, d, float(self.length_mm))
@@ -793,6 +808,55 @@ class Tube:
         return m
 
 
+def _cut_height(cut: dict, x, y) -> np.ndarray:
+    """Local z where the line through `(x, y)` along +z meets a `base_cut` surface.
+
+    The two forms of `Tube.base_cut` - a plane `n_local . p = d`, and a cylinder met at
+    FIRST contact from +z (the D33 quadratic) - with the same arithmetic as
+    `Tube.base_height` and without the gap. It is written out again here, not shared,
+    so the tube's own heights stay bit-identical to the stored corpora.
+    """
+    x = np.atleast_1d(np.asarray(x, dtype=float))
+    y = np.atleast_1d(np.asarray(y, dtype=float))
+    if cut["kind"] == "plane":
+        n = np.asarray(cut["n_local"], dtype=float)
+        if abs(n[2]) < 1e-9:
+            raise ValueError("base-cut plane parallel to the axis")
+        return (float(cut["d"]) - n[0] * x - n[1] * y) / n[2]
+    if cut["kind"] == "cylinder":
+        p0 = np.asarray(cut["point_local"], dtype=float)
+        m = np.asarray(cut["axis_local"], dtype=float)
+        m = m / np.linalg.norm(m)
+        R = float(cut["radius_mm"])
+        dx = x - p0[0]
+        dy = y - p0[1]
+        dm_xy = dx * m[0] + dy * m[1]
+        A = 1.0 - m[2] ** 2
+        B = 2.0 * ((-p0[2]) - (dm_xy + (-p0[2]) * m[2]) * m[2])
+        C = (dx * dx + dy * dy + p0[2] * p0[2]
+             - (dm_xy - p0[2] * m[2]) ** 2 - R * R)
+        disc = B * B - 4.0 * A * C
+        if np.any(disc <= 0.0):
+            raise ValueError("saddle cut: profile does not fully meet the cylinder")
+        return (-B + np.sqrt(disc)) / (2.0 * A)
+    raise ValueError(f"unknown base_cut kind {cut['kind']!r}")
+
+
+def _cut_normal(cut: dict, local: np.ndarray) -> np.ndarray:
+    """Unit normal of a `base_cut` surface at local points on it, pointing AWAY from
+    the part (the part stands in +z, so the normal's z is negative)."""
+    if cut["kind"] == "plane":
+        n = np.asarray(cut["n_local"], dtype=float)
+        n = n / np.linalg.norm(n)
+        return np.tile(-n if n[2] > 0.0 else n, (len(local), 1))
+    p0 = np.asarray(cut["point_local"], dtype=float)
+    m = np.asarray(cut["axis_local"], dtype=float)
+    m = m / np.linalg.norm(m)
+    d = local - p0[None, :]
+    radial = d - (d @ m)[:, None] * m[None, :]
+    return -radial / np.linalg.norm(radial, axis=1, keepdims=True)
+
+
 @dataclass
 class SweptSlab:
     """A band offset from a spine curve, extruded in local z — Phase 6b (D29 #5-#7).
@@ -817,6 +881,19 @@ class SweptSlab:
     occlusion) is the only discretised object, at a pitch chosen from the offset
     curvature, and `contains` resolves against a fine spine polyline — a boolean-only
     approximation, documented where the tube's interval refinement is.
+
+    The bottom end is optionally CUT by the surface the band lands on (`base_cut`,
+    D29 #8-#9, 2026-12-17) - the two forms the tube has, in the part's local frame:
+
+      * `{"kind": "plane", "n_local": [...], "d": ...}` - a mitre: a box profile
+        standing tilted on a plate (#8);
+      * `{"kind": "cylinder", "point_local": [...], "axis_local": [...],
+         "radius_mm": ...}` - a fishmouth: a box profile coped onto a pipe (#9).
+
+    The bottom is then at `cut(x, y) + z0_mm` instead of `z0_mm`: `z0_mm` is the
+    retraction along the local axis (the root gap of a cut end, measured along the
+    profile's own axis as the tube's is), and `z1_mm` stays the flat top. Without
+    `base_cut` nothing changes, in arithmetic or in random draws.
     """
 
     id: str
@@ -828,6 +905,7 @@ class SweptSlab:
     z0_mm: float
     z1_mm: float
     T_world_part: np.ndarray
+    base_cut: dict | None = None
 
     _MESH_TOL_MM = 0.05
     _N_FINE = 2048
@@ -842,6 +920,8 @@ class SweptSlab:
         for o in (self.offset_lo_mm, self.offset_hi_mm):
             if np.min(1.0 - sp * o) <= 0.05:
                 raise ValueError("offset exceeds the spine's curvature radius")
+        if self.base_cut is not None and self.z1_mm - self._bottom_span()[1] <= 0.0:
+            raise ValueError("the cut end reaches past the top")
 
     # --- spine machinery --------------------------------------------------------------
     def _grid(self):
@@ -874,6 +954,29 @@ class SweptSlab:
         ts = np.atleast_1d(np.asarray(ts, dtype=float))
         return self.spine.point(ts) + offset * self._normal2(ts)
 
+    # --- the cut end ------------------------------------------------------------------
+    def bottom_z(self, local: np.ndarray) -> np.ndarray:
+        """Local z of the bottom end under local points (exact)."""
+        local = np.atleast_2d(np.asarray(local, dtype=float))
+        if self.base_cut is None:
+            return np.full(len(local), float(self.z0_mm))
+        return _cut_height(self.base_cut, local[:, 0], local[:, 1]) + self.z0_mm
+
+    def _bottom_span(self) -> tuple[float, float]:
+        """(lowest, highest) bottom over the band; both lie on its two edges."""
+        if self.base_cut is None:
+            return float(self.z0_mm), float(self.z0_mm)
+        if not hasattr(self, "_zb"):
+            ts = self._grid()
+            z = np.concatenate([self.bottom_z(self.offset_point(ts, o))
+                                for o in (self.offset_lo_mm, self.offset_hi_mm)])
+            self._zb = (float(z.min()), float(z.max()))
+        return self._zb
+
+    def _wall_height(self, ts, offset: float) -> np.ndarray:
+        """Height of an offset face above its cut bottom at spine parameters `ts`."""
+        return self.z1_mm - self.bottom_z(self.offset_point(ts, offset))
+
     # --- registry ---------------------------------------------------------------------
     def face_names(self) -> tuple[str, ...]:
         base = ("+w", "-w", "+v", "-v")
@@ -884,16 +987,42 @@ class SweptSlab:
         return float(self.offset_hi_mm - self.offset_lo_mm)
 
     @property
+    def gauge_mm(self) -> float:
+        """The MATERIAL thickness: the thinner of the band and the extrusion height.
+
+        `thickness_mm` is the band width by the w-is-thickness invariant. That is the
+        gauge of a stiffener or a box profile's wall, but an arc-butt plate's band is its
+        in-plane width and its gauge is the height `z1 - z0`. Same reading as
+        `tacks._member_gauge_mm`, which works on the stored scene.
+        """
+        return float(min(self.thickness_mm, abs(self.z1_mm - self.z0_mm)))
+
+    @property
     def dims_mm(self) -> tuple[float, float, float]:
         pts = self.spine.point(self._grid())
+        if self.base_cut is None:
+            return (float(np.ptp(pts[:, 0])), float(np.ptp(pts[:, 1])),
+                    float(self.z1_mm - self.z0_mm))
         return (float(np.ptp(pts[:, 0])), float(np.ptp(pts[:, 1])),
-                float(self.z1_mm - self.z0_mm))
+                float(self.z1_mm - self._bottom_span()[0]))    # the long side
 
     @property
     def part_geometry_id(self) -> str:
         kind = self.spine.to_parametric()["kind"]
-        return (f"swept_{kind}_{self.spine.length_mm:.6g}x"
-                f"{self.thickness_mm:.6g}x{self.z1_mm - self.z0_mm:.6g}")
+        if self.base_cut is None:
+            return (f"swept_{kind}_{self.spine.length_mm:.6g}x"
+                    f"{self.thickness_mm:.6g}x{self.z1_mm - self.z0_mm:.6g}")
+        lo, hi = self._bottom_span()             # ... x long side x short side of the cut
+        return (f"swept_{kind}_{self.base_cut['kind']}cut_{self.spine.length_mm:.6g}x"
+                f"{self.thickness_mm:.6g}x{self.z1_mm - lo:.6g}x{self.z1_mm - hi:.6g}")
+
+    def _cut_slope(self) -> np.ndarray:
+        """1 / |n_z| of the cut end along the band's mid line: the area of the cut
+        face over its projection (density weights only)."""
+        mid = 0.5 * (self.offset_lo_mm + self.offset_hi_mm)
+        loc = self.offset_point(self._grid(), mid)
+        loc[:, 2] = self.bottom_z(loc) - self.z0_mm
+        return 1.0 / np.clip(np.abs(_cut_normal(self.base_cut, loc)[:, 2]), 1e-6, None)
 
     def face_area(self, name: str) -> float:
         speed, kappa = self._speed_kappa()
@@ -901,12 +1030,22 @@ class SweptSlab:
         H = self.z1_mm - self.z0_mm
         if name in ("+w", "-w"):
             o = self.offset_hi_mm if name == "+w" else self.offset_lo_mm
+            if self.base_cut is not None:              # the wall is taller on one side
+                h = self._wall_height(self._grid(), o)
+                return float(np.sum(speed * np.abs(1.0 - kappa * o) * h) * ds)
             return float(np.sum(speed * np.abs(1.0 - kappa * o)) * ds * H)
         if name in ("+v", "-v"):
             w = np.zeros_like(speed)
             for o0, o1 in [(self.offset_lo_mm, self.offset_hi_mm)]:
                 w = speed * ((o1 - o0) - kappa * (o1 ** 2 - o0 ** 2) / 2.0)
+            if name == "-v" and self.base_cut is not None:
+                w = w * self._cut_slope()
             return float(abs(np.sum(w) * ds))
+        if self.base_cut is not None:                          # end caps of a cut band
+            ts = np.array([self.spine.t_period if name == "+u" else 0.0])
+            h = [float(self._wall_height(ts, o)[0])
+                 for o in (self.offset_lo_mm, self.offset_hi_mm)]
+            return float(self.thickness_mm * 0.5 * (h[0] + h[1]))
         return float(self.thickness_mm * H)                    # end caps
 
     @property
@@ -914,11 +1053,20 @@ class SweptSlab:
         return sum(self.face_area(n) for n in self.face_names())
 
     def face_plane(self, name: str):
+        if name == "-v" and self.base_cut is not None \
+                and self.base_cut["kind"] != "plane":
+            return None                                   # a fishmouth: a cylinder
         return None if name in ("+w", "-w") else self._cap_plane(name)
 
     def _cap_plane(self, name: str):
         R = self.T_world_part[:3, :3]
         t = self.T_world_part[:3, 3]
+        if name == "-v" and self.base_cut is not None:        # the mitre plane
+            c_loc = np.array([[0.0, 0.0, 0.0]])
+            c_loc[0, 2] = self.bottom_z(c_loc)[0]
+            n = R @ _cut_normal(self.base_cut, c_loc)[0]
+            c = R @ c_loc[0] + t
+            return Plane(n=n, d=float(-n @ c))
         if name in ("+v", "-v"):
             n = R @ np.array([0.0, 0.0, 1.0 if name == "+v" else -1.0])
             z = self.z1_mm if name == "+v" else self.z0_mm
@@ -932,15 +1080,31 @@ class SweptSlab:
         return Plane(n=n, d=float(-n @ c))
 
     def surface_desc(self, name: str) -> dict | None:
+        if name == "-v" and self.base_cut is not None \
+                and self.base_cut["kind"] == "cylinder":
+            # a fishmouth: the run pipe's cylinder, moved by the root gap along the
+            # band's axis; the face looks at the cylinder's axis (world frame)
+            T = self.T_world_part
+            p0 = np.asarray(self.base_cut["point_local"], dtype=float) \
+                + np.array([0.0, 0.0, self.z0_mm])
+            m = T[:3, :3] @ np.asarray(self.base_cut["axis_local"], dtype=float)
+            return {"kind": "cylinder",
+                    "point_mm": [float(v) for v in T[:3, :3] @ p0 + T[:3, 3]],
+                    "axis": [float(v) for v in m / np.linalg.norm(m)],
+                    "radius_mm": float(self.base_cut["radius_mm"]),
+                    "outward": False}
         if name not in ("+w", "-w"):
             return None
         o = self.offset_hi_mm if name == "+w" else self.offset_lo_mm
-        return {"kind": "offset_extrusion",
+        desc = {"kind": "offset_extrusion",
                 "spine": self.spine.to_parametric(),
                 "offset_mm": float(o),
                 "z0_mm": float(self.z0_mm), "z1_mm": float(self.z1_mm),
                 "T_world_part": [[float(v) for v in row]
                                  for row in self.T_world_part]}
+        if self.base_cut is not None:          # part-local, as in `objects[].params`
+            desc["base_cut"] = self.base_cut
+        return desc
 
     # --- analytic sampling ------------------------------------------------------------
     def sample_face(self, name: str, n_pts: int, rng) -> tuple[np.ndarray, np.ndarray]:
@@ -953,14 +1117,29 @@ class SweptSlab:
             return np.interp(rng.random(n), cdf,
                              np.linspace(0.0, self.spine.t_period, len(cdf)))
 
+        cut = self.base_cut is not None
         if name in ("+w", "-w"):
             o = self.offset_hi_mm if name == "+w" else self.offset_lo_mm
-            ts = draw_ts(speed * np.abs(1.0 - kappa * o), n_pts)
-            z = rng.uniform(self.z0_mm, self.z1_mm, n_pts)
-            local = self.offset_point(ts, o)
-            local[:, 2] = z
+            if cut:                 # area-uniform over a wall whose height varies
+                ts = draw_ts(speed * np.abs(1.0 - kappa * o)
+                             * np.clip(self._wall_height(ts_grid, o), 1e-9, None), n_pts)
+                local = self.offset_point(ts, o)
+                zb = self.bottom_z(local)
+                local[:, 2] = zb + rng.random(n_pts) * (self.z1_mm - zb)
+            else:
+                ts = draw_ts(speed * np.abs(1.0 - kappa * o), n_pts)
+                z = rng.uniform(self.z0_mm, self.z1_mm, n_pts)
+                local = self.offset_point(ts, o)
+                local[:, 2] = z
             n2 = self._normal2(ts) * (1.0 if name == "+w" else -1.0)
             n_loc = n2
+        elif name == "-v" and cut:                            # the cut end, exact
+            ts = draw_ts(speed * self._cut_slope(), n_pts)
+            o = rng.uniform(self.offset_lo_mm, self.offset_hi_mm, n_pts)
+            local = self.spine.point(ts) + o[:, None] * self._normal2(ts)
+            local[:, 2] = self.bottom_z(local) - self.z0_mm   # on the cut surface
+            n_loc = _cut_normal(self.base_cut, local)
+            local[:, 2] += self.z0_mm                         # retracted by the gap
         elif name in ("+v", "-v"):
             ts = draw_ts(speed, n_pts)                        # band-width ~ uniform
             o = rng.uniform(self.offset_lo_mm, self.offset_hi_mm, n_pts)
@@ -973,6 +1152,10 @@ class SweptSlab:
             z = rng.uniform(self.z0_mm, self.z1_mm, n_pts)
             local = self.spine.point(ts) + o[:, None] * self._normal2(ts)
             local[:, 2] = z
+            if cut:                                # from the cut bottom to the top
+                zb = self.bottom_z(local)
+                local[:, 2] = zb + (z - self.z0_mm) / (self.z1_mm - self.z0_mm) \
+                    * (self.z1_mm - zb)
             tan = self.spine.tangent(ts)
             n_loc = tan * (1.0 if name == "+u" else -1.0)
         else:
@@ -990,7 +1173,8 @@ class SweptSlab:
     def contains(self, points: np.ndarray, tol: float = 0.0) -> np.ndarray:
         T = self.T_world_part
         p = (np.atleast_2d(np.asarray(points, dtype=float)) - T[:3, 3]) @ T[:3, :3]
-        ok_z = (p[:, 2] >= self.z0_mm - tol) & (p[:, 2] <= self.z1_mm + tol)
+        # with a cut end this is the lowest bottom; the exact one is applied below
+        ok_z = (p[:, 2] >= self._bottom_span()[0] - tol) & (p[:, 2] <= self.z1_mm + tol)
         out = np.zeros(len(p), dtype=bool)
         if not ok_z.any():
             return out
@@ -1009,6 +1193,10 @@ class SweptSlab:
         if not self.spine.closed:
             interior = (best > 0) & (best < len(poly) - 1)
             ok &= interior
+        if self.base_cut is not None and ok.any():            # above its own cut bottom
+            inside = np.flatnonzero(ok)
+            pz = p[ok_z, 2][inside]
+            ok[inside] = pz >= self.bottom_z(q[inside]) - tol
         out[ok_z] = ok
         return out
 
@@ -1037,29 +1225,44 @@ class SweptSlab:
         lo = self.offset_point(ts, self.offset_lo_mm)
         hi = self.offset_point(ts, self.offset_hi_mm)
         rings = []
-        for base, z in ((lo, self.z0_mm), (hi, self.z0_mm),
-                        (hi, self.z1_mm), (lo, self.z1_mm)):
-            ring = base.copy()
-            ring[:, 2] = z
-            rings.append(ring)
+        if self.base_cut is None:
+            for base, z in ((lo, self.z0_mm), (hi, self.z0_mm),
+                            (hi, self.z1_mm), (lo, self.z1_mm)):
+                ring = base.copy()
+                ring[:, 2] = z
+                rings.append(ring)
+        else:
+            # the bottom rings follow the cut; a fishmouth also gets a ring on the
+            # band's mid line, so the cut face across the wall keeps the chord budget
+            # (wall^2 / 8R for two rings, a quarter of that for three)
+            bottoms = [lo, hi] if self.base_cut["kind"] == "plane" else \
+                [lo, self.offset_point(ts, 0.5 * (self.offset_lo_mm
+                                                  + self.offset_hi_mm)), hi]
+            for base in bottoms:
+                ring = base.copy()
+                ring[:, 2] = self.bottom_z(base)
+                rings.append(ring)
+            for base in (hi, lo):
+                ring = base.copy()
+                ring[:, 2] = self.z1_mm
+                rings.append(ring)
+        k = len(rings)
         verts = np.vstack(rings)
         faces = []
         m_seg = n if self.spine.closed else n - 1
-        for a in range(4):
-            b = (a + 1) % 4
+        for a in range(k):
+            b = (a + 1) % k
             for i in range(m_seg):
                 j = (i + 1) % n
                 faces.append([a * n + i, a * n + j, b * n + j])
                 faces.append([a * n + i, b * n + j, b * n + i])
         if not self.spine.closed:                            # end caps
             for i, flip in ((0, False), (n - 1, True)):
-                quad = [0 * n + i, 1 * n + i, 2 * n + i, 3 * n + i]
-                tri1 = [quad[0], quad[1], quad[2]]
-                tri2 = [quad[0], quad[2], quad[3]]
+                quad = [a * n + i for a in range(k)]
+                tris = [[quad[0], quad[a], quad[a + 1]] for a in range(1, k - 1)]
                 if flip:
-                    tri1 = tri1[::-1]
-                    tri2 = tri2[::-1]
-                faces += [tri1, tri2]
+                    tris = [t[::-1] for t in tris]
+                faces += tris
         m = trimesh.Trimesh(vertices=verts, faces=np.asarray(faces), process=False)
         if m.volume < 0:
             m.invert()
@@ -1154,6 +1357,11 @@ class PreparedSlab:
     @property
     def thickness_mm(self) -> float:
         return float(self.t_mm)
+
+    @property
+    def gauge_mm(self) -> float:
+        """The material thickness a fit-up or tack rule reads. Here it is `thickness_mm`."""
+        return self.thickness_mm
 
     @property
     def dims_mm(self) -> tuple[float, float, float]:
@@ -1596,6 +1804,11 @@ class PreparedPrism:
     @property
     def thickness_mm(self) -> float:
         return float(self.t_mm)
+
+    @property
+    def gauge_mm(self) -> float:
+        """The material thickness a fit-up or tack rule reads. Here it is `thickness_mm`."""
+        return self.thickness_mm
 
     @property
     def length_mm(self) -> float:
@@ -2073,6 +2286,7 @@ def from_object(entry: dict):
         return SweptSlab(spine=from_parametric(params["spine"]),
                          offset_lo_mm=float(params["offset_lo_mm"]),
                          offset_hi_mm=float(params["offset_hi_mm"]),
-                         z0_mm=float(params["z0_mm"]), z1_mm=float(params["z1_mm"]), **common)
+                         z0_mm=float(params["z0_mm"]), z1_mm=float(params["z1_mm"]),
+                         base_cut=params.get("base_cut"), **common)
     raise ValueError(f"unknown primitive {kind!r}; expected one of {PRIMITIVES}")
 

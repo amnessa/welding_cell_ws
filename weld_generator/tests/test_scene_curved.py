@@ -39,17 +39,26 @@ def _cfg(families):
     return cfg
 
 
+_FIRST: dict[tuple, tuple] = {}
+
+
 def _first_scene(families, budget=20):
+    """The first emitted scene of a family list. Kept for the module: the tests read it
+    and a box-profile scene takes most of a minute to generate."""
+    key = (tuple(families), budget)
+    if key in _FIRST:
+        return _FIRST[key]
     cfg = _cfg(families)
     for seed in range(budget):
         try:
-            return generate_curved_scene(cfg, seed), seed, cfg
+            _FIRST[key] = (generate_curved_scene(cfg, seed), seed, cfg)
+            return _FIRST[key]
         except SceneRejected:
             continue
     pytest.fail(f"no scene emitted for families {families} in {budget} seeds")
 
 
-@pytest.mark.parametrize("family", [2, 3, 4, 5, 6, 7])
+@pytest.mark.parametrize("family", [2, 3, 4, 5, 6, 7, 8, 9])
 def test_every_family_emits_a_schema_valid_scene(family):
     (scene, arrays), _, _ = _first_scene([family])
     if jsonschema is not None:
@@ -63,7 +72,8 @@ def test_every_family_emits_a_schema_valid_scene(family):
         assert (f["plane"] is not None) or (f["surface"] is not None) \
             or f["name"] == "-w", f["ref"]                        # cut faces: neither
     # closed topology where the family demands it
-    closed_expected = {2: True, 3: True, 4: True, 5: True, 6: False, 7: False}
+    closed_expected = {2: True, 3: True, 4: True, 5: True, 6: False, 7: False,
+                       8: True, 9: True}
     weld0 = next(s for s in scene["seams"] if s["weldable"])
     assert weld0["closed"] == closed_expected[family]
 
@@ -81,7 +91,7 @@ def test_generation_is_bit_reproducible():
     pytest.fail("no emitting seed found")
 
 
-@pytest.mark.parametrize("family", [2, 4, 6])
+@pytest.mark.parametrize("family", [2, 4, 6, 8, 9])
 def test_stored_parametric_regenerates_the_stored_arrays(family):
     """The D1 receipt at file level: rebuild the curve from scene.json's parametric
     block and resample it at the stored density - it must reproduce seams.npz."""
@@ -130,3 +140,22 @@ def test_writer_roundtrip(tmp_path):
     npz = np.load(root / "seams.npz")
     weld = next(s for s in reloaded["seams"] if s["weldable"])
     assert f"{weld['sampled']['array']}_dihedral" in npz.files
+
+
+@pytest.mark.parametrize("family", [2, 3, 4, 5, 6, 7, 8, 9])
+def test_the_throat_is_read_from_the_material_gauge(family):
+    """`fit.throat_thickness_mm` is 0.7 x the thinnest MATERIAL thickness of the scene.
+
+    An arc-butt plate is a swept band whose `thickness_mm` is its in-plane width
+    (50-150 mm); until 2026-12-17 that width was read as the plate's thickness, so a
+    4.4 mm plate carried a 73 mm throat and every arc butt came out level B whatever
+    its gap (docs/LIMITS.md A7). The tack rule already read the gauge."""
+    from weldgen.tacks import _member_gauge_mm
+    (scene, _), _, _ = _first_scene([family])
+    gauge = min(_member_gauge_mm(o) for o in scene["objects"] if o["role"] == "workpiece")
+    assert scene["fit"]["throat_thickness_mm"] == pytest.approx(0.7 * gauge)
+    assert gauge <= 12.0                    # every family's sheet, wall or band draw
+    if family == 7:
+        g = scene["joint"]["realization"]
+        assert gauge == pytest.approx(min(g["t_A_mm"], g["t_B_mm"]))
+        assert min(o["thickness_mm"] for o in scene["objects"]) >= 50.0   # the band width

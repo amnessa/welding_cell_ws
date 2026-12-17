@@ -60,13 +60,20 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "plate_width_mm": [50.0, 250.0],
     "thickness_mm": [1.0, 12.0],
     "dissimilar_thickness_p": 0.30,
-    # ISO 9692-1 Tables 3-4: 60 <= alpha <= 120 for square-preparation fillets.
+    # ISO 9692-1 ref 3.1.3: 60 <= alpha <= 120 is the CORNER joint's row. The T-joint's row
+    # (3.1.1) is 70 <= alpha <= 100, so a T drawn outside it is [ours] (docs/LIMITS.md A2).
+    # The key serves both joint types; the T presets from 2026-12-17 on set [70, 100]
+    # themselves. NOT changed here: `config_id` hashes the resolved config, so a new default
+    # would re-identify every corpus on disk.
     "included_angle_deg": [60.0, 120.0],
     # lap overlap, as a fraction of part B's width. [ours] - no ISO citation exists
     # (PARAMETERS.md §2.6); AWS D1.1 may give a minimum as a multiple of t.
     "stack_offset_frac": [0.15, 0.60],
-    # ISO 9692-1 Table 1 ref 1.1 "raised edges" applies at t <= 2 mm, so edge joints are
-    # a thin-sheet preparation by the standard's own scope, not by our choice.
+    # [ours]. Written until 2026-12-14 as ISO 9692-1 ref 1.1's limit; that row is a
+    # raised-edge (flanged) BUTT preparation, not an edge joint of flat plates, and no
+    # standard caps an edge joint's thickness (ISO 17659 3.14 defines it by angle only).
+    # Decided 2026-12-17: edge scenes draw the plate range, 1-12 mm. The edge presets set
+    # 12.0 themselves; the default stays for the same `config_id` reason as above.
     "edge_max_thickness_mm": 2.0,
     #: Angular misalignment cap for face-to-face stacked joints (lap, edge). See the note
     #: in sample_joint: the clamp physically prevents relative tilt.
@@ -164,7 +171,21 @@ GEOMETRY_KEYS = (
     "stack_offset_frac", "edge_max_thickness_mm", "stacked_max_beta_deg",
     "edge_equal_width_p",
     "quality_mix", "root_gap_mm", "root_gap_over_range_mm",
+    "groove_at_joint_thickness", "hollow_section_limits",
 )
+
+#: Keys that are NOT in `DEFAULT_CONFIG`, on purpose. `config_id` hashes the whole
+#: resolved config, so a new default - even one that changes nothing - would re-identify
+#: every corpus on disk. A mechanism added after the corpora exist is therefore read with
+#: `cfg.get(key, <old behaviour>)` and set only by the presets that want it; a config
+#: without the key keeps its id and its scenes. Both are geometry keys (twin key) when set.
+OPTIONAL_KEYS = {
+    # D35 fix, 2026-12-17: draw the groove at part A's thickness, the one both plates take.
+    "groove_at_joint_thickness": False,
+    # 2026-12-17: None | "EN". "EN" draws a box profile's wall first and its outer corner
+    # radius from EN 10219-2:2019 Table 3 (d29._config_5). docs/LIMITS.md section 5.
+    "hollow_section_limits": None,
+}
 
 
 def load_config(path: str | None = None) -> dict[str, Any]:
@@ -224,14 +245,18 @@ def valid_preps(t: float) -> tuple[list[str], dict[str, str]]:
 
     Row values verified against the PDF text: 1.3 single-V (3 < t <= 10:
     40-60 deg included, b <= 4, c <= 2); 1.5 single-V broad root (5-40: ~60 deg,
-    b 1-4, c 2-4); 1.9.1 single-bevel (3 < t <= 10: beta 35-60 deg, b 2-4, c 1-2);
-    1.6/2.6 single-U (t > 12: beta 8-12 deg, b 1-3, c ~4-5, R 6-9). "square" stays in
-    the pool where valid - PARAMETERS 5.0's headline lives there. Thickness and
-    preparation are correlated BY DESIGN; state it in the paper.
+    b 1-4, c 2-4); 1.9.1 single-bevel (3 < t <= 10: beta 35-60 deg, b 2-4, c 1-2).
+    "square" stays in the pool where valid - PARAMETERS 5.0's headline lives there.
+    Thickness and preparation are correlated BY DESIGN; state it in the paper.
+
+    The single-U (t > 12: beta 8-12 deg, b 1-3, c 4-5, R 6-9) is [ours] and names no row
+    (2026-12-17). It was labelled "1.6/2.6", but 1.6 is a U WITH A V ROOT (its "~4" is
+    the depth of that root, and R 6-9 belongs to it), and the plain U of 2.6 has c ~ 5
+    and R ~ 6. The drawn section is between the two, so it carries `iso_ref: None`.
     """
     refs = {"square": "1.2.1/2.1", "single_bevel": "1.9.1",
             "single_V": "1.3" if t <= 10.0 else "1.5",
-            "single_U": "1.6/2.6"}
+            "single_U": None}
     if t <= 4.0:
         pool = ["square"]
     elif t <= 8.0:
@@ -243,6 +268,29 @@ def valid_preps(t: float) -> tuple[list[str], dict[str, str]]:
     else:
         pool = ["single_V", "single_U"]
     return pool, refs
+
+
+#: Thickness scope of each groove row, as (low, low inclusive?, high): ISO 9692-1 Table 1.
+GROOVE_ROW_SCOPE_MM = {"1.3": (3.0, False, 10.0), "1.9.1": (3.0, False, 10.0),
+                       "1.5": (5.0, True, 40.0)}
+
+
+def groove_row_for(groove: dict | None, t: float) -> str | None:
+    """The row a grooved butt SATISFIES at plate thickness `t`: the row its dimensions
+    were drawn from (`groove["iso_ref"]`), if `t` is inside that row's thickness scope.
+
+    The two can differ: `sample_joint` draws the groove at the THINNER of two unequal
+    plates and then sets both to part A's thickness, so a row-1.3 groove (3 < t <= 10)
+    can sit on a 15 mm plate (2 of 60 scenes in bench_phase4, found 2026-12-17). The
+    preset key `groove_at_joint_thickness` (2026-12-17) draws the groove at the joint's
+    thickness instead; without it the old draw stands, and this label says what holds
+    either way. None for the single-U, which names no row.
+    """
+    ref = (groove or {}).get("iso_ref")
+    if ref not in GROOVE_ROW_SCOPE_MM:
+        return None
+    lo, lo_incl, hi = GROOVE_ROW_SCOPE_MM[ref]
+    return ref if ((t >= lo) if lo_incl else (t > lo)) and t <= hi else None
 
 
 def sample_groove(g, t: float) -> tuple[str, dict | None, float | None]:
@@ -287,8 +335,17 @@ def sample_groove(g, t: float) -> tuple[str, dict | None, float | None]:
     return prep, groove, b
 
 
+#: Joint types whose root gap is judged by ISO 5817 no. 617 (docs/LIMITS.md A6).
+#: T, corner and lap are fillet-welded: the row is theirs. Edge is [ours], by the lap
+#: analogy (an edge joint is a lap at zero offset). A BUTT has no gap row in ISO 5817
+#: Table 1, and ISO 9692-1's gaps are design limits, not manufacturing tolerances
+#: (its Introduction): its level comes from the misalignments alone, and whether the
+#: gap is the preparation's is what `iso_9692_ref` says. Decided 2026-12-17.
+GAP_JUDGED_JOINTS = ("T", "corner", "lap", "edge")
+
+
 def classify_quality(t_min: float, h: float, beta: float, gap: float,
-                     throat_mm: float) -> str:
+                     throat_mm: float, joint_type: str = "T") -> str:
     """Derive the quality level a realised joint actually satisfies.
 
     PARAMETERS.md §2.5: per imperfection take the strictest level it satisfies; the
@@ -301,11 +358,11 @@ def classify_quality(t_min: float, h: float, beta: float, gap: float,
     """
     worst = "B"
     order = {"B": 0, "C": 1, "D": 2, "below_D": 3}
-    for value, limit in (
-        (h, linear_misalignment_limit),
-        (beta, lambda _t, lv: angular_misalignment_limit(lv)),
-        (gap, lambda _t, lv: root_gap_limit(t_min, throat_mm, lv)),
-    ):
+    terms = [(h, linear_misalignment_limit),
+             (beta, lambda _t, lv: angular_misalignment_limit(lv))]
+    if joint_type in GAP_JUDGED_JOINTS:
+        terms.append((gap, lambda _t, lv: root_gap_limit(t_min, throat_mm, lv)))
+    for value, limit in terms:
         for level in ("B", "C", "D"):
             if value <= limit(t_min, level) + 1e-12:
                 break
@@ -364,9 +421,8 @@ def sample_joint(cfg: dict[str, Any], streams: Streams
         H_B = W_A          # both long edges flush -> two edge seams
     lo, hi = cfg["thickness_mm"]
     if joint_type == "edge":
-        # ISO 9692-1 Table 1 ref 1.1: raised edges apply at t <= 2 mm. Restricting edge
-        # scenes makes the joint type a consequence of the standard, not an arbitrary
-        # inclusion - and it lands exactly where §5 predicts radius-PCA has no valid R.
+        # [ours] cap, see DEFAULT_CONFIG: no standard limits an edge joint's thickness.
+        # Presets from 2026-12-17 on set it to the plate range's top, where it does nothing.
         hi = min(hi, float(cfg["edge_max_thickness_mm"]))
         # Clamp, never invert: if the preset's minimum thickness already exceeds the
         # edge-joint limit, uniform(lo, hi) with lo > hi silently samples the wrong
@@ -489,8 +545,14 @@ def sample_joint(cfg: dict[str, Any], streams: Streams
     prep = "square"
     groove = None
     if bool(cfg.get("groove_preps", False)) and joint_type == "butt":
-        prep, groove, row_gap = sample_groove(streams["seam_curve"],
-                                              min(t_A, t_B))
+        # The groove is drawn for the thickness the joint will HAVE. Until 2026-12-17 it
+        # was drawn at min(t_A, t_B) and both plates then took t_A, so a row drawn for a
+        # 6 mm plate could sit on a 15 mm one (docs/LIMITS.md A11; 2 of 60 benchmark
+        # scenes). `groove_at_joint_thickness` is an OPTIONAL key (see OPTIONAL_KEYS):
+        # absent, the old draw stands and stored corpora reproduce.
+        t_groove = t_A if bool(cfg.get("groove_at_joint_thickness", False)) \
+            else min(t_A, t_B)
+        prep, groove, row_gap = sample_groove(streams["seam_curve"], t_groove)
         if prep != "square":
             t_B = t_A
             t_min = t_A
@@ -512,4 +574,4 @@ def sample_joint(cfg: dict[str, Any], streams: Streams
         prep=prep, groove=groove,
     )
     # Store what the joint ACTUALLY satisfies, not what was aimed for (PARAMETERS §2.5).
-    return spec, classify_quality(t_min, h, beta, gap, throat), joint_type
+    return spec, classify_quality(t_min, h, beta, gap, throat, joint_type), joint_type

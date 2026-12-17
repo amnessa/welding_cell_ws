@@ -12,7 +12,8 @@ import numpy as np
 from . import GENERATOR_VERSION, SCHEMA_VERSION
 from .accessibility import d19_curves, enumerate_candidates
 from .camera import intrinsics, sample_pose, standoff_for_framing
-from .config import SENSOR_PROFILES, geometry_config, sample_joint
+from .config import SENSOR_PROFILES, geometry_config, groove_row_for, sample_joint
+from .symbols import apply_weld_symbols
 from .geom import (PreparedPrism, PreparedSlab, Prism, Slab, approach_dir, rot_x,
                    rot_y, rot_z, translate)
 from .hashing import config_id, twin_key
@@ -185,34 +186,62 @@ def _iso_17659_term(joint_type: str, included_angle_deg: float) -> str:
             "edge": "edge joint (3.14)"}[joint_type]
 
 
-def _iso_9692_ref(joint_type: str, included_angle_deg: float, t_min: float,
-                  prep: str) -> str | None:
-    """The ISO 9692-1:2013 preparation sub-clause the sampled geometry falls under.
+#: "b ~ t" of ISO 9692-1 ref 1.2.1 is read as within this fraction of t. [ours]: the
+#: standard gives no tolerance (its ranges "represent design limits and are not
+#: tolerances for manufacturing purposes", Introduction).
+ISO_9692_APPROX_FRAC = 0.2
 
-    Square preparation only (Phase 6b extends this with the groove table). Recording the
-    sub-clause per scene is the plan's own instruction from the 9692-1 review: the
-    60-120 deg fillet range is [ISO], but it is the union of two rows, and which row a
-    scene satisfies is a stratification axis Phase 4 gets for free. None where the
-    standard has no row for the geometry - lap (no 9692-1 lap preparation exists; the
-    overlap is [ours]) and thicknesses outside a row's scope - which is itself the
-    honest record.
+
+def _iso_9692_ref(joint_type: str, included_angle_deg: float, t_A: float, t_B: float,
+                  prep: str, gap_mm: float) -> str | None:
+    """The ISO 9692-1:2013 row(s) whose JOINT, THICKNESS, ANGLE and GAP the scene has.
+
+    Square preparation only (grooved butts carry their row in `groove.iso_ref`). Each
+    row was read off the page with its cross-section on 2026-12-17 (docs/LIMITS.md):
+
+        3.1.1  T-joint, one side      t1, t2 > 2      70 <= alpha <= 100   b <= 2
+        4.1.3  T-joint, both sides    2 <= t1, t2 <= 4   (no angle given)  b <= 2
+        3.1.3  corner, one side       t1, t2 > 2      60 <= alpha <= 120   b <= 2
+        4.1.1  corner, both sides     t1, t2 > 3      70 <= alpha <= 100   b <= 2
+        3.1.2  lap                    t1, t2 > 2      (no angle)           b <= 2
+        1.2.1  square butt, one side  t <= 4          b ~ t
+        2.1    square butt, both      t <= 8          b <= t/2 (process 13; ~t/2 for 111, 141)
+
+    Several rows can hold at once (a T is welded on both sides here, so 3.1.1 and 4.1.3
+    are both its rows where the thicknesses allow): they are joined with "/". None
+    where no row holds - which is the honest record, not a failure:
+      * 4.1.3 gives no angle; it is taken inside the T row's 70-100 deg. [ours]
+      * 4.1.2 (a corner whose plates overlap by `e`) is not this generator's corner.
+      * an edge joint of flat stacked plates has no row (ref 1.1 is a raised-edge butt).
+      * a butt of unequal thickness is read at the thinner plate; the rows assume equal.
+      * a gap above the row's is a fit-up outside the preparation, so the row is not named.
     """
     if prep != "square":
         return None
-    if joint_type in ("T", "corner"):
-        if t_min <= 2.0:
-            return None                       # Table 3 requires t1, t2 > 2
-        return ("3.1.1/4.1.1" if 70.0 <= included_angle_deg <= 100.0
-                else "3.1.3/4.1.2")           # the widened 60-120 rows
-    if joint_type == "butt":
-        if t_min <= 4.0:
-            return "1.2.1"                    # t <= 4, welded from one side
-        if t_min <= 8.0:
-            return "2.1"                      # t <= 8, welded from both sides
-        return None                           # square prep beyond 8 mm has no row
-    if joint_type == "edge":
-        return "1.1"                          # raised edges, t <= 2 (enforced upstream)
-    return None                               # lap
+    lo, hi = min(t_A, t_B), max(t_A, t_B)
+    a = included_angle_deg
+    rows: list[str] = []
+    if joint_type == "T":
+        if 70.0 <= a <= 100.0 and gap_mm <= 2.0:
+            if lo > 2.0:
+                rows.append("3.1.1")
+            if lo >= 2.0 and hi <= 4.0:
+                rows.append("4.1.3")
+    elif joint_type == "corner":
+        if gap_mm <= 2.0:
+            if lo > 2.0 and 60.0 <= a <= 120.0:
+                rows.append("3.1.3")
+            if lo > 3.0 and 70.0 <= a <= 100.0:
+                rows.append("4.1.1")
+    elif joint_type == "lap":
+        if lo > 2.0 and gap_mm <= 2.0:
+            rows.append("3.1.2")
+    elif joint_type == "butt":
+        if lo <= 4.0 and abs(gap_mm - lo) <= ISO_9692_APPROX_FRAC * lo:
+            rows.append("1.2.1")
+        if lo <= 8.0 and gap_mm <= lo / 2.0:
+            rows.append("2.1")
+    return "/".join(rows) or None
 
 
 def generate_scene(cfg: dict[str, Any], seed: int) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
@@ -569,9 +598,11 @@ def generate_scene(cfg: dict[str, Any], seed: int) -> tuple[dict[str, Any], dict
             # is no seam curve to construct - outside the problem definition.
             "iso_17659_term": _iso_17659_term(joint_type, spec.included_angle_deg),
             # ISO 9692-1 preparation sub-clause, derived - see _iso_9692_ref.
-            "iso_9692_ref": (spec.groove["iso_ref"] if spec.groove else
+            "iso_9692_ref": (groove_row_for(spec.groove, min(spec.t_A, spec.t_B))
+                             if spec.groove else
                              _iso_9692_ref(joint_type, spec.included_angle_deg,
-                                           min(spec.t_A, spec.t_B), spec.prep)),
+                                           spec.t_A, spec.t_B, spec.prep,
+                                           spec.root_gap_mm)),
             # D32: candidate other-types when this scene is class-boundary stratum
             # material; null in disjoint and pre-D31 corpora.
             "ambiguous_with": ambiguous if ambiguous else None,
@@ -634,6 +665,9 @@ def generate_scene(cfg: dict[str, Any], seed: int) -> tuple[dict[str, Any], dict
             "numpy": np.__version__,
         },
     }
+    # ISO 2553 welding symbol per weld seam: derived from the blocks above, no draw
+    # (weldgen/symbols.py; schema 2.4.1).
+    apply_weld_symbols(scene)
     if cfg.get("emit_mps", False):        # D25, Phase 6c: derived, no random draw
         from .mps import mps_rule
         scene["mps"] = mps_rule(scene)

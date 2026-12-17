@@ -1,6 +1,6 @@
 # Weld Seam Dataset — Scene Schema
 
-**schema_version: 2.3.0** — 1.0.0 frozen 2026-08-13; 1.1.0 D12/D16; 1.2.0 D18–D21; **2.0.0 (2026-08-15) removes `objects[].features`** — D17 withdrawn; **2.3.0 (2026-08-17)** adds `seams[].matches_joint_type`, `in_frame_fraction`, `visible_fraction` and **narrows `occluded_fraction`** to occlusion by another part.
+**schema_version: 2.5.0** — 1.0.0 frozen 2026-08-13; 1.1.0 D12/D16; 1.2.0 D18–D21; **2.0.0 (2026-08-15) removes `objects[].features`** — D17 withdrawn; **2.3.0 (2026-08-17)** adds `seams[].matches_joint_type`, `in_frame_fraction`, `visible_fraction` and **narrows `occluded_fraction`** to occlusion by another part.
 Phase 0 deliverable of [`../notes/dataset_plan.md`](../notes/dataset_plan.md) §4.
 Companion: [`PARAMETERS.md`](PARAMETERS.md).
 
@@ -30,6 +30,21 @@ D17 was withdrawn (§2.2.1). The policy above says that costs a full regeneratio
 DOI. It costs neither here, because **no scenes have been generated yet**; Phase 1 has not
 started. Recorded anyway, because the policy is only worth having if it is applied when it is
 free as well as when it hurts.
+
+**2.5.0 adds two enum members of `seams[].parametric.kind`: `ellipse_arc` and
+`section_trace`** (2026-12-17), with an optional `base_cut` in a `swept_slab`'s `params`.
+They carry the two strata of the box profile with a cut end (D29 families 8 and 9:
+mitred on a plate, coped onto a pipe; §2.2, §2.5 and `LIMITS.md` §8). A minor bump per the
+table above. Only scenes of those two strata use them, so no stored scene is affected and
+every 2.3.0, 2.4.0 and 2.4.1 scene stays valid; a reader that rebuilds parts or seams
+(`weldgen.geom.from_object`, `weldgen.curves.from_parametric`) needs the new forms before
+it opens one of the two strata.
+
+**2.4.1 adds one optional field: `seams[].iso_2553`** (2026-12-17), the ISO 2553 welding
+symbol of a weld seam (§2.5.2). A patch bump per the table above: readers that do not know
+the field are unaffected, and every 2.3.0 and 2.4.0 scene stays valid. It is a derived label,
+so a stored corpus takes it from `scripts/relabel_derived.py` without regeneration; a scene
+that gains the field takes the version string with it.
 
 **2.4.0 adds one enum member: `contact_mode: "line"`** (2026-10-19), a cylinder resting on the
 fixture table along a line. It exists because the D12 fixture twins were extended from the
@@ -213,7 +228,7 @@ special case.
 | `prepared_slab` (Phase 6b, D35 grooves) | `u` = length (seam direction), `v` = width with the prepared edge at v = 0, `w` = thickness (top at w = 0) | `+u` `-u` ends, `-v` back, `+w` `-w` broad, and the ISO 17659 preparation faces: `root` (root face), `fusion` (fusion face), `radius` (single-U's curved run; plane null, cylinder surface). Grooved seams store `seam_<i>_grooveroot` (the root-face-top gap centreline) IN PLACE of the D19 `_root`/`_gapmid` pair, which is square-prep only (D36). |
 | `prepared_prism` (2026-09-07, D28 on grooved butts) | the `prepared_slab` frame (`u` seam direction, prepared edge on v = 0, material v <= 0, top at w = 0) with a `prism` outline (`outline_uv` CCW, seam edge = vertices 0->1) | `+w` `-w` caps, `root` / `fusion` / `radius` (the prepared edge, as on `prepared_slab`), `s1` … `s{k-1}` (the outline's other sides; `s1` and `s{k-1}` are the notched end faces, planar). `s0` IS the prepared edge and is not a face. Cross-section identical to the rectangular primitive by construction (`PreparedSlab` is the edge oracle). |
 | `prism` (Phase 6a, D28 outlines) | `u`, `v` = outline plane, `w` = thickness `t` | `+w` `-w` (the caps — deliberately the slab's broad-face names, so `±w`-based classification is untouched), `s0` … `s{k-1}` (side rectangles; `s0` spans outline vertices 0→1, which the layouts pin as the seam-bearing edge) |
-| `swept_slab` (Phase 6, curved plate) | `u` = sweep parameter, `v` = width, `w` = thickness | `+u` `-u` (end caps), `+v` `-v` (lateral swept), `+w` `-w` (broad offset surfaces) |
+| `swept_slab` (Phase 6, curved plate) | `u` = sweep parameter, `v` = width, `w` = thickness | `+u` `-u` (end caps), `+v` `-v` (lateral swept), `+w` `-w` (broad offset surfaces). With `params.base_cut` (2.5.0: the box profile with a cut end) the `-v` end is CUT by the surface the band lands on, in the two forms a `tube`'s `base_cut` has: `{"kind": "plane", "n_local", "d"}` (a mitre; the face has a `plane`) or `{"kind": "cylinder", "point_local", "axis_local", "radius_mm"}` (a fishmouth; the face has a cylinder `surface`). The bottom is then at `cut(x, y) + z0_mm`, so `z0_mm` is the root gap along the band's axis and no longer the bottom; `z1_mm` stays the flat top. `weldgen.geom.from_object` builds either |
 | `cylinder` / `tube` (Phase 6) | `w` = axis | `lateral+` (outer), `lateral-` (inner, tube only), `+w` `-w` (caps) |
 
 **Face reference string:** `"<object_id>:<face_name>"` → `"A:+w"`, `"F:+w"`, `"B:-v"`.
@@ -323,6 +338,71 @@ Before this rule an `edge` scene reported four edge welds when two of them were 
 and a `butt` scene emitted a rectangle of seams whose short sides merely tracked the plate
 thickness.
 
+### 2.5.2 `seams[].iso_2553` — the welding symbol of a weld seam (schema 2.4.1)
+
+ISO 2553:2013 is the drawing notation for a weld. `seam_class` says what kind of weld a seam
+is in the generator's terms; `iso_2553` says it in the standard's, for every seam that is a
+weld of the joint (`weldable` and `matches_joint_type` both true). Other seams carry `null`.
+Derived by `weldgen/symbols.py` (`rule_version: "weldsymbol-0.1"`) from the joint type, the
+preparation, the seam class, the face pair, the throat and the gap: no draw.
+
+```jsonc
+"iso_2553": {
+  "rule_version": "weldsymbol-0.1",
+  "elementary": "fillet",          // the elementary symbol, by its name in Table 1
+  "table_1_no": 10,                // ... and its number there
+  "side": "arrow",                 // 4.7.2.1, with the arrow pointing at THIS seam
+  "size": {"letter": "a", "mm": 3.5},   // clause 5; null where no dimension is written
+  "all_around": false,             // 4.5.2, the weld all-around symbol
+  "root_gap_mm": null,             // 6.2, butt only
+  "groove_angle_deg": null,        // 6.3, V and bevel only
+  "tail": {"process_iso_4063": null, "position_iso_6947": null,
+           "filler": null, "quality_iso_5817": null}     // 4.8: not modelled
+}
+```
+
+| `seam_class` | `joint.type` | Elementary symbol (Table 1 no.) | Basis |
+|---|---|---|---|
+| `fillet` | T, corner | fillet (10) | ISO 9692-1 refs 3.1.1, 3.1.3: the standard's own column "Symbol (in accordance with ISO 2553)" |
+| `lap_toe` | lap, edge | fillet (10) | ISO 9692-1 ref 3.1.2; ISO 2553 Annex B, "Lap / Fillet" |
+| `edge` | corner (the outside weld) | fillet (10) | ISO 2553 Annex B, "Corner / Fillet, over 30° and less than 135°"; ISO 9692-1 ref 4.1.1 draws both welds of a corner with the fillet symbol |
+| `edge` | edge | edge (19) | ISO 2553 Table 1; Annex B, "Edge, 0° to 30°" |
+| `butt` | butt, square | square butt (1) | ISO 9692-1 refs 1.2.1, 2.1 |
+| `butt` | butt, single V | single-V butt (2); drawn from row 1.5: with broad root face (3) | ISO 9692-1 refs 1.3, 1.5 |
+| `butt` | butt, single bevel | single-bevel butt (4) | ISO 9692-1 ref 1.9.1 |
+| `butt` | butt, single U | single-U butt (6) | the symbol of ISO 9692-1 ref 1.8; the drawn section is ours (LIMITS.md A8) |
+
+The other fields:
+
+- **`size`** (clause 5). A fillet carries `a`, the nominal throat (5.5.1), which is
+  `fit.throat_thickness_mm` = 0.7 × the thinnest gauge. That is the generator's throat, not
+  a designed one: on 1 mm sheet it is 0.7 mm. A butt weld carries none, which the standard
+  reads as full penetration (5.4.1). An edge weld's dimension is its weld metal thickness
+  (5.10), which is not modelled: `null`.
+- **`side`** (4.7.2.1). `"arrow"`: the weld is made from this seam's side, so with the arrow on
+  this seam the symbol sits on the continuous line. `"other"`: the root-side seam of a grooved
+  butt, whose weld is made from the face the groove opens on (`+w`), so the symbol would sit
+  on the dashed line (system A). A T-joint's two fillets are two welds, each `"arrow"` on its
+  own seam; the two are not combined into one double-sided symbol.
+- **`all_around`** (4.5.2). True for a closed seam around a non-circular section: the box
+  profile. A seam around a circular section (pipe on plate, tilted pipe, saddle) does not take
+  it: "Welds extending around the circumference of a circular section ... do not require the
+  use of the weld all-around symbol".
+- **`root_gap_mm`, `groove_angle_deg`** (clause 6): what MAY be written with a butt symbol and
+  the scene already holds. A U's radius and root face are not part of a symbol (6.4); they are
+  in `joint.groove`.
+- **`tail`** (4.8). Process (ISO 4063), position (ISO 6947), filler and REQUIRED quality level
+  are not modelled, and the nulls say so. `joint.quality_level` is the ISO 5817 level the
+  FIT-UP satisfies, which is not the level a drawing requires of the weld.
+
+Two limits of the label. The fillet symbol of ISO 9692-1 Tables 3 and 4 carries the footnote
+"Symbol is only applicable for α = 90°", and the scenes run from 60 to 120°: the symbol is
+written all the same (ISO 2553 Annex B gives it to every corner between 30 and 135°), and the
+angle is in `joint.included_angle_deg` and `seams[].dihedral_deg`. And there is ONE symbol per
+seam: along a tilted pipe or a saddle the local angle between the walls changes, and a
+workshop changes the weld detail with it (EN 1993-1-8 7.3.1(2): "a butt weld, a fillet weld, or
+combinations of the two"); the label does not.
+
 ### 2.6 `reject_reason` vocabulary — frozen
 
 | Value | Meaning |
@@ -418,6 +498,8 @@ which is why weldable seams sort first.
                       #   analytic ray-cast visibility, no blind zone)
     mask_tack.png     #   uint8: tack index + 1 (D38 intervals on the seam polyline)
     mask_object.png   #   uint8: object_id + 1 workpieces, 255 fixture, 254 environment, 0 none
+    mask_clutter.png  #   uint8, clutter renders only: clutter instance 1..n, 0 none (clutter is
+                      #   254 "environment" in mask_object)
     view.json         #   K, T_world_cam, width, height, view_kind, draw record, per-file hashes
 ```
 
@@ -427,6 +509,19 @@ are byte-identical whether or not a scene has been rendered; `scene.json`'s rese
 (`docs/render.schema.json`). That is what keeps `generate(config, seed)` on a clean machine
 reproducing the released hash (§6.2) after rendering, and it is why a tier-1-only user can
 ignore tier 2 completely. The full design is `notes/dataset_plan.md` Phase 8.
+
+**Clutter (render schema 1.1.0, 2026-12-17).** A render config with a `clutter:` block
+(`configs/render/lab_v1_clutter.yaml`, rule `clutter-0.1`, `weldgen/render/clutter.py`) adds
+objects that lie on a welding bench around the assembly: CC0 workshop models, plate, pipe and
+box-section offcuts in the dataset's materials, and welding magnets. They exist only in the
+render; tier 1 is unchanged. `render.json` then carries `base_render_id`, the render_id of the
+same config without its clutter block: the appearance and camera draws come from it, so the
+views, lights, materials and substrate are those of the plain render of the scene. The clutter
+itself is drawn from `render_id` and recorded object by object under `draws.clutter` (kind,
+model and resting pose or offcut dimensions and material, yaw, position, `T_world_model`).
+Placement keeps view 0 a twin: no clutter hides, from the tier-1 camera, a point tier 1 sees;
+in a drawn view clutter may hide at most half of the visible primary seam, and the masks drop
+the hidden part (`masks.seam_points_hidden_by_clutter` per view in `view.json`).
 
 Meshes are **not** written per scene. Parts are parametric primitives; `scene.json`
 carries the primitive and its dims, and the generator reconstructs the exact mesh. Only
@@ -646,7 +741,14 @@ regenerable — you can reproduce any single scene from its id alone.
   `ellipse` (plane∩cylinder), `saddle` (cylinder∩cylinder, branch-parametrized
   quadratic), `composite` (chained exact segments — the tube-on-plate rounded
   rectangle), and `bspline` (**constructed input only**, never a fitted intersection —
-  the swept configurations draw the seam first and sweep the part along it). Per-kind
+  the swept configurations draw the seam first and sweep the part along it).
+  Schema 2.5.0 adds two for the box profile with a cut end: `ellipse_arc` (an open
+  elliptical arc, `center_mm`, `u_dir`, `v_dir`, `a_mm`, `b_mm`, `t0`, `t1`; a member
+  of the `composite` a MITRED box profile meets a plate along, four lines and four
+  quarter ellipses) and `section_trace` (a profile's outline, `section`, in the frame
+  `origin_mm`, `e1`, `e2`, `axis`, traced along `axis` onto `target`, a plane or a
+  cylinder: the box profile coped onto a pipe, one quadratic per outline point as
+  the `saddle` is, parametrized by the OUTLINE's arclength). Per-kind
   parameters are written by `weldgen.curves.to_parametric` and rebuilt by
   `from_parametric`; every position and tangent is analytic, so D1's exactness claim
   carries over unqualified. Conventions: `closed: true` marks full intersection curves;
@@ -914,7 +1016,8 @@ collapses, and nothing downstream is worth measuring.
 
 **`render.sha256` (tier 2).** The same idea for the render layer: sha256 over the canonical
 resolved render config and, per view in order, the sha256 of the `depth.png` array and the
-three mask arrays. Depth is a ray cast and the masks are constructed, so the same
+three mask arrays (and of `mask_clutter.png` when the view has one, so a render without clutter
+hashes exactly as before that option existed). Depth is a ray cast and the masks are constructed, so the same
 `render_id` on another machine must reproduce it bit for bit; RGB is path-traced, not
 bit-stable across GPUs, and its per-view hash is recorded in `view.json` as information
 only. `python -m weldgen verify-render --out <dir>` re-hashes a rendered corpus.

@@ -7,6 +7,8 @@ balance: a seam class that now has curved members gets them in equal measure.
 
     T       60 = 10 line + 10 circle + 10 ellipse + 10 saddle + 10 rounded_rect
                  + 10 swept_path                       (the 6 fillet-bearing families)
+            +20 = 10 rounded_rect_cut + 10 box_saddle  (the box profile with a cut end,
+                                                        added 2026-12-17; own seed block)
     butt    60 = 15 line square + 15 line grooved (D35 draw, square draws filtered)
                  + 30 arc (family 7)                   (line vs arc, 30/30 by family)
     corner  60   line only \
@@ -61,9 +63,16 @@ def _plate(cfg_name):
     return load_config(str(ROOT / "configs" / cfg_name)), generate_scene
 
 
+#: Keys a curved family's stratum sets over `curved_smoke.yaml`. The box profile (#5)
+#: draws its corner radius from EN 10219-2 Table 3 (2026-12-17, docs/LIMITS.md section 5):
+#: a geometry key, so the stratum is re-identified. The others are unchanged.
+CURVED_KEYS: dict[int, dict] = {5: {"hollow_section_limits": "EN"}}
+
+
 def _curved(family: int):
     cfg = load_config(str(ROOT / "configs" / "curved_smoke.yaml"))
     cfg["seam_families"] = [family]
+    cfg.update(CURVED_KEYS.get(family, {}))
     return cfg, generate_curved_scene
 
 
@@ -80,6 +89,9 @@ STRATA: dict[str, list] = {
         ("saddle",       ("curved", 4),               [3], 10, None),
         ("rounded_rect", ("curved", 5),               [4], 10, None),
         ("swept_path",   ("curved", 6),               [5], 10, None),
+        # extension sources (EXTENSION_SOURCES below): residues of their own seed block
+        ("rounded_rect_cut", ("curved", 8),           [0], 10, None),
+        ("box_saddle",       ("curved", 9),           [1], 10, None),
     ],
     "butt": [
         ("line_square",  ("plate", "bench6a_butt.yaml"), [0], 15, None),
@@ -92,12 +104,41 @@ STRATA: dict[str, list] = {
 }
 
 
+#: Sources added to a class after its corpora were built (2026-12-17: the box profile
+#: with a cut end). The six T sources' residues cover every seed from the base up, so a
+#: new source cannot join their walk without moving them; it walks a block of its own,
+#: `EXTENSION_SEED_OFFSET` above the base, with the extension sources' own stride. The
+#: seeds of every earlier source - and with them every stored scene id - stay put.
+#: The block lies above the class's other seeds, so a corpus trimmed to its LOWEST
+#: seeds (`balanced_corpus`) drops the extension sources first: take them whole.
+EXTENSION_SOURCES: dict[str, tuple[str, ...]] = {"T": ("rounded_rect_cut", "box_saddle")}
+EXTENSION_SEED_OFFSET = 50_000_000
+
+
 def _seeds(residues, stride, base_seed: int = BASE_SEED):
     i = 0
     while True:
         for r in residues:
             yield base_seed + r + stride * i
         i += 1
+
+
+def class_stride(jt: str) -> int:
+    """The seed stride of a class's ORIGINAL sources (what its manifest records)."""
+    ext = EXTENSION_SOURCES.get(jt, ())
+    return sum(len(res) for name, _, res, _, _ in STRATA[jt] if name not in ext)
+
+
+def source_seeds(jt: str, name: str, base_seed: int = BASE_SEED):
+    """The seeds a source walks, in order: its residues modulo the class stride from
+    the base - or, for an extension source, modulo the extension stride from the
+    extension block."""
+    ext = EXTENSION_SOURCES.get(jt, ())
+    residues = next(res for n, _, res, _, _ in STRATA[jt] if n == name)
+    if name not in ext:
+        return _seeds(residues, class_stride(jt), base_seed)
+    ext_stride = sum(len(res) for n, _, res, _, _ in STRATA[jt] if n in ext)
+    return _seeds(residues, ext_stride, base_seed + EXTENSION_SEED_OFFSET)
 
 
 def build(out_root: Path, quiet: bool, per_family: int | None = None, base_seed: int = BASE_SEED,
@@ -111,7 +152,7 @@ def build(out_root: Path, quiet: bool, per_family: int | None = None, base_seed:
     for jt, all_sources in STRATA.items():
         if classes and jt not in classes:
             continue
-        stride = sum(len(res) for _, _, res, _, _ in all_sources)
+        stride = class_stride(jt)
         class_dir = out_root / jt
         class_dir.mkdir(parents=True, exist_ok=True)
         index = open(class_dir / index_name, "w")
@@ -124,7 +165,7 @@ def build(out_root: Path, quiet: bool, per_family: int | None = None, base_seed:
             cfg, gen = (_plate(loader[1]) if loader[0] == "plate"
                         else _curved(loader[1]))
             emitted, attempts, t0 = 0, 0, time.time()
-            for seed in _seeds(residues, stride, base_seed):
+            for seed in source_seeds(jt, name, base_seed):
                 if emitted >= target or attempts >= ATTEMPT_CAP * target:
                     break
                 attempts += 1
@@ -178,7 +219,7 @@ def merge_indexes(out_root: Path) -> None:
         rows = [json.loads(l) for f in parts for l in open(f) if l.strip()]
         # a class whose manifest part was lost (pre-fix naming clash) is reconstructed from its index
         jt = class_dir.name
-        cm = manifest["classes"].setdefault(jt, {"stride": sum(len(r) for _, _, r, _, _ in STRATA[jt]), "sources": {}})
+        cm = manifest["classes"].setdefault(jt, {"stride": class_stride(jt), "sources": {}})
         for name, loader, residues, target, _ in STRATA[jt]:
             srows = [r for r in rows if r["source"] == name]
             if srows and name not in cm["sources"]:
