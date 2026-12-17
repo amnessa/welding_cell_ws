@@ -83,6 +83,9 @@ PARAMS: dict[str, Any] = {
     # twin - a pipe with one cut end, end for end - is turned before refining, when the views
     # say so clearly. false: every part is refined from the pose it was saved at
     "twin_check": True,
+    # settle a cut end's spin by its contact (RefineConfig.settle_cut, 2026-12-17): a pipe standing
+    # on its mitred or saddle-cut end is turned about its own axis until the cut rests evenly
+    "settle_cut": True,
     "random_seed": 0,
     # ... and this many random directions that aim up to offset_radius_m BESIDE the parts'
     # centre (multiview.ViewConfig.n_offset_views; the view study's third set). 0: none
@@ -175,6 +178,7 @@ class MultiviewRefiner:
                                resting_contact=bool(self.p("resting_contact")),
                                hold=tuple(x.strip() for x in str(self.p("hold_parts")).split(",") if x.strip()),
                                twin_check=bool(self.p("twin_check")),
+                               settle_cut=bool(self.p("settle_cut")),
                                quality_level=str(self.p("quality_level")))
         pcfg = mc.PreprocessConfig(voxel_m=float(self.p("voxel_m")))
         return vcfg, rcfg, pcfg

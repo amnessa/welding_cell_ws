@@ -63,6 +63,11 @@ ON_BOTH_MM = 0.75
 CLUSTER_MM = 2.5                      # seam points closer than this belong to one curve
 MIN_POINTS = 12
 JOIN_MM = 6.0                         # pieces of one seam this close, facing the same way, are one seam
+SHEET_LINK_MM = 2.0                   # band points of ONE wall surface: this close, facing the same way
+LOCAL_FLOOR_MM = 8.0                  # the wall's end is looked for this far round each wall point (> BAND_HI_MM)
+#: a loop may miss this much of its length (as one gap) and still be a loop: a scan's wall can be
+#: too rough there to give seam points. Larger gaps are a C-shaped seam (open)
+LOOP_GAP_MM, LOOP_GAP_FRACTION = 7.5, 0.05
 CONTINUE_MM = 3.0                     # the base's surface continues this far on both sides of the wall
 RAY_START_MM = 0.5                    # the torch cone starts this far off the seam (a mesh is not exact)
 NEAR_MISS = 2.0                       # as curved_seams.NEAR_MISS
@@ -182,13 +187,52 @@ def default_access(pose_tol_mm: float = 10.0, min_seam_length_mm: float = 10.0,
 def _drop(x: np.ndarray, A: PlacedMesh, bp: np.ndarray, bn: np.ndarray, btree, iters: int = ITERATIONS):
     """Points dropped onto the seam: alternately onto B's wall continued (the tangent plane of
     the nearest band point) and onto A's surface. Returns (x, index of the band point, how far
-    x is off B's continued wall)."""
+    x is off B's continued wall). Give it the band points of ONE wall surface (`_sheets`).
+
+    (Tried 2026-12-17 and dropped: a blend of the nearest band points' planes, a moving-least-
+    squares surface. It smoothed the scans' walls but moved the 3D prints' seams off the closed
+    form by up to 0.9 mm: the single nearest plane is the better model of a wall continued.)"""
     for _ in range(iters):
         _, k = btree.query(x)
         x = x - np.einsum("ij,ij->i", x - bp[k], bn[k])[:, None] * bn[k]
         x = A.closest(x)[0]
     _, k = btree.query(x)
     return x, k, np.abs(np.einsum("ij,ij->i", x - bp[k], bn[k]))
+
+
+def _sheets(p: np.ndarray, n: np.ndarray) -> np.ndarray:
+    """A label per band point: the wall SURFACE it lies on. Neighbours within SHEET_LINK_MM that
+    face the same way; the two faces of a wall (a pipe's outside and its bore, a sheet's two
+    sides) face opposite ways and fall apart.
+
+    Why it matters: where the wall leans over the base (a mitred or tilted pipe, its acute
+    side), the corner of the OUTSIDE lies nearer to the bore's lowest band points than to its
+    own. Dropped with every band point allowed, those seam points followed the bore's surface
+    to the bore's corner 2.5 mm away: the outside seam lost its acute side and came out open
+    (E101 tilted 36 deg on B2, 2026-12-17)."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from scipy.spatial import cKDTree
+    pairs = cKDTree(p).query_pairs(SHEET_LINK_MM, output_type="ndarray")
+    if len(pairs):
+        pairs = pairs[np.einsum("ij,ij->i", n[pairs[:, 0]], n[pairs[:, 1]]) > 0.0]     # a tight corner turns fast; the other face is opposite
+    g = coo_matrix((np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), shape=(len(p), len(p)))
+    return connected_components(g, directed=False)[1]
+
+
+def _drop_per_sheet(x0: np.ndarray, A: PlacedMesh, bp: np.ndarray, bn: np.ndarray, iters: int = ITERATIONS):
+    """`_drop` for every start point with the band points of its own wall surface only
+    (start point i belongs to band point i)."""
+    from scipy.spatial import cKDTree
+    lab = _sheets(bp, bn)
+    x, k, off = x0.copy(), np.arange(len(bp)), np.full(len(bp), np.inf)
+    for c in np.unique(lab):
+        m = np.flatnonzero(lab == c)
+        if len(m) < 3:
+            continue
+        xc, kc, oc = _drop(x0[m], A, bp[m], bn[m], cKDTree(bp[m]), iters)
+        x[m], k[m], off[m] = xc, m[kc], oc
+    return x, k, off
 
 
 def _clusters(x: np.ndarray, nb: np.ndarray, na: np.ndarray) -> list[np.ndarray]:
@@ -222,10 +266,75 @@ def _clusters(x: np.ndarray, nb: np.ndarray, na: np.ndarray) -> list[np.ndarray]
     return [np.flatnonzero(lab == c) for c in np.unique(lab) if (lab == c).sum() >= MIN_POINTS]
 
 
+def _loop_order(pts: np.ndarray) -> Optional[tuple[np.ndarray, float]]:
+    """(arclength of every point, length) for points that go ROUND: in their best-fit plane,
+    about their centroid, with no gap longer than LOOP_GAP_MM or LOOP_GAP_FRACTION of the
+    loop, and one point of the curve per direction (star-shaped: every closed seam round a
+    pipe, a box profile or a patch). None otherwise (an open seam, or a loop that folds).
+
+    The order is the angle, not a graph through the points: a graph found a complete loop
+    round E76 (1297 points, no 10-degree sector empty) to be open, and the seam went round
+    one and a half times with a 23 mm jump (2026-12-17)."""
+    c = pts.mean(axis=0)
+    U = np.linalg.svd(pts - c, full_matrices=False)[2]
+    u, v = (pts - c) @ U[0], (pts - c) @ U[1]
+    ang, rad = np.arctan2(v, u), np.hypot(u, v)
+    R = float(np.median(rad))
+    if R < 2.0:
+        return None
+    srt = np.sort(ang)
+    gaps = np.diff(np.r_[srt, srt[0] + 2.0 * np.pi])
+    if gaps.max() * R > max(LOOP_GAP_MM, LOOP_GAP_FRACTION * 2.0 * np.pi * R):
+        return None
+    nb = int(np.clip(2.0 * np.pi * R / 0.5, 72, 2000))           # a node every half millimetre of arc
+    k = np.floor((ang + np.pi) / (2.0 * np.pi) * nb).astype(int) % nb
+    nodes, node_ang, spread = [], [], []
+    for b in np.unique(k):
+        m = k == b
+        nodes.append(pts[m].mean(axis=0))
+        node_ang.append(float(np.angle(np.exp(1j * ang[m]).mean())))
+        spread.append(float(np.ptp(rad[m])))
+    if len(nodes) < 12 or np.percentile(spread, 90) > 3.0:       # it folds: more than one curve per direction
+        return None
+    nodes, node_ang = np.asarray(nodes), np.asarray(node_ang)
+    o = np.argsort(node_ang)
+    nodes, node_ang = nodes[o], node_ang[o]
+    sm = (np.roll(nodes, 1, axis=0) + nodes + np.roll(nodes, -1, axis=0)) / 3.0   # across the ribbon's width
+    s, total = _project_s(pts, sm, True)
+    return s % total, total
+
+
+def _project_s(pts: np.ndarray, cp: np.ndarray, closed: bool) -> tuple[np.ndarray, float]:
+    """(arclength of every point, length): each point's foot on the nearest segment of the
+    ordered backbone `cp` (closed: its last node joins its first)."""
+    from scipy.spatial import cKDTree
+    seg = np.linalg.norm(np.diff(np.vstack([cp, cp[:1]]) if closed else cp, axis=0), axis=1)
+    s_node = np.concatenate([[0.0], np.cumsum(seg)])
+    a = cp
+    b = np.vstack([cp[1:], cp[:1]]) if closed else cp[1:]
+    a = a[:len(b)]
+    _, k = cKDTree((a + b) / 2.0).query(pts, k=min(4, len(a)))
+    k = np.atleast_2d(k) if k.ndim == 1 else k
+    best_s, best_d = np.zeros(len(pts)), np.full(len(pts), np.inf)
+    for col in range(k.shape[1]):
+        j = k[:, col]
+        ab = b[j] - a[j]
+        t = np.clip(np.einsum("ij,ij->i", pts - a[j], ab) / np.clip(np.einsum("ij,ij->i", ab, ab), 1e-12, None), 0, 1)
+        d = np.linalg.norm(pts - (a[j] + t[:, None] * ab), axis=1)
+        better = d < best_d
+        best_d[better] = d[better]
+        best_s[better] = (s_node[j] + t * seg[j])[better]
+    return best_s, float(s_node[-1])
+
+
 def _order(pts: np.ndarray) -> tuple[np.ndarray, bool]:
     """(arclength of every point along its curve, closed?) for points scattered along ONE curve.
-    The curve's backbone is the longest shortest path through the points' neighbour graph; a
-    loop is two such paths between the same two ends."""
+    A loop is ordered by its angle (`_loop_order`). Otherwise the curve's backbone is the
+    longest shortest path through the points' neighbour graph; a loop the angle cannot order
+    (one that folds) is two such paths between the same two ends."""
+    loop = _loop_order(pts)
+    if loop is not None:
+        return loop[0], True, loop[1]
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import dijkstra
     from scipy.spatial import cKDTree
@@ -347,9 +456,15 @@ def _resample(pts: np.ndarray, s: np.ndarray, closed: bool, total: float, densit
     lo = np.searchsorted(s, grid - half)
     hi = np.searchsorted(s, grid + half)
     for i in range(n):
-        if hi[i] - lo[i] < 3:                                     # a thin spot: the nearest points
-            j = np.argsort(np.abs(s - grid[i]))[:3]
-            out[i] = pts[j].mean(axis=0)
+        if hi[i] - lo[i] < 3:                                     # a thin spot: across it, from either side
+            j1 = int(np.searchsorted(s, grid[i]))
+            j0 = j1 - 1
+            if 0 <= j0 and j1 < len(s) and s[j1] > s[j0]:
+                t = (grid[i] - s[j0]) / (s[j1] - s[j0])
+                out[i] = pts[j0] + t * (pts[j1] - pts[j0])
+            else:
+                j = np.argsort(np.abs(s - grid[i]))[:3]
+                out[i] = pts[j].mean(axis=0)
             continue
         ss, pp = s[lo[i]:hi[i]] - grid[i], pts[lo[i]:hi[i]]
         A = np.column_stack([np.ones_like(ss), ss])
@@ -391,14 +506,20 @@ def pair_seams(A: PlacedMesh, B: PlacedMesh, scene_all, access: dict[str, Any], 
     wall = (np.abs(np.einsum("ij,ij->i", bn_all, nA_face)) < WALL_MAX_COS) & (sdA > 0.2) & (sdA < reach)
     if wall.sum() < MIN_POINTS:
         return []
-    floor = float(np.percentile(sdA[wall], 2))                    # a gap lifts the whole band
-    lo = BAND_LO_MM + (floor if floor > 1.0 else 0.0)
-    band = wall & (sdA >= lo) & (sdA <= lo + BAND_HI_MM - BAND_LO_MM)
+    # the band starts where the wall ENDS, found round each wall point: a gap lifts it there,
+    # and only there (a fixed height above A lost the seam wherever the gap was larger than the
+    # band, and the seam came out in pieces)
+    widx = np.flatnonzero(wall)
+    wtree = cKDTree(bp_all[widx])
+    floor = np.full(len(bp_all), np.inf)
+    floor[widx] = [float(sdA[widx[js]].min()) for js in wtree.query_ball_point(bp_all[widx], LOCAL_FLOOR_MM)]
+    lo_pt = BAND_LO_MM + np.where(floor > 1.0, floor, 0.0)
+    band = wall & (sdA >= lo_pt) & (sdA <= lo_pt + BAND_HI_MM - BAND_LO_MM)
     if band.sum() < MIN_POINTS:
         return []
     bp, bn = bp_all[band], bn_all[band]
-    btree = cKDTree(bp)
-    x, k, off = _drop(cA[band], A, bp, bn, btree)
+    lo = float(np.max(lo_pt[band]))
+    x, k, off = _drop_per_sheet(cA[band], A, bp, bn)
     good = (off < ON_BOTH_MM) & (np.linalg.norm(x - bp[k], axis=1) < lo + BAND_HI_MM + tol)
     x, k = x[good], k[good]
     if len(x) < MIN_POINTS:
@@ -433,9 +554,11 @@ def pair_seams(A: PlacedMesh, B: PlacedMesh, scene_all, access: dict[str, Any], 
         q = (pts - depth * nB)[:, None, :] + grid[None, :, None] * up[:, None, :]
         sd = B.closest(q.reshape(-1, 3))[2].reshape(len(pts), len(grid))
         inside = sd < 0.0
-        start = int(np.searchsorted(grid, lo + 1.0))               # in the band: material for certain
+        # start in the band, at the height of each point's own band point: material for certain
+        starts = np.clip(np.searchsorted(grid, np.einsum("ij,ij->i", bp[kk] - pts, up)), 1, len(grid) - 2)
         support, gap = np.zeros(len(pts)), np.full(len(pts), np.inf)
         for i in range(len(pts)):
+            start = int(starts[i])
             if not inside[i, start]:
                 continue
             j = start

@@ -151,6 +151,18 @@ class RefineConfig:
     twin_ratio: float = 0.7
     twin_min_points: int = 40
     twin_differ_m: float = 0.0015         # a point tells two candidates apart when its distances to them differ by this
+    # settling a CUT end (2026-12-17): a pipe standing on its mitred or saddle-cut end shows
+    # every spin about its own axis the same, except at the cut, which is hidden in the joint.
+    # FoundationPose, the twin check and the refinement got it 6 to 51 deg wrong (S76 on R101:
+    # the gap along its foot ran from -10 to +13 mm, and the seam came out in pieces). The cut
+    # was made to fit what it stands on, so the spin that makes the gap most even is the
+    # physical one (`settle_cut`, as `curved_seams.settle_cut_spins` does for registered
+    # parts). Taken when the gap range (2 to 98 %) then is at most `settle_fit_mm`, or a third
+    # of before, and better by `settle_min_gain_mm`.
+    settle_cut: bool = True
+    settle_fit_mm: float = 2.0
+    settle_min_gain_mm: float = 1.0
+    settle_reach_mm: float = 15.0          # the cut end stands on a part whose surface it is this near (median)
 
 
 @dataclass
@@ -174,6 +186,11 @@ class Part:
     # 0.4 mm of overlap (half the sheet) however far its end is below it (2026-12-16: 6 mm
     # below, reported 0.39 mm, accepted)
     support: bool = False
+    # the part this one STANDS ON with its cut end (`_stands_on`, 2026-12-17): that neighbour is
+    # judged FILLED for it (`MeshShape.filled_sdf`), so it cannot sink through a pipe's wall.
+    # Only that way round: the base is not judged against the member filled - a member a few
+    # degrees off at its one-view pose pushed the run pipe away 10 mm / 9 deg (S76 on R101)
+    stands_on: str = ""
 
 
 @dataclass
@@ -235,6 +252,7 @@ class PartResult:
     turned: str = ""
     T_registered: Optional[np.ndarray] = None
     twin_scores: list = field(default_factory=list)
+    settled: str = ""                     # settle_cut: what was done to the spin, and why
 
 
 # ---------------------------------------------------------------- small helpers -------
@@ -265,7 +283,7 @@ def pose_delta(Ta: np.ndarray, Tb: np.ndarray, about: Optional[np.ndarray] = Non
 SUPPORT_DEPTH_M = 0.05
 
 
-def box_of(part: Part, T: np.ndarray) -> dict[str, Any]:
+def box_of(part: Part, T: np.ndarray, filled: bool = False) -> dict[str, Any]:
     """A neighbour as the overlap rule sees it: its bounding box, plus - when the part has
     a registered `shape` - that shape at pose T, which `signed_distance_box` and
     `neighbour_distance` then use instead of the box."""
@@ -274,6 +292,7 @@ def box_of(part: Part, T: np.ndarray) -> dict[str, Any]:
            "R": T[:3, :3].copy(), "half": (hi - lo) / 2, "group": "scene"}
     if part.shape is not None:
         out["shape"], out["T"] = part.shape, np.asarray(T, float).copy()
+        out["filled"] = bool(filled)
     if part.support:
         # the same footprint, from the part's top face SUPPORT_DEPTH_M downwards (its thin axis,
         # turned towards the ground): the part and the table under it as one block
@@ -284,6 +303,12 @@ def box_of(part: Part, T: np.ndarray) -> dict[str, Any]:
         out["support"] = {"centre": out["centre"] + out["R"][:, k] * down * SUPPORT_DEPTH_M / 2.0,
                           "R": out["R"], "half": half}
     return out
+
+
+def _neighbours(parts: Sequence[Part], poses: Sequence[np.ndarray], i: int) -> list[dict[str, Any]]:
+    """Part i's neighbours as the overlap rule sees them; the one it stands on, filled."""
+    return [box_of(parts[j], poses[j], filled=bool(parts[i].stands_on) and parts[j].name == parts[i].stands_on)
+            for j in range(len(parts)) if j != i]
 
 
 def _shifted(bx: dict[str, Any], c: np.ndarray) -> dict[str, Any]:
@@ -317,7 +342,10 @@ def signed_distance_box(p: np.ndarray, bx: dict[str, Any]) -> tuple[np.ndarray, 
         return np.where(deeper, sd2, sd), np.where(deeper[:, None], n2, n)
     if "shape" in bx:
         T = bx["T"]
-        sd, n_cad = bx["shape"].sdf((np.asarray(p, float) - T[:3, 3]) @ T[:3, :3])
+        # the part a member stands on counts as FILLED when it is a pipe: what passes through
+        # its wall into the bore is inside it (`MeshShape.filled_sdf`; a Shape has no such call)
+        f = (getattr(bx["shape"], "filled_sdf", None) if bx.get("filled") else None) or bx["shape"].sdf
+        sd, n_cad = f((np.asarray(p, float) - T[:3, 3]) @ T[:3, :3])
         return sd, n_cad @ T[:3, :3].T
     local = (p - bx["centre"]) @ bx["R"]
     q = np.abs(local) - bx["half"]
@@ -666,7 +694,7 @@ def resolve_twins(parts: Sequence[Part], views: Sequence[View], cfg: RefineConfi
         marked = [dataclasses.replace(p, support=True) if p.name in cfg.hold and not p.support else p for p in out]
         p = marked[i]
         poses = [np.asarray(q.T_saved, float).copy() for q in marked]
-        nbrs = [box_of(marked[j], poses[j]) for j in range(len(marked)) if j != i]
+        nbrs = _neighbours(marked, poses, i)
         d_other = (np.min([neighbour_distance(pts, b) for b in nbrs], axis=0) if nbrs
                    else np.full(len(pts), np.inf))
         dist = lambda T, x: np.abs(p.shape.sdf((x - T[:3, 3]) @ T[:3, :3])[0])
@@ -756,6 +784,94 @@ def resolve_twins(parts: Sequence[Part], views: Sequence[View], cfg: RefineConfi
     return out, found
 
 
+def _spin(t: dict[str, Any], psi: float) -> np.ndarray:
+    """4x4 (CAD frame, metres): a turn by psi (rad) about a fitted tube's own axis."""
+    T = np.asarray(t["T"], float).copy()
+    T[:3, 3] /= 1000.0
+    c, s_ = np.cos(psi), np.sin(psi)
+    Rz = np.eye(4)
+    Rz[:2, :2] = [[c, -s_], [s_, c]]
+    return T @ Rz @ np.linalg.inv(T)
+
+
+def settle_cut(parts: Sequence[Part], poses: Sequence[np.ndarray], cfg: RefineConfig,
+               only: Optional[Sequence[int]] = None, strict: bool = True,
+               stands: Optional[dict[int, int]] = None) -> dict[int, dict[str, Any]]:
+    """For every part that stands on its CUT end (`MeshShape.tube` with a cut base, not held):
+    the turn about its own axis that rests the cut evenly on what it stands on. Returns
+    {index: {"M": 4x4 to apply on the right of its pose (metres), "note", "base", "spin_deg",
+    "range_before_mm", "range_after_mm"}} for the turns worth taking (see RefineConfig).
+
+    The cut end's RIM (the scan's outer edge there) is turned in 1 deg steps, then 0.05 deg,
+    and its signed distance to each neighbour - a pipe filled, a held sheet with the table
+    under it - is taken; the range of those distances (2 to 98 %) is how unevenly it rests.
+
+    `strict=False` is for the one-view poses, before refining: their axes are a few degrees
+    off, so no spin makes the cut rest evenly (S76 on R101: 27.5 mm at the saved spin, 9.3 mm
+    at the best one, 1.6 mm at the same spin once refined). There the best spin is taken as
+    the start when it stands out (at most half the median range over all spins); the strict
+    rule decides after refining. `stands`, when given, is filled with {part: the part its cut
+    end stands on}, whether a turn was worth taking or not."""
+    out: dict[int, dict[str, Any]] = {}
+    stands = {} if stands is None else stands
+    marked = [dataclasses.replace(p, support=True) if p.name in cfg.hold and not p.support else p for p in parts]
+    for i, p in enumerate(marked):
+        if (only is not None and i not in only) or p.name in cfg.hold:
+            continue
+        f = getattr(p.shape, "tube", None)
+        t = f() if callable(f) else None
+        if t is None or t["base_cut"] is None or len(t["rim"]) < 24:
+            continue
+        Tw = np.asarray(poses[i], float)
+        Tt = Tw.copy()
+        Tt[:3, 3] *= 1000.0
+        Tt = Tt @ t["T"]                                            # the tube frame in the world (mm)
+        rim = t["rim"]
+        top = np.array([[0.0, 0.0, t["length_mm"]]])
+        best = None
+        for j, q in enumerate(marked):
+            if j == i:
+                continue
+            bx = box_of(q, poses[j], filled=True)
+            sd_mm = lambda loc: signed_distance_box((loc @ Tt[:3, :3].T + Tt[:3, 3]) / 1000.0, bx)[0] * 1000.0
+            g0 = sd_mm(rim)
+            if np.median(np.abs(g0)) > cfg.settle_reach_mm or float(sd_mm(top)[0]) < np.median(g0) + 0.5 * t["length_mm"]:
+                continue                                            # not standing on j with its cut end
+            rng_of = lambda g: float(np.percentile(g, 98) - np.percentile(g, 2))
+
+            def ranges(psis):
+                c, s_ = np.cos(psis), np.sin(psis)
+                x = rim[None, :, 0] * c[:, None] - rim[None, :, 1] * s_[:, None]
+                y = rim[None, :, 0] * s_[:, None] + rim[None, :, 1] * c[:, None]
+                loc = np.stack([x, y, np.broadcast_to(rim[None, :, 2], x.shape)], axis=-1).reshape(-1, 3)
+                g = sd_mm(loc).reshape(len(psis), len(rim))
+                return np.percentile(g, 98, axis=1) - np.percentile(g, 2, axis=1)
+            coarse = np.radians(np.arange(-180.0, 180.0, 1.0))
+            rc = ranges(coarse)
+            fine = coarse[int(np.argmin(rc))] + np.radians(np.arange(-1.0, 1.0001, 0.05))
+            rf = ranges(fine)
+            k = int(np.argmin(rf))
+            cand = (float(rf[k]), float(fine[k]), rng_of(g0), j, float(np.median(rc)))
+            if best is None or cand[0] < best[0]:
+                best = cand
+        if best is None:
+            continue
+        stands[i] = best[3]
+        after, psi, before, j, typical = best
+        psi = float(np.angle(np.exp(1j * psi)))
+        # strict: it must fit. Not strict (one-view poses): the best spin must stand out from
+        # the spins round the axis (half their typical range), whatever spin the pose had
+        if before - after < cfg.settle_min_gain_mm or \
+                after > (max(cfg.settle_fit_mm, before / 3.0) if strict else 0.5 * typical):
+            continue
+        out[i] = {"M": _spin(t, psi), "base": parts[j].name, "base_index": j, "spin_deg": float(np.degrees(psi)),
+                  "range_before_mm": before, "range_after_mm": after,
+                  "note": (f"turned {np.degrees(psi):+.1f} deg about its own axis so its {t['base_kind']} cut rests "
+                           f"evenly on {parts[j].name}: the gap along the cut ranged {before:.1f} mm, now "
+                           f"{after:.1f} mm (the cut is hidden in the joint; no view can see this spin)")}
+    return out
+
+
 def refine_assembly(parts: Sequence[Part], views: Sequence[View], cfg: Optional[RefineConfig] = None,
                     use_ownership: bool = True, per_view: bool = True,
                     rng: Optional[np.random.Generator] = None,
@@ -766,16 +882,39 @@ def refine_assembly(parts: Sequence[Part], views: Sequence[View], cfg: Optional[
     cfg = cfg or RefineConfig()
     rng = rng or np.random.default_rng(0)
     found: dict[int, dict] = {}
+    registered = [np.asarray(p.T_saved, float).copy() for p in parts]
     if cfg.twin_check and not _inner:
         parts, found = resolve_twins(parts, views, cfg, rng, use_ownership)
+    settled: dict[int, list[str]] = {}
+    if cfg.settle_cut and not _inner:
+        # before refining: the spin from the cut's contact, at the saved poses, so the fit
+        # starts from it and its prior holds it (the views cannot move it)
+        stands: dict[int, int] = {}
+        for i, st in settle_cut(parts, [p.T_saved for p in parts], cfg, strict=False, stands=stands).items():
+            parts = list(parts)
+            parts[i] = dataclasses.replace(parts[i], T_saved=np.asarray(parts[i].T_saved, float) @ st["M"])
+            settled.setdefault(i, []).append("before refining: " + st["note"])
+        parts = [dataclasses.replace(p, stands_on=parts[stands[i]].name) if i in stands else p
+                 for i, p in enumerate(parts)]
     results, diag = _refine_assembly(parts, views, cfg, use_ownership, per_view, rng, _inner)
+    if cfg.settle_cut and not _inner:
+        # after refining: once more at the refined poses (the axis is better known now)
+        acc = [i for i, r in enumerate(results) if r.accepted and not r.held]
+        for i, st in settle_cut(parts, [r.T for r in results], cfg, only=acc).items():
+            results[i].T = results[i].T @ st["M"]
+            settled.setdefault(i, []).append("after refining: " + st["note"])
     for i, f in found.items():
         r = results[i]
         r.twin_scores = f["scores"]
         if f["note"]:
-            r.turned, r.T_registered = f["note"], f["T_registered"]
+            r.turned = f["note"]
+    for i, notes in settled.items():
+        results[i].settled = "; ".join(notes)
+    for i, r in enumerate(results):
+        if r.turned or r.settled:
+            r.T_registered = registered[i]
             if not r.accepted:                           # kept as saved means as it WAS saved
-                r.T = f["T_registered"].copy()
+                r.T = registered[i].copy()
     return results, diag
 
 
@@ -802,7 +941,7 @@ def _refine_assembly(parts: Sequence[Part], views: Sequence[View], cfg: Optional
             if parts[i].name in cfg.hold:            # held: it still owns its points and stands in the others' way
                 continue
             mine = (owner == i) if use_ownership else np.ones(len(pts), bool)
-            nbrs = [box_of(parts[j], poses[j]) for j in range(len(parts)) if j != i]
+            nbrs = _neighbours(parts, poses, i)
             contacts = contact_samples(parts[i], poses[i], nbrs, cfg, rng)
             T_new, info = refine_part(parts[i], poses[i], parts[i].T_saved, pts[mine], nrm[mine], w[mine],
                                       nbrs, contacts, cfg, max_corr)
@@ -904,7 +1043,7 @@ def _fallback(results, parts, pts, nrm, w, owner, use_ownership, order, cfg: Ref
         if not r.accepted:
             continue
         mine = (owner == i) if use_ownership else np.ones(len(pts), bool)
-        nbrs = [box_of(parts[j], results[j].T) for j in range(len(parts)) if j != i]
+        nbrs = _neighbours(parts, [r_.T for r_ in results], i)
         contacts = contact_samples(parts[i], r.T, nbrs, cfg, rng)
         r.T, info = refine_part(parts[i], r.T, parts[i].T_saved, pts[mine], nrm[mine], w[mine],
                                 nbrs, contacts, cfg, max_corr)
@@ -935,7 +1074,7 @@ def _per_view(res: PartResult, part: Part, i: int, poses, parts, pts, nrm, w, la
     """D6: the part registered to each view alone (from the joint pose, same prior), the
     spread of those poses, and the extrinsic translation `d` (camera frame) from
     t_v = t0 + R_cam,v d."""
-    nbrs = [box_of(parts[j], poses[j]) for j in range(len(parts)) if j != i]
+    nbrs = _neighbours(parts, poses, i)
     contacts = contact_samples(part, poses[i], nbrs, cfg, rng)
     c_local = part.pts.mean(0)
     per, centres, Rs = [], [], []
@@ -1121,7 +1260,7 @@ def fitup_warnings(results: Sequence[PartResult], parts: Sequence[Part], cfg: Re
 def penetration_mm(parts: Sequence[Part], poses: Sequence[np.ndarray], i: int, cfg: RefineConfig,
                    rng: Optional[np.random.Generator] = None) -> float:
     """How deep part i's surface sinks into its neighbours at these poses (mm, >= 0)."""
-    nbrs = [box_of(parts[j], poses[j]) for j in range(len(parts)) if j != i]
+    nbrs = _neighbours(parts, poses, i)
     if not nbrs:
         return 0.0
     c = contact_samples(parts[i], poses[i], nbrs, cfg, rng)

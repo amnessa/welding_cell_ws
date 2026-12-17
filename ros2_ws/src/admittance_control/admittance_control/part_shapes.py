@@ -236,6 +236,7 @@ class MeshShape:
         self._cen = cen
         self._gauge = None
         self._twins = None
+        self._tube = False                 # not fitted yet (None: not a pipe)
 
     def sdf(self, p_cad_m: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """(signed distance (m), outward normal (CAD frame)) of points in the CAD frame."""
@@ -379,10 +380,111 @@ class MeshShape:
         self._twins = classes if decide else []
         return self._twins
 
+    # -------------------------------------------------------------- as a round pipe -----
+    def tube(self) -> Optional[dict[str, Any]]:
+        """The part as a round pipe, when it is one (2026-12-17): the generator's tube fitted
+        to the scan (`scan_primitives.fit_tube`; cached by the mesh, ~2 s the first time), with
+        the RIM of its base (cut) end. None for anything else (a sheet, a box profile, a ring
+        cut open). Keys: `T` (tube frame in the CAD frame, mm: +z along the axis from the base
+        end), `r_outer_mm`, `length_mm`, `base_cut` (None, or the plane / cylinder of a cut
+        end), `base_kind` and `rim` ((n, 3) points of the base end's outer edge, tube frame, mm)."""
+        if self._tube is False:
+            self._tube = _fit_tube_cached(self._v, self._tri)
+        return self._tube
+
+    def filled_sdf(self, p_cad_m: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """`sdf` with a pipe's bore FILLED, for judging a NEIGHBOUR against this part: a
+        branch that sinks through the run pipe's 2 mm wall into its bore is 5 mm inside the
+        pipe, not 1 mm inside its wall (2026-12-17: S42 and S60 sank 3 to 5 mm into R101 and
+        the overlap rule, seeing half the wall at most, let them). The filled pipe is the solid
+        between the outer wall, the top end and the base end's cut surface, so a saddle's
+        fishmouth stays open: the run pipe sits in it. Anything that is not a pipe: `sdf`."""
+        t = self.tube()
+        if t is None:
+            return self.sdf(p_cad_m)
+        T = t["T"]
+        p = np.atleast_2d(np.asarray(p_cad_m, float)) * 1000.0
+        q = (p - T[:3, 3]) @ T[:3, :3]
+        r = np.hypot(q[:, 0], q[:, 1])
+        phi = np.arctan2(q[:, 1], q[:, 0])
+        z0 = _base_height(t, phi)
+        d = np.stack([r - t["r_outer_mm"], z0 - q[:, 2], q[:, 2] - t["length_mm"]], axis=1)
+        k = np.argmax(d, axis=1)
+        sd = d[np.arange(len(q)), k]
+        radial = np.stack([q[:, 0], q[:, 1], np.zeros(len(q))], axis=1) / np.clip(r, 1e-9, None)[:, None]
+        n_loc = np.where((k == 0)[:, None], radial, np.where((k == 1)[:, None], [0.0, 0.0, -1.0], [0.0, 0.0, 1.0]))
+        outside = sd > 0
+        if outside.any():                      # out of the solid: the mesh's own distance is the true one
+            sd_m, n_m = self.sdf(p_cad_m)
+            sd_o = sd_m * 1000.0
+            sd = np.where(outside, np.maximum(sd, np.abs(sd_o)), sd)
+        return sd / 1000.0, n_loc @ T[:3, :3].T
+
     def boxes(self, T_world_cad_m: np.ndarray, label: str = "A") -> list[dict[str, Any]]:
         T = np.asarray(T_world_cad_m, float)
         return [{"name": f"part_{label}", "type": "box", "centre": T[:3, :3] @ (self._box_c / 1000.0) + T[:3, 3],
                  "R": T[:3, :3] @ self._box_R, "half": self._box_half / 1000.0, "group": "scene", "loose": True}]
+
+
+_TUBE_CACHE: dict[str, Any] = {}
+
+
+def _fit_tube_cached(v: np.ndarray, tri: np.ndarray) -> Optional[dict[str, Any]]:
+    """`MeshShape.tube`, fitted once per mesh (the node builds its shapes anew for every run)."""
+    import hashlib
+    key = hashlib.sha1(np.ascontiguousarray(v, np.float32).tobytes() + np.ascontiguousarray(tri, np.int64).tobytes()).hexdigest()
+    if key in _TUBE_CACHE:
+        return _TUBE_CACHE[key]
+    out = None
+    try:
+        import trimesh
+        from . import scan_primitives as sp
+        from .seam_from_registration import import_weldgen
+        import_weldgen()                   # the fit uses the generator's tube (weld_generator on the path)
+        mesh = trimesh.Trimesh(v, tri, process=False)
+        e = sp.fit_tube(mesh)
+        if e.get("primitive") == "tube":
+            T = np.asarray(e["T_cad_prim"], float)
+            p = e["params"]
+            q = (v - T[:3, 3]) @ T[:3, :3]
+            r = np.hypot(q[:, 0], q[:, 1])
+            on = np.abs(r - p["r_outer_mm"]) < 0.6
+            ang = np.sort(np.arctan2(q[on, 1], q[on, 0]))
+            full = len(ang) > 50 and np.diff(np.r_[ang, ang[0] + 2 * np.pi]).max() < np.radians(30.0)
+            if full and e["fit"]["outer_wall_mm"]["p95"] < 1.0:     # a whole pipe, not a ring cut open
+                out = {"T": T, "r_outer_mm": float(p["r_outer_mm"]), "length_mm": float(p["length_mm"]),
+                       "base_cut": p.get("base_cut"), "base_kind": e["base_end"], "rim": _rim(q[on], p["r_outer_mm"])}
+    except Exception:  # noqa: BLE001 - no trimesh or weldgen: not a pipe as far as anyone here knows
+        out = None
+    _TUBE_CACHE[key] = out
+    return out
+
+
+def _rim(q_outer: np.ndarray, r_o: float, n_bins: int = 120) -> np.ndarray:
+    """The base end's outer edge, tube frame: per sector round the axis, the outer-wall vertex
+    nearest the base end (lowest z)."""
+    phi = np.arctan2(q_outer[:, 1], q_outer[:, 0])
+    k = np.floor((phi + np.pi) / (2 * np.pi) * n_bins).astype(int) % n_bins
+    low = q_outer[:, 2] < np.percentile(q_outer[:, 2], 50)
+    out = []
+    for b in range(n_bins):
+        m = low & (k == b)
+        if m.any():
+            out.append(q_outer[np.flatnonzero(m)[np.argmin(q_outer[m, 2])]])
+    return np.asarray(out)
+
+
+def _base_height(t: dict[str, Any], phi: np.ndarray) -> np.ndarray:
+    """z of the base end's cut at angle phi on the outer wall (tube frame, mm); 0 when square."""
+    cut = t["base_cut"]
+    if cut is None:
+        return np.zeros(len(phi))
+    from weldgen.geom import Tube
+    try:
+        return Tube("A", "workpiece", 0, t["r_outer_mm"], min(1.0, 0.5 * t["r_outer_mm"]), t["length_mm"], np.eye(4),
+                    base_cut=cut).base_height(phi, t["r_outer_mm"])
+    except ValueError:
+        return np.zeros(len(phi))
 
 
 #: A registry entry describes its CAD when every CAD vertex lies this close to the

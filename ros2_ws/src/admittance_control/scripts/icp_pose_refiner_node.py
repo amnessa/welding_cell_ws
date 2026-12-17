@@ -893,7 +893,9 @@ class IcpPoseRefinerNode(Node):
                                'correction_mm': float(r.correction_mm), 'correction_deg': float(r.correction_deg),
                                'not_measured': list(r.weak), 'view_spread_mm': float(r.view_spread_mm),
                                # the twin check turned the saved pose before refining (a pipe end for end)
-                               'turned': str(getattr(r, 'turned', ''))}
+                               'turned': str(getattr(r, 'turned', '')),
+                               # a cut end's spin settled by its contact (multiview_refine.settle_cut)
+                               'settled': str(getattr(r, 'settled', ''))}
                 if r.accepted:
                     o['pose_before_refine'] = o['pose_static']
                     o['pose_static'] = np.asarray(r.T, float).tolist()

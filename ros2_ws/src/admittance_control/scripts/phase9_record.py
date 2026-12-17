@@ -335,8 +335,8 @@ def add(c: dict, capture: Path, out: Path, results: Path, models_dir: Path, meas
             "pose_m": (refined if refined is not None else start).tolist(),
             # "turned": the twin check found the single-view pose to be the part's twin (a pipe end for
             # end) and turned it before refining; T_world_part_single_view is the pose as registered
-            "refinement": {k: r.get(k) for k in ("accepted", "held", "reason", "turned", "correction_mm", "correction_deg", "fitness",
-                                                 "rmse_mm", "view_spread_mm", "not_measured")},
+            "refinement": {k: r.get(k) for k in ("accepted", "held", "reason", "turned", "settled", "correction_mm", "correction_deg",
+                                                 "fitness", "rmse_mm", "view_spread_mm", "not_measured")},
             "single_view_registration": {**stats, "icp_refine": icp}})
     np.savez_compressed(run / "cloud.npz", xyz=np.vstack(cloud["xyz"]).astype(np.float32),
                         normals=np.vstack(cloud["normals"]).astype(np.float32), object_id=np.concatenate(cloud["object_id"]))

@@ -131,6 +131,8 @@ def save_result(out_dir: str | Path, results: Sequence[Any], diag: Any, report: 
                       # the twin check turned the saved pose before refining: pose_start is the
                       # turned one, pose_registered what was saved
                       "turned": str(getattr(r, "turned", "")),
+                      # the cut end's spin, settled by its contact (multiview_refine.settle_cut)
+                      "settled": str(getattr(r, "settled", "")),
                       "pose_registered": (np.asarray(r.T_registered, float).tolist()
                                           if getattr(r, "T_registered", None) is not None else None),
                       "pose_refined": np.asarray(r.T, float).tolist() if r.accepted else None,
@@ -356,6 +358,9 @@ def format_replay(rp: Replay) -> str:
             lines.append(f"     WARNING: {notes[r.name]}")
         if getattr(r, "turned", ""):
             lines.append(f"     TURNED: {r.turned}"
+                         + ("" if r.accepted else " (not applied: it keeps the pose as saved)"))
+        if getattr(r, "settled", ""):
+            lines.append(f"     SETTLED: {r.settled}"
                          + ("" if r.accepted else " (not applied: it keeps the pose as saved)"))
         if getattr(r, "prior_shift_mm", 0.0):
             lines.append(f"     of the correction below, {r.prior_shift_mm:.2f} mm is the camera error at its scan pose "
