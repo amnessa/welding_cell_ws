@@ -882,6 +882,15 @@ recorder reads it and adds to `real.json` each part's primitive, `extension_flag
 outside the generator's draws for the stratum) and `twin` (the seams of the same
 configuration made of primitives, with their distance to the scan's seams).
 
+**Pipes standing on their cut end (`mv_settle_cut`, on; 2026-12-17).** A saddle-cut or mitred
+pipe standing on its cut shows every spin about its own axis the same, except at the cut,
+which is hidden in the joint. `refine_pose` turns its rim (from the scan) about the axis
+against what it stands on and takes the spin that rests it most evenly - before refining,
+from the one-view poses, and once more after. The reply says `SETTLED: turned ... deg`.
+The part it stands on is judged FILLED when that is a pipe, so it cannot sink through the
+pipe's wall unseen. A folder recorded with older code is made again from its own capture with
+`scripts/phase9_rebuild.py <id> | --all` (no robot; `--out` to compare first).
+
 **The twin check (`mv_twin_check`, on).** A part whose model nearly maps onto itself when
 turned (a pipe with one square and one cut end, turned end for end) can be SAVED as that
 twin: one view cannot tell, and the multi-view fit is as good either way. Before refining,

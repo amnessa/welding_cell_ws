@@ -747,6 +747,22 @@ measured gap pick the first tack.
     too old". The executor now renews a dead connection by itself (`motion.py`); until the nodes are restarted
     once, restart them. (thesis_notes 2026-12-17.) Two older tests of `test_motion.py` fail now and then on the
     loaded bench PC, with the committed code too (they count a cancel before it has arrived): make them wait.
+  - [x] 2026-12-17, pipes standing on their CUT end (saddles, tilted mitres) were wrong in all six records: the
+    spin was 6 to 51 deg off, S42 and S60 sat 3 to 5 mm inside R101, and the seam extractor lost acute sides
+    and complete loops. Fixed: `settle_cut`, the base a member stands on judged filled, `mesh_seams` reworked.
+    (thesis_notes 2026-12-17, "Pipes standing on their cut end".)
+  - [x] 2026-12-17, the ten folders recorded before the fix were made again from their captures
+    (`scripts/phase9_rebuild.py --all`, 16:18-16:22): every one has one closed outside seam and one closed bore
+    seam, 0.06 to 0.21 mm from its twin's. Tacks: S42/S60/S76 saddles 4/4/4, tilted E60/E76 8/10, E101 tilted 0
+    (not weldable by the torch rule, as its twin); the four on their square end unchanged.
+  - [ ] 2026-12-17, ON THE BENCH: restart the perception launch before the next capture (the node has the
+    settle; `mv_settle_cut` true), or the next records are made with the old code (rebuild them afterwards).
+  - [ ] 2026-12-17, E60 tilted 30 deg sits exactly on the torch rule's limit (a 60 deg acute side, a 30 deg cone):
+    the scan says weldable, the twin blocked. Decide whether the mesh verdict should match the closed form at
+    the boundary (e.g. the same ray start), or report boundary cases as such.
+  - [ ] 2026-12-17, the twin check turned E60 45 deg on weak evidence (its cut is hidden): for a part standing on
+    its cut end the spin is now the settle's, but the twin check still runs first. Consider skipping its spin
+    turns for such parts.
   - [ ] **2026-12-17, the HELD base's pose is the weakest link of the recorded labels.** It is the one-view pose,
     and the seam lies on its top face. Against the depth of all ten views, the base's measured surface is
     1.2 to 1.9 mm BELOW the model in S42, E60, E76 and T_ellipse E60, and 3.6 mm ABOVE it in E101, whose base

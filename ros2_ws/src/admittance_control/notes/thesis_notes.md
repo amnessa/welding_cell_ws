@@ -12,6 +12,94 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-12-17: Pipes standing on their cut end: a hidden spin, a sunk branch, and a seam extractor that lost its acute side
+
+**What happened.** The user saw 3 tacks and no seam line on two saddle records (S42 and S76 on
+the run pipe R101). All ten records so far were checked against their twins (the same
+configuration made of fitted primitives). Every pipe that stands on its CUT end (the three
+saddles, the three tilted mitres) was wrong; the four pipes standing on their square end
+were right.
+
+**Evidence: the cut end against what it stands on** (gap along the cut's rim, as recorded):
+
+| record | gap along the cut | spin that rests it evenly | after it |
+|---|---|---|---|
+| T_saddle S76 | -10.2 .. +13.1 mm | 51 deg off | range 1.5 mm |
+| T_ellipse E60 (30 deg mitre) | -1.2 .. +17.4 mm | 34 deg off | range 2.5 mm |
+| T_ellipse E76 (20 deg) | -2.6 .. +3.7 mm | 14 deg off | range 0.9 mm |
+| T_saddle S42 | -5.3 .. -0.5 mm | 16 deg off | range 1.1 mm, but 2.6 to 3.7 mm INTO the run pipe |
+| T_saddle S60 | -4.7 .. -1.0 mm | 6 deg off | range 1.6 mm, 2.1 to 3.7 mm into the run pipe |
+| T_ellipse E101 (36 deg) | -1.1 .. +1.2 mm | 1 deg off | range 1.6 mm |
+
+**Three causes.**
+1. *The spin is invisible.* A round pipe looks the same at any spin about its axis except
+   at its ends, and the cut end is hidden in the joint. FoundationPose's one-view pose, the
+   twin check (which judges by what the views see) and the refinement left it 6 to 51 deg
+   off; the twin check made E60 worse (it turned it 45 deg on weak evidence). The cut was made
+   to fit what it stands on, so the spin that makes the gap along it most even is the
+   physical one - what `curved_seams.settle_cut_spins` already did for registered parts.
+2. *A branch sank through the run pipe's wall unseen.* R101's wall is 2 mm, so a point inside
+   the wall is at most 1 mm deep, and the 1 mm overlap rule never fired: S42 and S60 sat 3 to
+   5 mm into the pipe. The same blindness as the thin sheet of 12-16, now on a hollow pipe.
+3. *The seam extractor* failed where the geometry got harder:
+   - on the acute side of a steep mitre, the outside's corner lies nearer to the BORE's lowest
+     band points than to its own, so its seam points slid to the bore's corner 2.5 mm away:
+     E101's outside seam lost its acute side, came out open, 458 mm with a 54 mm jump, for a
+     361 mm ellipse - and was called weldable because the part the torch cannot reach was
+     missing;
+   - a complete loop (E76, no 10-degree sector empty) was judged open by the graph method and
+     ordered round one and a half times (321 mm for 247.5);
+   - a fixed band height above the base lost the seam wherever the gap was larger than the
+     band (S76's pieces);
+   - one bad start of the fit-up walk (a 24 mm "gap" at a mitre's tip) threw away a whole
+     bore seam (E60).
+
+**What was changed.**
+- `multiview_refine.settle_cut`: the cut end's rim (from the scan, `MeshShape.tube`) is turned
+  about the pipe's axis in 1 deg steps against what it stands on; the most even spin is taken
+  before refining (from the one-view poses, when it stands out) and checked again after.
+  Reported as `SETTLED:`; switch `mv_settle_cut`.
+- `MeshShape.filled_sdf`: the part a member stands on counts as filled when it is a pipe. Only
+  that way round: judged both ways, a member a few degrees off pushed the run pipe away by
+  10 mm / 9 deg.
+- `mesh_seams`: each seam point is dropped onto its own wall surface (the outside or the bore,
+  `_sheets`); the band starts at the wall's local end; a loop is ordered by its angle about its
+  centre; a thin spot is bridged by interpolation; the fit-up walk starts at the band's foot.
+- `scripts/phase9_rebuild.py`: a recorded folder made again from its own capture with the
+  current code (no robot, no new capture).
+
+**Evidence: the ten records rebuilt from their captures** (in the real set, 16:18 to 16:22)
+
+| record | before | after | twin seam to scan seam (median) |
+|---|---|---|---|
+| T_saddle S42 | weld open 134.6 mm, fit-up -5.4..-0.6, 3 tacks | closed 137.6 mm, -0.9..-0.1, 4 tacks | 0.11 mm |
+| T_saddle S60 | weld closed, bore in 2 pieces, fit-up -4.8..-1.2 | closed 202.1 mm, -1.2..+0.4, 4 tacks | 0.11 mm |
+| T_saddle S76 | 3 pieces (one refused), 3 tacks | closed 251.5 mm, +0.4..+1.7, 4 tacks | 0.13 mm |
+| T_ellipse E60 | weld open 42.8 mm, 2 tacks | closed 207.3 mm, -1.3..+1.7, 8 tacks | 0.16 mm |
+| T_ellipse E76 | open 321 mm (twice round), 13 tacks | closed 247.5 mm, -1.2..-0.2, 10 tacks | 0.21 mm |
+| T_ellipse E101 | open 458 mm, "weldable", 18 tacks | closed 361.6 mm, bisector_blocked, 0 tacks | 0.13 mm |
+| T_circle (4) | closed, 6 / 8 / 10 / 14 tacks | the same | 0.06 to 0.19 mm |
+
+- Every record now has one closed outside seam and one closed bore seam, as its twin.
+- E101 tilted 36 deg: 54 deg on its acute side, where the generator's 30 deg torch cone does
+  not fit; its twin says the same. E60 tilted 30 deg sits exactly on that limit (60 deg): the
+  scan says weldable, the twin blocked. It flips on tenths of a degree.
+- The five 3D-print experiments against the closed form: worst point 0.25 mm (was 0.34).
+- Tests: `test/test_cut_ends.py` (a 36 deg mitre seam all round, a spun saddle settled, the
+  run pipe filled, the S76 capture replayed); with the other suites 145 pass, 10 skipped.
+
+**What we learned.**
+- What no view can see, the contact can: a cut fits what it was cut for. Use the physics for
+  the directions the camera cannot measure, and say in the report that it was used.
+- A twin built from different primitives found every one of these at once; "one closed seam
+  that its twin agrees with" is a check worth running on every record.
+- The same blindness twice (a thin sheet, a thin pipe wall): an overlap rule that measures
+  depth inside a shell needs the shell filled. Which way round matters.
+- A seam that is missing its hardest part can look weldable. Check that a seam is whole
+  before trusting its verdict.
+
+---
+
 ## 2026-12-17: After a robot restart every move was cancelled within milliseconds
 
 **What happened.** The arm refused to move: the controller accepted each trajectory and
