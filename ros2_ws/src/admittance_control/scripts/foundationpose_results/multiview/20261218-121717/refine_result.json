@@ -1,0 +1,154 @@
+{
+ "time": "2026-12-18 12:17:33",
+ "camera_offset_d_mm": [
+  -0.420976597697012,
+  0.4959526653170093,
+  -0.05906506571866254
+ ],
+ "camera_offset_applied_mm": null,
+ "views_used": [
+  1,
+  2,
+  5,
+  8
+ ],
+ "parts": [
+  {
+   "model": "base_plate_b2.ply",
+   "accepted": true,
+   "held": true,
+   "reason": "",
+   "pose_start": [
+    [
+     -0.7885420097743202,
+     0.026672935824869324,
+     0.6144021918219026,
+     -0.5449457854173974
+    ],
+    [
+     0.6139351003127107,
+     -0.024096469366777586,
+     0.7889886265137651,
+     0.20754083123992753
+    ],
+    [
+     0.03584956659567108,
+     0.9993537485087743,
+     0.0026256268516686547,
+     -0.09562331544336544
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "turned": "",
+   "settled": "",
+   "pose_registered": null,
+   "pose_refined": [
+    [
+     -0.7885420097743202,
+     0.026672935824869324,
+     0.6144021918219026,
+     -0.5449457854173974
+    ],
+    [
+     0.6139351003127107,
+     -0.024096469366777586,
+     0.7889886265137651,
+     0.20754083123992753
+    ],
+    [
+     0.03584956659567108,
+     0.9993537485087743,
+     0.0026256268516686547,
+     -0.09562331544336544
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "correction_mm": 0.0,
+   "correction_deg": 0.0,
+   "fitness": 0.0,
+   "rmse_mm": null,
+   "view_spread_mm": null,
+   "not_measured": [
+    "nothing measured"
+   ]
+  },
+  {
+   "model": "ARC76_170_20k.ply",
+   "accepted": true,
+   "held": false,
+   "reason": "",
+   "pose_start": [
+    [
+     0.8215902725891707,
+     0.23014778817181958,
+     -0.5215567271030751,
+     -0.7372575974843623
+    ],
+    [
+     0.5660360019933083,
+     -0.43809318264731884,
+     0.698339178168728,
+     0.49499499710904804
+    ],
+    [
+     -0.06776922925844632,
+     -0.8689685603734821,
+     -0.4902050312350476,
+     -0.29033712687463187
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "turned": "",
+   "settled": "",
+   "pose_registered": null,
+   "pose_refined": [
+    [
+     0.8230508732117123,
+     0.21455023981261578,
+     -0.525885400730792,
+     -0.7370382296445881
+    ],
+    [
+     0.5622803291552925,
+     -0.43849767122516303,
+     0.7011138450887443,
+     0.5008764686551282
+    ],
+    [
+     -0.08017537995202874,
+     -0.8727473786419857,
+     -0.481543270665358,
+     -0.2732154807600534
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "correction_mm": 14.905425123937505,
+   "correction_deg": 0.9321369742066193,
+   "fitness": 0.693,
+   "rmse_mm": 0.9681176465806884,
+   "view_spread_mm": 0.9763656750401839,
+   "not_measured": []
+  }
+ ],
+ "report": "capture 20261218-121717: 4 views, taken 2026-12-18 12:17:19\n  refined from 4 of the capture's 9 views (planned only); the others are kept as a record\n  view 1: az 150 el 60 roll 180, 898897 valid pixels -> 9188 points near the parts\n  view 2: az 240 el 45 roll 270, 827797 valid pixels -> 3932 points near the parts\n  view 5: az 330 el 45 roll 90, 850563 valid pixels -> 2526 points near the parts\n  view 8: az 60 el 45 roll 90, 856904 valid pixels -> 4986 points near the parts\n  rounds 2, matching distance 10 mm, smallest parallel-face gap 53.8 mm\n  base_plate_b2.ply: HELD at its saved pose on purpose (mv_hold_parts): not refined; 11976 points owned\n  ARC76_170_20k.ply: ACCEPTED\n     correction 14.91 mm / 0.93 deg; fitness 0.69, rmse 0.97 mm; 3687 points owned; overlap 1.00 mm; single views spread 0.98 mm\n     resting on base_plate_b2.ply: gap -1.0 .. -0.5 mm along the contact (ISO 5817 no. 617 limit 0.4 mm)\n  extrinsic translation error d = [-0.42, 0.5, -0.06] mm (camera frame; std per direction 0.10, 0.08, 0.04 mm; fit rms 0.88 mm)"
+}

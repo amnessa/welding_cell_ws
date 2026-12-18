@@ -1,0 +1,155 @@
+{
+ "time": "2026-12-18 10:26:34",
+ "camera_offset_d_mm": [
+  -0.4954391115981642,
+  0.8172493232931348,
+  0.2200247553610152
+ ],
+ "camera_offset_applied_mm": null,
+ "views_used": [
+  0,
+  2,
+  4,
+  6,
+  9
+ ],
+ "parts": [
+  {
+   "model": "base_plate_b2.ply",
+   "accepted": true,
+   "held": true,
+   "reason": "",
+   "pose_start": [
+    [
+     -0.6532152069635844,
+     -0.01708953768908252,
+     -0.7569794192004792,
+     -0.5514682089123946
+    ],
+    [
+     0.756300052264005,
+     0.033247351446539425,
+     -0.6533795562819925,
+     0.2093315101913002
+    ],
+    [
+     0.036333515340312865,
+     -0.9993010363866155,
+     -0.008792857308721399,
+     -0.04921353271202333
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "turned": "",
+   "settled": "",
+   "pose_registered": null,
+   "pose_refined": [
+    [
+     -0.6532152069635844,
+     -0.01708953768908252,
+     -0.7569794192004792,
+     -0.5514682089123946
+    ],
+    [
+     0.756300052264005,
+     0.033247351446539425,
+     -0.6533795562819925,
+     0.2093315101913002
+    ],
+    [
+     0.036333515340312865,
+     -0.9993010363866155,
+     -0.008792857308721399,
+     -0.04921353271202333
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "correction_mm": 0.0,
+   "correction_deg": 0.0,
+   "fitness": 0.0,
+   "rmse_mm": null,
+   "view_spread_mm": null,
+   "not_measured": [
+    "nothing measured"
+   ]
+  },
+  {
+   "model": "RR80_20k.ply",
+   "accepted": true,
+   "held": false,
+   "reason": "",
+   "pose_start": [
+    [
+     0.9795303221291369,
+     0.0013041040125852815,
+     -0.20129244233779037,
+     -0.607264114994353
+    ],
+    [
+     -0.16568980083536639,
+     0.5730898313400824,
+     -0.8025677137249742,
+     -0.07955792940362783
+    ],
+    [
+     0.11431202005355717,
+     0.819491515836082,
+     0.5615749438355978,
+     0.19319773218272573
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "turned": "",
+   "settled": "",
+   "pose_registered": null,
+   "pose_refined": [
+    [
+     0.9809398447819173,
+     0.013164088775182508,
+     -0.19386523072987086,
+     -0.6044120349215392
+    ],
+    [
+     -0.16717939982410576,
+     0.5656801091055279,
+     -0.8075005030566909,
+     -0.08049424690332135
+    ],
+    [
+     0.09903569656279865,
+     0.8245196910499323,
+     0.5570989228828614,
+     0.18683376346102348
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "correction_mm": 4.541462974491079,
+   "correction_deg": 0.9569948426915851,
+   "fitness": 0.5435,
+   "rmse_mm": 1.2890634689637135,
+   "view_spread_mm": 1.1264524745194284,
+   "not_measured": []
+  }
+ ],
+ "report": "capture 20261218-102611: 5 views, taken 2026-12-18 10:26:14\n  refined from 5 of the capture's 10 views (planned only); the others are kept as a record\n  view 0: az 90 el 45 roll 180, 879779 valid pixels -> 6495 points near the parts\n  view 2: az 210 el 60 roll 270, 896431 valid pixels -> 7912 points near the parts\n  view 4: az 270 el 45 roll 270, 878122 valid pixels -> 7760 points near the parts\n  view 6: az 30 el 45 roll 180, 873741 valid pixels -> 8021 points near the parts\n  view 9: az 330 el 45 roll 90, 852030 valid pixels -> 7107 points near the parts\n  rounds 2, matching distance 10 mm, smallest parallel-face gap 101.8 mm\n  base_plate_b2.ply: HELD at its saved pose on purpose (mv_hold_parts): not refined; 20789 points owned\n  RR80_20k.ply: ACCEPTED\n     correction 4.54 mm / 0.96 deg; fitness 0.54, rmse 1.29 mm; 14857 points owned; overlap 0.00 mm; single views spread 1.13 mm\n     resting on base_plate_b2.ply: gap +0.4 .. +2.7 mm along the contact (ISO 5817 no. 617 limit 0.4 mm)\n     WARNING: fit-up gap to base_plate_b2.ply up to 2.7 mm exceeds the ISO 5817 no. 617 level C fillet limit 0.4 mm (t 0.8 mm, the thinner member's gauge; a = 0.7 t)\n  extrinsic translation error d = [-0.5, 0.82, 0.22] mm (camera frame; std per direction 0.16, 0.08, 0.06 mm; fit rms 1.28 mm)"
+}

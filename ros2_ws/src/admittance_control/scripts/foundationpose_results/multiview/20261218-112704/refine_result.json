@@ -1,0 +1,153 @@
+{
+ "time": "2026-12-18 11:27:55",
+ "camera_offset_d_mm": [
+  -0.33794518548613645,
+  -0.06589703114043885,
+  0.741325918881181
+ ],
+ "camera_offset_applied_mm": null,
+ "views_used": [
+  2,
+  4,
+  5,
+  6,
+  7
+ ],
+ "parts": [
+  {
+   "model": "R101_20k.ply",
+   "accepted": true,
+   "held": false,
+   "reason": "",
+   "pose_start": [
+    [
+     -0.13506134502950132,
+     -0.855495352475976,
+     0.4998861220026285,
+     -0.3123119089578781
+    ],
+    [
+     0.02198034104551024,
+     0.5017977699466885,
+     0.8647056508917085,
+     0.5911471348240409
+    ],
+    [
+     -0.9905934068457883,
+     0.12777597570957966,
+     -0.04896940213153305,
+     -0.07463782611164416
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "turned": "",
+   "settled": "",
+   "pose_registered": null,
+   "pose_refined": [
+    [
+     -0.12236024825461105,
+     -0.8632304450011627,
+     0.4897562337226183,
+     -0.3166401699802197
+    ],
+    [
+     0.03420532998216247,
+     0.4895032370689765,
+     0.8713303485474407,
+     0.5967759545403264
+    ],
+    [
+     -0.9918961463015575,
+     0.12336847134534476,
+     -0.030368655387281947,
+     -0.06615830711882587
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "correction_mm": 2.945549629958858,
+   "correction_deg": 1.303659886171558,
+   "fitness": 0.385,
+   "rmse_mm": 2.0609552573817584,
+   "view_spread_mm": 2.2696380823726154,
+   "not_measured": []
+  },
+  {
+   "model": "RF50_20k.ply",
+   "accepted": true,
+   "held": false,
+   "reason": "",
+   "pose_start": [
+    [
+     0.34416334898348977,
+     -0.6144357792954862,
+     0.709943844496181,
+     -0.24538267643485692
+    ],
+    [
+     -0.9332788855303292,
+     -0.14118706311902718,
+     0.33023739193357765,
+     0.3234480363242004
+    ],
+    [
+     -0.10267478288136966,
+     -0.7762312067479461,
+     -0.6220313518070383,
+     -0.20006787678237703
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "turned": "",
+   "settled": "",
+   "pose_registered": null,
+   "pose_refined": [
+    [
+     0.3427753052765975,
+     -0.6182361939366017,
+     0.7073111752258124,
+     -0.24592738383635165
+    ],
+    [
+     -0.9329810700092108,
+     -0.13605116661077635,
+     0.33322125242594536,
+     0.3285668691482243
+    ],
+    [
+     -0.10977892829229306,
+     -0.7741279536166044,
+     -0.6234376459056383,
+     -0.2003251381679586
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "correction_mm": 3.9614813537669473,
+   "correction_deg": 0.4354876710815715,
+   "fitness": 0.58375,
+   "rmse_mm": 0.8537983858854432,
+   "view_spread_mm": 1.3015645760038355,
+   "not_measured": []
+  }
+ ],
+ "report": "capture 20261218-112704: 5 views, taken 2026-12-18 11:27:06\n  refined from 5 of the capture's 10 views (planned only); the others are kept as a record\n  view 2: az 300 el 45 roll 0, 844095 valid pixels -> 8378 points near the parts\n  view 4: az 240 el 45 roll 270, 861335 valid pixels -> 11398 points near the parts\n  view 5: az 180 el 60 roll 270, 887749 valid pixels -> 12509 points near the parts\n  view 6: az 60 el 45 roll 90, 802030 valid pixels -> 11471 points near the parts\n  view 7: az 0 el 45 roll 90, 815451 valid pixels -> 9673 points near the parts\n  rounds 2, matching distance 10 mm, smallest parallel-face gap 64.5 mm\n  R101_20k.ply: ACCEPTED\n     correction 2.95 mm / 1.30 deg; fitness 0.39, rmse 2.06 mm; 22056 points owned; overlap 0.87 mm; single views spread 2.27 mm\n  RF50_20k.ply: ACCEPTED\n     correction 3.96 mm / 0.44 deg; fitness 0.58, rmse 0.85 mm; 14585 points owned; overlap 0.96 mm; single views spread 1.30 mm\n  extrinsic translation error d = [-0.34, -0.07, 0.74] mm (camera frame; std per direction 0.11, 0.07, 0.06 mm; fit rms 1.43 mm)"
+}
