@@ -67,7 +67,7 @@ Endpoints:
 Configuration (all optional, via env vars):
 
     MESH_PATH        fallback CAD, used when PPF is off or classification fails
-                                                      (Data/Input/test_objv2_ear.ply)
+                                                      (the first .ply in CAD_DIR)
     MESH_SCALE       multiplied into the mesh on load (0.001 -- i.e. mm -> m)
     PPF_ENABLE       1 to classify, 0 to always use MESH_PATH        (1)
     CAD_DIR          directory scanned for library .ply files (Data/Input)
@@ -77,7 +77,16 @@ Configuration (all optional, via env vars):
                      of similar size are genuinely indistinguishable from one view;
                      raise this once you have watched real margins, and set
                      PPF_STRICT=1 to refuse rather than guess.        (0.0)
-    PPF_TAU          verification inlier radius in metres, i.e. your depth noise (0.008)
+    PPF_TAU          verification tolerance along the line of sight, in metres,
+                     i.e. your depth noise                              (0.008)
+    PPF_TAU_LATERAL  verification tolerance across the line of sight, in metres.
+                     Tight, because the camera is accurate to about a pixel
+                     sideways; it is what separates parts that differ only in
+                     width (a 50mm tube from a 62mm one). Set it equal to PPF_TAU
+                     for one round tolerance.                           (0.004)
+    PPF_NORMAL_RADIUS  radius in metres of the plane fit behind each scene normal.
+                     Several times the depth noise; too large smooths across the
+                     creases of small parts.                          (0.015)
     SYMMETRY_INFO    BOP models_info-style .json with `symmetries_discrete` /
                      `symmetries_continuous` for the object. Strongly recommended
                      for symmetric parts (plates, blocks): without it, registration
@@ -90,6 +99,11 @@ Configuration (all optional, via env vars):
                      the laptop's RTX 4060, so docker/run_container.sh sets 1 there.
                      Off by default: equivalence to the full-frame register is not
                      yet verified on a frame with a real part in it.      (0)
+    FP_MAX_FACES     CAD meshes with more triangles than this are simplified before
+                     FoundationPose renders them (the files, and the PPF library
+                     built from them, are untouched). GPU memory in register()
+                     grows with triangle count: a 400k-triangle mesh needs about
+                     13 GB and runs a 16 GB card out of memory. 0 disables. (20000)
     ZFAR             depth beyond this many metres is discarded (3.0)
     SAM2_CKPT/CFG    SAM2 checkpoint and its matching config
     TIMING_CSV       every request's per-stage timings are appended here, one row
@@ -134,31 +148,38 @@ from Utils import draw_posed_3d_box, draw_xyz_axis, symmetry_tfs_from_info  # no
 
 sys.path.insert(0, os.path.join(CODE_DIR, "scripts"))
 from ppf_classifier import (  # noqa: E402
+    LibraryFormatError,
     PPFLibrary,
     PPFParams,
     QueryParams,
     find_ply_files,
     scene_cloud_from_mask,
+    scene_points_from_mask,
 )
-from fp_tracking import Tracker, TrackingServer, register_cropped  # noqa: E402
+from fp_tracking import Tracker, TrackingServer, register_cropped, simplify_for_render  # noqa: E402
 
 app = Flask(__name__)
 
 DATA_DIR = os.path.join(CODE_DIR, "Data", "Input")
 OUTPUT_DIR = os.path.join(CODE_DIR, "Data", "Output", "foundationpose_results")
 
-MESH_PATH = os.environ.get("MESH_PATH", os.path.join(DATA_DIR, "test_objv2_ear.ply"))
 MESH_SCALE = float(os.environ.get("MESH_SCALE", "0.001"))
 SYMMETRY_INFO = os.environ.get("SYMMETRY_INFO", "")
 EST_REFINE_ITER = int(os.environ.get("EST_REFINE_ITER", "5"))
+FP_MAX_FACES = int(os.environ.get("FP_MAX_FACES", "20000"))
 ZFAR = float(os.environ.get("ZFAR", "3.0"))
 
 PPF_ENABLE = os.environ.get("PPF_ENABLE", "1") not in ("0", "false", "False")
 CAD_DIR = os.environ.get("CAD_DIR", DATA_DIR)
+# The fallback CAD has no fixed default. Parts come and go from CAD_DIR, and a
+# hard-coded filename stops the server starting the day that part is moved out.
+MESH_PATH = os.environ.get("MESH_PATH") or next(iter(find_ply_files(CAD_DIR)), "")
 PPF_LIBRARY = os.environ.get("PPF_LIBRARY", os.path.join(CODE_DIR, "Data", "ppf_library.npz"))
 PPF_MIN_MARGIN = float(os.environ.get("PPF_MIN_MARGIN", "0.0"))
 PPF_STRICT = os.environ.get("PPF_STRICT", "0") not in ("0", "false", "False")
 PPF_TAU = float(os.environ.get("PPF_TAU", "0.008"))
+PPF_TAU_LATERAL = float(os.environ.get("PPF_TAU_LATERAL", "0.004"))
+PPF_NORMAL_RADIUS = float(os.environ.get("PPF_NORMAL_RADIUS", "0.015"))
 
 SAM2_CKPT = os.environ.get(
     "SAM2_CKPT", os.path.join(CODE_DIR, "weights", "sam2", "sam2.1_hiera_small.pt"))
@@ -334,7 +355,7 @@ def load_cad(path):
     """
     if path in _mesh_cache:
         return _mesh_cache[path]
-    mesh = trimesh.load(path, force='mesh')
+    mesh = simplify_for_render(trimesh.load(path, force='mesh'), FP_MAX_FACES)
     if MESH_SCALE != 1.0:
         mesh.apply_scale(MESH_SCALE)
     to_origin, extents = trimesh.bounds.oriented_bounds(mesh)
@@ -351,7 +372,7 @@ def load_cad(path):
     else:
         tex = "none (flat gray)"
     logging.info(f"loaded CAD {os.path.basename(path)}: extents={mesh.extents.round(4)}m "
-                 f"texture={tex}")
+                 f"{len(mesh.faces)} faces texture={tex}")
     _mesh_cache[path] = (mesh, to_origin, bbox)
     return _mesh_cache[path]
 
@@ -364,6 +385,10 @@ def load_estimator():
     this one instance rather than a second FoundationPose. That is what makes it
     affordable to let the classifier choose the mesh per request.
     """
+    if not os.path.isfile(MESH_PATH):
+        raise SystemExit(
+            f"no fallback CAD: MESH_PATH={MESH_PATH!r} is not a file. Put a .ply in "
+            f"CAD_DIR={CAD_DIR} or set MESH_PATH to one.")
     mesh, _, _ = load_cad(MESH_PATH)
     symmetry_tfs = None
     if SYMMETRY_INFO:
@@ -401,7 +426,9 @@ def use_cad(path):
 
 
 def load_ppf_library():
-    """The CAD library, rebuilt from CAD_DIR if the .npz is missing or stale.
+    """The CAD library, rebuilt from CAD_DIR if the .npz is missing or in an old format.
+
+    A .ply edited after the .npz was written is NOT detected; rebuild by hand.
 
     Auto-building on a missing .npz is deliberate: the alternative is a server that
     starts fine and then fails on the first live trigger because nobody ran the
@@ -413,13 +440,19 @@ def load_ppf_library():
         logging.info("PPF_ENABLE=0: classification off, every request uses MESH_PATH")
         return None
     try:
+        why = f"no library at {PPF_LIBRARY}"
         if os.path.exists(PPF_LIBRARY):
-            return PPFLibrary.load(PPF_LIBRARY, train=True)
+            try:
+                return PPFLibrary.load(PPF_LIBRARY, train=True)
+            except LibraryFormatError as exc:
+                # Written by an older version of the classifier. Everything in it is
+                # derived from the .ply files, so rebuilding loses nothing.
+                why = str(exc)
         paths = find_ply_files(CAD_DIR)
         if not paths:
             logging.warning(f"no .ply files in CAD_DIR={CAD_DIR}; classification off")
             return None
-        logging.info(f"no library at {PPF_LIBRARY}; building it from {len(paths)} "
+        logging.info(f"{why}; building it from {len(paths)} "
                      f"CAD file(s) in {CAD_DIR}")
         lib = PPFLibrary.build(paths, PPFParams(mesh_scale=MESH_SCALE))
         if not lib.models:
@@ -459,16 +492,19 @@ def classify_object(depth, K, mask, timer=None):
 
     started = time.monotonic()
     t_cloud = time.perf_counter()
-    pts, nrm = scene_cloud_from_mask(depth, K, mask)
+    pts, nrm = scene_cloud_from_mask(depth, K, mask, normal_radius=PPF_NORMAL_RADIUS)
+    # PPF votes with the 2000-point cloud above; the score is measured against this
+    # one, thinned only to the spacing of the library's own verification clouds.
+    dense = scene_points_from_mask(depth, K, mask, LIBRARY.params.verify_spacing)
     if timer:
         timer.add('mask -> scene point cloud', time.perf_counter() - t_cloud,
-                  detail=f"{len(pts)} pts")
+                  detail=f"{len(pts)} pts to vote, {len(dense)} to score")
     if len(pts) < 20:
         return None, {'ok': False, 'scores': {},
                       'message': f'only {len(pts)} points survived masking the depth'}
 
-    report = LIBRARY.classify(pts, nrm, K=K, q=QueryParams(
-        tau_m=PPF_TAU, min_margin=PPF_MIN_MARGIN))
+    report = LIBRARY.classify(pts, nrm, K=K, verify_pts=dense, q=QueryParams(
+        tau_m=PPF_TAU, tau_lateral_m=PPF_TAU_LATERAL, min_margin=PPF_MIN_MARGIN))
     report['elapsed_sec'] = round(time.monotonic() - started, 2)
     if timer:
         timer.add_ppf(report)
@@ -763,6 +799,7 @@ def health():
         "fallback_mesh_path": MESH_PATH,
         "mesh_scale": MESH_SCALE,
         "est_refine_iter": EST_REFINE_ITER,
+        "fp_max_faces": FP_MAX_FACES,
         "interactive": bool(os.environ.get('DISPLAY')),
         "busy": _lock.locked(),
         "ppf": {
@@ -773,6 +810,8 @@ def health():
             "min_margin": PPF_MIN_MARGIN,
             "strict": PPF_STRICT,
             "tau_m": PPF_TAU,
+            "tau_lateral_m": PPF_TAU_LATERAL,
+            "normal_radius_m": PPF_NORMAL_RADIUS,
         },
         "tracking": TRACK_SERVER.health() if TRACK_SERVER is not None else None,
     })
@@ -902,6 +941,7 @@ def add_model():
             "diameter_m": round(rec.diameter, 5),
             "extents_m": np.asarray(rec.extents).round(5).tolist(),
             "model_points": int(len(rec.cloud)),
+            "verify_points": int(len(rec.verify_cloud)),
             "models": LIBRARY.names,
             # A newly exported part is exactly where a wrong FreeCAD export unit
             # shows up, and the extent pre-filter compares physical size, so a
@@ -949,21 +989,7 @@ def predict_pose():
         # PPF names the part; that name selects the mesh; FoundationPose then
         # estimates the pose from that mesh, from scratch. The classifier's own
         # internal pose hypotheses do not survive this line.
-        # A re-registration (fp_tracker_node on LOST) already knows the part: register
-        # that CAD and skip PPF, which reclassified the projected mask and answered
-        # the plate under the part (2026-10-09, C1 -> test_objv2_ear).
-        forced = (request.form.get('object_name')
-                  or (request.files['object_name'].read().decode().strip()
-                      if 'object_name' in request.files else ''))
-        if forced:
-            cad_path = cad_path_for(forced)
-            if cad_path is None:
-                return jsonify({"status": "error",
-                                "message": f"object_name '{forced}' is not in the CAD "
-                                           f"library"}), 400
-            report = {"object_name": forced, "forced": True}
-        else:
-            cad_path, report = classify_object(depth, K, mask, timer)
+        cad_path, report = classify_object(depth, K, mask, timer)
         if cad_path is None:
             if PPF_STRICT and LIBRARY is not None:
                 return jsonify({
