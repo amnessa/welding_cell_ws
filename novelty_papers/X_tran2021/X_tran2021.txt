@@ -1,0 +1,669 @@
+The International Journal of Advanced Manufacturing Technology (2021) 115:2145–2159
+https://doi.org/10.1007/s00170-021-07186-0
+
+    ORIGINAL ARTICLE
+
+
+
+CAD integrated automatic recognition of weld paths
+Tuan Anh Tran1 · Andrei Lobov1 · Tord Hansen Kaasa1 · Morten Bjelland2 · Ole Terje Midling3
+
+Received: 7 January 2021 / Accepted: 29 April 2021 / Published online: 20 May 2021
+© The Author(s) 2021
+
+Abstract
+In this paper, a CAD integrated method is proposed for automatic recognition of potential weld locations in large assembly
+structures predominantly comprised of weld joints. The intention is to reduce the total man-hours spent on manually locating,
+assigning, and maintaining weld-related information throughout the product life cycle. The method utilizes spatial analysis
+of extracted stereolithographic data in combination with available CAD functions to determine whether the accessibility
+surrounding a given intersection edge is sufficient for welding. To demonstrate the method, a system is developed in Siemens
+NX using their NXOpen Python API. The paper presents the application of the method to real-life use cases in varying
+complexity in cooperation with industrial partners. The system is able to correctly recognize almost all weld lines for the
+parts considered within a few minutes. Some exceptions are known for particular intersection lines located deep within
+notched joints and geometries weldable through sequential assembly, which are left as a subject to further works.
+
+Keywords Computer-aided design · Topology analysis · Feature recognition · Weld automation
+
+
+1 Introduction                                                               dealing with individualized products, several challenges
+                                                                             arise with respect to manufacturing processes and product
+The demand for individualized and customized products                        flexibility.
+calls for flexible and intelligent development processes. In                    Systems created with knowledge-based engineering
+such industries, a desire has risen to adopt robotic systems                 (KBE) aim to provide the flexibility and automation
+to automate the welding processes and further increase                       to the product development processes by capturing and
+production efficiency. Automotive and aerospace industries                   characterizing engineering intent behind decisions. This
+have already successfully adopted many such methods                          captured knowledge, or logic, can be redeployed at a
+for production of high volume products. However, when                        given time to automate decisions and design parameters,
+                                                                             and provide smarter and more optimized solutions taking
+ Tuan Anh Tran                                                              available information into account. However, in order to
+     tuan.a.tran@ntnu.no                                                     build such systems, methods for recognizing of specific
+                                                                             features are considered a necessity [1, 2].
+     Andrei Lobov
+     andrei.lobov@ntnu.no                                                       Industries dealing with individualized large metal struc-
+                                                                             tures where the predominant joint mechanism between
+     Tord Hansen Kaasa                                                       parts is comprised of welds end up spending considerable
+     tordkaasa@gmail.com                                                     amounts of time defining such weld joints. Furthermore,
+     Morten Bjelland                                                         instructions in the form of 2D drawings, or robotic welding
+     morten.bjelland@leirvik.com                                             trajectory, have to be generated. When paired with a desire
+                                                                             to provide customized products, these processes often need
+     Ole Terje Midling                                                       to be repeated due to changes in parts and geometry.
+     ole.terje.midling@m-a.no
+                                                                                In this paper, we present an approach to automatically
+                                                                             identify and assign potential welding paths based on
+1    Norwegian University of Science and Technology,                         geometric features in 2.5D. The feature recognition system
+     Richard Birkelands vei 2b, Trondheim, NO-7034, Norway
+                                                                             is aimed to work in an integrated CAD environment to
+2    Leirvik AS, Stord, Norway                                               provide assistance to the development process, functioning
+3    Marine Aluminium AS, Avaldsnes, Norway                                  as a cornerstone to KBE systems such as presented in
+2146                                                                                  Int J Adv Manuf Technol (2021) 115:2145–2159
+
+
+Prescott et al. [3]. By integrating systems into a CAD           more natural for human engineers to use. In [7], Visual
+environment, we can achieve high-level automation of             Basic for Application (VBA) with Autodesk Inventor was
+tasks otherwise considered mundane yet time-consuming            used to implement an algorithm for machining feature (MF)
+by humans with minimal disruption to existing workflows.         recognition. The API allowed easier organization (a tree-
+The viability of the approach is investigated through an         like structure) and use of software objects to express and
+implementation in Siemens NX using the NXOpen Python             solve the feature recognition problem. In [8], integration of
+API. Other well-established CAD systems also have or are         feature recognition approaches using Siemens NX and the
+developing their own respective APIs to allow users to           NX Open API is investigated with the goal to accelerate
+expand on functionalities [4, 5]. Though, implementations        production and manufacturing processes down the line.
+on these systems have yet to be demonstrated.                       Feature recognition systems play an important role in
+    The approach consists of several stages, starting with       automating processes. CAD models can be analyzed in
+the extraction of intersecting curves between different solid    various ways to extract useful information of features for
+bodies and assembly parts. Geometric features in the form        different applications. For example, to support welding
+of stereolithographic data are then extracted from the           information retrieval, topological analysis can be combined
+assembly model to be analyzed with respect to the topology.      with rules in large assemblies to be able to automatically
+The intersecting curves are then used as a baseline for          identify weld joints and types. This can be further
+generating cross-sections of all the potential weld lines. The   extended to characterizing the joints types themselves to
+cross-sections can be generated by performing slices of the      match strength and cost requirements. The recognition
+triangle-based geometry following arbitrary planes using         of machining features is in many cases considered a
+intersection curve positions and direction. The generated        cornerstone to automatic machining [2]. Tool paths can be
+cross-sections can be analyzed in a 2D environment using         generated depending on various machining features. It is
+ray casting techniques to derive at values for accessibility     being sliced to recognize 2D cross-section/features. The
+and space from the weld joint. Furthermore, these spaces         importance of feature recognition systems was presented in
+can be defined by controlling the length of the rays used,       [1]. The paper reports on a method of feature recognition
+allowing non-accessible spaces to be filtered out based on       using light rays from a given direction, i.e., machining
+the tool-size requirements. By focusing on the topology          direction. The method builds on a pre-existing paper [9].
+of the model and the cross-sections, the need for manual            The presence of APIs also allows customized KBE
+specification of and definition of parts is reduced while        solutions to be integrated into the development framework.
+increasing the detection accuracy robustness.                    A KBE application for detecting manufacturing tasks
+    In Section 3, the approach using Siemens NX and the          on CAD models, which is used for recognizing and
+NXOpen Python API for the CAD environment will be                characterizing a few types of weld based on rule-based
+outlined in detail. As a final step, a demonstration of our      logic, was reported in [10]. The weld path is represented
+solution following a number of use cases including those         using ontologies as curve primitives: lines, circular arcs
+based on Leirvik AS and Marine Aluminum AS products,             or B-spline curves. These can be fed to robot program
+Fig. 8c and d respectively, is presented in Section 4. The       planning systems without the need for complex geometry
+system is able to successfully generate all correct weld lines   engines. The welding gaps could also be represented in
+depending solely on the geometrical data in the STEP files       the ontology. However, a persisting drawback is that the
+given.                                                           system only works by comparing two parts (plates) at
+                                                                 the time. The information used to power the rules are
+                                                                 wall direction, gap position, joint position, angle, throat
+2 Related work                                                   thickness and the intersection. Furthermore, the scope did
+                                                                 not consider more complex shapes where actual weldability
+Modern CAD systems come with Application Program-                and reachability might become a problem. Furthermore,
+ming Interfaces (APIs) built-in. These kinds of API are          in order to answer the demand in cost-efficiency the
+particularly useful in supporting, and making it easier for      knowledge transfer between product design and process
+Small and Medium Enterprises (SMEs) to develop their own         planning needs to become faster. Making the right selection
+customized and dedicated solutions. Repetitive work tasks        of steps gives as a result low production costs and efficient
+commonly deemed mundane to humans can be replaced by             results [11]. KBE can support automatic programming
+lines of code, potentially saving thousands of work-hours        going for lot size one products [12].
+down the line.                                                      CAD-based frameworks are developed to integrate infor-
+   For instance, extension and use of the NXOpen API were        mation in CAD throughout the process of product devel-
+described in [6]. The extended API allows a reduced amount       opment and manufacturing, exemplified in the automation
+of code needed from thousands to several lines making it         of the coating process deriving programming solution for
+Int J Adv Manuf Technol (2021) 115:2145–2159                                                                               2147
+
+
+robotic work cells [13]. An example case of integrated CAD       is quite simple, because mesh nodes at the end are given
+methods to support manufacturing is reported in [14], where      as boundary seeds. The only thing that remains is to check
+an algorithm to automatically detect open and closed spa-        connecting nodes and follow paths until a loop has been
+tial angles in edges is presented. Based on this specific        formed.
+knowledge about an edge feature, blends or chamfers could           A particular challenge regarding the automated recogni-
+be assigned automatically. KBE approaches to assess weld         tion and proposal of dedicated problem-specific additions
+types also exist as demonstrated in [15], where a CATIA          (e.g., welds) based on the CAD drawings is also with the
+Part file was used as an input to evaluate weldability and       recognition of specific features in a part. For example, [23]
+cost. MS Excel evaluation file was used with the imple-          proposed hole detection approach for triangular mesh mod-
+mented “IF-Then” logic to give an “ok”, “not ok” output for      els. As opposed to other methods, this method focuses on
+specific weld methods, e.g., TIG or LaserBeam, in addition       detecting holes in 3D geometry (triangular mesh models,
+to the associated cost.                                          STL, etc.) Another method for holes detection in mesh
+   On the methods side, various approaches are used              geometry with the presentation of boundary identification
+for features recognition. Among those is application of          algorithm can be found in [24]. The algorithm considers
+Convolutional Neural Network (CNN) on images of CAD              different features of the hole such as upper, lower bound-
+models from specific angles [16]. In general, [17] outlines      aries, and the filling. In other words, detection of a specific
+general means to improve the performance and training of         feature may require ad-hoc solutions with detailed represen-
+neural networks. In subtractive manufacturing, a different       tation of the feature. Also, reverse engineering approaches
+approach based on generation of “slices” and analyzing           are known for reconstructing of 3D image from scanned
+through “light” rays to deal with visibility of surfaces         features as reported in [25]. This is used for verification of
+[18]. Earlier research outlining methods used for state          drilled hole position. Complex holes recognition based on
+of the art geometric feature recognition techniques was          STL input using hybrid mesh segmentation is presented in
+published in 2001, presenting then “25 years of research in      [26]. However, holes are assumed having circular shapes
+feature recognition” [19]. It is worth mentioning as it sets     only.
+classification of feature recognition techniques for CAD            In [27], a method to automatically recognize spot
+models. One of the statements given in that paper is that        welding features is presented. The method was integrated
+“is fair to say that there is no single best technique for all   into CATIA, and relied on STEP files as input. Similarly
+types of features and applications” [19]. In other words,        to our findings, the lack of integrated automated welding
+even today, 20 years later one may need to check for hybrid      feature recognition systems was noted despite the potential.
+methods for feature detection.                                   Considering presented background knowledge, in this
+   Product design may include dealing with feature-              paper, we go towards more a generalizable weld-detection
+based and non-feature objects [20]. The latter may refer         solution making it possible to analyze topology and
+to irregular shapes such as, for example, sculptures,            geometry characteristics by a method joining slicing and
+which can be simply decomposed as “basic” or simple              ray casting using intersection curves used as a locational
+objects, e.g., holes and pockets. Still, such products and       and orientational input to achieve a quantifiable weldability
+corresponding objects should be kept in mind as and if these     including that of accessibility of the potential welding lines.
+should be integrated into more complex products and one
+check possibilities for automating analysis based on CAD
+drawings. This discussion brings to the manufacturability        3 Methodology
+or design for manufacturability, where knowledge on
+manufacturing resources (e.g., equipment, CNC machines)          The proposed method in this paper is based on separate
+could also affect product design phase.                          stages governing their own elements of analysis. The
+   Overall, being able to detect specific features as,           general idea is that cross-sections can be generated and
+for example, the holes, can be also important for the            further analyzed using a set of potential weld lines that
+background of this research to check if potential welding        have been derived from intersections between solid bodies
+lines are reachable (e.g., by a weld gun). In some cases         inside a CAD environment. These 2D cross-sections can
+CAD mesh simplification can be useful. With respect to           then be used as subject to further analysis by applying ray
+this article, sometimes one can omit the features rather         casting methods from the center of the weld to determine
+than finding those. Feature simplification can be done using     a form for point visibility. This is essentially the same as
+FEA analysis, which can be used in order to simplify the         the methods [1, 18, 28], however, applied to a sliced 2D
+geometry. This can include suppression of holes and pockets      section for welds. Based on this point visibility, measured
+[21]. Also mesh-based hole filling and detection approach is     as a range of consecutive open space around the weld, the
+discussed in [22]. Apparently, detection of holes in meshes      assumption is that a sense of weldability, or accessibility can
+2148                                                                                    Int J Adv Manuf Technol (2021) 115:2145–2159
+
+
+be determined. From this point, other rule-based inference        points on the intersection line, and the line direction to
+methods can be used to filter out less optimal lines based        define the center point and normal vector of the slicing
+on the angle of visibility from the weld joint to the outside     plane. In this work, the center point of the intersecting line
+accessible area, length and thickness of materials.               is used. Finally, in the fifth step, light rays in a full circle
+   The weldability analysis system developed in this paper        given a defined resolution of spacing are constructed. Based
+can be divided into five separate stages, as can be seen          on the number of consecutive intersections and lack-of in
+in Fig. 1. The first stage deals with the collection of all       these lines, the spaces that are open to weld tools can be
+the parts in the assembly, separating them into solid body        determined.
+objects. In the second stage, solid bodies are matched two           The presented method in this work can be applied to
+at the time to locate intersecting lines between them. The        all types of geometries given a CAD environment and
+third step involves exporting the model to a separate binary      geometric models consisting of either large assemblies or
+STL file to allow for analysis based on facet geometry. For       solid bodies models. Furthermore, the weld lines can in
+the fourth step, cross-sections are generated using arbitrary     theory from any STEP file, as the analysis is based on a
+
+Fig. 1 Weldable curves
+recognition architecture
+                                                     Weld seam
+                                                    Identification
+
+                                                        [Stage 1]
+                                                     Gather all solid
+                                                     element bodies
+
+
+
+
+                                                        [Stage 2]
+                                                        Generate                    Remove from
+                                                    intersection lines              analysis pool
+
+
+
+
+                                                      Is it longer than        No
+                                                    required minimum
+                                                           length?                         No
+
+
+                                                                Yes
+                                                                                   Spatial angle >
+                                                                                                                 Assign weld
+                                                                                 required minimum
+                                                                                                                 path to CAD
+                                                        [Stage 3]                      angle          Yes
+                                                       Export STL
+                                                        geometry
+
+
+
+
+                                                       [Stage 4]
+                                                    Generate cross-
+                                                     section slices
+
+
+
+
+                                                       [Stage 5]
+                                                     Analyze cross-
+                                                     section profiles
+Int J Adv Manuf Technol (2021) 115:2145–2159                                                                        2149
+
+
+hybrid combination between CAD APIs and analysis of          NXOpen Python API, which allows CAD functions to
+facet geometry. As the approach uses a standard STEP file    be accessed and approached in a programmatic manner.
+as input, it should be applicable to any CAD software with   Thus, the method in stages one, two, and three will be
+API extensions. The underlying approach and algorithms       presented with respect to functions available in the Siemens
+for recognition of the weldable lines are detailed in the    NX environment. Siemens NX allows users to define
+following subsections.                                       welds using their Weld Assistant environment. Commonly,
+   To develop the system presented in this paper, Siemens    engineers use the Welding Joint tool shown in Fig. 2
+NX was used as a CAD platform along with its                 to define weld paths. The weld objects can be picked
+
+
+Fig. 2 Welding joint welding
+characteristics
+2150                                                                                  Int J Adv Manuf Technol (2021) 115:2145–2159
+
+
+up in different stages of product development with the           can be detected by modifying the CurveFitData.Tolerance
+Siemens’ Teamcenter PLM system, and carry different              attribute.
+characteristics that can be useful for other tool sets, such        Figure 3 shows intersection curves automatically gener-
+as the NX manufacturing environment [29]. The weld path          ated for an arbitrary model. The yellow lines represent areas
+recognition system allows for the output of these objects.       where edge geometry is overlapping with another surface.
+Additionally, these weld characteristics can be accessed in      It can be observed that several detected intersection lines
+higher detail through the API, allowing custom annotations       are suitable for welding; however, some occur inside pocket
+to be assigned.                                                  geometries and cannot be reached by welding tools. These
+                                                                 unweldable geometries are hard to pin down in larger and
+3.1 Identiﬁcation of solid bodies                                complex assemblies, as other parts can become physical
+                                                                 obstacles for the welding robot.
+The identification process aims to locate all relevant solid        As intersection curves are generated as part of separate
+body models for analysis in the CAD environment. Several         bodies, some lines naturally run underneath existing
+approaches can be adopted to achieve this depending on the       geometry. To avoid weld lines running full distances
+CAD tool. In Siemens NX, this is achieved by utilizing the       underneath other parts, the generated intersection curves
+NXOpen Python API.                                               had to be segmented. To achieve this, the following steps are
+   In NXOpen, no direct function exist to collect solid body     used.
+objects for assemblies. The workaround adapted in this
+paper utilizes the View class with the AskVisibleObjects()       1. Loop through each intersection curve:
+function to return every single object of a given scene.         2. New loop of each intersection curve and calculate for
+Consequently, the scene has to be adjusted to fit the entirety      intersecting lines
+of the assembly beforehand so that all parts are included.       3. At each unique intersection, divide line into segment
+The Fit() function was used to programmatically fit to
+view. Furthermore, as all object types are returned from the     3.3 Translation to facet geometry
+scene, solid bodies had to be filtered out. To allow usage
+of CAD functions in assemblies, component bodies had             Stereolithographic (STL) geometry is then exported using
+to be promoted. This is done programmatically with the           the CreateStlCreator class in NX Open. STL is often known
+CreatePromotionBuilder() function.                               with backronyms such as Standard Triangle Language or
+                                                                 Standard Tessellation Language [30]. Geometrical shapes
+3.2 Generating intersection curves                               are represented using triangular facets in XYZ coordinates
+                                                                 generated using a tessellation process. There are generally
+The intersection curves are used as a baseline for poten-        two types of STL formats, binary and ASCII. For the
+tial weld paths. These curves can be generated by using          purpose of this work, binary was used for the better
+the Intersection Curve tool in NX. The IntersectionCurve-        performance. The anatomy of a binary STL format can be
+Builder class was used as the NXOpen equivalent. As              seen in Listing 1. Binary STL formats begin with an 80-
+input, two solid bodies are required. Combinatorics is           character header contrary to ASCII STL to avoid incorrect
+used to explore every combination of two bodies. Inter-          file type assumptions in software. Following the header is
+section curves for bodies with intentional spatial gaps          a 32-bit unsigned integer to indicate the number of facet in
+
+
+Fig. 3 Automatically generated
+intersection curves
+Int J Adv Manuf Technol (2021) 115:2145–2159                                                                                    2151
+
+
+                                                                  the slicing plane being static in the Z-plane. As the cross-
+                                                                  sections may occur at any arbitrary direction and plane,
+                                                                  Algorithm 1 is utilized to slice at any arbitrary planes.
+                                                                     The slicing plane is defined with a central point p along
+                                                                  with a corresponding normal vector n    as depicted in Fig. 4.
+                                                                  Using these parameters, triangle vertices can be calculated
+                                                                  with respect to the arbitrary plane following Eq. 1. When Q
+                                                                  is equal to zero, the arbitrary vertex point is coplanar to the
+                                                                  defined plane. This can be used to check whether two points
+                                                                  in space correspond to opposite sides of a given plane. If two
+Listing 1 STL binary format
+                                                                  values of Q are calculated to opposing positive or negative
+                                                                  signs, the points are on opposite sides.
+
+the file. After that is the data describing each facet. After
+the last triangle, the file ends. Each triangle is described by         x (px − vi,x ) + n
+                                                                  Qi = n                   y (py − vi,y ) + n
+                                                                                                              z (pz − vi,z )    (1)
+a normal vector, and three vertex positions for each corner.
+Each x, y, and z coordinate is defined by a 32-bit floating
+point number [31]. In the approach, the vertices as v0 , v1 ,        If two vertices of a triangle occur on different sides
+and v2 are used to generate cross-sections for the welds.         of the plane, interpolate to the coplanar point of the line
+                                                                  formed between the two. Similarly, when Q is equal to
+                                                                  zero, the vertex position can be used directly as a slicing
+                                                                  point. As input for Algorithm 1, the center point in the
+                                                                  intersection curve is defined as p and intersection curve
+                                                                                . Following this procedure for every triangle,
+                                                                  direction as n
+                                                                  we are able to extract any cross-section defined by any
+                                                                  arbitrary plane. Finally, we transform the sliced points into
+                                                                  XY coordinates using a transformation matrix to allow ray
+                                                                  scanning algorithms to function more effectively. In Fig. 5d
+                                                                  and c we see the resulting unique outputs from this method
+                                                                  when applied to two the corresponding assemblies (Fig. 5a
+                                                                  and b).
+
+
+
+
+3.4 Generating cross-sections
+
+To generate the cross-sections, slicing techniques similar to
+what is used to generate layers for 3D printing are used.
+These techniques are, however, generally developed with           Fig. 4 Arbitrary slicing plane
+2152                                                                                Int J Adv Manuf Technol (2021) 115:2145–2159
+
+Fig. 5 Cross-sections generated
+from intersection curves on test
+components. a Three plates. b
+Beam intersection. c Three
+plates cross-section. d Beam
+cross-sections
+
+
+
+
+3.5 Cross-section analysis and path ﬁltration                  cross-section geometry. Furthermore, this line has to exist
+                                                               on the outside of a solid body. A point in polygon (PIP)
+This inspection process aims to determine whether a weld       algorithm known as the crossing number algorithm is used
+is feasible or not based on the cross-section geometry. This   to determine this. The step details are outlined below.
+is mainly done by assessing the open space surrounding
+                                                               1. Generate two list of points of resolution d at radius rt
+the weld point in 2D. First, we define the weldability of
+                                                                  and rm
+a given path by the amount of consecutive open space
+                                                               2. Loop through both lists simultaneously, in which:
+around the weld. The openness is defined by a line by given
+length extending from a center without intersecting with          (a) Loop though cross-section lines, in which:
+Int J Adv Manuf Technol (2021) 115:2145–2159                                                                           2153
+
+
+                i Check line between point rti and rmi for    the potential accuracy for φo increases. Finally, we compare
+                  intersections;                              φo to a selected minimal spatial angle value to filtrate out
+               ii If intersection exist, break loop and set   unqualified weld paths. To determine whether a line is
+                  intersection to True;                       within a closed polygon (2D), or inside solid body (3D),
+                                                              we generate a line from the endpoint rm with a length of
+   (b) If line has no intersection, check if point rmi is a
+                                                              practical infinity. Then, every line in the 2D slice is looped
+       point in polygon;
+                                                              to check for intersections. If the number of intersections
+   (c) If line has no intersection and previous line has,
+                                                              found is an even number, the point is assumed to be outside
+       append new counting instance to list of open
+                                                              a closed polygon.
+       spaces;
+                                                                 Figure 6 depicts the valid rays found by the algorithm
+   (d) If line and previous line has no intersection, and
+                                                              when used on example components. In Fig. 6a and
+       point rmi is not in a polygon, increment ray scan to
+                                                              b, the practical implications of the PIP check can be
+       open space;
+                                                              observed. In some cases, depending on the resolution
+3. Scan list for largest number li ;                          selected for d, lines. Furthermore, as seen in Fig. 6c
+4. Return open spatial angles in degrees φo = 360 ∗ li /d;    and d, large and flat slices are specially susceptible to
+                                                              yielding incorrect results without PIP. Variables rt and
+   Following the described steps, we are able to retrieve     rm determine the distance from the center where a ray
+an approximate maximum angle φo of open space for             starts and ends at which line intersections are checked
+every cross-section. By increasing the input parameter d      respectively.
+
+
+
+
+Fig. 6 Ray casting plotted on
+example components. a
+Example assembly without PIP
+check. b Example assembly
+with PIP check. c Gusset node
+without PIP. d Gusset node with
+PIP check
+2154                                                                              Int J Adv Manuf Technol (2021) 115:2145–2159
+
+
+4 Implementation and result                                    As an initial trial, some commonly used types of weld
+                                                            joints were first tested the system. Figure 9 depicts welding
+The method presented in this paper was implemented in a     paths recognized on these kinds of joint geometries.
+Siemens NX CAD environment by running journals written         To benchmark the approach, a comparison was made to
+in the NXOpen Python API. The automatic recognition         the Welding Joint with automatic path inference available
+of potential weld paths was then tested in a number of      in NX. The models used for the benchmark can be seen in
+different assembly geometries, two of which were real use   Fig. 7. The aforementioned parameters were used for the
+cases. The models were loaded in from STEP files as pure    approach. For the Welding Joint builder, the Create Method
+assembly geometries. As parameters for the method in this   was set to automatic and all the bodies were selected as input
+demonstration the minimal required spatial openness angle   for each assembly shown. For the comparison, the number
+set to 40◦ , and minimum weld path to 40 mm. The ray scan   of segmented weld paths found by each method were
+length rm was set to 300 mm, and tolerance rt to 5 mm.      then extracted. As the solution baseline, weld paths were
+
+
+Fig. 7 Demonstrative
+assemblies. a Butt joint. b Lap
+joint. c Corner joint. d Tee joint.
+e Edge joint
+Int J Adv Manuf Technol (2021) 115:2145–2159                                                                                               2155
+
+Table 1 Our approach vs built-in solution benchmark
+
+Model                            Parts             Built-in solution                Our method                                Manual (solution)
+
+Three plates                     3                 3                                7                                         7
+Beam intersection                3                 4                                8                                         8
+Stiffener plate                  4                 6 (6 unreachable)                14                                        14
+Gusset node                      6                 16                               40                                        40
+Fillets and chamfers             4                 6 (4 unreachable)                16 (2 unreachable segments)               18
+Short beam                       7                 13                               29                                        30
+Stiffening section               19                34                               68                                        68
+Stiffened wall                   11                32 (14 unreachable)              68                                        68
+
+
+
+
+manually selected. The number of weld paths identified for                5.1 Analyzing results and viability
+each method can be seen tabulated in Table 1. Finally, the
+paths generated by the approach are shown in Fig. 8 as                    The proposed approach was developed in a Siemens NX
+yellow lines. The use case models can be seen in Figs. 8c,                environment using the NXOpen Python API. Using the
+d, and 9c, d.                                                             Run Journal function in NX, the code could be executed
+                                                                          on any assembly to automatically locate and assign weld
+                                                                          paths. The approach is purely topology-driven and does not
+5 Discussion                                                              need to rely on assistance or big changes in the workflow.
+                                                                          As a baseline, common weld joints seen in Fig. 9 were
+In this section, the viability of our approach based on the               tested first. All paths were correctly identified for these;
+findings from Section 4 is discussed. We then outline some                however, different commonly used variants exist. Some
+potential problems and weaknesses that were identified with               of these contain deliberate spaced gaps, which can be
+the approach. Finally, we discuss some of the potential                   hard to identify correctly by the intersection generation,
+directions towards more intelligent systems.                              as elaborated in Section 5.2. The assemblies depicted in
+
+
+
+
+Fig. 8 Demonstrative assemblies. a Three plates. b Beam intersection. c Assembly stiffener. d Gusset node. e Fillets and chamfers. f Short beam.
+g Stiffening section. h Stiffened wall
+2156                                                                                             Int J Adv Manuf Technol (2021) 115:2145–2159
+
+
+
+
+Fig. 9 Demonstrative assemblies with generated weld paths. a Three plates. b Beam intersection. c Assembly stiffener. d Gusset node. e Fillets
+and chamfers. f Short beam. g Stiffening section. h Stiffened wall
+
+
+
+
+Fig. 7 were mainly made for the purpose of the paper, with               weld paths, no lines were incorrectly identified as opposed
+the exception of the two aforementioned, to allow focus                  to the welding joint builder tool.
+and clarity on relevant details and points. However, more                   To our knowledge, not many weld path recognition
+complex geometries taken from practical cases were also                  systems have been developed to function within existing
+tested. Of these, the largest assemblies had over 80 parts,              CAD environments. This sentiment is shared by another
+which resulted in over 200 weld paths.                                   work published by Kiani and Saeed in 2019 [27], dealing
+   With feature recognition systems, defining a clear                    with automatic recognition of spot weld locations in CAD.
+level of accuracy is difficult, and something the authors                Similarly, APIs were used to integrate their tool with
+struggled with in a practical sense. By proposing a                      the intention to bridge the gap between CAD and CAM.
+generalized weld-recognition tool, the allowed input is                  Likewise, the authors believe that there are advantages
+essentially a free design space which almost guarantees                  and potentials in such systems despite the current lack in
+unpredicted outcomes. This is a common problem for                       published work. Of the few found with some relevancy,
+feature recognition systems [32]. As such, we instead                    most focus on the characterization, such as [15] and [10].
+compared our solution against the weld path inference tool               Furthermore, publicly available industrial implementations
+available in Siemens NX using weld paths defined manually                and commercially available feature recognition systems
+by a human as an optimal score. The scores are tabulated                 exist [33]. This work has focused on adapting feature
+in Table 1. When compared to the automatically inferred                  recognition techniques from the works outlined in Section 2
+weld paths generated by the built-in solution, Welding Joint             such as [1, 18, 28] into welding applications in the CAD
+builder, our method is shown to be capable of recognizing                environment. This has led to restrictions in comparing the
+and applying more weld paths for all the cases presented.                method to existing approaches, with the exception of the
+This can be seen in Table 1. Similarly to the Welding Joint              welding joint tool in NX. Furthermore, the welding joint
+builder, we are able to generate the same type of weld                   tool seems to be tailored for ship-related structures, which
+objects, allowing the system to be more easily adapted into              might lead to an unfair comparison [29]. Even so, based
+existing PLM systems. In addition to finding almost all the              on the benchmarking seen in Table 1, our approach seems
+Int J Adv Manuf Technol (2021) 115:2145–2159                                                                                             2157
+
+
+capable of finding more potential weld paths than the
+built-in solution, even for cases similar to ship structures.
+
+5.2 Known weaknesses and potential solutions
+
+The models used to demonstrate the system range from very
+simple cases to more complex. Still, it is not unreasonable
+to assume that some very complex assemblies can become
+challenging for the system, as the assumption used to detect
+welds is simple. In 2D, we are not able to determine whether
+a weld gun can reach certain areas from the side, which
+might be used in some designs. Furthermore, cross-sections
+only are generated from single points on the intersection
+curves, it is possible that some unfortunate positions are
+analyzed. This is observed in Fig. 8h. In our demonstration,
+the point used for cross-section generation was set to be at
+the center of the curve. In topologies with perfect symmetry,
+this might cause a problem if blocking objects happen to              Fig. 11 Cross-section view of a joint type leading to undesired
+be placed in the middle. However, this can be avoided by              intersection positions inside the joint geometry (dot represents current
+offsetting the slicing point, or adding more slicing points           intersection curve)
+to each intersection curve at the cost of more processing
+time. Currently, all parts of the assembly are considered
+simultaneously for the analysis. In some constructions, the           leads to the segmentation step to fail detecting the particular
+assembly order allows certain welds to be accessible before           junction so that paths can be divided properly. When this
+everything has been assembled. This can be dealt with                 happens, the weld path is can be seen continuing as a single
+by only considering two intersecting parts at the time.               path throughout the geometry as shown in Fig. 9e. To solve
+However, more complicated systems might be needed to                  this, several approaches can be adapted. One solution is to
+assess the assembly order as well.                                    extend the lengths of the intersection curves with a given
+    Figure 10 is a side-view depiction of the model shown in          tolerance such as the maximum edge blend radius. However,
+Fig. 8e, containing chamfer and fillet geometry. Based on             this has yet to be tested.
+the findings shown in Table 1, two weld paths are missing.               Because the analyzed point is based on the intersection
+When looking back to the side-view, it can be observed the            curves, some types of joints are difficult identify to with
+fillet geometry keeps the intersection curve from occurring           the method. The intersection curve in Fig. 11 is one such
+at a joint location between the three bodies. This in turn            example. The intersection curve, represented with a black
+                                                                      dot, occurs deep inside the joint for this geometry. The result
+                                                                      from the ray-casting approach results in an open spatial
+                                                                      angle for zero.
+                                                                         In some designs, certain locations are only accessible
+                                                                      before the assembly of other parts. One such design can be
+                                                                      seen the short beam example depicted in Fig. 8f. These parts
+                                                                      rely on specific sequences where previously accessible weld
+                                                                      paths become closed off by other parts welded on later. The
+                                                                      same reason explains why one weld path is “missing” in
+                                                                      Table 1 for the short beam example. As seen in Fig. 9g, 29
+                                                                      out of 30 weld paths were found. The “missing” weld path
+                                                                      is located inside the same path represented by a black dot
+                                                                      in Fig. 12. That is because an entire structure is considered,
+                                                                      so that ray casting would naturally find an obstacle - the
+                                                                      other solid body of the assembly. One way to overcome
+                                                                      this is to generate cross-sections using only the two bodies
+Fig. 10 Side-view of fillet geometry shown in Fig. 8e leading to no   relevant to the intersection curve knowing that we deal with
+intersection for segmentation                                         an assembled structure.
+2158                                                                                              Int J Adv Manuf Technol (2021) 115:2145–2159
+
+
+                                                                         attempting to implement similar methods on other plat-
+                                                                         forms, as technical API may vary in capabilities. However,
+                                                                         the generalized approach should be applicable.
+                                                                            In all the examples provided, the method performs near
+                                                                         perfectly. The only exceptions being that as it only considers
+                                                                         what is weldable from a 2D point of view. Welds that can be
+                                                                         performed at an angle through an extended weld gun cannot
+                                                                         be detected. Furthermore, as the weld path recognition is
+                                                                         purely based on topological analysis as it currently stands,
+                                                                         all lines that pass the filtration are automatically assigned a
+                                                                         weld path. In some cases, this might not be wanted. These
+                                                                         obstacles can, however, be dealt with by adding additional
+                                                                         methods proposed in the discussion. Furthermore, future
+                                                                         iterations will combine knowledge-based inference with
+                                                                         the topology analyzation method proposed in this paper to
+Fig. 12 Cross-section view of part shown in Fig. 8f (simplified)
+showing an intersection that can be welded given a correct sequence of   improve the accuracy and knowledge capturing capabilities.
+assembly (dot represents current intersection curve)
+                                                                         Funding Open access funding provided by NTNU Norwegian
+                                                                         University of Science and Technology (incl St. Olavs Hospital -
+                                                                         Trondheim University Hospital). The research is supported with the
+5.3 Expanding the system and future directions                           project (number 295138) funded by the Research Council of Norway.
+
+The focus has been aimed towards developing a recognition                Availability of data and materials The approach and results presented
+system for weld paths. However, for such a system to                     are developed on NXOpen API and supported to the knowledge of the
+                                                                         authors with relevant sources.
+be truly useful, the weld paths should be characterized,
+documented, and further analyzed. The approach developed
+                                                                         Code availability The code is not available as it is also a part of
+is intended to function as a potential cornerstone for larger            the project deliverables. However, algorithm is defined in the article,
+inference systems down the line. Systems such as these can               which was used for implementation in software.
+build upon the weld path input generated by the approach
+using knowledge, and rule-based logic. The problem with                  Declarations
+many feature recognition techniques is the unpredictability
+of allowing a free design space and geometries, which                    Conﬂict of interest The authors declare competing interests.
+generally require assumptions, unless a problem is fully
+modelled and simulated [32]. In future iterations, the                   Open Access This article is licensed under a Creative Commons
+                                                                         Attribution 4.0 International License, which permits use, sharing,
+authors plan on incorporating a knowledge-base into the                  adaptation, distribution and reproduction in any medium or format, as
+framework to allow cross-sections to be referenced. This                 long as you give appropriate credit to the original author(s) and the
+could allow for specific weld types belonging to particular              source, provide a link to the Creative Commons licence, and indicate
+cross-sections to be recognized and thus characterized.                  if changes were made. The images or other third party material in this
+                                                                         article are included in the article’s Creative Commons licence, unless
+From there, tools and functionality as envisioned in [3] can             indicated otherwise in a credit line to the material. If material is not
+be realized.                                                             included in the article’s Creative Commons licence and your intended
+                                                                         use is not permitted by statutory regulation or exceeds the permitted
+                                                                         use, you will need to obtain permission directly from the copyright
+                                                                         holder. To view a copy of this licence, visit http://creativecommons.
+6 Conclusion                                                             org/licenses/by/4.0/.
+
+This study proposes an approach to automatically detecting
+weld paths in assemblies within a CAD environment.                       References
+The approach developed using a commercially available
+CAD environment, Siemens NX, along with the NXOpen                        1. Ranjan R, Kumar N, Pandey RK, Tiwari MK (2005) Automatic
+Python API has been presented. Finally, demonstrations                       recognition of machining features from a solid model using the 2d
+on differing geometries have been provided along with a                      feature pattern. Int J Adv Manuf Technol 26(7-8):861–869
+benchmark against a native welding joint auto-inference                   2. Sheen Bor-Tyng, You Chun-Fong (2006) Machining feature
+                                                                             recognition and tool-path generation for 3-axis cnc milling.
+tool.                                                                        Comput Aided Des 38(6):553–562
+   The research was conducted on a commercially avail-                    3. Prescott SAO, Tran TA, Lobov A (2020) Automatic weld path
+able tool, Siemens NX. This may offer limitation when                        definition in cad. Procedia Manuf 51:478–484
+Int J Adv Manuf Technol (2021) 115:2145–2159                                                                                                2159
+
+
+ 4. Autodesk (Org.). Autodesk forge. https://forge.autodesk.com.         19. Shah JJ, Anderson D, Kim YS, Joshi S (2000) A discourse on
+    Accessed: April 2. 2021                                                  geometric feature recognition from CAD models. J Comput Inf
+ 5. Solidworks (Org.). Solidworks API Support. https://www.solid             Sci Eng 1(1):41–51
+    works.com/sw/support/api-support.htm. Accessed: April 2. 2021        20. Li Y (2008) Manufacturability analysis for non-feature-based
+ 6. Lobov A, Tran TA (2020) Object-oriented approach to product              objects. Digital Repository@ Iowa State University, http://lib.dr.
+    design using extended nx open api, vol 51, pp 1014–1020. 30th            iastate.edu/
+    International Conference on Flexible Automation and Intelligent      21. Gao S, Zhao W, Lin H, Yang F, Chen X (2010) Feature
+    Manufacturing (FAIM2021)                                                 suppression based cad mesh model simplification. Comput Aid
+ 7. Hayasi MT, Asiabanpour B (2009) Extraction of manufacturing              Des 42(12):1178–1188
+    information from design-by-feature solid model through feature       22. Feng C, Liang J, Ren M, Qiao G, Lu W, Liu S (2020) A fast
+    recognition. Int J Adv Manuf Technol 44(11-12):1191–1203                 hole-filling method for triangular mesh in additive repair. Appl Sci
+ 8. Lavrentyeva MV, Chimitov PY (2017) Implementation of                     10(3):969
+    recognition algorithm with nxopen api in siemens nx. In: 2017        23. Wang Y, Liu R, Li F, Endo S, Baba T, Uehara Y (2012)
+    international conference on industrial engineering, applications         An effective hole detection method for 3d models. In: 2012
+    and manufacturing (ICIEAM). pp 1–4                                       Proceedings of the 20th European signal processing conference
+ 9. Sommerville MGL, Clark DouglasER, Corney JR (2001) Viewer-               (EUSIPCO), pp 1940–1944
+    centered geometric feature recognition. J Intell Manuf 12(4):359–    24. Yao Y, Kong L, Hu Q (2009) A boundary identification
+    375                                                                      method for 3d closed triangle mesh. In: 2009 IEEE 10th
+10. Kuss A, Dietz T, Ksensow K, Verl A (2017) Manufacturing task             International conference on computer-aided industrial design
+    description for robotic welding and automatic feature recognition        conceptual design, pp 870–873
+    on product cad models. Procedia Cirp 60(1):122–127                   25. Noble JA, Gupta R, Mundy J, Schmitz A, Hartley RI (1998) High
+11. Garcia F, Lanz M, Järvenpää E, Tuokko R (2011) Process                precision x-ray stereo for automated 3d cad-based inspection.
+    planning based on feature recognition method. In: 2011 IEEE              IEEE Trans Robot Autom 14(2):292–302
+    international symposium on assembly and manufacturing (ISAM).        26. Hase VJ, Bhalerao YJ, Verma S, Jadhav S, Vikhe Patil GJ (2018)
+    IEEE, pp 1–5                                                             Complex hole recognition from cad mesh models. Int J Manag
+12. Hillbrand C, Frank G (2012) Knowledge-based automated                    Technol Eng 8(9):1102–1119
+    programming of welding robots for lot-size one products. In:         27. Kiani MA, Saeed HA (2019) Automatic spot welding feature
+    Engineering systems design and analysis, vol 44878. American             recognition from step data. In: 2019 international symposium on
+    Society of Mechanical Engineers, pp 27–36                                recent advances in electrical engineering (RAEE), vol 4. IEEE,
+13. Bi ZM, Lang SYT (2007) A framework for cad- and sensor-based             pp 1–6
+    robotic coating automation. IEEE Trans Ind Inf 3(1):84–91            28. Li Y, Frank MC (2012) Computing axes of rotation for setup
+14. Tikhomirov VA (2019) The method of automatic determination               planning using visibility of polyhedral computer-aided design
+    of the types of spatial angles in 3d models of cad systems. In:          models, vol 134
+    2019 international science and technology conference “EastConf”,     29. Siemens PLM (2014) Software Solid Edge
+    pp 1–4                                                               30. Grimm T (2004) User’s guide to rapid prototyping. Soc Manuf
+15. Pabolu V, Stolt R, Johansson J (2016) Manufacturability analysis         Eng
+    for welding: A case study using howtomation© suite. In:              31. Iancu C, Iancu D, Stăncioiu A (2010) From cad model to 3d
+    Proceedings of the 23rd ISPE Inc. international conference on            print via“ stl” file format Fiability & Durability/Fiabilitate si
+    transdisciplinary engineering, Parana, Curitiba, October 3–7, 2016       Durabilitate
+16. Shi P, Qi Q, Qin Y, Scott PJ, Jiang X (2020) A novel learning-       32. Shi Y, Zhang Y, Xia K, Harik R (2020) A critical review of feature
+    based feature recognition method using multiple sectional view           recognition techniques. Comput-Aid Des Appl 17(5):861–899
+    representation. J Intell Manuf :1–19                                 33. Babic B, Nesic N, Miljković Z (2008) A review of automated
+17. Hansen LK, Salamon P (1990) Neural network ensembles. IEEE               feature recognition with rule-based pattern recognition. Comput
+    Trans Pattern Anal Mach Intell 12(10):993–1001                           Ind 04(4):321–337
+18. Frank MC, Wysk RA, Joshi S (2005) Determining setup
+    orientations from the visibility of slice geometry for rapid
+    computer numerically controlled machining. J Manuf Sci Eng           Publisher’s note Springer Nature remains neutral with regard to
+    128(1):228–238                                                       jurisdictional claims in published maps and institutional affiliations.
+

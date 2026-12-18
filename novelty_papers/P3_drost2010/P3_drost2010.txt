@@ -1,0 +1,484 @@
+   Model Globally, Match Locally: Efficient and Robust 3D Object Recognition
+
+                         Bertram Drost1 , Markus Ulrich1 , Nassir Navab2 , Slobodan Ilic2
+                                                 1
+                                          MVTec Software GmbH
+                                  Neherstraße 1, 81675 Munich, Germany
+                 2
+                   Department of Computer Science, Technical University of Munich (TUM)
+                               Boltzmannstraße 3, 85748 Garching, Germany
+                  {drost,ulrich}@mvtec.com, navab@cs.tum.edu, Slobodan.Ilic@in.tum.de
+
+
+
+                         Abstract
+
+    This paper addresses the problem of recognizing free-
+form 3D objects in point clouds. Compared to traditional
+approaches based on point descriptors, which depend on lo-
+cal information around points, we propose a novel method
+that creates a global model description based on oriented
+point pair features and matches that model locally using a
+fast voting scheme. The global model description consists
+of all model point pair features and represents a mapping
+from the point pair feature space to the model, where simi-
+lar features on the model are grouped together. Such repre-
+sentation allows using much sparser object and scene point        Figure 1. Example of two partly occluded instances of an object
+clouds, resulting in very fast performance. Recognition is        found in a noisy, cluttered scene. The matched objects are shown
+done locally using an efficient voting scheme on a reduced        as red and green wireframe and might not be recognizeable in B/W
+two-dimensional search space.                                     copies.
+    We demonstrate the efficiency of our approach and show
+its high recognition performance in the case of noise, clut-
+ter and partial occlusions. Compared to state of the art ap-      depends on local surface information that is directly related
+proaches we achieve better recognition rates, and demon-          to the quality and resolution of the acquired and model data.
+strate that with a slight or even no sacrifice of the recogni-        In contrast to the approaches outlined above we propose
+tion performance our method is much faster then the current       a method that creates a global model description using an
+state of the art approaches.                                      oriented point pair feature and matches it by using a fast
+                                                                  voting scheme. The point pair feature describes the rela-
+                                                                  tive position and orientation of two oriented points as de-
+1. Introduction                                                   scribed in Sec. 3.1. The global model description consists
+                                                                  of all model point pair features and represents a mapping
+    The recognition of free-form objects in 3D data obtained      from the feature space to the model, where similar features
+by different sensors, such as laser scans, TOF cameras and        on the model are grouped together. Such a representation
+stereo systems, has been widely studied in computer vi-           provides a global distribution of all point pair features on
+sion [2, 9, 12]. Global approaches [8, 13, 14, 18, 23, 25]        the model surface. Compared to the local methods, which
+are typically neither very precise nor fast, and are limited      require dense local information, our approach allows the
+mainly to the classification and recognition of objects of        model and the scene data to be represented only by a sparse
+certain type. By contrast, local approaches that are based        set of oriented points that can easily be computed from the
+on local invariant features [1, 4, 5, 6, 7, 10, 15, 17, 19, 20,   input data. Using sparse data also allows for an important
+21, 24] became extremely popular and proved to be quite           increase in the recognition speed, without significant de-
+efficient. However, defining local invariant features heavily     crease in the recognition rate. A fast voting scheme, similar
+to the Generalized Hough Transform, is used to optimize           geometric properties around a surface point, most notably
+the model pose in a locally reduced search space which is         by using different representations of the surface curvature
+parametrized in terms of points on the model and rotation         [1, 5] or by fitting polynomials [15] or splines [24]. Re-
+around the surface normals.                                       gional descriptors try to capture the surface shape around
+   We test our approach on a number of synthetic and real         the reference point. Splashs [20] describe the distribution
+sequences and compare it to state-of-the-art approaches. We       of normal orientations around a point. Point Signatures [4]
+demonstrate that in the presence of noise, clutter, and oc-       use the distance of neighbouring points to the normal plane
+clusions we obtain better results than Spin Images [7] and        of the reference point. Point Fingerprints [21] use geodesic
+Tensors [10] in terms of recognition rates and efficiency.        circles around the reference point as description. Gelfand et
+                                                                  al. [6] introduced an integral descriptor for point cloud reg-
+2. Related Work                                                   istration that describes the intersecting volume of a sphere
+                                                                  around the reference point with the object. Rusu et al. [17]
+    The problem of detecting and recognizing free-form            build a Point Feature Histogram of two-point descriptors for
+objects in three-dimensional point clouds is well studied.        all neighbouring points of the reference point. Chen and
+Methods for refining a coarse registration, such as ICP [26],     Bhanu [3] introduced a local surface patch representation
+are able to optimize a coarse registration. However, we are       that is a histogram of shape index values vs. the angle be-
+only interested in methods for object registration that do not    tween normals. Johnson and Hebert [7] introduced spin im-
+need a coarse pose as input.                                      ages, which are histograms of the surface created by rotat-
+    Several global methods for 3D object detection have           ing a half-plane around the normal of the reference point
+been proposed. However, they either detect only shapes            and summing the intersecting surface. In [19] the spin im-
+such as planes, cylinders and spheres, or require a segmen-       ages were used as an index into a database of objects with
+tation of the scene. Wahl et al. [23] introduce an object         subsequent pose detection using a batch RANSAC. Ruiz-
+identification scheme that identifies segmented free-form         Correa et al. [16] defined a symbolic surface signature to
+objects by computing the histogram of oriented point re-          detect classes of similar objects.
+lations, called surflet pairs. The two-point feature used in          Mian et al. [10] use two reference points to define a co-
+our method is based on the idea of surflet pairs. Several ap-     ordinate system where a three-dimensional Tensor is built
+proaches detect objects using a variant of the Generalized        by sampling the space and storing the amount of surface
+Hough Transform [8, 14, 25] but are limited to primitive          intersecting each sample. The Tensors are stored using a
+objects as the recovery of a full 3D pose with 6 degrees          hash table that allows an efficient lookup during the match-
+of freedom is computationally too expensive. Schnabel et          ing phase. The Tensors can be used not only for matching,
+al. [18] detect primitives in point clouds by using an effi-      but also for general point cloud registration.
+cient variant of RANSAC. Park et al. [13] detect objects in           The problem with point descriptors is that they are of-
+range images by searching for patterns of the object created      ten sensitive to occlusion, noise and local clutter. Since
+from multiple directions. They parallelize their algorithm        they describe the surface locally, it’s hard for them to dis-
+on the GPU in order to obtain matching times of around            criminate self-similar surface parts, such as planar patches,
+1 second. By contrast, our approach works with general 3D         spheres and cylinders. Increasing the radius of influence
+point clouds and is equally efficient without parallelization.    increases the discrimination capabilities, but makes the de-
+    A second class of methods, local methods, usually use         scriptors more sensitive to missing surface parts and clut-
+a pipeline that first identifies possible point to point corre-   ter. We will show that our approach has no problem with
+spondences between the model and the scene. Multiple cor-         such self-similar objects. Also, we do not require a post-
+respondences are then grouped to recover the pose of the          processing step such as RANSAC for grouping the corre-
+model. A typical way of finding the correspondences is the        spondences. Finally, descriptor-based approaches require
+use of point descriptors that describe the surface around a       a dense surface representation for calculating the features,
+certain point using a low-dimensional representation. The         while our method efficiently matches objects in sparse point
+descriptors need to be as discriminating as possible while        clouds. This allows our method to be much more efficient
+being invariant against a rigid movement of the surface, ro-      in terms of detection time than descriptor-based methods.
+bust against clutter and noise and embedded in a framework
+that can deal with occlusion. Point correspondences are
+                                                                  3. Model Description and Voting Scheme
+built by comparing the descriptors of the model to those of
+the scene. Extensive surveys over different descriptors are           We assume that both the scene and the model are rep-
+given in [2, 9, 12], which is why only a few selected ones        resented as a finite set of oriented points, where a normal
+are covered here.                                                 is associated with each point. Such representations can be
+    Point descriptors can be categorized by the radius of         easily computed from meshes or point clouds. We denote
+influence that affects them. Local descriptors exploit the        si ∈ S for points in the scene and mi ∈ M for points in the
+                           (a)                                                                     (b)
+
+Figure 2. (a) Point pair feature F of two oriented points. The component F1 is set to the distance of the points, F2 and F3 to the angle
+between the normals and the vector defined by the two points, and F4 to the angle between the two normals. (b) The global model
+description. Left: Point pairs on the model surface with similar feature vector F. Right: Those point pairs are stored in the same slot in the
+hash table.
+
+
+model.                                                                    mi , mj ∈ M on the model surface. The distances and the
+   In the off-line phase the global model description is cre-             angles are sampled in steps of ddist and dangle = 2π/nangle
+ated. In the on-line phase, a set of reference points in                  respectively. Feature vectors whose discrete versions are
+the scene is selected. All other points in the scene are                  equal are then grouped together.
+paired with the reference points to create point pair fea-                   The global model description is a mapping from the sam-
+tures. These features are matched to the model features con-              pled point pair feature space to the model. Formally, we can
+tained in the global model description and a set of potential             write this mapping as L : Z4 → A ⊂ M 2 , where the four
+matches is retrieved. Every potential match votes for an ob-              dimensional point pair features defined at Eq. 1 are mapped
+ject pose by using an efficient voting scheme where the pose              to set A of all pairs (mi , mj ) ∈ M 2 that define an equal
+is parametrized relative to the reference point. This voting              feature vector. To illustrate this, Fig 2(b) shows an exam-
+scheme finally returns the optimal object pose.                           ple of point pairs with similar features on a single object.
+   We first introduce the point pair feature and then describe            They are collected in set A. In practice, this model descrip-
+how the global model description is built using those point               tion is represented as a hash table indexed by the sampled
+pair features. We then describe the voting scheme in detail.              feature F. All model features Fm (mi , mj ) that are similar
+                                                                          to a given scene feature Fs (si , sj ) can then be searched in
+3.1. Point Pair Feature                                                   constant time by using Fs as a key to access the hash table.
+   Our method uses a point pair feature that describes
+the relative position and orientation of two oriented points              3.3. Voting Scheme
+which is similar to the surflet-pair feature from [17, 23] and            Local Coordinates We consider an arbitrary reference
+depicted in Fig. 2(a). For two points m1 and m2 with nor-                 point sr ∈ S from the scene and assume that it lies on the
+mals n1 and n2 , we set d = m2 −m1 and define the feature                 object that we try to detect. If the assumption is correct
+F as:                                                                     then there is a point mr ∈ M that corresponds to sr . After
+                                                                          aligning those two points and their normals, the object can
+  F(m1 , m2 ) = (kdk2 , ∠(n1 , d), ∠(n2 , d), ∠(n1 , n2 )),
+                                                                          be rotated around the normal of sr to align the model to the
+                                                          (1)
+                                                                          scene. This removes another degree of freedom for the pose
+where ∠(a, b) ∈ [0; π] denotes the angle between two vec-
+                                                                          of the model in the scene. The rigid motion from the model
+tors. Contrary to [23], our feature F is asymmetric. We use
+                                                                          space into the scene space can thus be described by a point
+this feature to create the global model description and later
+                                                                          on the model and a rotation angle α. We call such a pair
+for finding the object of interest in the scene.
+                                                                          (mr , α) the local coordinates of the model with respect to
+3.2. Global Model Description                                             reference point sr .
+                                                                             In our method, a point pair (mr , mi ) ∈ M 2 is aligned
+   To build a global model description in the off-line phase,             to a scene pair (sr , si ) ∈ S 2 where both pairs have a similar
+we use the point pair feature described above. The model                  feature vector F. The transformation from the local model
+is represented by a set of point pair features with similar               coordinates to the scene coordinates is defined by
+feature vectors being grouped together. To do that, we cal-
+                                                                                                  −1
+culate the feature vector F of Eq. (1) for all point pairs                                  si = Ts→g Rx (α)Tm→g mi                       (2)
+                                                                      model. For each match (mr , mi ), i.e. for every possible
+                                                                      position of (sr , si ) on the model surface, the rotation angle
+                                                                      α is calculated using Eq. 2 that corresponds to the local co-
+                                                                      ordinate that maps (mr , mi ) to (sr , si ), as shown in Fig. 3.
+                                                                      A vote is cast for the local coordinates (mr , α). Fig. 4 out-
+                                                                      lines the voting process.
+                                                                         After all points si are processed, the peak in the accu-
+                                                                      mulator array corresponds to the optimal local coordinate,
+                                                                      from which a global rigid movement can be calculated. For
+                                                                      stability reasons, all peaks that received a certain amount of
+                                                                      votes relative to the maximum peak are used.
+
+                                                                      Efficient Voting Loop To obtain a highly efficient object
+                                                                      detection algorithm, we will now show how the above vot-
+                                                                      ing scheme can be implemented efficiently.
+                                                                         To speed up solving Eq. 2 for every point pair in the list,
+Figure 3. Transformation between model and scene coordinates.         we split α into two parts, α = αm − αs , such that αm and
+The two point pairs have a similar feature F and, thus, the same
+                                                                      αs depend only on the point pair on the model and scene
+distance and relative orientation. The transformation Tm→g trans-
+                                                                      respectively. We split Rx (α) = Rx (−αs )Rx (αm ) and use
+lates mr into the origin and rotates its normal nm
+                                                 r onto the x-axis.
+Ts→g does the same for the scene point pair. Since the images         Rx−1 (−αs ) = Rx (αs ) to obtain
+of si and mi will be misaligned, the rotation Rx (α) around the
+x-axis with angle α is required to match them.                                   t = Rx (αs )Ts→g si =
+                                                                                   = Rx (αm )Tm→g mi ∈ Rx + R+
+                                                                                                             0 y,                 (3)
+
+and explained in Fig. 3. Note that local coordinates have             i.e. t lies on the half-plane defined by the x-axis and the
+three degrees of freedom (one for the rotation angle α and            non-negative part of the y-axis. For each point pair in the
+two for a point on the model surface), while a general rigid          model or in the scene, t is unique. αm can thus be precal-
+movement in 3D has six.                                               culated for every model point pair in the off-line phase and
+                                                                      is stored in the model descriptor. αs needs to be calculated
+Voting Scheme Given a fixed reference point sr , we want              only once for every scene point pair (sr , si ), and the final
+to find the “optimal” local coordinates such that the number          angle α is a simple difference of the two values.
+of points in the scene that lie on the model is maximized.
+This is done using a voting scheme, which is similar to the
+                                                                      3.4. Pose Clustering
+Generalized Hough Transform and very efficient since the                  The above voting scheme identifies the object pose if the
+local coordinates only have three degrees of freedom. Once            reference point lies on the surface of the object. Therefore,
+the optimal local coordinates are found, the global pose of           multiple reference points are necessary to ensure that one of
+the object can be recovered.                                          them lies on the searched object. As shown in the previous
+    For the voting scheme, a two-dimensional accumulator              section, each reference point returns a set of possible object
+array is created. The number of rows, Nm , is equal to                poses that correspond to peaks in its accumulator array. The
+the number of model sample points |M |. The number of                 retrieved poses will only approximate the ground truth due
+columns Nangle corresponds to the number of sample steps              to different sampling rates of the scene and the model and
+nangle of the rotation angle α. This accumulator array rep-           the sampling of the rotation in the local coordinates. We
+resents the discrete space of local coordinates for a fixed           now introduce an additional step that both filters out incor-
+reference point.                                                      rect poses and increases the accuracy of the final result.
+    For the actual voting, reference point sr is paired with              To this end, the retrieved poses are clustered such that all
+every other point si ∈ S from the scene, and the model sur-           poses in one cluster do not differ in translation and rotation
+face is searched for point pairs (mr , mi ) that have a similar       for more than a predefined threshold. The score of a clus-
+distance and normal orientation as (sr , si ). This search an-        ter is the sum of the scores of the contained poses, and the
+swers the question of where on the model the pair of scene            score of a pose is the number of votes it recived in the voting
+points (sr , si ) could be, and is performed using the pre-           scheme. After finding the cluster with the maximum score,
+computed model description: Feature Fs (sr , si ) is calcu-           the resulting pose is calculated by averaging the poses con-
+lated and used as key to the hash table of the global model           tained in the cluster. Since multiple instances of the object
+description, which returns the set of similar features on the         can be in the scene, several clusters can be returned by the
+Figure 4. Visualisation of different steps in the voting scheme: (1) Reference point sr is paired with every other point si , and their point
+pair feature F is calculated. (2) Feature F is matched to the global model description, which returns a set of point pairs on the model that
+have similar distance and orientation (3). For each point pair on the model matched to the point pair in the scene, the local coordinate α is
+                               −1
+calculated by solving si = Ts→g    Rx (α)Ts→g mi . (4) After α is calculated, a vote is cast for the local coordinate (mi , α).
+
+
+method. Pose clustering increases the stability of the algo-
+rithm by removing isolated poses with low scores, and the
+averaging step increases the accuracy of the final pose.
+
+4. Results
+    We evaluated our method against a large number of syn-
+thetic and real datasets and tested the performance, effi-
+ciency and parameter dependence of the algorithm.
+    For all experiments the feature space was sampled by
+setting ddist to be relative to the model diameter ddist =
+τd diam(M ). By default, the sampling rate τd was set
+to 0.05. This makes the parameter independent from the                   Figure 5. Models used in the experiments. Top row: The five ob-
+model size. Normal orientation was sampled for nangle =                  jects from the scenes of Mian et al. [11, 10]. Note that the rhino
+                                                                         was excluded from the comparisons, as in the original paper. Bot-
+30. This allows a variation of the normal orientation in re-
+                                                                         tom row from left to right: The Clamp and the Cross Shaft from
+spect to the correct normal orientation of up to 12◦ . Both
+                                                                         us, and the Stanford Bunny from [22].
+model and scene cloud were subsampled such that all points
+have a minimum distance of ddist . 1/5th of the points in the
+subsampled scene were used as reference points. After re-                speed up the matching times. All given timings measure the
+sampling the point cloud, the normals were recalculated by               whole matching process including the scene subsampling,
+fitting a plane into the neighbourhood of each point. This               normal calculation, voting and pose clustering. Note that
+step ensured that the normals correspond to the sampling                 the pose was not refined by way of, for example, ICP [26],
+level and avoids problems with fine details, such as wrin-               which would further increase the detection rate and accu-
+kles on the surface. The scene and the model are sampled                 racy. For the construction of the global model description,
+in the same way and the same parameters were used for all                all point pairs in the subsampled model cloud were used.
+experiments except where noted otherwise.                                The construction took several minutes for each model.
+    We will show that our algorithm has a superiour per-
+formance and allows an easy trade-off between speed and                  4.1. Synthetic Data
+recognition rate. The algorithm was implemented in Java,
+and all benchmarks were run on a 2.00GHz Intel Core Duo                     We first evaluated the algorithm against a large set
+T7300 with 1GB RAM. Even though it is straightforward                    of synthetically generated three-dimensional scenes. We
+to parallelize our method on various levels, we ran a single-            choosed four models of Fig. 5, the T-Rex, the Chef, the
+threaded version for all timings. We assume that an im-                  Bunny and the Clamp, to generate the synthetic scenes. The
+plementation in C++ and parallelization would significantly              chosen models demonstrate different geometries.
+                                                      1
+
+
+
+
+                                    Detection rate
+                                                     0.8
+
+                                                     0.6
+
+                                                     0.4
+
+                                                     0.2
+
+                                                      0
+                                                           0   1   2     3   4    5
+                                                               Gaussian noise σ
+
+               (a)                                                 (b)
+
+Figure 6. Results for the artificial scenes with a single object. (a) A                                                                          (a)
+point cloud with additive Gaussian noise added to every point
+(σ = 5% of the model diameter). The pose of the Bunny was re-
+                                                                                                                 1
+covered in 0.96 seconds. (b) Detection rate against gaussian noise
+over all 200 test scenes.                                                                                       0.8
+
+
+
+
+                                                                                             Recognition rate
+                                                                                                                0.6
+
+    In the first set of experiments, scenes containing only a                                                   0.4
+single object were used, and the performance with respect                                                                    1.32 sec/object (|S|/5)
+                                                                                                                0.2
+to noise was measured. Each of the four afore-mentioned                                                                     0.76 sec/object (|S|/10)
+                                                                                                                            0.35 sec/object (|S|/40)
+objects was rendered from 50 different directions. This re-                                                      0
+                                                                                                                      0.7            0.75          0.8        0.85   0.9
+sults in 200 point clouds, which were then corrupted by ad-                                                                                       Occlusion
+
+ditive Gaussian noise with a standard derivation given rela-                                                                                     (b)
+tive to the object’s diameter. This was done prior to the sub-
+sampling step. We were interested in the recognition rate,                                  Figure 7. (a) One of the 50 synthetic scenes with the detected ob-
+i.e. the number of scenes where the object was succesfully                                  jects overlayed as colored wireframe. The poses are the result of
+found, as well as in the accuracy of the recovered pose. An                                 our method, without any pose refinement such as ICP. (b) Recog-
+object is defined to be detected if the error of the resulting                              nition rate against occlusion for the synthetic scenes with multiple
+pose relative to the ground truth is smaller then some pre-                                 objects. The number of reference points was |S|/5, |S|/10 and
+defined threshold. In our experiments the threshold was set                                 |S|/40 respectivly.
+to diam(M )/10 for the translation and 12◦ for the rotation.
+Fig. 6 shows an example scene and the recoginition rates.
+                                                                                            The missed objects are mostly the highly occluded ones:
+    In a second set of experiments, 50 artificial scenes
+                                                                                            98% of all objects with more than 15% of visible surface,
+were rendered, each containing from four to nine randomly
+                                                                                            i.e. less than 85% occlusion, were found. For |S|/40 refer-
+placed objects from the four objects used above. This means
+                                                                                            ence points, 77.2% of all objects and 89.1% of objects more
+that multiple instances of one object can appear in one
+                                                                                            than 15% visible were found. However, the latter setup was
+scene. In total, 347 objects were placed in 50 scenes. We
+                                                                                            roughly 4 times faster. From the experiments it is obvious
+measured the performance of our algorithm with respect to
+                                                                                            that there is a tradeoff between speed and performance. A
+occlusions and in case of real data also with respect to clut-
+                                                                                            significantly faster matching can be archieved at the price of
+ter. The definition of [7] for occlusion and [10] for clutter,
+                                                                                            not detecting ill-conditioned objects with high occlusion.
+both defined per object instance, were used:
+                        model surface area in the scene                                     4.2. Real Data
+   occlusion = 1 −                                      ,                             (4)
+                          total model surface area                                             We now present the results on real data. We first
+                    model surface area in the scene                                         present quantitative evaluations and comparisons with pre-
+       clutter = 1 −                                 . (5)                                  vious works and then show qualitative results on the scenes
+                       total surface area of scene
+    The average number of points in the subsampled scenes                                   we acquired using a laser scanner.
+is |S| ≈ 1690. We ran out algorithm three times, using
+1/5th, 1/10th and 1/40th of the scene points as reference                                   Quantitative evaluation Our method was evaluated
+points. Fig. 7 shows an example scene and the recognition                                   against the dataset provided by Mian et al. [10, 11], which
+rates. Both the recognition rate and the execution time de-                                 consists of 50 scenes taken with a Minolta range scanner.
+pend on the number of used reference points. For |S|/5 ref-                                 Each scene contains four or five of the objects shown in
+erence points, 89.3% of all objects were correctly detected.                                Fig. 5 with known ground truth. In the original compari-
+son, the rhino was excluded, because the spin images failed
+to detect it in any scene. We did the same to allow direct
+comparison with this prior work. Each object was searched
+in every scene using our method, and the pose with the best
+score from the pose clustering was then compared with the
+ground truth. We did two detection runs with varied sam-
+pling rate τd to test its influence on the detection rate and the
+runtime. Fig. 8(a) and 8(b) show an example scene with re-
+sults. Fig. 8(c) shows the results for our two runs compared
+with the data of the spin images and the tensor matching
+from [10]. The parameters of spin images were set to yield
+maximum performance, resulting in a very large runtime.                                       (a)                                          (b)
+
+    For τd = 0.025, our method runs approximatly as fast
+                                                                                         1
+as the Tensor Matching of Mian et al. The recognition rate
+increases slightly to 97.0% of all objects with less than 84%
+                                                                                        0.8
+occlusion compared to 96.6% for the tensor matching and
+
+
+
+
+                                                                     Recognition rate
+87.8% for spin images. The values relative to the 84%-                                  0.6
+boundary was taken from [10] and is given for comparabil-
+ity. The main advantage of our method is the possible trade-                            0.4
+
+off between speed and recognition rate: For τd = 0.04, our
+                                                                                                              Our method, τ=0.025 (85 sec/obj)
+recognition rate drops to 89.2% for objects with less than                              0.2
+                                                                                                      Tensor matching of Mian et al. (90 sec/obj)
+                                                                                                    Spin images of Johnson and Hebert (2 h/obj))
+84% occlusion. However, the matching was more than 40                                                        Our method, τ=0.04 (1.97 sec/obj)
+                                                                                         0
+times faster and took less than 2 seconds per object instance.                                65           70              75        80             85
+
+The recognition rate still exceeds that of spin images. The                                                          % occlusion
+
+recognition rate in respect to clutter is similar. Note that                                                         (c)
+for one object we try to recognize in the scene all the other
+objects are considered as clutter.                                                       1
+
+
+                                                                                        0.8
+                                                                     Recognition rate
+
+
+
+
+                                                                                        0.6
+Qualitative results To show the performance of our al-
+gorithm concerning real data, we took a number of scenes                                0.4
+using a self-build laser scanning setup. Two of the scenes
+and detections are shown in Fig. 1 and 9. We deliberately                               0.2
+did not do any post-processing of acquired point clouds,                                       Our method, τ=0.025 (85 sec/obj)
+                                                                                               Our method, τ=0.04 (1.97 sec/obj)
+such as outlier removal and smoothing. The objects were                                  0
+                                                                                              65           70              75        80             85
+matched despite a lot of clutter, occlusion and noise in the                                                          % clutter
+scenes. The resulting poses seem accurate enough for ob-                                                             (d)
+ject manipulation, such as pick and place applications.
+                                                                    Figure 8. (a) Example scene from the dataset of Mian et al. [10]
+                                                                    (b) Recognition results with our method. All objects in the scene
+5. Conclusion                                                       were found. The results were not refined. (c) Recognition rate
+                                                                    against occlusion of our method compared to the results described
+   We introduced an efficient, stable and accurate method           in [10] for the 50 scenes. The sample rate is τd = 0.025 with
+to find free-form 3D objects in point clouds. We built a            |S|/5 reference points for the green curve, and τd = 0.04 with
+                                                                    |S|/10 reference points for the light blue curve. (d) Recognition
+global representation of the object that leads to indepen-
+                                                                    rate against clutter for our method.
+dence from local surface information and showed that a lo-
+cally reduced search space results in very fast matching. We
+tested our algorithm on a large set of synthetic and real data      References
+sets. The comparison with traditional approaches shows im-
+provements in terms of recognition rate. We demonstrated             [1] P. J. Besl and R. C. Jain. Three-dimensional object recogni-
+that with slight or even no sacrifice of the recognition per-            tion. ACM Computing Surveys (CSUR), 17(1):75–145, 1985.
+formance we can achieve dramatic speed improvement.                  [2] R. J. Campbell and P. J. Flynn. A survey of Free-Form object
+                                                                      [13] I. K. Park, M. Germann, M. D. Breitenstein, and H. Pfister.
+                                                                           Fast and automatic object pose estimation for range images
+                                                                           on the GPU. Machine Vision and Applications, pages 1–18,
+                                                                           2009.
+                                                                      [14] T. Rabbani and F. V. D. Heuvel. Efficient hough transform
+                                                                           for automatic detection of cylinders in point clouds. In Pro-
+                                                                           ceedings of the 11th Annual Conference of the Advanced
+                                                                           School for Computing and Imaging (ASCI05), volume 3,
+                                                                           pages 60–65, 2005.
+                                                                      [15] N. S. Raja and A. K. Jain. Recognizing geons from su-
+                                                                           perquadrics fitted to range data. Image and Vision Comput-
+                                                                           ing, 10(3):179–190, 1992.
+                                                                      [16] S. Ruiz-Correa, L. G. Shapiro, and M. Meila. A new
+                                                                           paradigm for recognizing 3-d object shapes from range data.
+                                                                           In Proc. Int. Conf. Computer Vision, pages 1126–1133. Cite-
+                                                                           seer, 2003.
+Figure 9. A cluttered, noisy scene taken with a laser scanner. The
+                                                                      [17] R. B. Rusu, N. Blodow, and M. Beetz. Fast point feature
+detected clamps are shown as colored wireframe.
+                                                                           histograms (FPFH) for 3D registration. In Proceedings of the
+                                                                           IEEE International Conference on Robotics and Automation
+                                                                           (ICRA), Kobe, Japan, 2009.
+     representation and recognition techniques. Computer Vision
+                                                                      [18] R. Schnabel, R. Wahl, and R. Klein. Efficient RANSAC for
+     and Image Understanding, 81(2):166–210, 2001.
+                                                                           point-cloud shape detection. In Computer Graphics Forum,
+ [3] H. Chen and B. Bhanu. 3D free-form object recognition in
+                                                                           volume 26, pages 214–226. Citeseer, 2007.
+     range images using local surface patches. Pattern Recogni-
+                                                                      [19] Y. Shan, B. Matei, H. Sawhney, R. Kumar, D. Huber, and
+     tion Letters, 28(10):1252–1262, 2007.
+                                                                           M. Hebert. Linear model hashing and batch ransac for rapid
+ [4] C. S. Chua and R. Jarvis. Point signatures: A new repre-              and accurate object recognition. In IEEE Computer Soci-
+     sentation for 3d object recognition. International Journal of         ety Conference on Computer Vision and Pattern Recognition,
+     Computer Vision, 25(1):63–85, 1997.                                   volume 2. IEEE Computer Society; 1999, 2004.
+ [5] C. Dorai and A. K. Jain. COSMOS - a representation               [20] F. Stein and G. Medioni. Structural indexing: efficient 3-
+     scheme for 3D Free-Form objects. IEEE Transactions on                 D object recognition. Pattern Analysis and Machine Intelli-
+     Pattern Analysis and Machine Intelligence, 19(10):1115–               gence, IEEE Transactions on, 14(2):125–145, 1992.
+     1130, 1997.                                                      [21] Y. Sun, J. Paik, A. Koschan, D. L. Page, and M. A. Abidi.
+ [6] N. Gelfand, N. J. Mitra, L. J. Guibas, and H. Pottmann. Ro-           Point fingerprint: a new 3-D object representation scheme.
+     bust global registration. In Proceedings of the third Euro-           IEEE Transactions on Systems, Man, and Cybernetics, Part
+     graphics symposium on Geometry processing, page 197. Eu-              B, 33(4):712–717, 2003.
+     rographics Association, 2005.                                    [22] G. Turk and M. Levoy. Zippered polygon meshes from range
+ [7] A. E. Johnson and M. Hebert. Using spin images for efficient          images. In Proceedings of the 21st annual conference on
+     object recognition in cluttered 3 d scenes. IEEE Transactions         Computer graphics and interactive techniques, page 318.
+     on Pattern Analysis and Machine Intelligence, 21(5):433–              ACM, 1994.
+     449, 1999.                                                       [23] E. Wahl, G. Hillenbrand, and G. Hirzinger. Surflet-pair-
+ [8] D. Katsoulas. Robust extraction of vertices in range images           relation histograms: A statistical 3d-shape representation for
+     by constraining the hough transform. Lecture Notes in Com-            rapid classification. In 3-D Digital Imaging and Modeling,
+     puter Science, pages 360–369, 2003.                                   2003. 3DIM 2003. Proceedings. Fourth International Con-
+ [9] G. Mamic and M. Bennamoun. Representation and recog-                  ference on, pages 474–481, 2003.
+     nition of 3D free-form objects. Digital Signal Processing,       [24] J. Y. Wang and F. S. Cohen. Part II: 3-D object recog-
+     12(1):47–76, 2002.                                                    nition and shape estimation from image contours using b-
+[10] A. S. Mian, M. Bennamoun, and R. Owens. Three-                        splines, shape invariant matching, and neural network. IEEE
+     dimensional model-based object recognition and segmenta-              Transactions on Pattern Analysis and Machine Intelligence,
+     tion in cluttered scenes. IEEE transactions on pattern anal-          16(1):13–23, 1994.
+     ysis and machine intelligence, 28(10):1584–1601, 2006.           [25] T. Zaharia and F. Prêteux. Hough transform-based 3D mesh
+[11] A. S. Mian, M. Bennamoun, and R. Owens. On the repeata-               retrieval. In Proc. of the SPIE Conf. 4476 on Vision Geometry
+     bility and quality of keypoints for local feature-based 3D ob-        X, pages 175–185, 2001.
+     ject retrieval from cluttered scenes. International Journal of   [26] Z. Zhang. Iterative point matching for registration of free-
+     Computer Vision, pages 1–14, 2009.                                    form curves. Int. J. Comp. Vis, 7(3):119–152, 1994.
+[12] A. S. Mian, M. Bennamoun, and R. A. Owens. Automatic
+     correspondence for 3D modeling: An extensive review. In-
+     ternational Journal of Shape Modeling, 11(2):253, 2005.
+

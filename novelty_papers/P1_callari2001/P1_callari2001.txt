@@ -1,0 +1,849 @@
+                                                                    International Journal of Computer Vision 43(3), 189–204, 2001
+                                                            
+                                                            c 2001 Kluwer Academic Publishers. Manufactured in The Netherlands.
+
+
+
+
+                      Active Object Recognition: Looking for Differences
+
+                               FRANCESCO G. CALLARI AND FRANK P. FERRIE
+     Center for Intelligent Machines, McGill University, 3480 University St., Montréal, Québec, Canada H3X 2A7
+                                                  franco@cim.mcgill.ca
+                                                   ferrie@cim.mcgill.ca
+
+
+
+Abstract. This paper introduces an information-based methodology for view selection that actively exploits prior
+knowledge about the objects to be found in a scene. The methodology is used to implement an active recognition
+strategy which effectively puts prior constraints from the object database into the gaze control (planning) loop.
+Theoretical results are presented and discussed along with promising experimental data.
+
+Keywords: active vision, control of perception, learning in computer vision
+
+
+1.     Introduction                                              a mobile agent purposely traverses a static scene to
+                                                                 determine the identity of objects within. Contextual
+In this paper we examine how discrete contextual                 knowledge for this process, which is itself dynamical,
+knowledge about a scene can be used in active vision             can be broadly defined as the join of (a) a discrete set
+(Aloimonos and Bandyopadhyay, 1987; Bajcsy, 1988)                of prior hypotheses about the relative likelihood of an
+to optimally select viewpoints that minimize the am-             object for a given a set of measurements (or model pa-
+biguity of visual interpretation. Such discrete contexts         rameters derived from data), and (b) the likelihoods for
+naturally occur in the treatment of vision problems, for         each object hypothesis accumulated as the agent ex-
+example when prior knowledge is available about:                 plores the scene. This context effectively supplements
+                                                                 the current sensory data with prior information about
+– a discrete set of objects that may be found or have            the agent’s environment, allowing a reduction in the
+  already been encountered in a scene, or                        mass of data needed as well as allowing the agent to
+– a discrete set of positions/configurations which are           cope with a higher degree of uncertainty in the data
+  possible for them, or                                          interpretation. Further, in an active vision setting, op-
+– a discrete set of colors or other properties that they         timal tradeoffs between time spent for data collection
+  may have, etc.                                                 and accuracy/risk in planning become possible, as the
+                                                                 current context is used to predict the usefulness of fur-
+Common to all these examples is the discrete, symbolic           ther views. Although the treatment of context in this
+nature of the contextual information which is avail-             paper is specific to the problem of object recognition,
+able prior to viewing the scene. This is in contrast to          we believe that the main results should apply to a much
+the analog nature of the data representing the scene or          broader problem area.
+the models that may be used to represent the data. The              Recognizing analog scene representations in a dis-
+main contribution of the paper is a view selection crite-        crete object context necessarily involves a classification
+rion that exploits this contextual knowledge in addition         or labeling procedure. This normally introduces ambi-
+to the data-driven feedback that typifies active vision          guity on its own, i.e., uncertainty upon matching the
+problems.                                                        recovered scene features against the nominal character-
+   The task which this paper addresses is object recog-          istics of the known object. The traditional, non-active,
+nition, specifically active object recognition in which          approach to this problem is to cast it in the framework
+190      Callari and Ferrie
+
+
+of Bayesian decision theory (Duda and Hart, 1973),            association of image features and possible labelings,
+whereby alternative recognition hypotheses are ordered        and mutually consistent hypotheses were grouped to
+by the expected values of the loss they might incur.          provide a “best” description of a scene. Combinatorial
+   However, an active agent has more options: it can use      explosion in the search of consistent scene interpreta-
+the expected loss to decide if a recognition in the cur-      tion was controlled by using a greedy search among
+rent state of ambiguity is advisable, or whether it ought     candidate hypotheses for a label. The search itself used
+to delay a decision instead, trying to reduce the ambi-       pairwise comparisons among candidates, to generate a
+guity by gathering new data. Data gathering, in fact,         partial ordering among them without invoking an inde-
+is often predictably less expensive than attempting a         pendence assumption.
+decision in the current state of ignorance: any sensi-           The active use of context for view selection, in par-
+ble risk measure, however task-dependent, must in fact        ticular for the purposes of object recognition, is a chal-
+decrease with the amount of relevant information gath-        lenging and still fairly unexplored problem area. To
+ered. And, as we propose to show in this work, the            better clarify what we mean by “active” it is perhaps
+recognition ambiguity itself, properly quantified in an       useful to remark from the outset the qualitative differ-
+information-theoretical sense, can be used along with         ence between (a) selecting a new viewpoint to collect
+representation uncertainty to derive a feedback signal        new data, and (b) considering features in single views
+to the agent, to drive further data collection steps in an    one after another, to re-enforce or disprove hypotheses.
+optimal fashion.                                              Although both (a) and (b) involve dynamic data selec-
+                                                              tion, in (a) the dynamics of the selection are driven
+1.1.   Background                                             by the data and have a natural notion of time, since the
+                                                              agent receives genuinely new information as it acquires
+The importance of context in vision can hardly be over-       a sequence of views, whereas in (b) the dynamics are
+stated: the ability to exploit the organizational structure   imposed on the data by a higher level process, and there
+of the vision problem is sometimes mentioned as the           need not be an unique time ordering at all. For example,
+difference between human and machine vision.                  Strat and Fishler’s hypotheses generation, evaluation,
+   In 1983 Haralick (1983) critically reviewed several        grouping and selection proceed asynchronously and in
+earlier approaches to context handling from both the          parallel, all having access to a common knowledge base
+pattern recognition and the artificial intelligence lit-      which is fixed, as far as the data are concerned.
+erature, and cast them in an rigorous Bayesian deci-             While AI approaches are perhaps the right choice for
+sion theoretic framework. A recognition process was           reasoning on complex hypothesis spaces in the pres-
+defined as a unit labeling procedure that minimizes           ence of uncertainty, it has been argued (Whaite and
+some expected loss function, and the failure to account       Ferrie, 1991) that lower level processes should be
+for context in the classical pattern recognition meth-        largely data-driven, and that knowledge of the world
+ods was linked to the simplifying assumptions used in         should be encoded in the structure of the algorithms,
+the minimization of the loss, namely prior and condi-         whereas forms of reasoning that require “top-down”
+tional independence of the units. On the other hand,          processing should be avoided unless absolutely nec-
+artificial intelligence approaches using joint unit priors    essary. The job of lower level processes, on the other
+that expressed contextual (semantic) knowledge were           hand, should be to encode the structure of the world by
+criticized for failing to provide a minimal loss solu-        eliminating redundancies in the data, thus facilitating
+tion not involving a combinatorially explosive search.        the higher level interpretation. For example, in a robot
+Although the theoretical treatment was quite general, at      navigation setting, the collection and processing of vi-
+this time context was understood as a relational struc-       sual sensory data for short time spans and distances,
+ture among low-level image features (pixels, image            perhaps as a part of larger navigation plan, should be
+regions).                                                     handled by lower-level processes because of the real-
+   Later Strat and Fishler (1991) explicitly designed         time constraints.
+a complex AI system to recognize objects in natural              Several works in the active model-based vision lit-
+scenes, which explicitly identified and used context as       erature, in fact, have addressed the problem of finding
+an integral part of a recognition process. Their method       the “next best view” using assumptions dictated by the
+used automatic hypothesis generation and evaluation in        physics of image formation (e.g. Maver’s (Maver and
+a production rule framework: each hypothesis was the          Bajcsy, 1993) use of occlusions, or Pito’s (1996) sensor
+                                                        Active Object Recognition: Looking for Differences          191
+
+
+based solution to the complete object coverage prob-          strategy derived from the theory. The main body of the
+lem). The active modeling technique of Whaite and             paper is concluded in Section 5 with a discussion of the
+Ferrie’s (1991) posed the problem of actively dealing         results obtained and of further research. In the follow-
+with model uncertainty, and explicitly using it to ef-        ing Appendix we give theoretical proofs of the results
+ficiently gather new views. Their solution, rooted in         and approximations used in the preceding sections.
+the statistical theory of optimal experiments (Fedorov,
+1972), has inspired much of the present work. However,
+                                                              2.   Active, Model-Based Object Recognition
+we are aware of very few works in the literature that ex-
+plicitly consider the general problem of using feedback
+                                                              Consider an active agent charged with the task of nav-
+from the object recognition to drive an active vision
+                                                              igating about a scene in order to identify each of the
+agent. Wilkes’s (Wilkes and Tsotsos, 1992) scheme, is
+                                                              objects that is present within. Its goal is to return a
+aimed at driving the agent toward “reference” view-
+                                                              reliable assessment but using a minimum number of
+points associated to the objects that are known to be
+                                                              measurements. It thus seeks viewpoints that provide
+in the scene, and from which a recognition can be at-
+                                                              the most useful information with respect to correctly
+tempted. Dickinson et al. (1994) propose an aspect-
+                                                              identifying each object. One can break down the ac-
+based active recognition scheme in which the agent
+                                                              tions of the agent into the following steps:
+uses a pre-computed aspect prediction graph to search
+for better/more stable views of the currently hypothe-
+sized object. However, no attempt is made at character-       – Data collection, including merging (registration)
+izing explicitly the search cost and its (sub)optimality        with previous data, segmentation, and modeling us-
+in terms of an entropy function, and the view control           ing a pre-defined scene model class.
+itself relies on several heuristics.                          – Classification of the estimated scene models on a
+                                                                discrete set of object hypotheses. Each hypothesis is
+                                                                evaluated further in terms of the ambiguity associ-
+1.2.   Organization of the Article                              ated with the classification itself.
+                                                              – Active disambiguation of inadequate (ambiguous)
+In the development of this work we follow a rather              hypotheses by efficiently collecting new data to re-
+general approach, showing how an agent’s prior infor-           duce the ambiguity.
+mation about a scene, consisting of a database of scene
+models, can be effectively embedded in the classifica-        The agent repeats this process, gathering new infor-
+tion process, and later used to decide about the quality      mation, until each object is classified to the requisite
+of additional viewpoints for the efficient gathering of       degree of certainty.
+further imagery.                                                 To be sure, every one of the “data collection” op-
+   To put the above ideas to test, we then implement a        erations may well be the focus of an entire research
+gaze-planning strategy for model-based active recog-          area. We have grouped them together simply because
+nition, in which objects are represented by paramet-          we do have some working solutions for them (Lejeune
+ric 3-D forms. Our solution to this basic problem is          and Ferrie, 1996; Soucy and Ferrie, 1996; Whaite and
+easily generalized to a number of task-oriented plan-         Ferrie, 1997a). We thus regard them as being dealt with
+ning methodologies, e.g active pose estimation, obsta-        by a subsystem within the active vision system that is
+cle avoidance, etc., all having a classification process      the subject of the present work. Hence we will not con-
+“in the loop”.                                                cern ourselves further with these issues, save for a brief
+   The following sections will elaborate on these is-         summary within the description of our experimental
+sues in broader detail. Specifically, in Section 2 we         setup.
+formalize our active model-based recognition problem             The first question we face then is how to properly
+in probabilistic terms, and formulate quantitatively the      classify uncertain scene models into discrete object la-
+problem of optimal view selection for the purposes of         bels. Since our main purpose is to actively improve an
+object recognition. In Section 3 we analyze the prob-         agent’s state of information about a scene, it is only nat-
+lem, and propose our solution, in terms of an optimal         ural to require a probabilistic classification into object
+gaze planning criterion, stating the theoretical results      classes a posteriori of the currently gathered scene data.
+on which it is based. In Section 4 we present our ex-         As the following discussion will make apparent, deal-
+perimental results on an practical object recognition         ing with class probabilities leads to a natural definition
+192      Callari and Ferrie
+
+
+of the information gain across successive views. For          covariance matrix C obtained by inverting the Hessian
+this reason we must require that the object recognition       matrix of the fit cost function at the optimum.1
+outcomes be interpretable as probability estimates, and          Posing the object recognition problem in the above
+not simply as class estimates, as would be the case           probabilistic framework allows us to define in precise,
+if some simple classification schemes were used, e.g.         quantitative terms the “ambiguity”, or inter–class con-
+rule-based or linear/nonlinear discriminants that esti-       fusion, of a recognition. A natural candidate for such a
+mate class decision boundaries. We are thus led to con-       definition is the Shannon entropy of the posterior object
+sider object posterior probability distributions of the       distribution:
+form P(Q i | {x}), over q possible objects {Q i }i=1,..,q ,
+given the image data {x} and with the Bayesian inter-         H (P(Q i | {x}))
+pretation of probability as a measure of the subjective                                                     1
+                                                                              =       P(Q i | {x}) log                . (2)
+state of knowledge. From now on we shall systemat-
+                                                                                  i
+                                                                                                         P(Q i | {x})
+ically (ab-)use the term “recognition” to indicate an
+object posterior distribution of this kind.                      In an active vision setting, we can then define the
+   However, in the model-based vision paradigm the            information gain across two successive views n and
+object posterior distributions are not directly estimated     n + 1 as:
+on image data, but on scene models inferred from the                                  
+data themselves. In this framework a classifier “recog-                          H = Hn − Hn+1 ,                      (3)
+nizes” the objects in terms of a conditional distribu-           so that a positive gain corresponds to a reduction of
+tion P(Q i | s), given the parameters s of a scene model      object recognition ambiguity.
+S(x, s) recovered from image data (e.g. geometrical in-          Now we can generally expect to gain by taking new
+variants, parametric surfaces, etc.). It is then essential    measurements: elementary information theory shows
+to account for the effect on the recognition of the pos-      that conditioning on average reduces the entropy of a
+terior uncertainty of the model itself, as measured by        distribution (data are useful, after all). However, we
+a conditional P(s | {x}). In a Bayesian approach this is      may also ask whether it is possible to characterize
+accomplished by treating the scene model as a nuisance        those views whereby newly measured data {x} yield
+variable to be “marginalized away”, so as to expose the       predictably large, ideally maximal, information gains.
+data’s support for each object hypothesis:                       This characterization, and the related criterion for
+                                                             optimal view selection, are the subject of the following
+        P(Q i | {x}) = ds P(Q i | s) P(s | {x}), (1)          section, and the main contribution of this article.
+
+where the integral (or sum, if the scene model is de-         3.   A Criterion for Context-Driven View Selection
+fined over a discrete parameter set) is extended over the
+whole parameter space of the scene model.                     As Eqs. (1) and (2) indicate, our search for views that
+   The model uncertainty P(s | {x}) is a measure of the       best reduce the recognition ambiguity should proceed
+errors affecting the scene modeling process, due both         by analyzing how data-induced changes in the scene
+to sensor noise and to the approximations introduced          models s and in their uncertainties P(s | {x}) propagate
+by the model itself. Direct estimation of the distribution    into the object conditional probabilities P(Q i | s). Be-
+of these errors is often difficult, for the complexity of     fore going deeper into a formal analysis, however, it
+the physical phenomena involved and for lack of statis-       is probably better to clarify some of the basic ideas
+tical samples of sufficient size. However, if we restrict     behind our treatment.
+ourselves to a local estimate of the model uncertainty,          The first point to acknowledge is that, at each step
+in a neighborhood of an optimal (maximum a posteri-           of the active agent’s exploration of the scene, those
+ori) model ŝ recovered from the data, we often find a        probability distributions define the context in which
+Gaussian approximation to be adequate. For example,           the agent makes its decision about which view is the
+if S were, say, a line model y = s1 x + s2 , recovered        best for the next data collection step. In fact:
+by least-squares fitting on a set of image edge points,
+we could locally approximate the posterior distribution       – The current optimal scene model S(x, ŝ) can be used
+as P(s | {x}) ≃ N (ŝ, C), i.e. via a bi-variate Gaussian       to predict the locations xn+1 of scene points not yet
+centered at the optimum ŝ = (ŝ1 , ŝ2 ), and with a 2 × 2     measured, but which may be visible in new views.
+                                                                  Active Object Recognition: Looking for Differences                     193
+
+
+  The model uncertainty P(s | {x}) tells us about how                     only through the model uncertainty P(s | {x}); hence
+  reliable these predictions are. Together, the model                     only the model context should matter, and we should
+  and its uncertainty summarize all that is known about                   simply strive to achieve an optimal active modeling
+  the scene prior to taking a new view, except for what                   strategy. After all, it is only natural to expect that more
+  concerns the identity of the objects in the scene. We                   accurate models should give less ambiguous recogni-
+  may call this information the “model context”.                          tions, as long as the models are actually competent to
+– By the same argument, the classifier’s conditional                      disambiguate the objects. However, it is easy to show
+  distribution P(Q i | s) is the “object context”, since                  by counter-example that an optimal modeling strategy
+  it summarizes all that is known, prior to taking any                    is not necessarily efficient for recognition, even when
+  measurement, about the association between the ob-                      the classifier computes a recognition upon the models
+  jects and all the possible values of the scene model.                   alone.
+  It can then be used to predict the ambiguity corre-                        Consider the situation depicted in Fig. 1. The scene
+  sponding to any new model which might result from                       model S used has two parameters (it might be the
+  taking a new view. Note that even if the classification                 line model discussed before); its uncertainty P(s | {x})
+  algorithm is determined by learning the association                     is conveniently represented by confidence ellipses on
+  from examples (labeled models obtained from data),                      s = (s1 , s2 ) in parameter space, with semi-axes propor-
+  we regard it as fixed during the agent’s active recog-                  tional to the eigenvectors of the parameters’ covariance
+  nition: the classifier computes the value of the con-                   matrix. An optimal view selection strategy aimed at
+  ditional for any given model, regardless of the data.                   decreasing this uncertainty alone would then drive the
+                                                                          agent toward views that predictably reduce the overall
+The second point concerns how to best use the infor-                      area of the confidence ellipses as much as possible: this
+mation coming from the model and object contexts in                       is actually an optimal experiment strategy in a well de-
+order to select the next view. For this purpose it is im-                 fined sense (Q–optimal (Fedorov, 1972)), since it max-
+portant to understand the role that both contexts play                    imizes the information gain about S across successive
+in an optimal strategy. To begin with, we can convince                    views.
+ourselves that each context is by itself insufficient for                    Note however that one of the confidence eigenvalues
+the task.                                                                 in the example dominates the other, meaning that the
+   In fact, it might be argued that, by Eq. (1), the                      image data collected so far constrain an intrinsic com-
+new measurements influence the recognition ambiguity                      ponent of the model better than the other (e.g. “width”
+
+
+
+
+Figure 1. An example showing that decreasing overall model uncertainty does not necessarily lead to efficient object disambiguation. The scene
+models S considered have two components, and the classifier partitions them into object classes A and B. An uncertain model S = S (x, s) is
+shown with a confidence ellipsoid superimposed.
+194     Callari and Ferrie
+
+
+better known than “depth”); note also that a border             The major assumptions this result relies upon are (a)
+between object classes, i.e. a decision limit for the        that both the scene model S(x, s) and the object condi-
+classifier, lies almost parallel to the dominating eigen-    tional probabilities P(Q i | s) be differentiable, and (b)
+vector. The above model-optimal data collection strat-       that a local Gaussian approximation apply. Further, for
+egy would then direct the agent toward measurements          computational efficiency reasons to be discussed later,
+than best reduce the larger eigenvalue, since this is the    we explicitly refer in the following to object classi-
+fastest way to reduce the area of the ellipse. But this      fiers of the generalized logistic discriminant type with
+is definitely the wrong thing to do for the purpose of       adaptive basis functions (Ripley, 1996), i.e. classifiers
+decreasing the recognition ambiguity! What we really         represented by some adaptive function f(·) of the scene
+need to know for an unambiguous recognition is how           model:
+far the “true” S is from the decision border, hence what
+matters in this case is precisely the contribution to the            P(Q i | s) ≃ f i (a(s; w)), i = 1, . . . , q,   (4)
+uncertainty due to the smaller eigenvalue.
+    Now, the relative sizes of the eigenvalues are de-       where a(·) is a vector of basis functions of s, whose
+termined by the (uncertain) relation between measure-        values are normalized into probabilities by f(·), and
+ments and models, P(s | {x}), i.e. by the model con-         whose internal parameters w are adapted by training
+text, while the object recognition is determined by          on a sample of labeled data.
+the (ambiguous) relation between models and object,             Formally, then, our data collection criterion dictates
+P(Q i | s), the object context. The two relations are        that, given a current optimal scene model S(x, ŝn ), ob-
+clearly different, and although we do expect that an ac-     tained from views 1 . . . n, with s ∈ Rk , and a current
+curate S estimate should produce an unambiguous ob-          object recognition P(Q i | {x}), the next best view for
+ject classification, we are not interested in the accuracy   the purposes of disambiguating the objects, in a neigh-
+of the model per se, but in its correlation with the par-    borhood Ixn of the current gaze location xn , is obtained
+tition of the model parameter space into object classes.     by stepping the agent’s sensors to perform a measure
+    On the other hand, the object context alone obviously    at:
+cannot drive the agent anywhere. It is intuitive that
+                                                                                          Ga Cn gS 2
+an optimal active recognition strategy should drive the                     xn+1 = max                               (5)
+agent toward observations which lessen the inter-class                              x∈Ixn  gS Cn gS
+confusion at the classifier output: our very objective
+function, the Shannon entropy, is a measure of this con-     where the prime indicates matrix transposition, and the
+fusion. However, as remarked above, the classifier of a      meanings of the other symbols are as follows:
+model-based recognition system has no notion of “mea-
+                                                             – The vector
+surement locations,” since it operates on models only.
+                                                                                               
+    Yet, as noted above, both contexts have predictive                                  ∂S 
+                                                                                   gS =                 ,
+power: the model context can predict model changes                                         ∂s (x,ŝn )
+following new measurements, and the object context is
+able to predict the corresponding changes in recogni-          measures the sensitivity of the scene model S(x; sn )
+tion ambiguity. Using them together we can derive the          to its parameters, and is computed for the current
+following optimal data collection criterion for model-         optimal parameter vector ŝn at a candidate location
+based object recognition:                                      for the next view x.
+                                                             – The matrix Cn is the covariance matrix of the model
+  Take further measurements in neighboring locations           parameters, computed for the current optimal esti-
+  that maximize the ratio of the squared correlation be-       mate ŝn . This matrix defines a metric (it is positive
+  tween object and model sensitivities to the predicted        definite), which measures the uncertainty about the
+  variance of the model, until the recognition entropy         scene model parameters in a Gaussian approxima-
+  ceases decreasing.                                           tion, locally in a neighborhood of ŝn .
+                                                             – The matrix
+A formal proof of the optimality of this criterion is                                                   
+                                                                                ∂a               ∂a j 
+given in Appendix A.1, while we devote the rest of                         Ga =  : (Ga )ij =                ,
+this Section to a discussion of this result and of its                            ∂s ŝn           ∂si ŝn
+implications.                                                               i = 1, . . . , k; j = 1, . . . , q
+                                                         Active Object Recognition: Looking for Differences         195
+
+
+  is the Jacobian matrix of the classifier’s basis func-       along which the the classifier’s response is expected to
+  tions a(·), and measures their sensitivity to the            change most rapidly.
+  classifier’s input s, for the current optimal model             Note also that the “goodness” of a candidate gaze lo-
+  estimate ŝn .                                               cation is affected by the correlations in squared norm,
+                                                               meaning that negative correlations count as much as
+The numerator in Eq. (5) is then the squared norm of           positive ones in reducing the ambiguity. This is eas-
+the correlations between (a) the sensitivity of the recog-     ily explained: taking new data where a correlation is
+nition to the current model, and (b) the sensitivity of        negative implies a (predicted) decrease of the current
+the model to a new measurement made at x. These                confidence level that the current model represents a cer-
+correlations are computed in the metric Cn , which has         tain object, hence an increase of the confidence that it
+the effect of weighing each correlation by the current         represents another one. This may be exactly the right
+confidence in each model component.                            thing if, after taking new data, the scene starts to look
+   Further, the denominator in Eq. (5),                        like another object. And if it does not, information has
+                                                               been gained anyway by ruling out that possibility.
+                                                                 Hence the squared norm of the sensitivity correla-
+                    σS2 = gS Cn gS ,
+                                                               tions “gives preference” to candidate gaze locations,
+                                                               as predicted by the current scene model, which are ex-
+is the predicted variance of the scene model at the candi-
+                                                               pected to be most useful to disambiguate the objects,
+date measurement location, in a local linear approxima-
+                                                               while the local model variance σm2 down-weights this
+tion for the model about ŝn , and within the same local
+                                                               preference by the uncertainty about where those loca-
+Gaussian approximation to its uncertainty (Whaite and
+                                                               tions actually are, given the current uncertainty about
+Ferrie, 1991). This term is the size of the predictive
+                                                               the scene model itself.
+“error bar” of the model at each candidate measure-
+ment location, i.e., the representation back in the phys-
+ical 3-D space of the model uncertainty, itself defined        3.1.   Practical Implementation
+in an abstract model parameter space.
+    Equation (5) has a nice intuitive appeal. It uses both     Practical implementation of Eq. (5) can be accom-
+forms of context to evaluate predicted changes (via the        plished in the following steps:
+sensitivities), and it formulates an observation’s con-
+tribution to the reduction in recognition ambiguity in        (a) Compute the classifier’s Jacobian Ga at the current
+terms of:                                                         optimal model estimate ŝn ;
+                                                              (b) Generate a set of candidate gaze locations in the
+– a predicted decrease in the point-by-point measure              neighborhood of the current gaze, and compute for
+  of model uncertainty σS2 ,                                      each of them the model sensitivities gS ;
+– a predicted increase (in absolute terms) of the corre-      (c) Direct the active agent to perform the next mea-
+  lation between (a) the incremental change gS x in             surement at the location corresponding to optimum
+  the model when new data are gathered, and (b) the               (maximum);
+  corresponding incremental changes Ga s in what             (d) Computethe new object posterior P(Q i | xn+1 , {x});
+  the classifier thinks of the model.                         (e) Evaluate the variation of recognition ambiguity
+                                                                  across successive views.
+Referring back to the example of Fig. 1, we can inter-
+pret the latter point as follows: when looking for ob-         The last step is of course needed to verify whether the
+servations useful to disambiguate the objects, the area        proposed strategy converges as expected.
+of the “bubble of uncertainty” about the model should               The computations (a) and (b) are straightforward.
+not be treated as a whole. Rather, the components of           The classifier-dependent term Ga is obtained by dif-
+the model uncertainty (the eigenvectors of C) should           ferentiating the classifier’s basis functions a(·) at
+be weighed not only by their relative sizes (as in σS2 ),      ŝn . In our experiments, where the classifiers are
+but also by “how orthogonal” they are to the classifier        multilayer perceptrons, this is efficiently accomplished
+decision boundary. This makes sense, since the direc-          by forward propagation through the neural network
+tion normal to the border, which is individuated by the        weights (Bishop, 1995). The model-dependent terms
+classifier’s sensitivity (the columns of Ga ), is the one      gS are computed by differentiating at each candidate
+196     Callari and Ferrie
+
+
+measurement location x the known functional form of          (see also Eq. (9) in Appendix A.1). As this is rather
+the model S(x, ŝn ), which is assumed to be differen-       computationally expensive (particularly if the goal is
+tiable. For example, in the experiments described in the     real-time or quasi real-time performance), we have ex-
+following section we used superellipsoid models fitted       perimented successfully with a direct generalization of
+to range data. The value of gS is then evaluated by dif-     Spiegelharter and Lauritzen’s (1990) approximation of
+ferentiating Gross and Boult’s (1988) expression of the      the mean of the logistic transform. Using for the clas-
+superellipsoid radial distance at x.                         sifier’s output (normalization) function Bridle’s (1990)
+   Nothing has been said so far about how candidate          “softmax” form:
+measurement locations are generated in a neighbor-                                             
+hood of the current view, even before comparing their                   f i (an ) = exp(an,i )    exp(an,k ),     (6)
+predicted “goodness”. The issue is not trivial, since it                                         k
+concerns not only the validity of the assumptions under-     this is written as:
+lying the criterion (How small the neighborhood should                                        
+be? How finely should it be sampled?), but quite pos-             P(Q i | {x}) ≃ exp(ci an,i )           exp(ck an,k ),   (7)
+sibly additional constraints as well, e.g. on the reach-                                             k
+ability of those locations and/or the cost involved in       where ck = (1 + 0.368σkk2 ), the σkk2 being the diagonal
+moving the agent there. Our experimental solution is         terms of Can = Ga Cn Ga .
+a simple one: we sample in a circle on the model cen-           With this last approximation, the variation of the
+tered at the current fixation point (Whaite and Ferrie,      classifier’s entropy across views, point (e), can be com-
+1997a), then step the sensor along the direction joining     puted immediately from Eq. (2).
+the fixation point with the “best” candidate location
+on the circle. For small enough circles this strategy
+                                                             4.     Experimental Demonstrations
+amounts (approximately) to a step along the gradient
+of the “goodness” function in Eq. (5). Note however
+                                                             In this section we describe an experimental imple-
+that this is very different from the usual “gradient de-
+                                                             mentation of an active model-based object recognition
+scent,” i.e. descent along the gradient of a fixed cost
+                                                             system which implements the theory described in the
+function. The goodness function here changes at each
+                                                             previous section. The experiments performed use real
+step when a new model is optimally fitted to the data
+                                                             objects and sensors (no simulation involved). A simple
+(old and new), with the net effect of pushing the agent
+                                                             random-walk strategy is used as a control experiment,
+away from already visited regions and reducing the
+                                                             to show if we actually stand to gain from the proposed
+possibility of getting stuck in local minima.
+                                                             strategy in terms of recognition efficiency.
+   Point (c), controlling the agent motion, is of course
+                                                                The recognition-driven planning scheme we refer to
+highly application-dependent. The “best” gaze location
+                                                             is essentially a sensor servoing loop (Fig. 2). Along
+is a 3-D point whose position is predicted on the model,
+                                                             the forward path image data {x}, measured by sensors
+so that positioning the sensor will minimally involve
+                                                             on object Q i , are fitted to a parametric shape model
+the solution of an inverse kinematics problem. Our ex-
+                                                             S(x; s), whose parameters s are recovered with un-
+perimental setup uses a laser rangefinder, requiring the
+                                                             certainty C. A pattern classifier eventually produces
+solution of an additional inverse ray-tracing problem
+                                                             a recognition in terms of conditional probability es-
+in the sensor control. Details of the solution are given
+                                                             timates P(Q i | s), over the possible objects given the
+in Whaite and Ferrie (1997a). Although there are sen-
+                                                             model. The proposed gaze planning strategy operates
+sors which acquire a single point per “view” (e.g. touch
+                                                             along the feedback path of the sensor control loop, pro-
+probes), most acquire regional data, e.g. images. In this
+                                                             ducing sensor control signals by computing the crite-
+respect we can invoke a continuity argument: since the
+                                                             rion of Eq. (5), based on the uncertainty in the object
+measurement goodness criterion in Eq. (5) is a contin-
+                                                             model and on the ambiguity of the classification.
+uous function of the location, an image of points in the
+neighborhood of the optimal location will predictably
+yield a large information gain (i.e. larger than one taken   4.1.    Setup
+about some other point).
+   The marginal class probability, point (d), can be esti-   Our experimental setup is shown in Fig. 3. The sen-
+mated by numerical quadrature of the integral in Eq. (1)     sor we use has been developed in our laboratory,
+                                                                  Active Object Recognition: Looking for Differences           197
+
+
+
+
+Figure 2.   Sensor servoing loop corresponding to the recognition-driven gaze-planning strategy.
+
+
+
+
+                                                                          4.2.    Objects and Models
+
+                                                                          A set of ten clay objects was used in the experiments,
+                                                                          and they are shown together in Fig. 4. The following
+                                                                          paragraphs give motivation for their choice.
+                                                                              We used superellipsoids (Barr, 1981; Solina and
+                                                                          Bajcsy, 1990) as 3-D shape models S for the object
+                                                                          parts. The modeling system used to recover them from
+                                                                          the data has been described elsewhere (Whaite and
+                                                                          Ferrie, 1991, 1993, 1997a).
+                                                                              We constrained the experiment by choosing objects
+                                                                          that could be consistently segmented regardless of the
+                                                                          viewpoint. Although the segmentation procedure used
+                                                                          by the modeler (Lejeune and Ferrie, 1996) is fairly ro-
+Figure 3. The experimental setup used to test the proposed active         bust, it is nevertheless view-dependent, and since the
+recognition strategy.                                                     two data collection strategies under comparison (the
+                                                                          proposed one, and the random-walk used for control)
+                                                                          do choose different views, it would be impossible to
+and is a structured light device based on a 30 mW                         compare them fairly if the modeler worked on differ-
+laser striper and a CCD camera. The range opera-                          ent segmentations of them. For this reason we chose
+tion is from 20 to 70 cm with a precision of about                        the object shapes to guarantee a consistent segmenta-
+0.3 mm at best. The sensor is mounted on the end-                         tion and we kept constant the number of parts for all
+effector of a CRS Plus G3000 gantry robot, having                         objects (two).
+six degrees of freedom, a workspace of 1 cubic me-                            However, this does not at all imply that the recogni-
+ter and a repeatability precision of 0.3 mm. The last                     tion problem we face in these experiments is a trivial
+joint of the robot provides a rotation axis for the laser                 “blocks world” one. The object parts were shaped so
+rangefinder. A rotary stage with three degrees of free-                   that each object could be confused with at least one
+dom is used to hold the objects to be analyzed. The                       other object, if only one part was accurately recov-
+two robots can be jointly controlled so that the sensor                   ered. Hence accurate recovery of both parts of each
+effectively moves on a “viewsphere” containing the ob-                    object was needed for unambiguous recognition. Also,
+ject.                                                                     the rather coarse manufacture adds further uncertainty
+   The size of the processed depth images was 100 ×                       in the determination of the scene models, since none
+100 pixels at most, covering an area on the target of                     of the shapes is exactly a superellipsoid. To make
+about 7.5 × 7.5 cm. Of course the acquired range im-                      the problem harder, the images were subsampled with
+ages are normally much less dense, due to shadows,                        a 1:4 ratio, and automatically sliced to include, on
+rays going outside the clipping box, etc. Two sample                      average, less than 500 range points per object. Al-
+images are shown in Fig. 5(a) and (e). Figure 5(c) and                    though the modeler is able to produce stable and well-
+(g) show the result of merging five views of the same                     fitted models for range data coming from real objects,
+object from different viewpoints.                                         single-view data in these conditions are insufficient
+198         Callari and Ferrie
+
+
+
+
+Figure 4.    The objects used in the experiments.
+
+
+
+to constrain the models for a confident recognition.       ones were used for the purposes of classification,
+As Fig. 5(b) and (f) show, the models can fit single-      namely the superellipsoid semi-axes, the two shape
+view data very well, but still have large variability in   parameters and the z coordinate of the center. Hence
+those parameters which are not constrained for lack        a total of 12 parameters (6 per object part) are input
+of data. A cursory inspection of the model covari-         to the classifier for each object. The 10 classifier out-
+ance matrix shows that the quantified uncertainty of       puts are the corresponding class conditional estimates
+those parameters is correspondingly large. Hence data      P(Q i | s). These are marginalized w.r.t model uncer-
+from multiple views are necessary for confident mod-       tainty as previously described, yielding the object prob-
+eling, and the usefulness of a strategy able to recog-     ability estimates (the “recognition”) P(Q i | {x}).
+nize confidently from as few views as possible becomes        The best classification performance was achieved by
+apparent.                                                  a committee of 12 input-15 hidden-10 output networks,
+                                                           which also displayed the largest Bayesian evidences.
+                                                           The classification error rates when attributing the input
+4.3.   Model Classification                                model to the class with the largest conditional proba-
+                                                           bility are:
+As remarked in Section 3, we develop our theory
+with reference to generalized logistic discriminant        – 0% on a “training set” of 300 model-label pairs;
+classifiers with adaptive basis functions. The partic-     – 3.6% on a “test set” of 500 model-label pairs.
+ular classifiers of this kind used in the experiments
+are feedforward two-layer (one hidden) connection-
+                                                           Note that an additional “validation set” of 500 pairs
+ist networks, trained and selected using MacKay’s
+                                                           was used to tune the network parameters: the above
+“evidence” framework (Mackay, 1991a). As remarked
+                                                           “test set” result is with all the network parameters
+above, these networks compute their normalized out-
+                                                           fixed at their tuned values, on a set of pairs never used
+puts f(·) using “softmax” functions (Bridle, 1990).
+                                                           before.
+This guarantees that a trained network as a whole
+computes an input-output function which approxi-
+mates the class probability distribution of its training   4.4.   Active Recognition
+set.
+   A dataset of manually labeled models was used           The trained classifier was used to produce the class es-
+to train the networks, with the models obtained after      timates for the active recognition test with both the data
+merging several views. Of the eleven real parameters       strategies under comparison. For the new recognition-
+defining a superellipsoid only the 6 view-independent      oriented strategy this was also used to compute the
+                                                                   Active Object Recognition: Looking for Differences         199
+
+
+                                                                         4.5.   Experimental Results
+
+                                                                         We ran a total of 200 exploration experiments for each
+                                                                         object, 100 for each strategy. In all cases the algorithm
+                                                                         was run for 5 exploration steps, merging the views so
+                                                                         that at each step the classification is performed using
+                                                                         all the data so far collected. The performance measures
+                                                                         monitored at each step were:
+
+                                                                         – The marginal class entropy defined in Eq. (2). This
+                                                                           gives a measure of the ambiguity inherent in the clas-
+                                                                           sifier’s idea of the object given the available data.
+                                                                           Since we have 10 possible classes, it is conveniently
+                                                                           computed in “decits” (decimal bits) using base 10
+                                                                           logarithms. Thus a completely ambiguous classifi-
+                                                                           cation has an entropy equal to one, while a perfectly
+                                                                           unambiguous classification has zero entropy.
+                                                                         – The Küllback-Leibler distance (Cover and Thomas,
+                                                                           1991) between the true class probability distribution
+                                                                           for the given object and the marginal class distribu-
+                                                                           tion produced by the classifier. This gives a measure
+                                                                           (in decits as well) of “how wrong” is the classifier
+                                                                           output, regardless of its ambiguity. It is zero as well
+                                                                           for a perfect classification.
+
+                                                                         The observed results are summarized in Fig. 6. The
+                                                                         graphs show the two performance measures separately
+                                                                         for the two recognition strategies under comparison,
+                                                                         averaged at each step over all the experiments and ob-
+                                                                         jects. The relevant feature to consider in these graphs
+                                                                         is the slope of the curves, which measures the average
+                                                                         speed of the improvement in performance. It should
+                                                                         be noted how the proposed strategy results in a faster
+Figure 5. Sample range data and corresponding superellipsoid             improvement in both the performance measures, by ef-
+models for two of the objects in Fig. 4. (a) and (e) are single-view     fectively choosing at each step the neighboring view
+data; (c) and (g) are obtained by registering five views.                which is (predictably) most informative given the cur-
+                                                                         rent state of information.
+                                                                            The large variance in the K-L divergence plots is
+class sensitivities Ga defined in the previous section,                  caused by lack of robustness in the model-classifier
+which are used to determine the next exploration step                    pair: a few models are extracted with parameters so dif-
+according to Eq. (5).                                                    ferent from the ones the classifier has been trained upon
+   Control of sensor position was specified in terms of                  that they get attributed to the wrong class. The effect of
+the latitude and longitude of a viewsphere surrounding                   these few outliers is worse in later views, as indicated
+the scene. For the control experiment, a random walk                     by the fact that the variance increases. What happens
+strategy was employed subject to the constraint that                     precisely is as follows. As new data are added the un-
+each selected viewpoint can only be visited once. The                    certainty of the resulting models becomes smaller (they
+optimal view selection strategy, on the other hand, re-                  become very confidently wrong!), and consequently
+quires solution of an inverse ray-tracing problem given                  they are misclassified more often after the model un-
+the best location found on the model, as detailed in                     certainty is marginalized away. This also causes the
+Whaite and Ferrie (1993, 1997a).                                         smaller increase in the variance of the marginal class
+200       Callari and Ferrie
+
+
+
+
+Figure 6. Class entropy (top) and Küllback-Leibler distance (bottom) for all objects and performed experiments. The graphs show the means
+and 1-σ errorbars of these performance measures, computed at successive exploration steps. “New” indicates the proposed recognition strategy,
+“Random” the random-walk control experiment.
+                                                          Active Object Recognition: Looking for Differences               201
+
+
+entropy, since the outliers tend to activate several class      Appendix A: Mathematical Analysis
+hypotheses.
+   Still, it is clear from examining both measures that         A.1.       Derivation of the Gaze Planning Criterion
+the active recognition strategy does exactly what is
+expected—driving the data acquisition process along             Consider a 3-D shape model functional S(x; s) that
+a trajectory that minimizes the ambiguity of the recog-         has been least–squares fitted to a dataset of d measured
+nition task.                                                    scene points {x}, thus yielding an optimal model param-
+                                                                eter vector ŝn ∈ R p , p being the dimensionality of the
+                                                                model parameter space. With the usual least-squares
+5.   Conclusions                                                approximation, the model parameter posterior distribu-
+                                                                tion P(s | {x}) is locally approximated, in a neighbor-
+The fundamental principle of active vision is the use           hood of the optimum sn , by a Gaussian N (s; sn , Cn ),
+of data-driven feedback to condition the process of             with mean sn and covariance matrix Cn , the latter ob-
+visual interpretation, usually through changes in the           tained by inverting the Hessian matrix of the fit error
+sensor control parameters. For much of the work re-             function at the optimum.
+ported in the literature contextual knowledge has been             Consider a local linear approximation of classifier’s
+hardwired into the process. This often leads to task-           basis functions a(·) in the neighborhood of sn , i.e.
+dependent solutions that generalize poorly, with the
+additional liability that the contextual information it-                        a(sn + s) ≃ a(sn ) + Ga s,               (8)
+self cannot adapt to changes in the scene that are re-
+flected in the data. For this reason we have been careful       where Ga is the previously defined classifier’s Jaco-
+to separate the representations for uncertainty and am-         bian matrix. Within this approximation the distribu-
+biguity from the processes that use this information to         tion of the a(·) values can be locally approximated,
+determine the appropriate visual feedback for a given           in a the neighborhood of an = a(sn ), by a Gaussian
+task.                                                           N (a; an , Can ), with mean an and covariance matrix
+                                                                     
+   To demonstrate our approach we have shown how                Can = Ga Cn Ga . Substituting in Eq. (1) we find for
+two sources of information, namely the model con-               the marginalized class prediction
+text, S(x, ŝ), and the object context, P(Q i | s), can                                   
+be used to develop an optimal view selection strat-                    
+                                                                 Pi = P(Q i | {x}) =          ds P(Q i | s) P(s | {x})
+egy for the purposes of active object recognition. This
+                                                                                          
+strategy is based on a criterion that balances two com-
+peting goals—recover accurate models from data, but                                   ≃       ds f i (a(s), w) N (s; sn , Cn )
+just accurate enough to reliably distinguish between                                      
+objects. In a sense the resulting agent implements a                                  ≃       da f i (a, w) N (a; an , Can ),
+strategy that “actively looks for differences” among                                                                        (9)
+the objects in the scene. A preliminary experimen-
+tal implementation of this strategy using real data             the last integral being now extended over Rq , the space
+demonstrates that it is indeed successful in the context        of a for q possible objects.
+of active object recognition. Further work, however,               Equation (9), akin to what MacKay calls “mod-
+will be required to fully exploit the potential of this         erated” classification (Mackay, 1991a), produces an
+approach.                                                       object recognition that takes into account the model
+   Lastly, we point out that the criterion for optimal          uncertainty. Here we use it to express the amount of
+view selection expressed by Eq. (5) is not, in itself, tied     ambiguity in the recognition via its entropy Eq. (2), as
+to the active object recognition problem. As such, it           well as the decrease in the ambiguity itself when new
+may be applied to advantage to several other model-             data are collected. As Eqs. (2) and (9) indicate, the am-
+based vision problems, where continuous models are              biguity is related to the covariance matrix of a. It then
+affected by a discrete context. Pose and color discrim-         seems natural to study the rate of change of the entropy
+ination, for example, are natural candidate applica-            w.r.t the characteristic dimensions of the confidence
+tions, and are the subject of ongoing research in our           intervals of a, i.e. the eigenvalues of Can . We assume
+laboratory.                                                     that Can has full rank, and indicate these eigenvalues by
+202       Callari and Ferrie
+
+
+                                                                with the meaning of these symbols as explained in the
+σak
+ 2
+    = 1/βak , k=1, . . . , q. We then have from Eq. (2):                                                
+                                                                 comments to Eq. (5) and where βν = 1/σν2 measures
+              ∂H                    ∂Pi                         the noise level in the measurements (the noise being
+                   =−   (1 + log Pi ) 2 .                 (10)   assumed to be additive and i.i.d.). These expressions are
+              ∂σak
+                2
+                      i              ∂σak                        exact for linear models, and neglect second order terms
+                                                                 for nonlinear models. Equation (16) implies that we
+              
+Letting an = diag(σa12
+                       , . . . , σaq
+                                  2
+                                     ), after a change of co-    may reduce the uncertainty either—not surprisingly—
+ordinates to the canonical base of Can ,                         by using less noisy sensors, or by taking advantage of
+                                                                 the data-dependent term
+                       a = R  α + an ,                   (11)                                
+                                                                                           σm2 = gS Cn gS ,                (17)
+R being the (orthonormal) matrix of its unit eigenvec-
+                                                                 which is the predicted variance of the interpolant S at
+tors, the last integral of Eq. (9) gives:
+                                                                 the measurement location xn+1 . An agent driven by an
+                                                                optimal active modeling strategy (Whaite and Ferrie,
+ ∂Pi      ∂
+      =         dα f i (R  α + an , w) N (α; 0, an )            1991, 1997a) would then choose measurement loca-
+ ∂βak   ∂βak
+                                                                tions with high predicted variance. Not so for an ac-
+        1
+      =      dα f i (R  α + an , w)                             tive model-based recognition strategy, as we shall see
+        2                                                        shortly.
+                    
+        × σak2 − αk2 N (α; 0, an )               (12)               Pre and post multiplying Eq. (15) by Ga , and using
+                                                                the identity:
+        σ 2         Ei αk  2
+      = ak Pi −
+         2            σak2                                                          −1        βν
+                                                                  C−1         
+                                                                   n + βν gS gS            ≡ Cn −       (Cn gS gS Cn ),
+                                                                                             1 + βν σm2
+where                                                                                                              (18)
+                                                                 we have, in the above approximations:
+              
+          
+ Ei αk2   =       dα αk2 f i (R  α + an , w) N (α; 0,    an )                        βν
+                                                                     Can+1 ≃ Can −            (Ga Cn gS )(Ga Cn gS ) ,
+                                                       (13)                        1 + βν σm2
+is the mean square value of the k-th characteristic di-                                                              (19)
+mension of Can , computed under the posterior distri-            meaning that a new measurement at x perturbs the
+bution of class i, and is obviously Ei [αk2 ] ≤ σak2 . Sub-      eigenvalues of Can by the diad
+stituting back in Eq. (10), and making use of ∂/∂σak2 =
+(−1/σak2 )2 ∂/∂βak , we find:                                                        (Ga Cn gS )(Ga Cn gS ) ,
+
+  ∂H       1                        Ei [αk2 ]                   evaluated at x and for the current model parameters
+        =         (1 + log Pi ) Pi −                     ≥ 0.    sn . But then, from a corollary of Shur’s decomposition
+  ∂σak2   2σak2 i                     σak2
+                                                 (14)            theorem for positive definite matrices (Golub and Loan,
+This implies, as expected, that we gain information              1983), we have:
+when the volume of the bubble of uncertainty (i.e. the
+ellipsoids of confidence) about a is reduced.                               σa2k = σa2k ,(n+1) − σak,n
+                                                                                                   2
+
+   Observe now that when a new datum xn+1 is added                                              βν
+                                                                                  = −m k                Ga Cn gS 2 ,     (20)
+to the dataset, and a new optimal fit is computed, the                                      1 + βν σm2
+shape and the volume of the uncertainty bubble about
+the model parameters shrink respectively as MacKay               with:
+(1991b) and Whaite and Ferrie (1991, 1997a).                      
+                                                                          m k = 1,     and     m k ≥ 0,    k = 1, . . . , q. (21)
+                                        
+                                        −1
+                Cn+1 ≃ C−1
+                                                                      k
+                          n + βν gS gS      ,             (15)
+                            det(Cn )                             thus implying that each new eigenvalue is bounded
+           det(Cn+1 ) ≃                  ,                (16)
+                        1 + βν gS Cn gS                         above by the corresponding old one. To complete the
+                                                         Active Object Recognition: Looking for Differences                     203
+
+
+derivation of our proposed gaze planning criterion             Acknowledgments
+Eq. (5), we only need to compare Eqs. (14) and (21)
+and note that:                                                 The authors gratefully acknowledge the collaboration
+                                                               of Gilbert Soucy (CIM-McGill) for the experimental
+                                                               work.
+(a) gS and σm2 are the only terms depending on the
+    measurement location in Eq. (20).
+(b) (βν σm2 ) ≥ 1, since the model usually cannot be
+                                                               Notes
+    predicted better than it can be measured. If we are
+    in a moderately low-noise (i.e. high βν ) regime, we      1. This is the usual local Gaussian approximation of the confidence
+    can assume (βν σm2 )  1, and then approximate the           of intervals for a least-squares fit, derived by truncating at the
+    fraction in that equation with the ratio                     second order the Taylor expansion of the fit cost function around
+                                                                 the optimum. The approximation is often valid in practical cases,
+                                                                 at least in a suitably restricted neighborhood of the optimum, on
+                     Ga Cn gS 2 /σm2 ,            (22)        account of the central limit theorem and of the quadratic behavior
+                                                                 of nondegenerate fit cost functions around the optimum itself.
+                                                                 Of course we let the experiments decide on the validity of these
+    which gives Eq. (5), Q.E.D.                                  assumptions.
+                                                              2. This because from the model uncertainty we can compute the pos-
+                                                                 terior predictive distribution of the model at each new candidate
+The reason for this last approximation is that we can            measurement location xn+1 , i.e. the predictive “error bars” of the
+compute this quantity without having to actually esti-           model at the new location:
+                                                                                                 
+mate the noise level itself, since it depends only on the
+                                                                               P(xn+1 | {x}) = dsP(xn+1 | s) P(s | x),
+current model and on the classifier.
+                                                                  where P(xn+1 | s) is the same likelihood function used to fit the
+                                                                  model to the previous data. These “error bars,” computed via a
+A.2.   Discussion                                                 local Gaussian approximation, are used in the uncertainty-driven
+                                                                  active modeling scheme by Whaite and Ferrie (1997).
+The derivation of the previous section depends on the
+differentiability of both the classifier basis functions       References
+and the scene model. The linearization in Eq. (8) is valid
+if the basis functions a(·) do not change too rapidly in       Aloimonos, J. and Bandyopadhyay, A. 1987. Active vision. In Pro-
+the neighborhood of sn (the scale of the neighborhood            ceedings, 1st International Conference on Computer Vision, Lon-
+being determined by the eigenvalues of Cn ). This is             don, UK, June 1987. Computer Society of the IEEE. IEEE Com-
+a requirement involving both the smoothness of the               puter Society Press: Los Alamitos, CA, USA.
+                                                               Bajcsy, R. 1988. Active perception. The Proceedings of the IEEE,
+classifier’s functions and the accuracy of the models.           76(8):996–1005.
+   Moreover, the uncertainty in the classifier’s parame-       Barr, A.H. 1981. Superquadrics and angle preserving transforma-
+ters w is to be negligible, compared to the one in sn . In       tions. IEEE Computer Graphics and Applications, 1(1):11–23.
+this respect we note that an adaptive classifier can be        Bishop, C.M. 1995. Neural Networks for Pattern Recognition.
+                                                                 Clarendon Press: Oxford, UK.
+trained (offline) over models obtained by merging sev-
+                                                               Bridle, J.S. 1990. Probabilistic interpretation of feedforward classi-
+eral views, i.e. models whose uncertainty is normally            fication networks outputs, with relationship to statistical pattern
+negligible. Consequently, the contribution to a of the           recognition. In NATO ASI, Vol. F68, F. Fogelman-Soulié and J.
+uncertainty in w can be neglected, compared to the one           Hérault (Ed.). Springer-Verlag: Berlin.
+in sn , at least for the initial views taken by the agent,     Cover, T.M. and Thomas, J.A. 1991. Elements of Information Theory.
+                                                                 Wiley & Sons: New York, NY, USA.
+since these views generally yield more uncertain mod-
+                                                               Dickinson, S., Christensen, H., Tsotsos, J., and Olofsson, G. 1994.
+els for lack of data. As more and more view data are             Active object recognition integrating attention and viewpoint con-
+measured, this last approximation can become less and            trol. In Proc. European Conference on Computer Vision, Stock-
+less valid. Yet for the purposes of efficient data collec-       holm, Sweden, May 1994, pp. B3–B14.
+tion for context recognition we are actually interested        Duda, R.O. and Hart, P.E. 1973. Pattern Classification and Scene
+                                                                 Analysis. Wiley & Sons: New York, NY, USA.
+in extracting as much information as possible from as
+                                                               Fedorov, V. 1972. Theory of Optimal Experiments. Academic Press:
+few views as possible. Hence the “early views” regime            New York.
+is the only one that matters here. Of course we also           Golub, G.H. and Loan, C.F.V. 1983. Matrix Computations. The John
+assume that the classifier is adequate to the task.              Hopkins University Press: Baltimore, Maryland, USA.
+204       Callari and Ferrie
+
+
+Gross, A.D. and Boult, T.E. 1988. Error of fit measures for recovering   Soucy, G. and Ferrie, F. 1996. Surface recovery from range images
+   parametric solids. In Proceedings, 2nd International Conference         using curvature and motion consistency. Computer Vision and Im-
+   on Computer Vision, Tampa, Florida, UK, Dec. 1988. Computer             age Understanding, 64(3):1–18.
+   Society of the IEEE. IEEE Computer Society Press: Los Alamitos,       Spiegelhalter, D.J. and Lauritzen, S.L. 1990. Sequential updating
+   CA, USA, pp. 690–694.                                                   of conditional probabilities on directed graphical structures. Net-
+Haralick, R.M. 1983. Decision making in context. IEEE Transac-             works, 20:579–605.
+   tions on Pattern Analysis and Machine Intelligence, 5(4):417–         Strat, T.M. and Fischler, M.A. 1991. Context-based vision: Recog-
+   428.                                                                    nizing objects using information from both 2-d and 3-d imagery.
+Lejeune, A. and Ferrie, F.P. 1996. Partitioning range images using         IEEE Transactions on Pattern Analysis and Machine Intelligence,
+   curvature and scale. Computer Vision, Graphics, and Image Pro-          13(10):1050–1065.
+   cessing, 64(2):230–247.                                               Whaite, P. and Ferrie, F.P. 1991. From uncertainty to visual explo-
+MacKay, D.J.C. 1991a. The evidence framework applied to classifi-          ration. IEEE Transactions on Pattern Analysis and Machine Intel-
+   cation networks. Neural Computation, 4(5):698–714.                      ligence, 13(10):1038–1049.
+MacKay, D.J.C. 1991b. Information-based objective functions for          Whaite, P. and Ferrie, F.P. 1993. Active exploration: Knowing when
+   active data selection. Neural Computation 4(4):589–603.                 we’re wrong. In Proc. Fourth International Conference on Com-
+Maver, J. and Bajcsy, R. 1993. Occlusions as a guide for planning the      puter Vision, Berlin, Germany, May 11–14, 1993. Computer So-
+   next view. IEEE Transactions on Pattern Analysis and Machine            ciety of the IEEE. IEEE Computer Society Press: Los Alamitos,
+   Intelligence, 15(5):417–433.                                            CA, USA, pp. 41–48. See also Ref. 26.
+Pito, R. 1996. A sensor-based solution to the “next best view”           Whaite, P. and Ferrie, F.P. 1997a. Autonomous exploration: Driven
+   problem. In Proceedings of the 13th International Conference            by uncertainty. IEEE Transactions on Pattern Analysis and Ma-
+   on Pattern Recognition, Vienna, Austria, 25–30 Aug., 1996. In-          chine Intelligence, 19(3):193–205.
+   ternational Association for Pattern Recognition, IEEE-CS: Los         Whaite, P. and Ferrie, F.P. 1997b. On the sequential determination of
+   Alamitos, CA, USA.                                                      model misfit. IEEE Transactions on Pattern Analysis and Machine
+Ripley, B. 1996. Pattern Recognition and Neural Networks.                  Intelligence, 19(8):899–905.
+   Cambridge University Press: Cambridge, England.                       Wilkes, D. and Tsotsos, J.K. 1992. Active object recognition. In Pro-
+Solina, F. and Bajcsy, R. 1990. Recovery of parametric models from         ceedings, Conference on Computer Vision and Pattern Recogni-
+   range images: The case for superquadrics with global deforma-           tion, Champaign, Il., June 15–18, 1992. Computer Society of the
+   tions. IEEE Transactions on Pattern Analysis and Machine Intel-         IEEE. IEEE Computer Society Press: Los Alamitos, CA, USA,
+   ligence, 12(2):131–147.                                                 pp. 136–141.
+

@@ -1,0 +1,1822 @@
+                                                           JoinABLe: Learning Bottom-up Assembly of Parametric CAD Joints
+
+
+                                               Karl D.D. Willis1 Pradeep Kumar Jayaraman1 Hang Chu1 Yunsheng Tian2 Yifei Li2
+                                                        Daniele Grandi 1 Aditya Sanghi1 Linh Tran1 Joseph G. Lambourne1
+                                                                    Armando Solar-Lezama2 Wojciech Matusik2
+                                                                         1
+                                                                           Autodesk Research 2 MIT CSAIL
+arXiv:2111.12772v2 [cs.LG] 22 Apr 2022
+
+
+
+
+                                                                  Abstract
+
+                                            Physical products are often complex assemblies combin-
+                                         ing a multitude of 3D parts modeled in computer-aided de-
+                                         sign (CAD) software. CAD designers build up these assem-
+                                         blies by aligning individual parts to one another using con-
+                                         straints called joints. In this paper we introduce JoinABLe,
+                                         a learning-based method that assembles parts together to
+                                         form joints. JoinABLe uses the weak supervision available
+                                         in standard parametric CAD files without the help of object
+                                         class labels or human guidance. Our results show that by
+                                         making network predictions over a graph representation of
+                                         solid models we can outperform multiple baseline methods
+                                         with an accuracy (79.53%) that approaches human perfor-
+                                         mance (80%). Finally, to support future research we release            INPUT                 JoinABLe                   OUTPUT
+                                         the Fusion 360 Gallery assembly dataset, containing as-                                       JOINT AXIS   JOINT POSE
+                                                                                                                            ENCODER
+                                         semblies with rich information on joints, contact surfaces,                                   PREDICTION     SEARCH
+
+                                         holes, and the underlying assembly graph structure.
+                                                                                                          Figure 1. CAD assemblies contain valuable joint information de-
+                                                                                                          scribing how parts are locally constrained and positioned together.
+                                         1. Introduction                                                  We use this weak supervision to learn a bottom-up approach to
+                                                                                                          assembly. JoinABLe combines an encoder and joint axis predic-
+                                            The physical products that surround us every day are          tion network together with a neurally guided joint pose search to
+                                         often complex assemblies combining a multitude of parts          assemble pairs of parts without class labels or human guidance.
+                                         modeled using computer-aided design (CAD) software.
+                                         Well-designed assemblies are critical to ensure that prod-
+                                         ucts are cost-efficient, reliable, and easy to physically as-       However, fully defining joints in assemblies is time-
+                                         semble. CAD designers build up assemblies by aligning            consuming – roughly one third of time in CAD is spent do-
+                                         pairs of parts together using constraints called joints. These   ing assembly work [27]. As a result many assemblies have
+                                         joints determine the relative pose and allowed degrees of        missing or partly defined joints. A learning-based approach
+                                         freedom (DOF) of parts in an assembly [43]. For example,         capable of predicting joints could ease the burden of joint
+                                         a bolt can be constrained to a hole, then a nut constrained      definition and enable other applications such as CAD as-
+                                         to the bolt, and so on until an entire assembly is designed.     sembly synthesis [56], robotic assembly [34], optimization
+                                         Assemblies may contain thousands of parts, represented as        of dynamic assemblies [72], part motion prediction [58],
+                                         solid models in the boundary representation (B-Rep) for-         assembly-aware similarity search [5] and many more. Al-
+                                         mat [33, 61], and are used for everything from furniture, to     though joints for real world assemblies are configured in
+                                         vehicles, to electronic devices. Defining individual global      a bottom-up fashion, recent work largely takes a top-down
+                                         positions for each part without using joints quickly becomes     approach to assembly related tasks [19, 23, 38]. Top-down
+                                         cumbersome and prone to error. Joints enable designers to        approaches learn a global arrangement of parts from set ob-
+                                         make quick parametric changes to a design while preserving       ject and part classes in carefully annotated data. An open
+                                         existing part relationships and maintaining design intent.       challenge remains to learn to assemble parts without rely-
+ing on the strong object and part class priors provided in      industry, where digital worlds can be populated with novel
+heavily annotated datasets. In this work we ask the follow-     content. Other lines of work have focused on assemblies
+ing question, illustrated in Figure 1: Given a pair of parts,   that can be physically fabricated [12,32,40,51,52,55,59,60]
+can we automatically assemble them without prior knowl-         or conversion to/from assembly instructions [1, 52]. Our
+edge of the global design, class labels, or additional hu-      work differs in that we automate the pair-wise assembly of
+man input? Solving this problem is a fundamental building       real-world CAD parts using a learning based method with-
+block for leveraging learning-based methods with assem-         out class labels or human guidance.
+blies. Our long-term motivation is to enable the next gener-        Structure Aware Deep Generative Models 3D shape
+ation of assembly aware tools that can increase the reuse of    synthesis has rapidly advanced with the use of structure
+existing components and streamline robotic assembly and         aware deep generative models [10, 14, 15, 28, 36, 46, 50, 64,
+disassembly – important steps in reducing the negative im-      69] that incorporate some notion of assembly structure to
+pact of physical products [8, 29, 35, 41, 45].                  describe how the parts of a shape form a whole. Rather than
+   To begin to address this challenge we introduce              synthesize the parts themselves, we focus instead on assem-
+JoinABLe (Joint Assembly Bottom-up Learning), our               bling existing parts in the industry-standard B-Rep format.
+bottom-up approach to assembly that learns how parts con-           CAD Informed Robotic Assembly Prior knowledge of
+nect locally to form parametric CAD joints. JoinABLe uses       CAD assemblies has been leveraged for robotic assembly
+the weak supervision available in parametric CAD files,         planning [16, 17] and sequencing [11, 26] to constrain the
+containing only partial joint labels, to automatically assem-   search process and validate assembly sequences. Although
+ble pairs of parts. We make the following contributions:        not addressed in this work, we envision our approach can
+                                                                aid in improving the sampling efficiency of reinforcement
+  • We propose a novel learning-based method to automat-
+                                                                learning based robotic assembly [57] by inferring joint in-
+    ically assemble pairs of parts using the weak super-
+                                                                formation when it is absent or not fully specified.
+    vision available in parametric CAD files. We do this
+    without the help of object or part class labels, human          Learning to Assemble Learning-based assembly meth-
+    annotation, or user guidance for the first time.            ods from the literature largely follow a top-down approach
+                                                                that predicts the absolute pose of a set of parts to form
+  • We create and release the Fusion 360 Gallery assem-
+                                                                an assembly [23, 38, 56, 70]. Predicting the absolute pose,
+    bly dataset, containing CAD assemblies with rich in-
+                                                                however, can lead to noisy results where parts fail to com-
+    formation on joints, contact surfaces, holes, and the
+                                                                pletely align. To deal with this issue several recent works
+    underlying assembly graph structure.
+                                                                have leveraged supervision from local contact points be-
+  • We provide experimental results on both joint axis and      tween parts [18, 19]. We believe a bottom-up approach is
+    joint pose prediction tasks, a human baseline study,        a critical part of solving the assembly problem. Rather than
+    and comparisons with multiple other methods.                rely on contact points, our work uses the joint information
+                                                                found in parametric CAD files as weak supervision. This
+   Our results show that by making network predictions
+                                                                allows the output of our method to be reconstructed as fully
+over a graph representation of solid models, we can out-
+                                                                editable parametric CAD files.
+perform multiple baseline methods while using fewer net-
+work parameters. We demonstrate that our approach per-              Critical to prior work is training on synthetic assem-
+forms well with difficult cases where heuristic algorithms      blies [47, 65] that belong to set object classes, e.g. chairs,
+can struggle and achieves an accuracy (79.53%) that ap-         drawers, etc., and are manually segmented, annotated with
+proaches human performance (80%) on the joint axis pre-         part class labels, and oriented in a consistent manner. How-
+diction task.                                                   ever, semantic segmentation is often incompatible with real-
+                                                                world CAD assemblies that segment parts by manufacturing
+                                                                process [43]. Moreover, while training on set object classes
+2. Related Work
+                                                                greatly improves within-class performance, generalization
+   Assemblies have been a critical part of design and engi-     to unseen categories is an ongoing area of research [18].
+neering for centuries. Since the digitization of CAD in the     Rather than rely on heavily annotated datasets with strong
+1980s, a number of research areas have been explored.           class priors, our work leverages the weak supervision read-
+   Shape Combination As early as 2004 the power of de-          ily available in standard parametric CAD files, and is trained
+signing assemblies by combining and reusing existing parts      without object classes.
+was demonstrated in Modeling by Example [13]. Since then            Concurrent to our work, AutoMate [27] leverages similar
+a body of work has focused on finding compatible parts to       joint information for use with a learning based recommen-
+combine together into assemblies [9, 22, 24, 66, 73]. The       dation system. Here the user selects an area on each part
+ability to parametrically assemble parts into novel designs     as guidance, and using those selections, AutoMate recom-
+has numerous applications in the media and entertainment        mends to the user multiple joint solutions confined to the
+         Joint Axis
+
+
+                                                                     B-Rep Face      Gj            m
+                                                                     B-Rep Edge
+
+
+
+
+    Part 1
+
+   Joint Entity
+   Equivalent Entity
+                           G1                                                         n
+         Joint Axis
+                                G2
+
+
+
+                  Part 2
+
+a) B-Rep Part Input                   b) B-Rep Graph Representation               c) Joint Connectivity Predictions   d) Predicted Joint Axes
+
+Figure 2. JoinABLe is used to assemble a pair of parts in the B-Rep format (a). We use supervision from parametric CAD files containing
+user selected B-Rep faces and edges that define joints (cyan). We also identify ‘equivalent’ faces and edges (pink) sharing the same joint
+axis for use during evaluation. Graphs for each part G1 , G2 are constructed from adjacent B-Rep faces and edges (b), then joint connectivity
+predictions are made over a graph Gj containing dense connections between all graph vertices. Gj is shown as an n × m matrix (c) to
+visualize the prediction space. Finally, the parts are aligned along the predicted joint axes (d), ready for a subsequent search stage.
+
+
+user-selected input area. Similar to AutoMate, our method                 cles. The B-Rep format is used in all mechanical CAD tools
+enables editable joints to be created in CAD, but we do so                and the selection of B-Rep entities, i.e. faces and edges, is a
+in an automated way that does not require user guidance                   critical but time-consuming manual task required to set up
+and is not limited to a predefined area. We believe provid-               joints. Our method proposes to learn from these user selec-
+ing an automated solution is critical to enabling advanced                tions to automate the process of joint creation.
+assembly applications for CAD and robotics.                                   The best practice for CAD assembly is to define rela-
+    Part Mobility Understanding how assembled parts                       tive relationships between pairs of parts, to form joints, also
+might move, i.e. part mobility, is an important problem                   known as mates. Joints define the degrees of freedom be-
+in both CAD and robotics where the goal is to articulate                  tween the two parts, the parameters for a rest state pose, and
+a given part, such as a hinged door, without knowing the                  the overall motion limits. CAD users select B-Rep entities
+part mobility in advance. Most relevant to our work are                   on each part (highlighted in cyan in Figure 2a) to define a
+systems that automatically predict the relative joint config-             per-part joint axis consisting of an origin point and a direc-
+urations between pairs of parts [37, 58, 68]. Here the input              tion vector. The joint axes are determined by the type of
+is a point cloud and the output joint axis parameters that de-            geometry selection, for a circle the center point becomes
+fine how the parts move in relation to one another. Again,                the origin point and the normal becomes the direction vec-
+these works rely on strong class priors and heavily anno-                 tor. These two parts can then be aligned along their axes
+tated synthetic assembly data. We compare our method with                 into an assembled state (Figure 2d).
+adaptions of several part mobility baselines in Section 5.
+                                                                          3.2. Joint Prediction Problem Statement
+3. Method
+                                                                             Given a pair of parts (Figure 2a), we aim to create a
+   We now present our method, JoinABLe, for automati-                     parametric joint between them, such that the two parts are
+cally assembling pairs of parts with joints.                              constrained relative to one another with the same joint axis
+                                                                          and pose as defined by the ground truth (Figure 2d). Here
+3.1. CAD Joints
+                                                                          the joint axis is defined by two joint origin points and joint
+   Assembly parts are typically represented in the B-Rep                  direction vectors relative to each part, and the pose is de-
+format, containing a watertight collection of trimmed para-               fined by a single rigid transformation in absolute coordi-
+metric surfaces connected together by a well-structured                   nates. We refer to the tasks of predicting these values as
+graph [61]. Each face contains a parametric surface, and                  joint axis prediction and joint pose prediction, respectively.
+is bounded by edges that define the trimmed extent of the                 We consider only pairs of parts that form rigid joints, and
+surface using parametric curves such as lines, arcs, and cir-             leave full multi-part assembly and non-rigid joints to future
+work. We assume that object or part class labels and any            between parts is time consuming and is often skipped by
+form of human guidance are unavailable. We train only us-           CAD designers; secondly, each CAD assembly is designed
+ing the weak supervision provided by standard parametric            for a specific purpose, rather than to create an exhaustive set
+CAD files without any manual human annotation such as               of assembly configurations. This weak supervision results
+canonical alignment.                                                in a positive and unlabeled (PU) learning problem [4] where
+                                                                    the joints are known positive labels, but the remaining neg-
+3.3. Input Representation                                           ative labels could be positive (i.e. an unseen but plausible
+    Our method takes a pair of parts in the B-Rep format            joint) or negative (i.e. an implausible joint). To address the
+(Figure 2a), building upon a line of recent work [25, 31, 62,       data imbalance and PU learning problem, we organize and
+67] that utilizes the topology and geometry available within        augment our data using the following three techniques.
+B-Rep CAD data. This approach enables us to make pre-
+dictions over the exact entities used to define joints, rather          Joint Consolidation To increase the number of pos-
+than an intermediate representation such as a mesh or point         itive labels, we consolidate joints between identical pairs
+cloud. Importantly, it allows us to frame the problem as            of parts into joint sets. Figure 4, right shows an example
+a categorical one, by making predictions over the discrete          joint set where the same two parts are connected in multi-
+set of B-Rep entities that contain ground truth information         ple different ways. This approach allows us to present the
+about the joint axis. Joints are commonly defined between           network with a single data sample, i.e. a joint set, that con-
+both B-Rep face and edge entities, e.g. a cylinder (face) can       tains all known joints between a pair of parts. Importantly,
+be constrained to another cylinder (face) or a circle (edge).       joint consolidation avoids presenting the network with mul-
+To accommodate this, for each part we build a graph repre-          tiple contradictory data samples, where a negative label in
+sentation, G(V, E), from the B-Rep topology where graph             one sample may be a positive label in another sample. We
+vertices V are either B-Rep faces or edges, and graph edges         provide additional implementation details about joint con-
+E are defined by adjacency (Figure 2b).                             solidation in Section A.1 of the supplementary material.
+    For graph vertex features we use information about indi-
+vidual B-Rep faces and edges readily available in the B-Rep             Joint Equivalents To further counter the extreme data
+data structure. For B-Rep faces, we use a one-hot vector for        imbalance, we identify and label ‘equivalent’ entities that
+the surface type (plane, cylinder, etc.) and a flag indicating      share the same joint axis as the ground truth. For example,
+if the surface is reversed with respect to the face. For B-         if a circle is the labeled entity (highlighted in cyan in Fig-
+Rep edges, we use a one-hot vector for the curve type (line,        ure 2a), its neighbouring faces, such as the cylinder high-
+circle, etc.), the length of the edge, and a Boolean flag indi-     lighted in pink, will be labeled as equivalent. These entities
+cating if the curve is reversed with respect to the edge. We        represent the same user-selected joint axis and only differ
+evaluate the performance of these input features and others         by the origin point that locates the joint axis in 3D space.
+in Section A.2 of the supplementary material.                       As we consider a predicted joint axis to be correct if it is co-
+    Finally, given the two graphs G1 , G2 that we wish to as-       linear with the ground truth joint axis, we include equivalent
+semble, with n and m vertices respectively, we form a third         labels during evaluation. We perform an ablation study in
+‘joint connectivity graph’ Gj that densely connects the ver-        Section A.2 of the supplementary material to evaluate the
+tices between G1 and G2 . Gj has n × m edges and allows             contribution of equivalent labels.
+us to formulate a link prediction problem [39], by identify-
+ing the connections between G1 and G2 that form a joint.                Unambiguous Evaluation Sets A challenge with PU
+Gj can be easily visualized as an n × m matrix (Figure 2c).         Learning is establishing a ‘clean’ test set to accurately mea-
+                                                                    sure network performance. Parts that have multiple plau-
+3.4. Weak Supervision from CAD Joints
+                                                                    sible joints, such as a plate with multiple holes for fasten-
+    A pair of parts in the B-Rep format have a finite num-          ers, are problematic if only partial joint labels exist, leading
+ber of faces and edges that can be paired to form a joint,          to ambiguity at test time. We make a best effort to avoid
+specifically the n × m edges in Gj . Each ground truth joint        positive unlabelled samples in the test and validation set by
+results in a single positive label in the n × m prediction          excluding geometrically similar, but unlabeled, ‘sibling’ en-
+space and all remaining combinations are negative labels.           tities, e.g. the faces and edges of an unlabeled hole with the
+For complex parts, such as mechanical gears that may con-           same size as a labelled hole. We identify sibling entities by
+tain thousands of discrete B-Rep entities, this results in an       matching the entity type, area or length, and number of con-
+extreme imbalance between positive and negative labels.             nected graph edges to the labeled entities. In Section A.2 of
+    The problem is further compounded by having only                the supplementary material we study the effect of evaluat-
+weak supervision available in standard parametric CAD               ing with sibling entities on a withheld test set that matches
+files. This is due to several reasons: firstly, specifying joints   the original data distribution.
+                                                                            h1
+
+
+
+
+                                                                                                         JOINT POSE SEARCH
+                                              2                                            m                                   Offset
+                 x1                       1                                                        1+2
+                                   MLP            +                         h2
+  Part 1        ENCODER                                                             n   EdgeConv                             Rotation
+                                                                   2
+                            B-Rep Face
+                                                              1
+  Part 2
+                            B-Rep Edge                 MPN                               huv
+
+
+
+
+                                                                       PREDICTION
+                                              2                                                                                  Flip
+
+
+
+
+                                                                       JOINT AXIS
+                                          1
+                 x2                               +                                                                                     Assembled
+                                   MLP                                                                                          Joint
+                                                                                                                                Axis      Output
+ B-Rep Input
+
+Figure 3. JoinABLe architecture. Given two B-Rep parts in our graph representation, the vertex features from B-Rep faces (green) and
+edges (orange) pass through separate multi-layer perceptrons (MLP) before being concatenated together and passed through a message
+passing network (MPN). This yields local vertex embeddings representing each B-Rep entity in the two parts. Our joint axis prediction
+branch then performs edge convolution between the two graphs to estimate the presence of joints over all possible pairs of connections.
+Finally, the joint parameters are discovered via search, with respect to the predicted joint axis, to complete the assembly.
+
+
+3.5. JoinABLe Architecture                                              between parts using an edge convolution along the edges of
+                                                                        Gj . The node features x1 and x2 from graphs G1 and G2 ,
+   Our overall architecture is shown in Figure 3 and consists
+                                                                        are passed through our shared encoder network fenc to get
+of an encoder module that outputs per-vertex embeddings
+                                                                        384-dimensional embeddings h1 and h2 (Eq. 1). Then for
+for each B-Rep face and edge in our graph representation of
+                                                                        each edge (u, v) in the graph Gj which densely connects
+the input parts. Using these embeddings we can predict a
+                                                                        G1 and G2 , we predict a logit indicating the presence of a
+joint axis and then search for joint pose parameters.
+                                                                        joint:
+                                                                                           huv = φ(hu ⊕ hv ),                   (2)
+3.5.1   Encoder
+                                                                        where φ : R768 7→ R is a 3-layer MLP, ⊕ is the concatena-
+Our encoder neural network fenc is a Siamese-style network              tion operator and hu and hv are gathered from h1 and h2
+with shared weights for the two parts. It firstly creates graph         based on the source and target vertices for each edge in Gj .
+vertex embeddings by passing the vertex features x1 and x2                 We train the network with a loss function that has two
+from the two graphs, through two separate multi-layer per-              terms. The first term LCE is the cross-entropy between the
+ceptrons (MLP). One MLP is used for vertices represent-                 edge predictions huv and the ground truth edge labels juv ∈
+ing B-Rep faces and another for those representing B-Rep                {0, 1} normalized into a probability distribution bjuv .
+edges; the resulting vertex embeddings are then concate-
+nated together. We next perform message passing within                                     h
+                                                                                           b uv = softmaxall (huv ),
+                                                                                                                                                  (3)
+each part’s graph using a two-layer Graph Attention Net-                                   LCE = CE bjuv , hb uv .
+work v2 (GATv2) [6] to obtain the per-vertex embeddings
+h1 and h2 for both the graphs.                                          Here the subscript in the softmax operation indicates that
+                                                                        it Pis applied over all edges in Gj , and CE(p, q) =
+           h1 = fenc (x1 , G1 ),    h2 = fenc (x2 , G2 ).    (1)        − i pi log qi . This loss encourages true joints to have
+                                                                        higher values while simultaneously suppressing non-joints.
+The idea here is to extract local features within each part
+                                                                        We observe this is sub-optimal due to the sparsity of pos-
+that consider each B-Rep entity and its neighborhood.
+                                                                        itive labels, where LCE is summed over a large number of
+                                                                        terms. To better focus the loss term so that the joints are
+3.5.2   Joint Axis Prediction                                           better contrasted against more likely non-joints, we use a
+When creating a joint, a key piece of design intent is the def-         symmetric cross entropy loss LSym as the second term in
+inition of a joint axis by which two parts can be aligned and           the loss function.
+constrained to one another. The joint axis forms the basis                 h
+                                                                           b row = softmaxrow (h2D ), h  b col = softmaxcol (h2D ),
+for the degrees of freedom to be defined and enables down-                                                                          (4)
+                                                                              LSym = CE(bj2D , h
+                                                                                               b row ) + CE(bj2D , h
+                                                                                                                   b col ).
+stream tasks such as assembly, part mobility, and animation.
+We formulate joint axis prediction as a link prediction prob-           Here the subscript of the softmax indicates that it is taken
+lem, where the goal is to correctly identify a connection be-           over a single axis, and the 2D subscript instead of uv in-
+tween G1 and G2 that aligns the two parts along a ground                dicates that the predictions and ground truth labels on the
+truth joint axis. This is done by aggregating information               edges of Gj are reshaped into n × m matrices.
+3.5.3   Joint Pose Search
+The B-Rep entities predicted by our network allow us to
+query the ground truth B-Rep data to obtain a joint axis
+prediction for each part. Once these axes are aligned to-
+gether, three secondary parameters define a rigid joint and
+can be used for joint pose prediction. An offset distance
+along the joint axis, rotation about the joint axis, and a flip
+parameter to reverse the joint axis direction. We find these
+parameters using a neurally guided search that allows us
+to enumerate over the top-k joint axis predictions and di-
+rectly consider interaction between both parts. To evaluate
+a candidate joint configuration, we propose a cost function
+Cjoint = Coverlap + λCcontact that considers two general crite-
+ria for well defined joints: overlap volume and contact area
+between parts, formulated as:
+                                                                     Figure 4. An overview of joint data from the Fusion 360 Gallery
+                 V– 1∩2                          A1∩2                assembly dataset (left). Each sample consists of a unique pair of
+ Coverlap =                  ,   Ccontact =                  . (5)   parts with one or more joints defining how they are locally con-
+              min (V
+                   – 1, V
+                        – 2)                  min (A1 , A2 )
+                                                                     strained and positioned together (right).
+Here, V – 1 and V – 2 are the volume of the two parts, and
+V
+– 1∩2 represents their overlap volume. Similarly, A1 and             training, validation, test, and original distribution test sets
+A2 are the surface area of the two parts, and their contact          respectively. The validation and test sets do not include
+area is A1∩2 . Intuitively, for the two parts to align closely       samples with potentially ambiguous sibling entities, while
+to each other, minimizing the cost function should encour-           the original distribution test set does.
+age a larger contact area while penalizing the overlap vol-
+ume to prevent penetration. Therefore, we let λ = −10
+                                                                     5. Experiments
+if Coverlap < 0.1. Otherwise, we set λ = 0 to increase the
+overlap penalty. Given this cost function, we search for the             In this section we perform experiments to qualitatively
+optimal joint pose using the Nelder-Mead algorithm [48] as           and quantitatively evaluate our method on two tasks: joint
+a standard derivative-free optimization.                             axis prediction and joint pose prediction. We examine how
+                                                                     our method compares with a human CAD expert and other
+4. Dataset                                                           methods from the literature. A key criteria for evaluat-
+                                                                     ing performance is to gauge how the network performs in
+    To evaluate the performance of our method we create the          scenarios that traditional algorithms find challenging. One
+Fusion 360 Gallery assembly dataset, derived from designs            such scenario involves designs that do not contain connec-
+created in Autodesk Fusion 360 and submitted to the pub-             tions between cylindrical shafts and holes, such as a bolt
+licly available Autodesk Online Gallery [3]. The dataset             and a hole similar to Figure 2a. Commercial products ex-
+consists of two inter-related sets of data, Assembly Data,           ist which infer joints of this type by searching for fasteners
+containing 8,251 assemblies with 154,468 separate parts,             and holes with similar radii [54]. In our dataset we see that
+and Joint Data containing 32,148 joints defined between              82% of data samples contain holes and 47.5% of joints con-
+23,029 different parts. The data and supporting code are             strain circular or cylindrical entities on one part to a hole on
+publicly available on GitHub1 with a license allowing non-           the opposing part. In our experiments we report results that
+commercial research. We now describe the joint data used             gauge the ability of our approach to correctly infer joints,
+in our experiments and provide information on the overall            both in the simple Hole case and the more complex No Hole
+dataset in Section A.1 of the supplementary material.                case. Details of experiment procedures are provided in Sec-
+    Figure 4, left shows an overview of the joint data in our        tion A.2 of the supplementary material.
+dataset. We consider a data sample to be a joint set, such as
+shown in Figure 4, right, containing a pair of parts with one        5.1. Human CAD Expert Baseline
+or more joints defined between them. The user-selected B-
+Rep faces and edges form the ground truth labels together               Understanding how a human CAD expert performs in a
+with the joint axis and pose information of each joint. We           similar setting is important to gauge the efficacy of each
+provide an approximate 70/10/10/10% data split, for the              method. We conduct a study to establish a human base-
+                                                                     line by recruiting a CAD expert, who works on commercial
+  1 https://github.com/AutodeskAILab/Fusion360GalleryDataset         CAD design, and ask them to assemble pairs of parts from
+                    All        Hole        No Hole      Param.                                All       Hole      No Hole      Param.
+                  Acc.% ↑     Acc.% ↑      Acc.% ↑        #↓                                 CD ↓       CD ↓       CD↓           #↓
+  Ours             79.53        80.15        76.59       1.3M            Ours + Search       0.0580    0.0570      0.0628       1.3M
+  B-Dense          10.59        10.36        10.59       3.2M            Ours                0.0627    0.0624      0.0657       1.3M
+  B-Discrete        4.28         4.18         4.79       4.0M            B-Pose              0.0700    0.0693      0.0730       2.3M
+  B-Grid           65.21        65.09        65.81       3.1M
+  B-Heuristic      71.39        72.74        64.97         -          Table 2. Joint pose prediction results using average chamfer dis-
+  B-Random         21.55        21.92        23.29         -          tance (CD) where lower is better. We show results for all sam-
+  Human            80.00           -           -           -          ples in the test set (All), and the subset of data samples with holes
+                                                                      (Hole) and without holes (No Hole). The number of network pa-
+                                                                      rameters is also shown (Param.)
+Table 1. Joint axis prediction accuracy results are shown for all
+data samples in the test set (All), the subset of data samples with   pairings. For cylinders and circles, the radius of the entity is
+holes (Hole) and without holes (No Hole). The number of network
+                                                                      also employed. A higher score is given to entity pairs where
+parameters is also shown (Param.). Finally, results from a human
+CAD expert on 100 test samples are shown.
+                                                                      the radii match to within 5%. B-Random makes random
+                                                                      predictions over all B-Rep entities and represents the lower
+our dataset with a known ground truth joint. We use 100               bound for B-Rep performance.
+data samples picked randomly from a distribution exclud-                  Table 1 shows results for the joint axis prediction task on
+ing the potentially ambiguous sibling entities. We randomly           the test set. We report the accuracy of regression based ap-
+rotate and translate each part and conduct the study using            proaches by considering a joint axis prediction to be a ‘hit’
+Fusion 360. We compare the joint axis created by the CAD              if it is collinear within a distance and angular threshold of
+expert with the ground truth. We find that the CAD expert             5%. For classification based approaches we report the top-
+results match the ground truth 80% of the time. This shows            1 accuracy. We also report accuracy for the subset of data
+that determining how two isolated parts should be assem-              samples that have holes (Hole) and those that do not (No
+bled is challenging for CAD experts without the valuable              Hole). Recall that traditional algorithms are good at work-
+context provided by the object assembly. We provide addi-             ing with the special case of matching fasteners to holes. We
+tional details in Section A.2 of the supplementary material.          observe that the performance gap between our approach and
+                                                                      the next highest performing B-Heuristic approach is 8.14%,
+5.2. Joint Axis Prediction                                            however this widens to 11.62% for the important No Hole
+                                                                      subset where traditional algorithms are known to struggle.
+    Although there are no previous works that address the             We find that the B-Rep based approaches outperform those
+exact same setting as ours, we adapt several related methods          based on point clouds while also using fewer parameters.
+to compare with our approach.                                         Although point cloud approaches perform well with axis
+    Point Cloud Baselines We adapt two point cloud based              aligned parts from the same object class [58], our results
+methods designed to predict a joint axis for part mobility.           show that real world data is significantly more challenging.
+For each baseline we use a common architecture, based on              Finally we note that our approach is within 0.5% of the per-
+a PointNet++ [49] encoder, and adapt the decoder strategy             formance of a human CAD expert. We provide additional
+and loss functions from related work. B-Dense follows Li              details in Section A.2 of the supplementary material.
+et al. [37] to densely regress a joint origin projection vec-
+tor, projection distance, and joint direction for each point          5.3. Joint Pose Prediction
+in the point cloud. B-Discrete follows Shape2Motion [58]                  For the joint pose prediction task we again adapt a base-
+and uses a hybrid of discrete classification and regression to        line method from the literature to our setting. B-Pose fol-
+predict the joint origin point and direction vector.                  lows Huang et al. [23] to regress a translation point and ro-
+    B-Rep Baselines We compare our method against sev-                tation quaternion using a combination of L2 and chamfer
+eral baseline methods that take B-Rep graphs as input. B-             distance (CD) loss terms. Although a parametric joint is not
+Grid follows UV-Net [25] and uses grid features (points,              created, B-Pose represents a common approach used with
+normals, trimming mask, and tangents) sampled on B-Rep                top-down assembly. We evaluate the performance of our
+faces and edges together with a CNN encoder. We use the               method in two different configurations. Ours uses the joint
+same graph topology, prediction head, and loss as our net-            axes derived from network predictions to align the two parts
+work. B-Heuristic uses a rule-based approach that oper-               together without an offset, rotation, or flip. Ours + Search
+ates on B-Rep graphs and assigns a score to each B-Rep                additionally performs joint pose search over the top 50 pre-
+entity. Higher scores are assigned to entities that are simi-         dictions to find suitable offset, rotation, and flip parameters.
+lar, based on the entity type, area, and length information,              Table 2 shows results for the joint pose prediction task.
+and that match the training data distribution of entity type          We record the minimum CD calculated between the ≥ 1
+Ground
+  Truth
+
+
+
+
+Ours +
+Search
+
+
+
+
+  Ours
+
+
+
+
+B-Pose
+
+
+             a            b             c            d             e           f            g             h            i             j
+
+Figure 5. Qualitative comparison of joint pose prediction results comparing our method, with and without search, with the B-Pose baseline.
+
+
+ground truth joints from the joint set and the predicted as-            design given only the individual parts and the sequence of
+sembly. We then report the average CD across all samples                part pairs derived from our assembly dataset. We amend
+in the test set. We find that using our network predictions             our search strategy to minimize the overlap volume between
+alone (Ours) can better match the ground truth when com-                the new part and the partially assembled design at each as-
+pared with the B-Pose baseline. Introducing search (Ours +              sembly step and maximize the contact area between them
+Search) can help resolve areas of overlap (Figure 5e) and in            using a similar cost function. Figure 6 shows an example
+some cases resolve incorrect axis predictions (Figure 5b,g).            sequence of parts that are assembled correctly in a bottom-
+It is important to note that the ground truth data only con-            up fashion. We provide further details in Section A.3 of the
+tains a finite set of discrete states (e.g. door open, door             supplementary material.
+closed) rather than continuous states (e.g. door opening)                  Limitations A bottom-up approach to assembly may
+that may also be valid. For example, our predictions for the            be limited when scaling to large assemblies where global
+belt buckle in Figure 5d do not match the ground truth state            composition is important. Reliance on B-Rep CAD data is
+but appear plausible. As such, CD should be considered an               another limitation of the current work. Although data avail-
+approximate metric for comparing the relative performance               ability is improving [27, 30, 63], our method has not been
+of each method. We provide further qualitative results in               tested beyond mechanical CAD data. Finally, our network
+Section A.2 of the supplementary material.                              does not leverage geometric loss terms that may help with
+                                                                        avoiding undesirable overlap between parts and generalize
+6. Discussion                                                           to predicting other joint parameters.
+
+   Future Applications Our joint axis prediction net-                   7. Conclusion
+work and search approach can serve as fundamental build-
+ing blocks for a number of applications. One such applica-                  Our long-term motivation is to enable assembly-aware
+tion is the automated assembly of multiple parts in a design.           design tools, capable of suggesting and automatically plac-
+As a preliminary demonstration we assemble a multi-part                 ing parts. Such a system could enable greater reuse of ex-
+                                                                        isting physical components in new designs and potentially
+                                                                        reduce the cost and environmental impact associated with
+                                                                        manufacturing and associated supply chains [29]. Under-
+                                                                        standing how parts are assembled is also critical for robotic
+                                                                        assembly and disassembly. CAD-informed robotic disas-
+                                                                        sembly systems may enhance our ability to reuse and recy-
+                                                                        cle components [8, 35, 41, 45]. In this work we have begun
+                                                                        the first steps to address these challenges by learning the
+  Step 1     Step 2      Step 3      Step 4      Final Assembly
+                                                                        bottom-up assembly of parametric CAD joints. Our results
+Figure 6. Multi-part assembly demonstration. Parts are aligned          show the promise of learning-based methods to approach
+sequentially from a given assembly sequence using our joint axis        the performance of human CAD experts, and with the publi-
+prediction network and pose search.                                     cation of our dataset we hope to further aid future research.
+References                                                     [12] Chi-Wing Fu, Peng Song, Xiaoqi Yan, Lee Wei Yang,
+                                                                    Pradeep Kumar Jayaraman, and Daniel Cohen-Or.
+ [1] Maneesh Agrawala, Doantam Phan, Julie Heiser, John             Computational interlocking furniture assembly. ACM
+     Haymaker, Jeff Klingner, Pat Hanrahan, and Barbara             Transactions on Graphics (TOG), 34(4):1–11, 2015.
+     Tversky. Designing effective step-by-step assembly             2, 19
+     instructions. ACM Transactions on Graphics (TOG),
+     22(3):828–837, 2003. 2                                    [13] Thomas Funkhouser, Michael Kazhdan, Philip Shi-
+                                                                    lane, Patrick Min, William Kiefer, Ayellet Tal, Szy-
+ [2] Steven M Arnold, David Cebon, and Mike Ashby. Ma-              mon Rusinkiewicz, and David Dobkin. Modeling
+     terials selection for aerospace systems. Technical re-         by example. ACM Transactions on Graphics (TOG),
+     port, NASA, 2012. 19                                           23(3):652–663, 2004. 2
+
+ [3] Autodesk. Autodesk Online Gallery, 2015. 6, 17            [14] Matheus Gadelha, Giorgio Gori, Duygu Ceylan,
+                                                                    Radomir Mech, Nathan Carr, Tamy Boubekeur, Rui
+ [4] Jessa Bekker and Jesse Davis. Learning from posi-              Wang, and Subhransu Maji. Learning generative mod-
+     tive and unlabeled data: A survey. Machine Learning,           els of shape handles. In IEEE Conference on Com-
+     109(4):719–760, 2020. 4                                        puter Vision and Pattern Recognition (CVPR), pages
+                                                                    402–411, 2020. 2
+ [5] Flavien Boussuge, Christopher M Tierney, Trevor T
+     Robinson, and Cecil G Armstrong. Application of ten-      [15] Lin Gao, Jie Yang, Tong Wu, Yu-Jie Yuan, Hongbo
+     sor factorisation to analyze similarities in cad assem-        Fu, Yu-Kun Lai, and Hao Zhang. Sdm-net: Deep gen-
+     bly models. In International Meshing Roundtable and            erative network for structured deformable mesh. ACM
+     User Forum, 2019. 1                                            Transactions on Graphics (TOG), 38(6), 2019. 2
+                                                               [16] Somaye Ghandi and Ellips Masehian. Review and tax-
+ [6] Shaked Brody, Uri Alon, and Eran Yahav. How atten-
+                                                                    onomies of assembly and disassembly path planning
+     tive are graph attention networks? arXiv:2105.14491,
+                                                                    problems and approaches. Computer-Aided Design,
+     2021. 5, 21
+                                                                    67:58–86, 2015. 2
+ [7] Angel X Chang, Thomas Funkhouser, Leonidas                [17] Dan Halperin, J-C Latombe, and Randall H Wilson.
+     Guibas, Pat Hanrahan, Qixing Huang, Zimo Li, Sil-              A general framework for assembly planning: The mo-
+     vio Savarese, Manolis Savva, Shuran Song, Hao Su,              tion space approach. Algorithmica, 26(3):577–601,
+     et al. Shapenet: An information-rich 3d model repos-           2000. 2
+     itory. arXiv:1512.03012, 2015. 13
+                                                               [18] Songfang Han, Jiayuan Gu, Kaichun Mo, Li Yi, Siyu
+ [8] MML Chang, SK Ong, and AYC Nee. Approaches                     Hu, Xuejin Chen, and Hao Su. Compositionally gen-
+     and challenges in product disassembly planning for             eralizable 3d structure prediction. arXiv:2012.02493,
+     sustainability. Procedia Cirp, 60:506–511, 2017. 2,            2020. 2
+     8
+                                                               [19] Abhinav Narayan Harish, Rajendra Nagar, and Shan-
+ [9] Siddhartha Chaudhuri, Evangelos Kalogerakis,                   muganathan Raman. Rgl-net: A recurrent graph
+     Leonidas Guibas, and Vladlen Koltun. Probabilistic             learning framework for progressive part assembly.
+     reasoning for assembly-based 3d modeling. ACM                  arXiv:2107.12859, 2021. 1, 2
+     Trans. Graph., 30(4), 2011. 2
+                                                               [20] GD Hatcher, WL Ijomah, and JFC Windmill. Design
+                                                                    for remanufacture: a literature review and future re-
+[10] Siddhartha Chaudhuri, Daniel Ritchie, Jiajun Wu, Kai
+                                                                    search needs. Journal of Cleaner Production, 19(17-
+     Xu, and Hao Zhang. Learning generative models of 3d
+                                                                    18):2004–2014, 2011. 30
+     structures. In Computer Graphics Forum (CGF), vol-
+     ume 39, pages 643–666. Wiley Online Library, 2020.        [21] Ruizhen Hu, Wenchao Li, Oliver Van Kaick, Ariel
+     2                                                              Shamir, Hao Zhang, and Hui Huang. Learning to pre-
+                                                                    dict part mobility from a single static snapshot. ACM
+[11] LS Homem De Mello and Arthur C Sanderson. A cor-               Transactions on Graphics (TOG), 36(6):1–13, 2017.
+     rect and complete algorithm for the generation of me-          13
+     chanical assembly sequences. In 1989 IEEE Interna-
+     tional Conference on Robotics and Automation, pages       [22] Haibin Huang, Evangelos Kalogerakis, and Benjamin
+     56–57. IEEE Computer Society, 1989. 2                          Marlin. Analysis and synthesis of 3d shape families
+     via deep-learned generative models of surfaces. In      [32] Manfred Lau, Akira Ohgawara, Jun Mitani, and Takeo
+     Computer Graphics Forum, volume 34, pages 25–38.             Igarashi. Converting 3d furniture models to fabri-
+     Wiley Online Library, 2015. 2                                catable parts and connectors. ACM Transactions on
+                                                                  Graphics (TOG), 30(4):1–6, 2011. 2
+[23] Jialei Huang, Guanqi Zhan, Qingnan Fan, Kaichun
+     Mo, Lin Shao, Baoquan Chen, Leonidas Guibas, and        [33] Sang Hun Lee and Kunwoo Lee. Partial entity struc-
+     Hao Dong. Generative 3d part assembly via dynamic            ture: A compact non-manifold boundary representa-
+     graph learning. Advances in Neural Information Pro-          tion based on partial topological entities. In Pro-
+     cessing Systems (NeurIPS), 2020. 1, 2, 7, 28                 ceedings of the Sixth ACM Symposium on Solid Mod-
+                                                                  eling and Applications, SMA ’01, pages 159––170,
+[24] Arjun Jain, Thorsten Thormählen, Tobias Ritschel,           New York, NY, USA, 2001. Association for Comput-
+     and Hans-Peter Seidel. Exploring shape variations by         ing Machinery. 1
+     3d-model decomposition and part-based recombina-
+     tion. In Computer Graphics Forum, volume 31, pages      [34] Youngwoon Lee, Edward S Hu, Zhengyu Yang, Alex
+     631–640. Wiley Online Library, 2012. 2                       Yin, and Joseph J Lim. Ikea furniture assembly
+                                                                  environment for long-horizon complex manipulation
+[25] Pradeep Kumar Jayaraman, Aditya Sanghi, Joseph G.
+                                                                  tasks. arXiv:1911.07246, 2019. 1
+     Lambourne, Karl D.D. Willis, Thomas Davies,
+     Hooman Shayani, and Nigel Morris. Uv-net: Learning      [35] J Li, M Barwood, and S Rahimifard. A multi-criteria
+     from boundary representations. In IEEE Conference            assessment of robotic disassembly to support recy-
+     on Computer Vision and Pattern Recognition (CVPR),           cling and recovery. Resources, Conservation and Re-
+     pages 11703–11712, June 2021. 4, 7, 13, 24, 25, 30           cycling, 140:158–165, 2019. 2, 8
+[26] Pablo Jiménez. Survey on assembly sequencing: a
+                                                             [36] Jun Li, Chengjie Niu, and Kai Xu. Learning part gen-
+     combinatorial and geometrical perspective. Journal of
+                                                                  eration and assembly for structure-aware shape syn-
+     Intelligent Manufacturing, 24(2):235–250, 2013. 2
+                                                                  thesis. In AAAI Conference on Artificial Intelligence,
+[27] Benjamin Jones, Dalton Hildreth, Duowen Chen, Ilya           volume 34, pages 11362–11369, 2020. 2
+     Baran, Vova Kim, and Adriana Schulz. Automate: A
+                                                             [37] Xiaolong Li, He Wang, Li Yi, Leonidas J Guibas,
+     dataset and learning approach for automatic mating of
+                                                                  A Lynn Abbott, and Shuran Song. Category-level ar-
+     cad assemblies. arXiv:2105.12238, 2021. 1, 2, 8, 13
+                                                                  ticulated object pose estimation. In IEEE Conference
+[28] R Kenny Jones, Theresa Barton, Xianghao Xu, Kai              on Computer Vision and Pattern Recognition (CVPR),
+     Wang, Ellen Jiang, Paul Guerrero, Niloy J Mitra, and         pages 3706–3715, 2020. 3, 7, 24
+     Daniel Ritchie. Shapeassembly: Learning to gener-
+     ate programs for 3d shape structure synthesis. ACM      [38] Yichen Li, Kaichun Mo, Lin Shao, Minhyuk Sung,
+     Transactions on Graphics (TOG), 39(6), 2020. 2               and Leonidas Guibas. Learning 3d part assembly from
+                                                                  a single image. European Conference on Computer
+[29] Wendy Kerr and Chris Ryan. Eco-efficiency gains              Vision (ECCV), 2020. 1, 2
+     from remanufacturing: A case study of photocopier
+     remanufacturing at fuji xerox australia. Journal of     [39] David Liben-Nowell and Jon Kleinberg. The link-
+     cleaner production, 9(1):75–81, 2001. 2, 8                   prediction problem for social networks. Journal of the
+                                                                  American society for information science and technol-
+[30] Sebastian Koch, Albert Matveev, Zhongshi Jiang,              ogy, 58(7):1019–1031, 2007. 4
+     Francis Williams, Alexey Artemov, Evgeny Burnaev,
+     Marc Alexa, Denis Zorin, and Daniele Panozzo. Abc:      [40] Minmin Lin, Tianjia Shao, Youyi Zheng, Niloy Jyoti
+     A big cad model dataset for geometric deep learning.         Mitra, and Kun Zhou. Recovering functional mechan-
+     In IEEE Conference on Computer Vision and Pattern            ical assemblies from raw scans. IEEE Transactions on
+     Recognition (CVPR), pages 9601–9611, 2019. 8, 13             Visualization and Computer Graphics, 24(3):1354–
+                                                                  1367, 2017. 2
+[31] Joseph G. Lambourne, Karl D.D. Willis, Pradeep Ku-
+     mar Jayaraman, Aditya Sanghi, Peter Meltzer, and        [41] Quan Liu, Zhihao Liu, Wenjun Xu, Quan Tang, Zude
+     Hooman Shayani. Brepnet: A topological message               Zhou, and Duc Truong Pham. Human-robot col-
+     passing system for solid models. In IEEE Conference          laboration in disassembly for sustainable manufactur-
+     on Computer Vision and Pattern Recognition (CVPR),           ing. International Journal of Production Research,
+     pages 12773–12782, June 2021. 4, 13                          57(12):4027–4044, 2019. 2, 8
+[42] Katia Lupinetti, Franca Giannini, Marina Monti, and      [53] Sergey Slyadnev, Alexander Malyshev, Andrey Vo-
+     Jean-Philippe Pernot. Multi-criteria retrieval of cad         evodin, and Vadim Turlapov. On the role of graph
+     assembly models. Journal of Computational Design              theory apparatus in a cad modeling kernel. Proceed-
+     and Engineering, 5(1):41–53, 2018. 19                         ings of GraphiCon 2020, 2020. 19
+[43] Katia Lupinetti, Jean-Philippe Pernot, Marina Monti,     [54] SolidWorks. Smart Fasteners. 6
+     and Franca Giannini. Content-based cad assem-
+     bly model retrieval: Survey and future challenges.       [55] Peng Song, Chi-Wing Fu, Yueming Jin, Hongfei Xu,
+     Computer-Aided Design, 113:62–81, 2019. 1, 2                  Ligang Liu, Pheng-Ann Heng, and Daniel Cohen-Or.
+                                                                   Reconfigurable interlocking furniture. ACM Transac-
+[44] Martin Maguire and Nigel Bevan. User requirements             tions on Graphics (TOG), 36(6):1–14, 2017. 2
+     analysis. In IFIP World Computer Congress, TC 13,
+     pages 133–148. Springer, 2002. 19                        [56] Minhyuk Sung, Hao Su, Vladimir G Kim, Sid-
+                                                                   dhartha Chaudhuri, and Leonidas Guibas. Comple-
+[45] Marco Marconi, Giacomo Palmieri, Massimo Calle-               mentme: weakly-supervised component suggestions
+     gari, and Michele Germani. Feasibility study and de-          for 3d modeling. ACM Transactions on Graphics
+     sign of an automatic system for electronic components         (TOG), 36(6):1–12, 2017. 1, 2
+     disassembly. Journal of Manufacturing Science and
+     Engineering, 141(2), 2019. 2, 8                          [57] Garrett Thomas, Melissa Chien, Aviv Tamar,
+                                                                   Juan Aparicio Ojea, and Pieter Abbeel. Learning
+[46] Kaichun Mo, Paul Guerrero, Li Yi, Hao Su, Peter               robotic assembly from cad. In 2018 IEEE Inter-
+     Wonka, Niloy Mitra, and Leonidas J Guibas. Struc-             national Conference on Robotics and Automation
+     turenet: Hierarchical graph networks for 3d shape             (ICRA), pages 3524–3531. IEEE, 2018. 2
+     generation. ACM Transactions on Graphics (TOG),
+     38(6), 2019. 2                                           [58] Xiaogang Wang, Bin Zhou, Yahao Shi, Xiaowu Chen,
+                                                                   Qinping Zhao, and Kai Xu. Shape2motion: Joint anal-
+[47] Kaichun Mo, Shilin Zhu, Angel X Chang, Li Yi, Sub-
+                                                                   ysis of motion parts and attributes from 3d shapes.
+     arna Tripathi, Leonidas J Guibas, and Hao Su. Part-
+                                                                   In IEEE Conference on Computer Vision and Pattern
+     net: A large-scale benchmark for fine-grained and hi-
+                                                                   Recognition (CVPR), pages 8876–8884, 2019. 1, 3, 7,
+     erarchical part-level 3d object understanding. In IEEE
+                                                                   13, 24
+     Conference on Computer Vision and Pattern Recogni-
+     tion (CVPR), pages 909–918, 2019. 2, 13                  [59] Ziqi Wang, Peng Song, and Mark Pauly. Desia: a gen-
+[48] John A Nelder and Roger Mead. A simplex method                eral framework for designing interlocking assemblies.
+     for function minimization. The computer journal,              ACM Transactions on Graphics (TOG), 37(6):1–14,
+     7(4):308–313, 1965. 6, 25                                     2018. 2
+
+[49] Charles Ruizhongtai Qi, Li Yi, Hao Su, and Leonidas J    [60] Ziqi Wang, Peng Song, and Mark Pauly. State of the
+     Guibas. Pointnet++: Deep hierarchical feature learn-          art on computational design of assemblies with rigid
+     ing on point sets in a metric space. In Advances              parts. Annual Conference of the European Association
+     in Neural Information Processing Systems (NeurIPS),           for Computer Graphics (EuroGraphics), 40(2), 2021.
+     pages 5099–5108, 2017. 7, 23, 28                              2
+
+[50] Nadav Schor, Oren Katzir, Hao Zhang, and Daniel          [61] K.J. Weiler. Topological structures for geometric mod-
+     Cohen-Or. Componet: Learning to generate the un-              eling. Technical report RPI, Center for Interactive
+     seen by part synthesis and composition. In IEEE In-           Computer Graphics. University Microfilms, 1986. 1,
+     ternational Conference on Computer Vision (ICCV),             3, 18
+     pages 8759–8768, 2019. 2
+                                                              [62] Karl D. D. Willis, Yewen Pu, Jieliang Luo, Hang
+[51] Adriana Schulz, Ariel Shamir, David IW Levin,                 Chu, Tao Du, Joseph G. Lambourne, Armando Solar-
+     Pitchaya Sitthi-Amorn, and Wojciech Matusik. De-              Lezama, and Wojciech Matusik. Fusion 360 gallery:
+     sign and fabrication by example. ACM Transactions             A dataset and environment for programmatic cad con-
+     on Graphics (TOG), 33(4):1–11, 2014. 2                        struction from human design sequences. ACM Trans-
+                                                                   actions on Graphics (TOG), 40(4), 2021. 4, 13
+[52] Tianjia Shao, Dongping Li, Yuliang Rong, Changxi
+     Zheng, and Kun Zhou. Dynamic furniture modeling          [63] Rundi Wu, Chang Xiao, and Changxi Zheng. Deep-
+     through assembly instructions. ACM Transactions on            cad: A deep generative network for computer-aided
+     Graphics (TOG), 35(6), 2016. 2                                design models. In IEEE International Conference on
+     Computer Vision (ICCV), pages 6772–6782, October         [73] Youyi Zheng, Daniel Cohen-Or, and Niloy J Mitra.
+     2021. 8, 13                                                   Smart variations: Functional substructures for part
+                                                                   compatibility. In Computer Graphics Forum, vol-
+[64] Rundi Wu, Yixin Zhuang, Kai Xu, Hao Zhang, and                ume 32, pages 195–204. Wiley Online Library, 2013.
+     Baoquan Chen. Pq-net: A generative part seq2seq net-          2
+     work for 3d shapes. In IEEE Conference on Computer
+     Vision and Pattern Recognition (CVPR), pages 829–
+     838, 2020. 2
+[65] Fanbo Xiang, Yuzhe Qin, Kaichun Mo, Yikuan Xia,
+     Hao Zhu, Fangchen Liu, Minghua Liu, Hanxiao
+     Jiang, Yifu Yuan, He Wang, Li Yi, Angel X. Chang,
+     Leonidas J. Guibas, and Hao Su. SAPIEN: A sim-
+     ulated part-based interactive environment. In IEEE
+     Conference on Computer Vision and Pattern Recog-
+     nition (CVPR), June 2020. 2, 13
+[66] Kai Xu, Hao Zhang, Daniel Cohen-Or, and Baoquan
+     Chen. Fit and diverse: set evolution for inspiring
+     3d shape galleries. ACM Transactions on Graphics
+     (TOG), 31(4):1–10, 2012. 2
+[67] Xianghao Xu, Wenzhe Peng, Chin-Yi Cheng,
+     Karl D.D. Willis, and Daniel Ritchie. Inferring cad
+     modeling sequences using zone graphs. In IEEE Con-
+     ference on Computer Vision and Pattern Recognition
+     (CVPR), pages 6062–6070, June 2021. 4
+[68] Zihao Yan, Ruizhen Hu, Xingguang Yan, Luanmin
+     Chen, Oliver van Kaick, Hao Zhang, and Hui Huang.
+     Rpm-net: Recurrent prediction of motion and parts
+     from point cloud. Annual Conference on Com-
+     puter Graphics and Interactive Techniques Asia (SIG-
+     GRAPH Asia), 38(6):240:1–240:15, 2019. 3, 13, 25
+[69] Jie Yang, Kaichun Mo, Yu-Kun Lai, Leonidas J
+     Guibas, and Lin Gao. Dsm-net: Disentangled struc-
+     tured mesh net for controllable generation of fine ge-
+     ometry. arXiv:2008.05440, 2020. 2
+[70] Kangxue Yin, Zhiqin Chen, Siddhartha Chaudhuri,
+     Matthew Fisher, Vladimir Kim, and Hao Zhang. Coa-
+     lesce: Component assembly by learning to synthesize
+     connections. arXiv:2008.01936, 2020. 2
+[71] Soyoung Yoo, Sunghee Lee, Seongsin Kim,
+     Kwang Hyeon Hwang, Jong Ho Park, and Nam-
+     woo Kang. Integrating deep learning into cad/cae
+     system: generative design and evaluation of 3d
+     conceptual wheel. Structural and Multidisciplinary
+     Optimization, pages 1–23, 2021. 19
+[72] Allan Zhao, Jie Xu, Mina Konaković-Luković,
+     Josephine Hughes, Andrew Spielberg, Daniela Rus,
+     and Wojciech Matusik. Robogrammar: graph gram-
+     mar for terrain-optimized robot design. ACM Trans-
+     actions on Graphics (TOG), 39(6):1–16, 2020. 1
+A. Supplementary Material                                            cal representations via contacts, joints, or the designer-
+                                                                     defined assembly tree.
+A.1. Dataset
+                                                                 2. We provide assembly metadata listing the contact sur-
+   The Fusion 360 Gallery assembly dataset consists of              faces, hole types, materials, and various user specified
+two inter-related sets of data with assembly data and joint         tags for each design.
+data. The data and supporting code are publicly available on     3. We consolidate joints across the dataset, meaning that
+GitHub2 with a license allowing non-commercial research.            for two given parts in our joint data we list all known
+We now outline related datasets, data processing steps, doc-        ground truth joints between them. This avoids pre-
+umentation, and statistics about the dataset.
+                                                                    senting the network with contradictory labels during
+                                                                    training, where multiple different versions of a pos-
+A.1.1   Related Datasets                                            itively labelled joint configuration could exist across
+The ABC dataset [30] provides 1 million CAD assemblies              data samples.
+in the B-Rep format, containing valuable analytic repre-         4. We provide a ‘clean’ test and validation set for joint
+sentations of surfaces and curves. However, each assem-             prediction by removing potential positive unlabeled
+bly contains individual part files positioned in global space       samples.
+without the critical joint information describing how parts
+                                                                Ultimately we believe both datasets will be helpful to cross-
+are connected and constrained together. Other datasets pro-
+                                                                validate using designs created in different CAD software
+viding designs in B-Rep format only include part geometry
+                                                                and increase the robustness of learning-based methods. Fu-
+and lack assembly data entirely [25, 31, 62, 63].
+                                                                ture updates to the AutoMate dataset may include a number
+    Recently a number of datasets have extended existing
+                                                                of the capabilities listed above.
+3D shape datasets, such as ShapeNet [7] and PartNet [47],
+with additional human annotated labels for part mobil-
+ity [21, 58, 65, 68]. The resulting synthetic assemblies have   A.1.2   Data Processing
+joint type and range of motion information included. Our        We create the Fusion 360 Gallery assembly dataset from
+dataset differs from these datasests in several ways:           approximately 20,000 designs in the native Fusion 360 .f3d
+ 1. We provide CAD assemblies that are more represen-           CAD file format. We use the Fusion 360 Python API3 to
+    tative of real world design, including detailed design      parse the native .f3d files into JSON format text files con-
+    such as fasteners.                                          taining the main CAD parameter information, and geome-
+                                                                try files in both B-Rep and mesh format. We use separate
+ 2. Joint connectivity and component hierarchy are de-
+                                                                pipelines to process the assembly and joint data. After the
+    fined by the designers themselves rather than human
+                                                                data has been extracted we rebuild each design and compare
+    annotators.
+                                                                it with the original to ensure data validity. Failure cases and
+ 3. Joints between parts are defined by discrete designer-      any duplicate designs, are not included in the dataset. For
+    selected entities, such as B-Rep faces and edges, mak-      the assembly data, we consider a design a duplicate when
+    ing them well suited to learning tasks.                     there is an exact match in all of the following: body count,
+ 4. We provide B-Rep and mesh representations together          occurrence count, component count, joint count, contacts
+    with extensive metadata.                                    count, hole count, surface area to one decimal point, and
+                                                                volume to one decimal point. This process allows us to re-
+We believe it is critical to leverage and learn from the rich
+                                                                move duplicate designs from the dataset that have been up-
+sources of information available inside of existing CAD
+                                                                loaded multiple times. Using this process we identify and
+models. Rather than rely on extensive human annota-
+                                                                remove approximately 840 designs from the assembly data.
+tion, our dataset exploits the knowledge of domain experts
+                                                                For the joint data, we handle duplicates using the process of
+on how shapes are defined and assembled using industrial
+                                                                joint consolidation described in Section A.1.4.
+CAD modeling software.
+   Concurrent to our work, AutoMate [27] announced a
+similar dataset to ours with a larger number of overall de-     A.1.3   Assembly Data
+signs. Based on the description of the dataset in [27], we
+                                                                In mechanical CAD software, assemblies are collections of
+note several advantages that may be helpful for users of our
+                                                                parts, represented as 3D shapes, that together represent an
+dataset:
+                                                                overall design, or object. In our assembly data we filter out
+ 1. We preserve the sub-assembly hierarchy for all assem-       designs that contain only a single part, leaving us with 8,251
+    blies, allowing for the creation of multiple hierarchi-     assemblies containing a total of 154,468 separate parts. A
+  2 https://github.com/AutodeskAILab/Fusion360GalleryDataset      3 https://help.autodesk.com/view/fusion360/ENU/
+Figure 7. An overview of assemblies in the Fusion 360 Gallery assembly dataset.
+                      Percentage of Assemblies Containing
+                                                                             Element     Description
+   Contacts
+     Holes                                                                       Root    The root component of the design as defined
+Occurrences                                                                              by the designer.
+     Joints                                                              Components      Components containing bodies or other com-
+          0%    10%     20%      30%     40%      50%       60%   70%                    ponents to form sub-assemblies.
+                                    Total %
+                                                                               Bodies    The underlying 3D shape geometry in the B-
+Figure 8. The percentage of assemblies containing contacts, holes,                       Rep format.
+occurrences (instances of components), and joints.                       Occurrences     Instances of components, referencing the par-
+                                                                                         ent component with instance properties such
+                                                                                         as location, orientation, and visibility.
+random sampling of these assemblies is shown in Figure 7.
+Individual parts can be grouped together into components                         Tree    The designer-defined hierarchy of occur-
+that represent reusable parts of a design, for example a sin-                            rences in the design. Often used to organize
+gle screw or a sub-assembly containing multiple compo-                                   sub-assembles into a meaningfully hierarchy.
+nents. Components can be positioned in global coordinates                       Joints   Constraints defining the relative pose and de-
+or constrained to one another using joints. Contacts exist                               grees of freedom (DOF) between a pair of oc-
+when faces of parts in the assembly touch, within a toler-                               currences.
+ance, with the faces of other parts. Our assembly data is
+                                                                             Contacts    Faces that are in contact between different
+provided in a JSON text format containing the top-level data
+                                                                                         bodies.
+elements listed in Table 3. The structure and representation
+of the data follows the Fusion 360 API. We use universally                 Properties    Statistical information and metadata about the
+unique identifiers (UUID) to cross reference elements with                               overall assembly.
+the JSON data. In the following paragraphs we describe the                      Holes    A list of hole features with information about
+top-level elements in the data with more detail. Figure 8                                the type of hole, size, direction, and location.
+lists the percentage of assemblies containing several of the
+top-level data elements described in Table 3.                           Table 3. Descriptions of the top-level elements provided in our
+                                                                        assembly data.
+Root The root of the assembly refers to the root node from
+which the hierarchical assembly graph can be constructed,               body, on the other hand, refers to the physical material from
+as shown in Figure 9, right. The root links to the component            which the physical properties of the body are derived, such
+UUID that the designer specified to be at the top of the tree,          as the weight and density, and contains the UUID and name
+and it also links to any bodies that might be contained by              of the material. Figure 10 shows the number of bodies in
+the root.                                                               an assembly as a distribution across the dataset. Further in-
+                                                                        formation on bodies can be found in the Fusion 360 API
+Components Components are the building blocks that                      documentation for the BRepBody class.
+make up assemblies. Each component contains one or more
+bodies, a name, a part number and is assigned a UUID. Fur-              Occurrences Occurrences are instances of components
+ther information on components can be found in the Fusion               that can have independent parameters applied, such as visi-
+360 API documentation for the Component class.                          bility, location, and orientation, while maintaining the same
+                                                                        geometry as their parent component. An occurrence is to
+Bodies Bodies are the geometric elements, represented as                component, as Object is to Class in object oriented pro-
+B-Reps, that make up components. The geometric data of                  gramming. Occurrences are given a UUID and link to a par-
+each body is included in the dataset as described in Sec-               ent component. The flag is grounded indicates whether
+tion A.1.3. Each body is assigned a UUID, and contains a                the user locked the position of the occurrence, prevent-
+name, physical properties, appearance, material, as well as             ing further movements from happening via mouse-dragging
+the file names of the corresponding B-Rep, mesh, and im-                in the Fusion 360 UI. The flag is visible indicates
+age files. The physical properties of the body include the              whether the occurrence was displayed or not in the UI. Each
+center of mass, area, volume, density, and mass. The ap-                occurrence also has information about the physical proper-
+pearance of the body refers to the material used for visual             ties (aggregating the center of mass, area, volume, density,
+appearance, such as rendering, and contains the UUID and                and mass of all included components and bodies), as well as
+name of the user-assigned appearance. The material of the               the transformation matrix necessary to orient the occurrence
+                Assembly                                         Parts Graph                                    Hierarchical Assembly Graph
+
+
+Figure 9. An example assembly (left) represented as a parts graph (middle) built from contact information, and as a hierarchical assembly
+graph (right) built from the designer-defined assembly tree.
+
+
+                                Body Count Per Assembly                                                    Assembly Tree Depth
+          35%
+          30%                                                                            40%
+          25%
+                                                                                         30%
+          20%
+Total %
+
+
+
+
+                                                                               Total %
+
+          15%                                                                            20%
+          10%
+                                                                                         10%
+          5%
+          0%                                                                             0%
+                0 5 10 15 20 25 30 35 40 45 50 55 60 65 70 75 80 85 90 95+                     1   2   3    4     5     6    7    8    9      10+
+                                     Number of Bodies                                                       Assembly Tree Depth
+
+Figure 10. The number of bodies (separate 3D shapes) in an as-                 Figure 12. Assembly tree depth shown as a distribution across the
+sembly, shown as a distribution across the assembly data.                      assembly data.
+
+
+                             Occurrence Count Per Assembly                     Tree The dataset contains information about the hierarchy
+          40%                                                                  of occurrences defined by the designer, as shown in Fig-
+          35%                                                                  ure 9 (right). The tree contains this hierarchy information
+          30%                                                                  by linking to occurrence UUIDs. Figure 12 shows the dis-
+          25%                                                                  tribution of assembly tree depth, as defined by how many
+Total %
+
+
+
+
+          20%                                                                  occurrences of components are nested in hierarchical layers
+          15%                                                                  below the root level.
+          10%
+          5%                                                                   Joints In CAD, joints specify movement between parts
+          0%                                                                   by constraining the degrees of freedom (DOF) of one part
+                0 5 10 15 20 25 30 35 40 45 50 55 60 65 70 75 80 85 90 95+
+                                   Number of Occurrences                       with respect to another. Specifically, joints are defined be-
+                                                                               tween occurrences. Joints are given a UUID, and contain
+Figure 11. The number of occurrences (instances of a component)                the following information: name, type, parent component,
+in an assembly, shown as a distribution across the assembly data               occurrence one (the first occurrence that is part of the joint),
+excluding assemblies without occurrences.                                      occurrence two (the second occurrence being mated to the
+                                                                               first), geometry or origin one (containing information about
+                                                                               the designer-selected B-Rep entity and joint axis on body
+within the global space. Figure 11 shows the number of oc-                     one), geometry or origin two (containing information about
+currences in an assembly as a distribution across the dataset.                 the designer-selected B-Rep entity and joint axis on body
+Further information on occurrences can be found in the Fu-                     two), timeline index (indicating the order in which the joint
+sion 360 API documentation for the Occurrence class.                           was added relative to other joints or occurrences), offset
+                                                                                                                                                           Joint Count Per Assembly
+                                                                                                                                       50%
+
+                                                                                                                                       40%
+       Rigid               Revolute                           Ball                                     Cylindrical
+
+
+
+
+                                                                                                                             Total %
+  tx ty tz r x r y r z   tx ty tz r x r y r z           tx ty tz r x r y r z                          tx ty tz r x r y r z             30%
+
+                                                                                                                                       20%
+
+                                                                                                                                       10%
+
+                                                                                                                                       0%
+                                                                                                                                             0   5   10   15   20   25   30    35   40   45   50+
+      Slider                         Planar                                       Pin-slot
+                                                                                                                                                                Number of Joints
+  tx ty tz r x r y r z           tx ty tz r x r y r z                          tx ty tz r x r y r z
+
+                                                                                                                             Figure 14. The number of joints in an assembly, shown as a dis-
+Figure 13. An overview of the joint types in the Fusion 360                                                                  tribution across the assembly data excluding assemblies without
+Gallery assembly dataset and their degrees of freedom (DOF).                                                                 joints.
+
+
+(distance separating geometry one from geometry two), an-
+gle (angle between geometry one and geometry two), and
+the flag is flipped (indicating the positive or negative
+direction of the joint). As shown in Figure 13, Fusion 360
+has seven different types of joints, each with associated joint
+motion information defining the DOF, motion limits, and
+rest state. We list below the different types of joints and the
+associated Fusion 360 API class.
+    • RigidJointType: RigidJointMotion
+    • RevoluteJointType: RevoluteJointMotion
+    • SliderJointType: SliderJointMotion
+    • CylindricalJointType: CylindricalJointMotion
+    • PinSlotJointType: PinSlotJointMotion
+    • PlanarJointType: PlanarJointMotion
+    • BallJointType: BallJointMotion
+
+Figure 14 shows the number of joints in an assembly as a
+distribution across the dataset, excluding assemblies with-
+out joints. Further information on joints can be found                                                                       Figure 15. Two bodies (top) and their respective contacts high-
+                                                                                                                             lighted in red (bottom).
+in the Fusion 360 API documentation for the Joint and
+AsBuiltJoint classes.
+                                                                                                                             ble 4 provides a summary of this metadata, including ge-
+Contacts Contacts are present when two bodies share co-                                                                      ometric information about the whole assembly, physical
+incident faces or are within a tolerance of 0.1 mm. An ex-                                                                   properties of the geometry, online statistics derived from
+ample of a contact is shown in Figure 15. Each contact                                                                       the public web page hosted on the Autodesk Online Gallery
+present in the assembly is defined in the JSON with a pair                                                                   [3] at the time the data was downloaded, and some user-
+of entities, indicating which faces are in contact. Each entity                                                              selected categorical tags that provide more information
+includes information about the body it belongs to, the occur-                                                                about the context of the assembly.
+rence it belongs to, the type of surface in contact (cylindri-
+cal, planar, etc.), the bounding box surrounding the entity,                                                                 Holes In CAD models, holes are common design features
+and an index that can be used to uniquely identify the face.                                                                 that often serve a specific purpose. Parts are commonly held
+Figure 16 shows the number of contacts in an assembly as                                                                     together with bolts and screws, which either pass through or
+a distribution across the dataset.                                                                                           end in holes in the parts. As holes are an important design
+                                                                                                                             feature, we use an industrial CAD feature recognition tool
+Properties We provide assembly-level metadata about                                                                          to identify holes in each assembly for inclusion in the JSON
+the design under the properties element in the JSON. Ta-                                                                     data. Each hole lists information about the body it is in, di-
+                                Contact Count Per Assembly                              40%
+                                                                                                               Hole Count Per Assembly
+          30%
+                                                                                        35%
+          25%                                                                           30%
+          20%                                                                           25%
+Total %
+
+
+
+
+                                                                              Total %
+                                                                                        20%
+          15%
+                                                                                        15%
+          10%
+                                                                                        10%
+          5%                                                                            5%
+          0%                                                                            0%
+                 0 5 10 15 20 25 30 35 40 45 50 55 60 65 70 75 80 85 90 95+                   0 5 10 15 20 25 30 35 40 45 50 55 60 65 70 75 80 85 90 95+
+                                      Number of Contacts                                                            Number of Holes
+
+Figure 16. The number of contacts (B-Rep faces that are in contact            Figure 17. The number of holes in an assembly, shown as a distri-
+with another body) in an assembly, shown as a distribution across             bution across the assembly data excluding assemblies without any
+the assembly data excluding assemblies without any contacts.                  holes.
+
+           Category        Property
+                                                                              as a distribution across the dataset.
+          Geometric        Vertex count
+                           Edge count
+                           Face count                                         Assembly Data Geometry Format We provide geometry
+                           Loop count                                         in several data formats, described below.
+                           Shell count                                            Boundary Representation. B-Rep data consists of faces,
+                           Body count                                         edges, loops, coedges and vertices [61]. A face is a con-
+                           Surface type count (plane, torus, cylinder,        nected region of the model’s surface. An edge defines the
+                           NURBS, cone, sphere, etc.)                         curve where two faces meet and a vertex defines the point
+                           Vertex valence instance count                      where edges meet. Faces have an underlying parametric
+            Physical       Bounding box                                       surface which is divided into visible and hidden regions by
+                           Area                                               a series of boundary loops. A set of connected faces forms
+                           Volume                                             a body. B-Rep data is provided as .smt files representing
+                           Density                                            the ground truth geometry and .step as an alternate neutral
+                           Mass                                               B-Rep file format. The .smt file format is the native format
+                           Center of mass
+                                                                              used by Autodesk Shape Manager, the CAD kernel within
+                           Principal axes
+                                                                              Fusion 360, and has the advantage of minimizing conver-
+                           Moments of inertia
+                                                                              sion errors.
+                Online     Likes count                                            Mesh. Mesh data is provided in .obj format representing
+                           Comments count                                     a triangulated version of the B-Rep. Triangles belonging to
+                           Views count
+                                                                              each B-Rep faces are denoted in the .obj file as groups, for
+                 Tags      Products used tag                                  example, g face 1, indicates the next series of triangles
+                           Category tag (automotive, art, electronics,        in the file belong to the B-Rep face with index 1. B-Rep
+                           engineering, game, machine design, interior        edges are converted to poly lines and added to the .obj file.
+                           design, medical, product design, robotics,         The B-Rep edge and half-edge index is also denoted, for
+                           sport, tools, toys, etc.)
+                                                                              example, g halfedge 7 edge 3. Using these group
+                           Industry tag (architecture, engineering &
+                           construction; civil infrastructure; media &
+                                                                              indices it is possible to map directly from B-Rep faces and
+                           entertainment; product design & manufac-           edges to mesh triangles and poly lines. Note that meshes
+                           turing; other industries).                         provided in the dataset are not guaranteed to be manifold.
+                                                                                  Other representations, such as point clouds or voxels, can
+ Table 4. Each assembly includes the metadata listed in this table.           be generated from the mesh or B-Rep data using existing
+                                                                              data conversion routines and are not included in the dataset.
+ameter, length, direction, and faces and edges that belong to                 For convenience we include a thumbnail .png image file to-
+the hole. Holes are also labeled with a hole type denoting                    gether with each body and one for the overall assembly. Ge-
+the shape at the hole entrance, e.g. counterbore, counter-                    ometry files are named according to the UUID of the body
+sunk, and at the end of the hole, e.g. through-hole, blind                    in the assembly, with the overall assembly files given the
+hole. Figure 17 shows the number of holes in an assembly                      name ‘assembly’ with the appropriate file extension.
+                                   Joint Entity Types                                                   Joint Pair Entity Types
+             Circle                                                            Circle - Circle
+          Cylinder                                                        Cylinder - Cylinder
+             Plane                                                              Plane - Plane
+                Arc                                                         Circle - Cylinder
+              Line                                                             Circle - Plane
+                                                                             Cylinder - Plane
+            Sphere                                                                Arc - Circle
+              Cone                                                                Line - Line
+             Torus                                                           Sphere - Sphere
+     EllipticalArc                                                             Arc - Cylinder
+EllipticalCylinder                                                                Arc - Plane
+            Ellipse                                                                 Arc - Arc
+    EllipticalCone                                                                      Other
+                  0%   5%   10%   15%   20%    25%      30%   35%   40%                      0%   5%   10%      15%       20%     25%    30%
+                                        Total %                                                                 Total %
+
+Figure 18. The distribution in the joint data of B-Rep entity types,      Figure 19. The distribution in the joint data of B-Rep entity types,
+from both surfaces and curves, selected by designers when creat-          shown as a pair, selected by designers when creating a joint be-
+ing a joint.                                                              tween two bodies.
+
+
+Assembly Data Split The assembly data is divided into a                   could support research around customer requirement analy-
+train-test split found in the file ‘train test.json’, and a train-        sis [44]. Per-body material metadata could support material
+test-cross split found in the file ‘train test cross.json’.               prediction tasks [2]. This data could also support model-
+    The main train-test split is created by randomly sampling             reuse workflows as well as global or part-level similarity
+80% of the data into train, and 20% into test.                            retrieval tasks [42].
+    The train-test-cross split, on the other hand, is a cross
+dataset split with the joint data. For this split, data is cho-
+sen such that there is no overlap between the train assem-                Assembly Data Limitations Due to the complexity of
+bly data and the test joint data, and no overlap between the              some large assemblies, we encounter data processing fail-
+test assembly data and the train joint data. This train-test-             ures that force us to exclude some assemblies and elements
+cross split allows for a model to be trained using train joint            of assemblies. In cases where the exported assembly can-
+data and tested with test assembly data. It’s important to                not be rebuilt to match the original assembly, we are forced
+note that the train-test-cross split does not represent a nor-            to discard the assembly but use the joints individually as
+mal distribution of the assembly data, and be may be biased.              described in Section A.1.4. When processing of contact or
+Nonetheless, the train-test-cross split is included to support            joint information fails, but the exported assembly matches
+applications leveraging both the assembly and joint data.                 the original, we retain the assembly and mark the contact
+                                                                          or joint information as null to indicate a processing er-
+Assembly Graph Representations Using the contact,                         ror. We find that processing failures occur for contacts with
+joint, or designer-defined assembly tree, various graph rep-              13% of assemblies and for joints with 2%. A general limi-
+resentations can be formed. For example, contact surface                  tation of the assembly data is that only 20% of designs have
+information and joint data can be used to construct a parts               joints defined. We attribute this to the extra work required
+graph [12] where graph vertices represent parts and graph                 to manually define joints, which JoinABLe seeks to address
+edges denote user-defined relative motion and constrained                 by offering improved automation of joint setup.
+DOFs between part pairs (Figure 9, center). Similarly, the
+part hierarchy information found in the design tree can be
+                                                                          A.1.4        Joint Data
+used to form a hierarchical assembly graph [53] where the
+vertices of the graph are components and the graph edges                  Our joint data consists of pairs of parts with multiple joints
+denote parent-child relationships (Figure 9, right).                      defined between them, as described in Section 4 and illus-
+                                                                          trated in Figure 4. We provide the joint data separate from
+Assembly Data Use Cases We envision numerous use                          the assembly data as an accessible standalone dataset for
+cases our dataset could enable. For example, project-level                the joint prediction task and to increase data quantity by in-
+metadata such as the user-defined category and industry                   cluding valid joints that were excluded from the assembly
+tags, could serve as a proxy for design requirements and                  data due to unrelated data processing issues. Our joint data
+support research around design synthesis from design re-                  consists of 19,156 joint sets, containing 32,148 joints be-
+quirements [71]. Similarly, project level meta-data about                 tween 23,029 different parts. We provide an approximate
+the popularity of the assemblies in the Autodesk Online                   70/10/10/10% data split, for the train, validation, test, and
+Gallery (view counts, like counts, and comment counts)                    original distribution test sets respectively.
+                                  Contact Entity Types                                                      Vertex Count Per Joint Body Graph
+            Plane                                                                        35%
+         Cylinder                                                                        30%
+           Nurbs
+                                                                                         25%
+            Torus
+
+
+
+
+                                                                               Total %
+            Cone                                                                         20%
+          Sphere                                                                         15%
+EllipticalCylinder                                                                       10%
+   EllipticalCone
+                                                                                          5%
+                 0%       10%      20%          30%          40%         50%
+                                           Total %                                        0%
+                                                                                               0    20    40      60   80   100 120 140 160 180 200+
+                                                                                                                       Number of Vertices
+Figure 20. The distribution of B-Rep surface types for all contacts
+in the joint data.                                                             Figure 22. The number of vertices in each graph created from the
+                                                                               faces and edges in a B-Rep body forming a joint. Shown as a
+                                 Contact Pair Entity Types                     distribution to indicate the complexity of designs in the joint data.
+      Plane - Plane
+Cylinder - Cylinder
+   Cylinder - Plane
+      Plane - Torus                                                            features described in Section A.2.3 as well as the UV-grid
+     Nurbs - Nurbs
+  Cylinder - Torus                                                             features (points, normals, trimming mask, tangents) used
+    Sphere - Torus
+     Nurbs - Plane                                                             by the B-Grid baseline method. We extract the input fea-
+  Cylinder - Nurbs                                                             tures using the Fusion 360 API. We store the graph data
+       Cone - Cone
+   Sphere - Sphere                                                             as a JSON file in the NetworkX4 node-link data format for
+   Cone - Cylinder
+              Other                                                            easy integration with common graph neural network frame-
+                     0%    10%       20%             30%           40%         works. Figure 22 shows the distribution of graph vertices
+                                           Total %                             in our graph representation of each part. This provides an
+                                                                               approximate indication of the complexity of designs in the
+Figure 21. The distribution of B-Rep surface type pairs, in contact
+                                                                               joint data.
+with one another in the joint data.
+
+                                                                               Joint Consolidation We now provide additional details
+Joint Data Labels The designer-selected B-Rep faces                            about the process of joint consolidation described in Sec-
+and edges form the ground truth labels and are stored as                       tion 3.4. We perform joint consolidation across all joints in
+indices that map to B-Rep entities, or alternatively trian-                    the dataset. We begin by creating a unique hash for each
+gle and poly line groups in the mesh representation we pro-                    pair of parts based on the B-Rep topology and geometric
+vide. Figure 18 shows the overall distribution of entity types                 properties. For each B-Rep face and edge in a part we add
+(from both surfaces and curves) that are selected by de-                       the volume, moments of inertia, surface type, curve type,
+signers to create joints. Circle and cylinder types are most                   area, and length to the hash. Floating point values are trun-
+prevalent due to their use with fasteners. Figure 19 fur-                      cated to 3 decimal place for moments of inertia and 1 dec-
+ther shows the relationship between pairs of joint entities                    imal place for all other values. For surface and curve type
+by their entity type.                                                          we use the string values directly. This approach ensures
+   We also provide contact labels that indicate which B-Rep                    matches between parts have identical topology, a key re-
+faces are coincident or within a tolerance of 0.1mm, when                      quirement to ensure the ground truth entities are mapped
+a joint is in an assembled state. Figure 20 shows the overall                  correctly. We then concatenate the hash for each pair of
+distribution of surface entity types that are in found to be in                parts and group all joints with the same combined hash to-
+contact. Figure 21 further shows the relationship between                      gether to form joint sets. Figure 23 shows the number of
+pairs of surfaces that are found to be in contact. Finally we                  joints in each joint set after joint consolidation has been per-
+provide hole labels as found in the assembly data.                             formed. Roughly 70% of joint sets have a single joint, while
+                                                                               the remaining 30% have more than one joint.
+Joint Data Geometry Format We provide geometry in
+the same B-Rep and mesh data formats as the assembly                           Joint Data Limitations To better scope the joint data and
+data. In addition we provide a graph representation of the                     joint prediction task, we exclude some advanced joint con-
+B-Rep topology and features used in our experiments. Here                      figurations. We include only joints where a user has se-
+each graph vertex represents a B-Rep face or edge, with the
+graph edges defined by adjacency. We include the input                                   4 https://networkx.org
+                               Joint Count Per Joint Set
+          70%
+          60%
+          50%
+Total %
+
+
+
+
+          40%
+          30%
+          20%
+          10%
+          0%
+                  1   2    3      4     5     6     7      8   9   10+   Figure 24. Effect on joint axis prediction top-1 accuracy by remov-
+                                      Joint Count                        ing specific input features from the network. Results are shown
+                                                                         for all data samples in the validation set (All), as well as the subset
+Figure 23. The distribution of joints in each joint set across the       with holes (Hole) and without holes (No Hole).
+joint data.
+
+
+lected a single B-Rep entity on each part. In Fusion 360 it                  Our method uses the PyTorch Geometric5 implementa-
+is possible to select multiple entities, for example the user            tion of GAT v2 [6] to perform message passing. Due to
+may select a plane face, then a corner of the plane to further           memory limitations, during training of our method we skip
+refine the position of the joint axis. Although we exclude               training samples where the graph representations of both
+these samples from the joint data to narrow the scope of the             parts have more than 950 graph vertices combined. All
+joint prediction task, we include them in the assembly data              experiments with our method are trained with a per-GPU
+where they represent 9% of all joints.                                   batch size of 2 across 4 NVIDIA V100 GPUs, dropout dis-
+                                                                         abled, batch norm disabled, learning rate of 0.0001 with the
+A.1.5           Supporting Code                                          Adam optimizer, and a learning rate scheduler that reduces
+                                                                         on plateau.
+Together with the dataset we provide supporting code for
+working with the data in Python. To work with B-Rep data,
+we provide several Fusion 360 add-ins that can rebuild the
+assembly and joint data as a parametric CAD model from                   A.2.2    Evaluation
+the JSON data provided in the dataset. The rebuilt CAD
+models have a component hierarchy and parametric joints                  We evaluate on all data samples in the test and uniform dis-
+fully defined. Fusion 360 is available free for students and             tribution test set (described in Section A.2.6). To ensure
+educators. To work with the mesh data we provide example                 large graphs can be evaluated without GPU memory limita-
+code to assembly and visualize the .obj files using common               tions, we perform evaluation on the CPU.
+open source Python libraries. Finally we provide an assem-                  As described in Section 5 we report results for data sam-
+bly graph class to construct NetworkX graphs, such as those              ples both with and without holes. We consider a data sample
+show in Figure 9, from the assembly data.                                to have holes when a hole exists in either of the two parts
+                                                                         from a joint set. We take this approach to ensure that for the
+A.2. Experiments
+                                                                         more challenging ‘no hole’ case, the network is forced to
+   In this section we provide additional details of the ex-              make a prediction for parts without any form of hole, either
+periments in Section 5 and report additional experiment re-              connected with a joint or otherwise. In our test set we find
+sults to examine which input features the network uses to                that 83% of data samples have holes and 17% do not.
+make predictions, the effect of introducing label augmenta-                  For quantitative results we evaluate the five trained mod-
+tion, and performance on a test set with potential positive              els for each condition and report the mean result. We follow
+unlabelled samples.                                                      this procedure for the joint pose prediction task and perform
+                                                                         search with the five different trained models. For qualitative
+A.2.1           Training                                                 results we pick the model with the highest quantitative re-
+                                                                         sult to use when generating figures. When multiple ground
+All experiments are run for 100 epochs with the final train-
+                                                                         truth results exist, we show the closest ground truth result
+ing weights used at test time. The reported values are the
+                                                                         to those predicted.
+average over 5 runs with different random seeds and error
+bars indicate the standard deviation. All networks are im-
+plemented in PyTorch.                                                       5 https://github.com/pyg-team/pytorch geometric
+                                                            Data Samples Overall Label      80%
+                                                             with Label    Balance
+                                                                                            60%                                    Evaluation
+                                                   Joint      100.00%         0.01%                                                  Labels
+                                                                                            40%                                      Without
+                                               Non Joint       94.42%        98.58%                                                  Equivalent
+
+                                                                                                                                     With
+                                              Equivalent       93.06%         1.37%         20%                                      Equivalent
+
+                                                  Sibling      39.62%        0.02%           0%
+
+                                       Sibling Equivalent      31.14%        0.03%                                                 Train Labels
+
+
+
+Figure 25. Label augmentation ablation study. Left: Types of label augmentation used, the percentage of training data samples with
+each label type, and the overall label balance. Right: Effect on joint axis prediction top-1 accuracy by training with different labels and
+evaluating with/without Equivalent labels.
+
+
+A.2.3    Input Feature Ablation Study                                         to the ground truth labels. Figure 25, left, illustrates each
+                                                                              type of label augmentation and provides statistics on how
+As described in Section 3.3, we use information about indi-
+                                                                              common these labels are in our training data. Equivalent la-
+vidual B-Rep faces and edges readily available in the B-Rep
+                                                                              bels, as described in Section 3.4, share the same joint axis as
+data structure for input features. In this experiment we per-
+                                                                              the ground truth Joint labels. Sibling labels are used on en-
+form an ablation study to identify which input features have
+                                                                              tities that are geometrically similar to the designer-selected
+the greatest impact on joint axis prediction performance.
+                                                                              Joint entities. These cover cases, such as the one illustrated
+For B-Rep faces we evaluate a one-hot vector for the sur-
+                                                                              on the left of Figure 25, where unlabeled holes exist in a
+face type (plane, cylinder, etc.), the area of the face, and a
+                                                                              part that have the same diameter as labeled ones. Sibling
+flag indicating if the surface is reversed with respect to the
+                                                                              Equivalent labels are the equivalent entities that share the
+face. For B-Rep edges, we evaluate a one-hot vector for the
+                                                                              same joint axis. Finally, Non-Joint labels are the negative
+curve type (line, circle, etc.), the length of the edge, a flag
+                                                                              labels.
+indicating if the curve is reversed with respect to the edge,
+                                                                                  Figure 25, right, shows the effect of adding different
+the dihedral angle at the edge, and a one-hot vector for the
+                                                                              training label augmentations with the joint axis prediction
+edge convexity (convex, concave, etc.).
+                                                                              task. We show results for evaluation with and without
+   We train each model by sequentially removing input fea-
+                                                                              Equivalent labels on the validation set. A large increase
+tures and report the top-1 accuracy results on the validation
+                                                                              in accuracy is observed when Equivalent labels are used for
+set in Figure 24 for All samples and the Hole and No Hole
+                                                                              evaluation, due to the overall increase in positive labels. As
+subsets. We also include results using All Features for com-
+                                                                              we consider a joint axis prediction to be correct if it is co-
+parison purposes. We firstly observe that performance on
+                                                                              linear with the ground truth joint axis in either direction,
+the Hole samples is consistently higher than on the No Hole
+                                                                              adding Equivalent labels during evaluation allows us to bet-
+samples. We find that the length feature is the most critical
+                                                                              ter judge network performance. We find that none of the
+for performance followed by entity type. This result aligns
+                                                                              label augmentation strategies increase performance, and in
+with the common use of cylinders at the interface between
+                                                                              fact the addition of Equivalent labels at training time has a
+parts, with the network able to access both the B-Rep sur-
+                                                                              negative effect. We attribute this to the large increase in la-
+face type and the length of neighboring B-Rep edges in the
+                                                                              bel quantity (137×) and diversity making the task of fitting
+graph. As the length of the circular edge around the end
+                                                                              a model more complex compared to the Joint labels alone.
+of a bolt or lip of a hole is proportional to the hole radius,
+                                                                              Despite the extreme data imbalance our method is able to
+edge length can be effectively used as a way to identify bolts
+                                                                              perform when trained on only the joint entities defined in
+and holes of similar sizes. Conversely we find that the area
+                                                                              the original ground truth data.
+feature does not act as a proxy in the same way and nega-
+tively affects performance. In our experiments in Section 5
+of the main paper we remove the lowest performing fea-                        A.2.5      Human CAD Expert Baseline
+tures: area, dihedral angle, and convexity.
+                                                                              We now provide further details of the human CAD ex-
+                                                                              pert study described in Section 5.1. We perform the study
+A.2.4    Label Augmentation Study
+                                                                              with 100 samples randomly selected from distributions with
+Our training data has both an extreme label imbalance                         and without potential positive unlabeled samples containing
+(99.9% negative) and positive unlabelled samples on the                       Sibling entities. The same CAD expert is used for each set
+order of 3× the number of labelled samples. To counter                        and asked to infer a joint configuration from two randomly
+these factors we explore the role of label augmentation with                  rotated and translated parts based on what they believe is
+a study that adds three different types of augmented labels                   correct. No further guidance or details about the ground
+                                                                     B-Rep Entity Type                  Origin          Direction
+                                                                     Plane Surface                     Centroid          Normal
+                                                                     Cylinder Surface                   Origin            Axis
+        a                      b                      c
+                                                                     Cone Surface                       Origin            Axis
+                                                                     Sphere Surface                     Origin             Z
+                                                                     Torus Surface                      Origin            Axis
+                                                                     Elliptical Cylinder Surface        Origin            Axis
+                                                                     Elliptical Cone Surface            Origin            Axis
+                                                                     NURBS Surface                        -                -
+                                                                     Line Curve                       Start Point    Line Direction
+        d                      e                      f
+                                                                     Arc Curve                          Center          Normal
+Figure 26. Example designs presented to a CAD expert during our      Circle Curve                       Center          Normal
+human baseline study.                                                Ellipse Curve                      Center          Normal
+                                                                     Elliptical Arc Curve               Center          Normal
+                                                                     NURBS Curve                           -               -
+truth solution or the original assembly is provided. Exam-
+ple designs presented to the CAD expert are shown in Fig-         Table 5. The joint origin and direction information used to define
+ure 26.                                                           a joint axis, are derived from B-Rep entities as described above.
+
+    A limitation of the current study is an imbalance between
+                                                                  Baseline Implementation We now describe further im-
+Hole and No Hole data samples. From the 100 samples
+                                                                  plementation details for the baseline methods described in
+used in each study, random sampling produces 12 and 13
+                                                                  Section 5.2. For the point cloud baselines we use area-
+No Hole samples in each set, with the remainder Hole sam-
+                                                                  based sampling on a mesh of each part using the Trimesh
+ples. To more accurately measure human performance in
+                                                                  library6 . We create 1024 points, for a total of 2048 points
+designs without holes, a larger sample size would be bene-
+                                                                  combined. We normalize each part to the unit range of −1
+ficial. Due to this limited sample size we do not report the
+                                                                  to 1 and center it at the origin. We use a common encoder
+break down for Hole and No Hole accuracy in Table 1 and
+                                                                  architecture for the B-Dense and B-Discrete baselines, il-
+6, but detail it here for completeness. For the test set, 77/88
+                                                                  lustrated in Figure 27. Key here is adapting the architec-
+(82.95%) Hole and 7/12 (58.33%) No Hole data samples
+                                                                  ture to our setting where two parts are used as input rather
+match the ground truth. For the uniform distribution test
+                                                                  than one. We want to ensure that the embeddings contain
+set, described in Section A.2.6, 66/87 (75.86%) Hole and
+                                                                  features from both parts, so meaningful predictions can be
+1/13 (7.69%) No Hole data samples match the ground truth.
+                                                                  made. The network takes as input two separate point clouds
+Although a limited sample size, the low performance on No
+                                                                  and creates both a shape embedding and a point-wise em-
+Hole samples matches our general observation that joints
+                                                                  bedding from two separate PointNet++ [49] encoders, using
+are more difficult to infer when a definitive fastening mech-
+                                                                  the PyTorch implementation7 . The shape embedding, rep-
+anism is not apparent. This can be observed in Figure 26
+                                                                  resenting the global shape of each part, is passed through a
+where the Hole examples (a, b, d, e) generally have a more
+                                                                  fully-connected layer then repeated and concatenated to the
+apparent solution than the No Hole examples (c, f).
+                                                                  point-wise embedding of the opposing part. At this stage we
+                                                                  have embeddings for each part containing combined shape
+                                                                  and point-wise features. These embeddings are then passed
+A.2.6   Joint Axis Prediction                                     through a shared 3-layer MLP encoder using ReLU activa-
+                                                                  tion and dropout.
+We now provide further details of the joint axis prediction
+                                                                      Specific details of the decoder and loss functions are de-
+experiment described in Section 5.2.
+                                                                  scribed below. Common to both point cloud baselines, and
+                                                                  unique to our setting, is the need to calculate the loss over
+                                                                  ≥ 1 ground truth joint axes. As any ground truth joint axis
+Joint Origin and Direction We derive the joint axis               is considered correct, we calculate the loss from the single
+based on the type of B-Rep entity predicted by the net-           network prediction against each ground truth joint axis and
+work. Table 5 lists the different B-Rep entity types and the      take the minimum. During evaluation we follow the same
+source of the joint axis origin point and direction vector.       approach and consider a joint axis prediction a ‘hit’ if it is
+For NURBS surfaces and curves, no standard way of deriv-          collinear with any ground truth joint axis in either direction.
+ing the joint origin and direction is used. As it is extremely
+rare to encounter joints defined using NURBS, we simply              6 https://trimsh.org
+
+discard them when training with B-Rep based methods.                 7 https://github.com/yanx27/Pointnet Pointnet2 pytorch
+                                         2                                                                             All         Hole          No Hole    Param.
+                                     1        128
+Part 1                                                                                                               Acc.% ↑      Acc.% ↑        Acc.% ↑      #↓
+                    PointNet++                FC
+                                                                            512
+                                                                        2
+
+
+
+
+                                                    Re
+                                                     Pe
+                                                                                   256
+
+
+
+
+                                                      pe nt
+                                                                    1                                Ours             62.22         63.47         56.91      1.3M
+
+
+
+
+                                                        rP
+
+                                                        at
+                                                                                            128
+
+
+
+
+                                                          oi
+                                    1024
+
+Part 2
+                                   Shape
+                                 Embedding                                  FC      FC      FC
+                                                                                                     B-Dense           6.00          5.24         10.00      3.2M
+                                                                                                     B-Discrete        2.71          2.86          2.09      4.0M
+                                         2                        256
+
+                    PointNet++       1                          Shape +                              B-Grid           50.34         51.19         46.72      3.1M
+                                                               Point-wise
+                                                               Embedding
+
+                                    128
+                                                                                  Encoder            B-Heuristic      57.99         60.54         47.11        -
+                                 Point-wise
+                                 Embedding
+                                                                                                     B-Random         15.85         16.08         15.59        -
+
+Figure 27. Encoder network architecture used for the B-Dense and                                     Human            69.00           -             -           -
+B-Discrete baseline methods.
+                                                                                                  Table 6. Joint axis prediction accuracy results are shown for all
+                                                                                                  data samples in the uniform distribution test set (All), the subset of
+To evaluate collinearity we use a distance threshold of 0.1,                                      data samples with holes (Hole) and without holes (No Hole). The
+equating to 5% of the unit range of −1 to 1, and an angular                                       number of network parameters is also shown (Param.). Finally,
+threshold of 10◦ , equating to approximately 5% of the 180◦                                       results from a human CAD expert on 100 test samples are shown.
+range, as we consider either axis direction to be correct.
+                                                                                                  closest to the ground-truth. For that, a binary indicator vec-
+                                                                                                  tor is used, and a cross-entropy is employed for optimiza-
+B-Dense Implementation The B-Dense baseline follows
+                                                                                                  tion. In addition, a displacement vector is used to estimate
+Li et al. [37], which densely regresses association and joint
+                                                                                                  the displacement between anchor points and ground-truth
+parameters for each point in the point cloud. The associa-
+                                                                                                  origin points. The displacement is optimized with an L2
+tion parameters is a per-point variable estimated by the net-
+                                                                                                  loss. For the direction vector estimation, we discretize each
+work which predicts if a given point is near a given joint.
+                                                                                                  dimension of the direction vector into 14 classes. The B-
+The ground truth association is calculated for a point if
+                                                                                                  Discrete model estimates a class probability and a residual
+the point is below a certain Eucidean distance threshold
+                                                                                                  for each dimension to correct the error through discretiza-
+to the joint direction axis. We follow Li et al. [37] and
+                                                                                                  tion. The orientation loss comprises the cross-entropy loss
+use the cross entropy loss to compare the predicted asso-
+                                                                                                  for the classification and the L2 for the residual error. The
+ciation with the ground truth association for every point.
+                                                                                                  overall loss is a summation of joint origin and orientation
+The joint parameter is a 7D vector predicted by the network
+                                                                                                  losses. When adapting this baseline, we refer to the authors’
+for each point, where the first 3 dimensions represent the
+                                                                                                  original implementation8 .
+joint direction unit vector and the last 4 dimensions the pivot
+point. We compare the predicted joint direction unit vector                                          We train the B-Discrete baseline with a per-GPU batch
+with the ground truth joint direction unit vector using mean                                      size of 16 across 4 NVIDIA Quadro RTX 6000 GPUs,
+squared error loss for only the points associated with that                                       dropout of 0.1, batch norm enabled, learning rate of 0.0003
+joint. The pivot point is calculated by predicting a projec-                                      with the Adam optimizer, and a learning rate scheduler that
+tion unit vector and the distance from a given point to the                                       reduces on plateau.
+joint axis. Similar to predicting the joint direction, for each
+associated point we regress the projection unit vector and
+                                                                                                  B-Grid Implementation The B-Grid baseline follows the
+the scalar distance with the ground truth parameters respec-
+                                                                                                  grid sampling approach of UV-Net [25] and uses a CNN-
+tively. Note during test time, similar to Li et al. [37] a voting
+                                                                                                  based encoder9 to generate vertex embeddings before mes-
+scheme is applied across the associated points to regress the
+                                                                                                  sage passing is performed. The remainder of the network is
+pivot point and joint direction axis.
+                                                                                                  identical to our method, including the joint axis prediction
+   We train the B-Dense baseline with a per-GPU batch size
+                                                                                                  branch and loss function. During training we randomly ro-
+of 7 across 8 NVIDIA V100 GPUs, dropout of 0.1, batch
+                                                                                                  tate the input parts by 45◦ increments about the x, y, and z
+norm enabled, learning rate of 0.0003 with the Adam opti-
+                                                                                                  axes to improve generalization. Due to memory limitations,
+mizer, and a learning rate scheduler that reduces on plateau.
+                                                                                                  we skip training samples where the graph representations
+The threshold parameter for the ground truth association is
+                                                                                                  of both parts have more than 950 graph vertices combined.
+set to 0.2.
+                                                                                                  We train the B-Grid baseline with a per-GPU batch size of
+                                                                                                  2 across 4 NVIDIA V100 GPUs, dropout disabled, batch
+B-Discrete Implementation The B-Discrete baseline fol-                                            norm enabled, learning rate of 0.0001 with the Adam opti-
+lows Shape2Motion [58] and uses a hybrid of discrete clas-                                        mizer, and a learning rate scheduler that reduces on plateau.
+sification and regression to predict the joint origin point and
+direction vector. For the joint origin point prediction, the                                         8 https://github.com/wangxiaogang866/Shape2Motion
+
+network is trained to select points in the input point cloud                                         9 https://github.com/AutodeskAILab/UV-Net
+Other Point Cloud Approaches In addition to the point                        100%
+cloud baselines reported in Table 1, we attempted several                     90%
+other approaches that failed to produce results. We find
+                                                                              80%
+that direct regression of the joint origin point and direc-
+                                                                              70%
+
+
+
+
+                                                                  Accuracy
+tion vector, similar to RPM-Net [68], struggles to align with
+the ground truth axes until the loss approaches zero. We                      60%
+find that classification of the joint origin and direction, by                50%                                             Ours
+predicting each over a quantized space, only slightly im-
+                                                                              40%                                             B-Grid
+proves compared to a regression-based approach. We also                                                                       B-Heuristic
+attempted data augmentation using random rotation of each                     30%                                             B-Random
+point cloud but found it reduces overall accuracy. We at-                     20%
+                                                                                      0        20        40           60      80       100
+tribute this to the point cloud based networks achieving                                                      Top-k
+higher accuracy by over-fitting on a subset of the data.
+                                                                                    Figure 28. Joint axis prediction top-k accuracy.
+Evaluation on a Uniform Distribution In addition to the
+‘clean’ test set, we retain an additional test set that matches
+the original data distribution and contains potential positive     Section 5.2. We show each part used to form a joint indi-
+unlabeled samples. Figure 26, left shows an example of a           vidually in separate rows. Horizontal dividing lines are used
+positive unlabeled data sample where two holes exist for           to separate pairs of parts from different joint sets. The dif-
+the bolt to be inserted, but only one is labeled. Although         ferent predictions from each method are shown in columns.
+the uniform distribution test set cannot be used to reliably       For all methods we visualize the joint axis with a yellow
+judge accuracy on the joint axis prediction task, we include       arrow. For the ground truth we show the designer-selected
+the results in Table 6 for completeness and to demonstrate         B-Rep entities in cyan, and the equivalent entities in pink.
+the effect of positive unlabeled samples during evaluation.        For B-Rep based predictions, we show the predicted B-Rep
+We note that the overall accuracy drops for all methods, but       entities in cyan. We observe that by making predictions
+the relative position of each method stays the same. The           over the B-Rep entities directly the derived joint axis results
+results underline the importance of removing potential pos-        naturally align to geometry. On the other hand, both point
+itive unlabeled data samples for accurate evaluation.              cloud methods, B-Dense and B-Discrete, suffer from noisy
+                                                                   alignment with the geometry due to the use of regression.
+Top-k Accuracy In Figure 28 we show the top-k accuracy
+results to supplement the top-1 results for joint axis predic-     A.2.7        Joint Pose Prediction
+tion reported in Table1. We plot the top-k accuracy for all
+relevant methods. We observe that both learning-based and          We now provide further details of the joint pose prediction
+heuristic methods saturate at k ≈ 50. We note that the B-          experiment described in Section 5.3.
+Grid baseline outperforms B-Heuristic when k > 2. We
+attribute this to the UV-grid representation of the geome-         Joint Pose Search Implementation Our joint pose
+try as well as the local aggregation of features. B-Heuristic      search procedure takes as input the top-k joint axis predic-
+and Ours both have access to more precise input features,          tions from our network, together with a pair of parts, and
+such as lengths, areas, and entity types, compared to B-           outputs a selected joint axis prediction, offset, rotation, and
+Grid which uses discretely sampled UV-grids to represent           flip parameter that can be used to assemble the parts. Our
+the surface and curve shapes. Increasing the sampling rate         search procedure iterates over the top-k joint axis predic-
+of curves and surfaces by using finer UV-grids, beyond the         tions and applies the Nelder-Mead algorithm [48] to opti-
+10 × 10 sampling used in the original paper [25], may yield        mize the offset and rotation parameters based on the cost
+better performance at the cost of memory and compute. B-           function described in Section 3.5.3. We optimize the con-
+Heuristic makes predictions on a per-entity level rather than      tinuous offset and rotation parameters with and without the
+aggregating features from a neighborhood, like B-Grid and          discrete flip parameter enabled, for a total of k ×2 optimiza-
+our method does, and is unable to take the local shape into        tion runs for each data sample. We set the initial simplex pa-
+account. By choosing the right features for this task and          rameters to zero offset and rotation. For parts that have rota-
+employing a message-passing network, our method outper-            tional symmetry about the predicted joint axis, we optimize
+forms both B-Grid and B-Heuristic in any top-k setting.            only for the offset parameter and set the rotation parameter
+                                                                   to zero. Finally, we take the optimal set of parameters along
+Qualitative Results In Figure 29 and 30 we show quali-             with the corresponding joint axis prediction that minimizes
+tative results for the joint axis prediction task described in     the cost function. Using these predictions we recover the fi-
+  Ground Truth            Ours              B-Dense            B-Discrete            B-Grid           B-Heuristic         B-Random
+
+
+
+
+Figure 29. Qualitative results on the joint axis prediction task. Each of the two parts used to define a joint are shown individually in
+separate rows, with the different predictions from each method shown in columns. For all methods we visualize the joint axis with a yellow
+arrow. For the ground truth we show the designer-selected B-Rep entities in cyan, and the equivalent entities in pink. For B-Rep based
+predictions, we show the predicted B-Rep entities in cyan.
+  Ground Truth            Ours              B-Dense            B-Discrete            B-Grid           B-Heuristic         B-Random
+
+
+
+
+Figure 30. Qualitative results on the joint axis prediction task. Each of the two parts used to define a joint are shown individually in
+separate rows, with the different predictions from each method shown in columns. For all methods we visualize the joint axis with a yellow
+arrow. For the ground truth we show the designer-selected B-Rep entities in cyan, and the equivalent entities in pink. For B-Rep based
+predictions, we show the predicted B-Rep entities in cyan.
+                                                                                           Regression of the translation point and rotation quater-
+ Part 1
+                                           1
+                                                                                       nion follows the original paper. We adapt the loss functions
+                                                         1+2     512
+                                                                        256
+                                                                                       to calculate the loss over ≥ 1 ground truth pose configu-
+                                                                                 128
+                                                                                       rations. As any ground truth pose is considered correct, we
+ Part 2                 PointNet++               +               FC      FC      FC    calculate the loss from the single network prediction against
+                                           2
+                                                                                       each ground truth joint pose and take the minimum. We
+                                                        2048
+                                                      Combined
+                                                                                       train the B-Pose baseline with a per-GPU batch size of 8
+                                        1024           Shape           Encoder
+                                       Shape
+                                     Embedding
+                                                     Embedding                         across 4 NVIDIA V100 GPUs, dropout of 0.1, batch norm
+                                                                                       disabled, learning rate of 0.0003 with the Adam optimizer,
+Figure 31. Encoder architecture for the B-Pose baseline method.                        and a learning rate scheduler that reduces on plateau.
+
+                                                                                       Evaluation During evaluation we compare over multiple
+nal joint pose as a rigid body transform that aligns part one                          ground truth poses and take the joint pose prediction with
+to part two. For each data sample, running search takes on                             the lowest CD. To ensure accurate evaluation results we re-
+average 2.58 seconds, excluding inference time, on a server                            sample all parts with 4096 points, apply the predicted trans-
+with an Intel Xeon Platinum 3.41 GHz CPU.                                              form to move the parts into an assembled state, and finally
+   To compute the overlap area A1∩2 in the cost function                               calculate CD.
+(Equation 5), we sample a dense set of points on the surface
+of part 1 and calculate the proportion pA of points that are                           Qualitative Results In Figure 32 we show additional
+also on the surface of part 2 within a small tolerance. To                             qualitative results for the joint pose prediction task. The
+perform this calculation we use a pre-computed signed dis-                             ground truth and each method is shown on its own row, with
+tance field generated from part 2. Then, A1∩2 is computed                              different assembled joints shown in columns.
+as A1∩2 = pA A1 . Similarly, we compute the overlap vol-
+ume V – 1∩2 by sampling points inside the volume of part 1                             A.3. Future Work
+and calculating the proportion pV  – of points inside of part                             In this section we discuss future applications and exten-
+2 (i.e. points that have a negative distance to part 2). As a
+                                                                                       sions of our method.
+result, V
+        – 1∩2 is computed as V– 1∩2 = pV–V– 1.
+
+                                                                                       A.3.1   Future Applications
+B-Pose Implementation The B-Pose baseline follows
+Huang et al. [23] to regress a translation point and rotation                          We now provide further details of the multi-part assembly
+quaternion using a combination of L2 and CD loss terms.                                demonstration described in Section 6. As input we use as-
+We adapt the related code from the authors PyTorch im-                                 sembly data from our dataset and select samples from a test
+plementation10 to our setting. We sample points with area-                             set that our network has not been trained on. Using the joint
+based sampling on a mesh of each part using the Trimesh                                and contact information provided with the assembly data
+library. We create 1024 points, for a total of 2048 points                             we form a parts graph that connects the parts together (Fig-
+combined. We normalize each part to the unit range of                                  ure 33, top). Based on this graph we manually derive an
+−1 to 1 and center it at the origin. We use a similar en-                              assembly sequence of parts to be placed.
+coder architecture to that used with the joint axis prediction                            We begin the assembly process by presenting the first
+baselines, illustrated in Figure 31. Key here is adapting the                          pair of parts (Figure 33, Step 1) to our pre-trained network
+architecture to our setting where we predict a single rigid                            and perform joint pose search using the network predic-
+body transform, in the form of a translation point and rota-                           tions. Our search procedure follows that described in Sec-
+tion quaternion, to assembly a pair of parts. We want to en-                           tion 3.5.3. We next follow an iterative procedure where we
+sure that the embeddings contain features from both parts,                             assemble the first pair of parts to form the current state of
+so meaningful predictions can be made. The network takes                               the assembly and repeat joint pose search between the cur-
+as input two separate point clouds and creates a shape em-                             rent assembly and the next part in the sequence that has yet
+bedding for each with a PointNet++ [49] encoder, using the                             to be placed (Figure 33, Step 2-3). We adapt the overlap
+PyTorch implementation11 . The shape embedding for both                                volume and contact area in the cost function to be defined
+parts are concatenated together to form a combined embed-                              between the current state of the assembly and the part to
+ding. This embedding is then passed through a 3-layer MLP                              be assembled. We repeat this procedure until all parts have
+encoder using ReLU activation and dropout.                                             been placed.
+                                                                                          Our basic extension of joint pose search to the multi-part
+  10 https://github.com/hyperplane-lab/Generative-3D-Part-Assembly                     setting has several limitations that we show in Figure 34.
+  11 https://github.com/yanx27/Pointnet Pointnet2 pytorch                              Assemblies with a clear single axis, such as Figure 34a, are
+Ground
+  Truth
+
+
+
+Ours +
+Search
+
+
+
+
+  Ours
+
+
+
+
+B-Pose
+
+
+
+
+Ground
+  Truth
+
+
+
+Ours +
+Search
+
+
+
+
+  Ours
+
+
+
+
+B-Pose
+
+
+
+
+Ground
+  Truth
+
+
+
+Ours +
+Search
+
+
+
+
+  Ours
+
+
+
+
+B-Pose
+
+
+Figure 32. Additional qualitative joint pose prediction results comparing our method, with and without search, with the B-Pose baseline.
+                                                                                                 OBJECT                  Unicycle
+                                                                                                 CLASS
+
+
+
+
+                                                                                     TOP DOWN
+                                                   Parts Graph
+
+
+                                                                                                 PART
+            Step 1                                                                               CLASS    Seat   Frame             Pedals   Wheel
+
+
+
+
+                                                                                     BOTTOM UP
+Step 2
+                                                                                                                          Joints
+
+                                                                      Figure 35. A future hybrid approach to assembly may look to com-
+                                                                      bine top down knowledge and composition of objects and parts,
+                                                                      with bottom up assembly using locally defined joints.
+                     Step 3
+
+                                                                      of the assembly, and reduce the overall chance of success.
+                                                                      Figure 34c shows a failure case where an incorrect predic-
+                         Final Assembly                               tion at the first step impacts subsequent assembly steps and
+                                                                      diverges significantly from the ground truth design. Finally,
+                                                                      in all examples we assume that a well defined assembly se-
+Figure 33. Example multi-part assembly sequence derived from a        quence is provided as input, when in practice that may not
+parts graph.                                                          be possible and an automated process would be desirable.
+                                                                          Ultimately we believe a hybrid approach, such as illus-
+             Step 1           Step 2   Step 3   Ours   Ground Truth   trated in Figure 35, will be effective to combine top down
+   a                                                                  knowledge and composition of objects and parts, with the
+                                                                      precision offered by bottom up assembly of locally defined
+                                                                      joints. We leave this investigation to future work.
+
+                                                                      A.3.2   Future Extensions
+                                                                      A limitation of our current network is that it does not lever-
+                                                                      age geometric or physics-based loss terms that may help
+                                                                      with avoiding undesirable overlap between parts. A hybrid
+   b
+                                                                      approach that combines points sampled from B-Rep enti-
+                                                                      ties [25] with a geometric loss term or uses physics simula-
+                                                                      tions in a reinforcement learning environment, may improve
+                                                                      upon our current results.
+                                                                          Another line of research is to experiment with condition-
+                                                                      ing the network to produce targeted output. For example,
+   c                                                                  providing the current state of the assembly as conditioning
+                                                                      may help resolve ambiguities when predicting where in an
+                                                                      assembly a new part should be connected using a joint.
+
+                                                                      A.4. Broader Impact
+
+       Figure 34. Additional examples of multi-part assembly.             This work is motivated by the opportunity to encourage
+                                                                      sustainable design through the reuse of existing physical
+                                                                      components. Such components are often available in re-
+less challenging for our approach compared to those with              cycling streams, dead inventory, or existing supply chains.
+multiple axes. For example, Figure 34b shows a partial                By enabling assembly aware design tools that can identify
+failure case where the main parts are correctly assembled             and automatically place suitable components, we hope to
+but placement of the smaller parts is incorrect. Consider-            reduce the cost and negative environmental impact of estab-
+ing symmetry as an assembly criteria may help resolve such            lishing new tooling for manufacturing and the associated
+cases. We find that errors early on compound at each step             supply chains [20]. Intellectual property is a key consid-
+eration with data driven approaches to design, as there ex-
+ists the risk of unauthorized use or appropriation of existing
+designs. This risk is balanced by providing publicly avail-
+able datasets, such as ours, and by component suppliers who
+freely provide CAD models to encourage the use and sale
+of their components.
+A.5. Acknowledgments
+   We would like to acknowledge the assistance of Eder
+Duran and Kamal Rahimi Malekshan for developing data
+extraction tools, Yewen Pu, Chin-Yi Cheng, Ye Wang,
+Leonardo Hernandez Cano, Ran Zhang, Jie Xu, and Tao
+Du for helpful early discussions, and Tonya Custis, Sachin
+Chitta, and Hui Li for reviewing early drafts of the paper.
+

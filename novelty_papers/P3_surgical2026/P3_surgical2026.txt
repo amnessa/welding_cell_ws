@@ -1,0 +1,535 @@
+International Journal of Computer Assisted Radiology and Surgery (2026) 21:909–917
+https://doi.org/10.1007/s11548-026-03598-z
+
+    ORIGINAL ARTICLE
+
+
+
+Training-free detection and 6D pose estimation of unseen surgical
+instruments
+Jonas Hein1,2        · Lilian Calvet1 · Matthias Seibold1 · Siyu Tang2 · Marc Pollefeys2 · Philipp Fürnstahl1
+
+Received: 15 January 2026 / Accepted: 6 March 2026 / Published online: 26 March 2026
+© The Author(s) 2026, modified publication 2026
+
+
+Abstract
+Purpose Accurate detection and 6D pose estimation of surgical instruments are crucial for many computer-assisted inter-
+ventions. However, supervised methods lack flexibility for new or unseen tools and require extensive annotated data. This
+work introduces a training-free pipeline for accurate multi-view 6D pose estimation of unseen surgical instruments, which
+only requires a textured CAD model as prior knowledge.
+Methods Our pipeline consists of two main stages. First, for detection, we generate object mask proposals in each view
+and score their similarity to rendered templates using a pre-trained feature extractor. Detections are matched across views,
+triangulated into 3D instance candidates , and filtered using multi-view geometric consistency. Second, for pose estimation,
+a set of pose hypotheses is iteratively refined and scored using feature-metric scores with cross-view attention. The best
+hypothesis undergoes a final refinement using a novel multi-view, occlusion-aware contour registration, which minimizes
+reprojection errors of unoccluded contour points.
+Results The proposed method was rigorously evaluated on real-world surgical data from the MVPSP dataset. The method
+achieves millimeter accurate pose estimates that are on par with supervised methods under controlled conditions, while
+maintaining full generalization to unseen instruments . These results demonstrate the feasibility of training-free, marker-less
+detection and tracking in surgical scenes, and highlight the unique challenges in surgical environments.
+Conclusion We present a novel and flexible pipeline that effectively combines state-of-the-art foundational models, multi-
+view geometry, and contour-based refinement for high-accuracy 6D pose estimation of surgical instruments without any task-
+specific training. This approach enables robust instrument tracking and scene understanding in dynamic clinical environments.
+
+Keywords Novel object detection · Object pose estimation · Surgical instruments · Multi-camera setup · Training-free
+methods · Multi-view optimization
+
+
+Introduction                                                                complicated by technical restrictions like calibration needs
+                                                                            and line-of-sight issues, limiting their dissemination [7].
+Accurate and reliable 6D pose estimation of surgical instru-                Conversely, marker-less approaches based on deep learning
+ments is a fundamental task for computer-assisted inter-                    methods offer significant potential for seamless integration
+ventions. It is crucial for a wide range of clinical applica-               into surgical workflows by reducing logistical and calibration
+tions, including surgical navigation [1], autonomous robotic                overhead.
+actions [2, 3], scene understanding [4], and the develop-                       Traditionally, many approaches for this task have relied on
+ment of digital twins for surgical training and education [5,               supervised deep learning methods [2, 3, 8]. However, these
+6]. While long-available marker-based systems provide sub-                  methods suffer from significant practical limitations. They
+millimeter accurate poses at high frame rates, their use is                 require time-consuming collection and laborious annotation
+                                                                            of large, task-specific training datasets that have to be adapted
+B Jonas Hein                                                                to every new clinical use case. Surgical procedures rely on
+     jonas.hein@inf.ethz.ch                                                 a diverse set of instruments, and variations in tool sets and
+1                                                                           manufacturers across institutions further amplify this issue.
+     University Hospital Balgrist, University of Zurich, Zurich,
+     Switzerland                                                            Furthermore, these methods lack flexibility; introducing a
+2                                                                           new or modified instrument, or even one that was simply
+     ETH Zurich, Zurich, Switzerland
+
+
+                                                                                                                                  123
+910                                                      International Journal of Computer Assisted Radiology and Surgery (2026) 21:909–917
+
+
+unseen during training, requires a complete and costly data         pretable geometric problem to compute the object’s pose.
+collection and retraining cycle. These limitations hinder the       While supervised methods achieve state-of-the-art accuracy
+development and maintenance of such methods in dynamic              on benchmark datasets, their main limitation is the reliance
+clinical environments.                                              on extensive, object-specific training data, limiting generaliz-
+    The recent emergence of foundational models, trained            ability and rendering them impractical for real-world clinical
+on vast, multi-domain datasets, offers a promising alterna-         use.
+tive. Models like SAM2 [9] and DINOv2 [10] demonstrate
+remarkable zero-shot generalization abilities and can often         Training-free and template-based methods
+be applied to novel domains, such as medical imaging, with
+little to no task-specific refinement. This potential opens the     To address the clinical need for generalizability, training-free
+door for training-free methods that can adapt to new instru-        methods leverage a 3D model or a set of reference images at
+ments on the fly.                                                   test time without prior training on the specific object [14, 16].
+    Despite this promise, achieving the strict accuracy and         Previous approaches relied on matching local features [17]
+robustness required for surgical applications remains a major       or gradient-based templates [18]. More recently, CNOS [19]
+challenge. This is particularly true for monocular pose esti-       demonstrated a powerful training-free pipeline by combin-
+mation methods [11–14], which are inherently limited by             ing segmentation proposals with a feature-metric scoring,
+depth ambiguities and frequent occlusions common in com-            which serves as a key inspiration for our detection stage.
+plex surgical scenes. To overcome these limitations, we             However, these methods often struggle with heavy occlu-
+propose a novel pipeline that leverages the capabilities of         sion or ambiguous monocular views. Our work extends this
+foundational models within a new multi-view geometry                paradigm by integrating a robust multi-view aggregation and
+framework. Our method is training-free and relies only on           filtering pipeline, and by introducing a novel multi-view pose
+a reference CAD model of the instrument. The main contri-           refinement stage.
+butions of this work are threefold:
+                                                                    Foundational models
+ • A complete, training-free pipeline for the detection and
+   6D pose estimation of surgical instruments from multiple         The recent success of large-scale foundational models has
+   views, based only on a reference CAD model.                      introduced a new class of powerful, generalizable priors.
+ • A multi-view matching and triangulation method to                DINOv2 [10] provides dense, semantic features that are
+   establish 3D instance candidates from 2D monocular               robust to viewpoint changes, while SAM2 [9] offers excep-
+   detections, enabling multi-view pose estimation and              tional zero-shot segmentation capabilities. FoundationPose
+   refinement.                                                      [20] was a seminal work in this area, as the model show-
+ • A novel contour-based and occlusion-aware pose refine-           cased the emerging generalization capabilities that enabled
+   ment algorithm that minimizes reprojection errors of             object pose estimation across domains without any further
+   unoccluded contour points.                                       refinement, by matching features from a rendered template
+                                                                    to the query image. Our work adopts the core components
+                                                                    of these models, using SAM2 [9] for mask proposals and
+Related works                                                       DINOv2 for feature matching. We build upon the concepts
+                                                                    of FoundationPose but adapt them for multi-view pose esti-
+Our work is positioned at the intersection of classical 6D pose     mation and introduce a distinct contour-based refinement for
+estimation, emerging training-free methods, and the specific        higher accuracy.
+domain of computer-assisted surgery.
+                                                                    Surgical instrument pose estimation
+Supervised 6D pose estimation
+                                                                    In computer-assisted surgery, marker-less instrument track-
+The field of 6D object pose estimation has been dominated           ing is a long-standing challenge due to strong illumination,
+by supervised deep learning methods. These approaches               occlusions, and reflective, texture-less surfaces [21]. While
+learn a mapping from input pixels (RGB or RGB-D) to                 several supervised methods have been proposed [2, 8], they
+an object’s 6D pose by training on large datasets of anno-          face the practical limitation in adapting to the wide variety
+tated images. Early methods like PoseCNN [15] used an               of instruments used across different procedures and centers.
+end-to-end approach that directly regresses rotation and            While multi-camera systems, such as those evaluated on the
+translation parameters. Subsequent works introduced inter-          MVPSP dataset [8], have shown promise in resolving ambi-
+mediate representations such as 2D-3D correspondences [12,          guities, they still rely on costly ground-truth annotations.
+13] or keypoints [11], enabling them to solve an inter-             Building on these advances, our work introduces the first
+
+
+123
+International Journal of Computer Assisted Radiology and Surgery (2026) 21:909–917                                                                   911
+
+
+practical solution to circumvent the need for ground-truth                  across multiple views vi and aggregate scores to enforce
+training data. We propose a method that not only lever-                     multi-view consistency . This matching step is necessary as
+ages multi-view geometry to overcome occlusions but also                    the multi-view pose estimation stage requires input patches
+remains training-free, enabling a generalizable and scalable                from each view vi that correspond to the same instance, and
+system for real-world surgical environments (Fig. 1).                       furthermore enables a cross-view score aggregation.
+                                                                                We use the foundational segmentation model SAM2 [9]
+                                                                            for each view vi to generate a set of N class-agnostic object
+Methods                                                                     proposals {m 1 , ..., m N }. Each masklet is scored indepen-
+                                                                            dently based on its similarity to the test-time instruments,
+Formally, the problem of detection and 6D pose estima-                      by comparing it to a pre-computed set of rendered instru-
+tion of novel surgical instruments in multiple views can be                 ment templates. For each instrument oi , we pre-compute a
+defined as follows: Given a calibrated camera setup with V                  set of K rendered template views by sampling poses from
+views {v1 , ..., v N }, known intrinsic K vi ∈ R3×3 and extrin-             a standard viewsphere around the instrument’s CAD model,
+sic Tvi ∈ S E(3) parameters, as well as a set of O unseen                   resulting in a set of reference templates {t1 , ..., t O·K } contain-
+target instrument classes {o1 , ..., o M }, the goal is to detect           ing all instruments. The template similarity scores St (m i , t j )
+all visible instances {q1 , ..., q M } and to estimate their poses          are computed as the cosine similarity between their respec-
+Tqi ∈ S E(3). Detected instrument instances in vi are rep-                  tive DINOv2 features [10]. Following [19], we aggregate the
+resented as (modal or amodal) 2D bounding boxes qˆi ∈ R4                    scores for each instrument as the mean of its top-5 template
+(detection task) or as binary masks qˆi ∈ {0, 1} H ×W (segmen-              scores, denoted as Sc (m i , oi ).
+tation task). Our approach follows the established two-stage                    To aggregate the scores across the available views, we
+approach of solving the detection and pose estimation task                  first triangulate 3D instance center candidates from pairs
+separately, which we detail in the following sections. In addi-             of masklets. For each masklet pair (m i , m j ) from distinct
+tion, we provide pseudo algorithms for both stages in the                   views vi = v j , we triangulate the intersection point of
+supplementary material.                                                     the 3D camera rays that pass through the center of the
+                                                                            masklets bounding boxes, more specifically the 3D center
+Surgical instrument detection                                               point pm i ,m j of the shortest connecting segment between
+                                                                            the two rays. For each intersection point pi , we compute
+Our detection stage is inspired by CNOS [19] in that we first               its per-class scores as the product of the masklet class scores
+generate a set of class-agnostic object proposals, and score                S p ( p(m i ,m j ) , ok ) = Sc (m i , ok ) · Sc (m j , ok ) and assign it the
+them against a set of pre-rendered templates of the test-time               class with the highest score C( pi ) = argmaxk S p ( pi , ok ).
+instruments. In contrast to vanilla CNOS, we match masklets
+
+
+
+
+Fig. 1 Overview of our proposed pipeline. We first detect surgical instruments from multiple views using the detection stage outlined in Sect. 3.1.
+The 6D pose of all detected instances is then estimated using the pose estimation stage presented in Sect. 3.2
+
+
+                                                                                                                                            123
+912                                                          International Journal of Computer Assisted Radiology and Surgery (2026) 21:909–917
+
+
+    Next, we cluster the resulting point cloud P={ p1 , ..., p N }      tion across views and pushes the pose hypotheses to converge
+to match masklets across views and map them to shared 3D                toward a pose that explains all views.
+instances. We utilize a greedy clustering approach that itera-              The best pose hypothesis is selected by scoring each pose
+tively assigns the point pi with the highest score to an existing       hypotheses relative to one another, using the same two-stage
+or a new cluster. A point pi with class assignment C( pi ) = oo         comparison as FoundationPose. The pose ranking encoder
+is assigned to the spatially closest c j cluster if (1) the cluster     computes N · V feature embeddings F ∈ R512 that describe
+has the same object class oo assigned, (2) the Euclidean dis-           the visual alignment between the input patch and the ren-
+tance between the point pi and the cluster center c j is smaller        dered object hypothesis. FoundationPose treats these features
+or equal to the object diameter doo , and (3) after adding pi ,         as a sequence, on top of which multi-head self-attention is
+the cluster is supported by at most one masklet per view.               applied. We leverage this design and extend the sequence
+These three criteria ensure that (1) clusters have a unique             to include features from all views, stacked into a sequence
+object class, (2) the diameter of the cluster does not exceed           [F1 , ..., F N ·V ]. Last, the attended features are projected to
+the physical size of the object, and (3) each cluster is sup-           scalar scores S ∈ R N ×V and averaged across all views.
+ported by at most one masklet from each view. If no cluster             The pose with the highest average score across all views
+fulfills these criteria, pi is defined as a new cluster center.         is selected as the final estimate Tcoarse .
+From the clustered point cloud we then extract 3D instances             Multi-view contour refinement Following common prac-
+qi = (ci , {m j , ..., m k }) comprising sets of masklets from          tice, we apply a pose refinement stage to further increase
+unique views and approximate 3D instance center points ci .             the accuracy of the pose hypothesis. The challenging illumi-
+                                                                        nation in surgeries combined with the reflective and largely
+Pose estimation                                                         texture-less instrument surfaces lead to great variations in the
+                                                                        visual appearance and limit the reliability of surface-based
+For each detected object, the pose estimation stage follows a           cues. In contrast, instrument boundaries can be robustly
+two-step, coarse-to-fine approach.                                      extracted. These observations motivate our contour-based
+Coarse pose estimation Our Multi-view-FoundationPose                    refinement step, which jointly minimizes the reprojection
+(MVFP) model builds on top of FoundationPose [20] to                    error of the instrument contours in all views.
+estimate a coarse pose hypothesis for each detected object                  We extract the set of 3D contour points Ximask from the
+instance qi , while taking all available views into account.            rendered object mask under the pose hypothesis. Similarly,
+Similar to the original method, we refine and score a set               we reuse the matched masklets m i from our object detection
+                                                                                                                                 rgb
+of pose hypotheses; however, in our formulation, the refine-            stage, and extract the set of 2D contour points Xi on the
+ment is performed in parallel for each view. The resulting              boundary of each masklet. Here, a key challenge is that these
+per-view estimates are then aggregated to ensure geomet-                contours may contain points from both the instrument and
+ric consistency across views. In the scoring step, we extend            any occluding objects. To filter these, we compute local sur-
+FoundationPose’s attention-based scoring to operate across              face gradients from the instrument’s depth map. We compute
+all views. These extensions are implemented without requir-             the 2D outward normal n mask for each rendered contour point
+ing to modify the architecture of the underlying transformers,          xm ∈ Ximask , and the 3D surface normal n surf from depth,
+enabling us to retain the pre-trained models for a training-free        project it to n proj , and discard the point if n mask · n proj ≤ 0,
+pipeline.                                                               yielding a set of unoccluded contour points Xvisib ⊆ Xrgb .
+    We first generate a set of coarse pose hypotheses by uni-           This effectively removes contour points generated by an
+formly sampling N rotations from an icosphere centered at               occluding edge rather than the instrument itself.
+the estimated 3D instance center point ci , expressed in a                  Finally, we refine the pose T using a Levenberg–Marquardt
+world coordinate frame. Next, each pose hypothesis is iter-             (LM) optimization. The optimization jointly minimizes a
+atively refined using FoundationPose’s refinement network,              robust L 1 reprojection error between the set of unoccluded
+which renders the object under the given pose hypothesis                contour pixels Xvisib and the closest projected 3D model con-
+and estimates a rotation update R and a translation update             tour points v (T, Xvmask ) across all views v:
+t based on the comparison of the rendered object with the
+RGB input patch. As the refinement network operates in the                                         
+                                                                        Tfinal = arg min                         min        xv − v (T, xm )1
+camera coordinate frame, we transform each pose hypoth-                                 T                      xm ∈Xvmask
+                                                                                            v∈V xv ∈X vvisib
+esis from the world to the corresponding view frame using
+known extrinsics Tv j , and transform it back to the world
+frame after refinement. We enforce the consistency of all               where v is the projection operation into view v based on
+refined pose hypothesis by averaging the per-view rotations             the camera’s known intrinsics and extrinsics. In our exper-
+(using singular value decomposition) and translations in the            iments, we recompute and rematch the rendered contour
+world coordinate frame. This step effectively shares informa-           points every 10 optimization steps. We run the optimization
+
+
+123
+International Journal of Computer Assisted Radiology and Surgery (2026) 21:909–917                                                                  913
+
+
+Table 1 Comparison of our
+                                       Model                     Synthetic                    MVPSP Wet lab                   MVPSP OR-X
+detection stage with and without
+multi-view verification on the                                   Mask AP        BBox AP       Mask AP        BBox AP          Mask AP        BBox AP
+MVPSP test sets and our
+synthetic dataset                      SAM2+CNOS                 0.16           0.13          0.14           0.14             0.34           0.16
+                                       + 2-view verification     0.06           0.04          0.14           0.12             0.35           0.18
+                                       SAM2+Oracle               0.54           0.57          0.23           0.14             0.43           0.17
+                                       + 2-view verification     0.47           0.46          0.24           0.13             0.48           0.18
+                                       SAM2+CNOS                 0.16           0.12          0.13           0.10             0.21           0.10
+                                       + 5-view verification     0.16           0.14          0.15           0.12             0.21           0.10
+                                       SAM2+Oracle               0.54           0.57          0.24           0.15             0.34           0.14
+                                       + 5-view verification     0.61           0.60          0.25           0.14             0.35           0.12
+                                       We separately evaluate the performance on the subset of two cameras and the subset of five cameras and
+                                       report the average precision (AP) over a range of intersection-over-union (IoU) thresholds from 0.5 to 0.95 in
+                                       steps of 0.05. The best average results are highlighted in bold font
+Table 2 Results of our pose estimation stage on the MVPSP test sets
+Model (Views)            MVPSP Wet lab                                                  MVPSP OR-X
+                         ADD(-S)               t                   R                  ADD(-S)                 t                      R
+
+SurfEmb* (1)             10.12 ± 16.05         12.09 ± 18.63        4.25 ± 7.22         40.52 ± 58.06           36.59 ± 52.99           7.92 ± 14.71
+EpiSurfEmb* (2)          2.09 ± 1.39           1.97 ± 2.15          2.46 ± 3.58         8.06 ± 6.31             7.15 ± 5.48             3.00 ± 2.56
+EpiSurfEmb* (5)          1.85 ± 1.32           1.67 ± 1.92          1.70 ± 1.92         5.79 ± 4.54             5.11 ± 4.17             1.90 ± 1.38
+FoundationPose (1)       61.20 ± 89.95         52.87 ± 80.67        44.88 ± 54.48       112.21 ± 146.90         90.47 ± 131.86          55.40 ± 60.96
+MVFP (2)                 31.68 ± 72.16         25.09 ± 50.96        22.23 ± 41.35       19.96 ± 40.34           13.91 ± 33.04           10.19 ± 21.88
+ + CR                    23.39 ± 72.16         16.05 ± 52.48        18.35 ± 41.89       13.14 ± 37.41           8.18 ± 30.27            7.00 ± 21.91
+MVFP (5)                 9.25 ± 6.00           11.25 ± 6.01         6.34 ± 12.16        12.63 ± 23.49           9.99 ± 15.60            5.90 ± 13.69
+ + CR                    1.50 ± 5.22           2.09 ± 5.15          2.63 ± 12.58        5.44 ± 24.48            3.75 ± 16.68            2.74 ± 14.53
+To enable a fair comparison to the supervised methods (*) evaluated in [8], we use ground-truth detections in form of modal object masks as input.
+We report the ADD(-S) error, translation and rotation errors in millimeters and degrees. Results are averaged over both instruments and take object
+symmetries into account. We compare our MVFP model with and without contour-based refinement (CR). The number of input views for each
+method is indicated in parentheses. The best average results are highlighted in bold font. The second-best results are underlined.
+
+
+
+
+Fig. 2 Comparison of pose estimate error distributions from the super-       object masks as input to our pose estimation stage. All comparisons are
+vised and training-free approaches. To enable a fair comparison to the       done on 5 input views of the MVPSP wet lab test set (left) and the OR-X
+supervised baseline, we use ground-truth detections in form of modal         test set (right)
+
+for 200 iterations, which we empirically found to be sufficient              camera setup placed opposite of the head surgeon and the
+for convergence.                                                             heavier five-camera setup.
+                                                                                We first evaluate the detection and pose estimation stages
+                                                                             in isolation in Table 1 and Table 2, respectively. Follow-
+                                                                             ing [22], we report the average precision (AP) over a range
+Experiments                                                                  of intersection-over-union (IoU) thresholds from 0.5 to 0.95
+                                                                             for the detection task. For the pose estimation stage, we use
+We evaluate our approach on the MVPSP dataset [8], which                     ground-truth detections in the form of modal object masks,
+provides multi-view RGB-D captures of two surgical instru-                   enabling a comparison to the supervised methods evaluated
+ments in highly realistic ex-vivo surgeries. We focus on two                 in [8]. We report the ADD(-S) error [18], the translation and
+different camera configurations, namely a lightweight two-                   rotation error as mean and standard deviation. A comparison
+
+
+                                                                                                                                          123
+914                                                             International Journal of Computer Assisted Radiology and Surgery (2026) 21:909–917
+
+
+                                                                            Discussion
+
+                                                                            Our work is the first to demonstrate the feasibility and
+                                                                            potential of training-free, multi-view detection and 6D pose
+                                                                            estimation of unseen surgical instruments. By combining the
+                                                                            generalization capabilities of foundation models with the
+                                                                            geometric consistency of a multi-view setup, the proposed
+                                                                            approach bridges the gap between generic visual represen-
+                                                                            tations and precise 3D reasoning. The results highlight the
+Fig. 3 Comparison of pose estimate error distributions depending on         challenges in the detection and pose estimation of unseen
+the instrument detections. We compare our detection stage against the       surgical instruments and the limitations in generalization of
+SAM2 with a scoring oracle and the ground-truth detections with 5           current methods. Compared to existing benchmarks [22],
+input views on the MVPSP OR-X test set. Dashed lines indicate results       we observe a significantly larger performance gap between
+of MVFP without refinement; solid lines of the same color show the
+results after contour-based refinement                                      supervised and generalized methods, which can be attributed
+                                                                            to the more challenging illumination in surgeries, as well as
+of the pose error distributions between the supervised and                  the prevalence of reflective and texture-less surface materials.
+training-free approaches is shown in Fig. 2. Finally, we eval-
+uate our multi-view pose estimation stage (Fig. 3) with and                 Detection stage
+without pose refinement on the detections from our detector
+stage Table 3. Representative qualitative results are visual-               The detection stage showed to be the main bottleneck in
+ized in Figs. 4 and 5. Additional qualitative and quantitative              the end-to-end pipeline. A closer analysis of the interme-
+results can be found in our supplementary material.                         diate results from SAM2 and CNOS revealed the masklet
+Ablation on synthetic images Due to the limited number                      classification as the main bottleneck. While the instruments
+of instruments in the MVPSP datasets [8] we additionally                    are often accurately segmented and the correct instrument
+evaluate our pipeline on a synthetic dataset including one                  masklets obtain consistently high scores, the model remains
+representative instance from each of the 27 categories from                 confused by other objects that share weak similarities with
+the MedShapeNet database [23, 24]. Details on the genera-                   the target instrument, such as other instruments or camera tri-
+tion of this dataset, as well as representative examples can be             pod legs. As these false positives are often consistent across
+found in the supplementary material.                                        views, they pass the multi-view verification. Compared to
+Ablation with masklet scoring oracle The low detection                      the monocular baseline, the multi-view verification yields
+scores of SAM2+CNOS prompt us to investigate the detec-                     minor improvements in terms of AP, which can be mainly
+tion stage in more depth. In Tables 1 and 4 we evaluate                     attributed to rescored detections. These results highlight the
+an ablated version of our detection stage, where we replace                 persisting challenge of a robust classification for unseen
+the CNOS-inspired masklet scoring based on DINOv2 fea-                      instruments due to the strong visual similarities of differ-
+ture similarity with a scoring oracle, which assigns each                   ent surgical instruments and the large domain gap between
+masklet a score that corresponds to their IoU with the ground-              rendered instrument templates and their appearance in realis-
+truth modal mask. These results can be interpreted as an                    tic surgical conditions. Still, the multi-view verification step
+upper bound for the detection scores obtainable with SAM2-                  provides correspondences between detections in all views,
+generated masklets, thus revealing both the missed potential                which is necessary for the pose estimation stage, as well as a
+in the masklet scoring step and the remaining potential of                  rough estimate of the instrument’s 3D position. Future exten-
+further improvements in the masklet proposal step.                          sions could utilize an anisotropic distance metric based on
+Table 3 Results of our pose estimation stage on the MVPSP test sets, based on the detections from our detection stage
+Model (Views)        MVPSP Wet lab                                                       MVPSP OR-X
+                     ADD(-S)                t                      R                   ADD(-S)               t                   R
+
+MVFP (2)             94.02 ± 150.14         103.76 ± 173.72         50.69 ± 56.90        54.15 ± 93.55         44.81 ± 95.25        31.45 ± 49.52
+ + CR                99.32 ± 152.94         110.33 ± 177.34         52.13 ± 56.89        52.56 ± 94.86         42.35 ± 95.95        30.19 ± 50.81
+MVFP (5)             23.88 ± 58.47          29.22 ± 72.39           20.03 ± 38.46        37.02 ± 94.90         29.95 ± 87.50        19.85 ± 41.16
+ + CR                29.60 ± 71.66          37.38 ± 90.51           22.08 ± 40.61        33.26 ± 99.05         26.60 ± 90.80        17.34 ± 42.45
+We report the ADD(-S) error, translation and rotation errors in millimeters and degrees. Results are averaged over both instruments and take object
+symmetries into account. We compare our MVFP model with and without contour-based refinement (CR). The number of input views for each
+method is indicated in parentheses. The best average results are highlighted in bold font. The second-best results are underlined
+
+
+123
+International Journal of Computer Assisted Radiology and Surgery (2026) 21:909–917                                                                 915
+
+
+
+
+Fig. 4 Qualitative results from the detection and pose estimation stages.      of contour points along the hand and the scrubs on the bottom of the
+The left image shows an exemplary instrument detection of our 5-view           image. An exemplary result of the final pose estimate of our pipeline
+model. The center image shows the extraction of unoccluded contour             with five views and on ground-truth detections is displayed in the right
+points, where the outline of the pose hypothesis is rendered in orange and     image
+the extracted contour points are highlighted in blue. Note the absence
+
+
+
+
+Fig. 5 Representative failure cases from the masklet generation (left),        impose extracted contour points in blue and the estimated instrument
+masklet classification (middle), and coarse pose estimation step (right).      pose as an orange outline. The coarse pose estimate is flipped along the
+We superimpose the detections with their predicted masklets and their          instruments axis and unrecoverable for the refinement stage
+bounding boxes in blue and black. For the pose estimation, we super-
+
+the instrument shapes to further improve the robustness of                     counterpart. Compared to the supervised baselines, the errors
+the clustering step. Also, an optional fallback to monocular                   of FoundationPose are larger by a factor of 3 − 10, depend-
+estimates could improve the detection rates in challenging                     ing on the metric and test set. In this context, our multi-view
+scenarios were an instance is detected only in a single view.                  extension bridges this gap considerably. Still, the coarse
+                                                                               pose estimation model has high potential for future enhance-
+                                                                               ments. Comparing the 2-view and 5-view results of the
+Pose estimation stage                                                          supervised baseline and our training-free approach reveals
+                                                                               the inherent advantage of supervised approaches compared
+Our multi-view-consistent extension for FoundationPose
+                                                                               to current foundation models. While the supervised method
+yields a significant accuracy improvement over its monocular
+
+
+Table 4 Comparison of the pose estimation accuracy when scoring masklets with CNOS versus a scoring oracle
+Model (Views)       Scores      Synthetic                                                        MVPSP OR-X
+                                ADD(-S)                t                    R                  ADD(-S)            t                  R
+
+MVFP (2)            CNOS        85.96 ± 93.64          76.98 ± 93.44         97.62 ± 63.83       54.18 ± 94.25      44.89 ± 94.91       31.65 ± 50.08
+  + CR              CNOS        107.41 ± 119.93        99.41 ± 121.94        101.18 ± 60.16      52.56 ± 94.86      42.35 ± 95.95       30.19 ± 50.81
+MVFP (2)            Oracle      27.72 ± 39.80          17.91 ± 27.65         78.81 ± 69.46       20.39 ± 29.72      13.41 ± 22.90       12.51 ± 22.56
+  + CR              Oracle      49.71 ± 95.09          40.73 ± 93.39         85.63 ± 66.37       17.72 ± 31.55      10.69 ± 25.05       10.39 ± 23.41
+MVFP (5)            CNOS        37.67 ± 57.52          29.50 ± 51.75         73.16 ± 70.33       37.00 ± 93.21      29.91 ± 86.63       20.41 ± 42.23
+  + CR              CNOS        66.30 ± 104.85         59.27 ± 105.79        80.41 ± 65.11       33.26 ± 99.05      26.60 ± 90.80       17.34 ± 42.45
+MVFP (5)            Oracle      20.36 ± 32.58          12.18 ± 18.34         66.59 ± 69.03       16.67 ± 31.44      14.00 ± 27.89       9.84 ± 23.45
+  + CR              Oracle      33.80 ± 65.84          25.34 ± 62.04         73.97 ± 66.08       12.07 ± 32.27      9.72 ± 28.62        7.15 ± 24.14
+We report the ADD(-S) error, translation and rotation errors in millimeters and degrees. Results are averaged over all instruments and take object
+symmetries into account. MVFP denotes our multi-view extension based on FoundationPose. The number of input views for each method is
+indicated in parentheses. The best average results are highlighted in bold font. The second-best results are underlined
+
+
+                                                                                                                                          123
+916                                                     International Journal of Computer Assisted Radiology and Surgery (2026) 21:909–917
+
+
+yields comparable pose accuracy in both scenarios due to           offering increased robustness under challenging illumination
+the strong shape and appearance priors, the more challeng-         conditions. Despite the remaining limitations, particularly
+ing generalization task of our training-free approach requires     regarding the use of current foundation models, we propose
+information from additional views to converge to an accu-          a promising direction toward geometry-driven solutions for
+rate pose estimate. However, the gap between supervised and        computer-assisted surgery.
+unsupervised methods has been closing in recent years [22].
+                                                                   Acknowledgements This work has been supported by the OR-X—a
+Thanks to the pipeline’s modular design, more advanced             Swiss national research infrastructure for translational surgery—and
+methods can be readily integrated as they emerge.                  associated funding by the University of Zurich, University Hospital
+   The contour-based multi-view refinement provides a sig-         Balgrist, and the InnoSuisse Flagship project PROFICIENCY (No.
+nificant reduction of pose errors compared to the coarse           PFFS-21-19).
+estimates, as shown in Table 2. In the five-view scenario
+                                                                   Funding Open access funding provided by Swiss Federal Institute of
+with ground-truth detections, our training-free pose estima-       Technology Zurich.
+tion stage yields pose errors on par with the best supervised
+alternatives. However, the simple nearest-neighbor matching        Data Availability All code and data related to this work will be made
+                                                                   available online.
+between extracted and rendered contour points significantly
+constrains the convergence basin and limits the robustness. In
+                                                                   Declarations
+the two-view scenarios and when using the detections from
+our detection stage, the initial pose estimates are not suffi-     Conflict of interest The authors declare that they have no conflict of
+ciently accurate for the refinement to converge. Additional        interest.
+regularization based on the mask or depth consistency, or
+feature-metric correspondence matching, similar to existing        Ethical approval Since this study did not involve human or animal sub-
+                                                                   jects, ethics approval is not applicable.
+2D-2D correspondence-based methods [14, 25], could poten-
+tially improve the convergence characteristics in the future.      Informed consent As this research did not involve human participants,
+                                                                   informed consent is not applicable.
+Limitations
+                                                                   Open Access This article is licensed under a Creative Commons
+                                                                   Attribution 4.0 International License, which permits use, sharing, adap-
+The presented results do not meet the requirements for our         tation, distribution and reproduction in any medium or format, as
+envisioned clinical applications yet, however, the modular         long as you give appropriate credit to the original author(s) and the
+design of our pipeline enables an individual enhancement of        source, provide a link to the Creative Commons licence, and indi-
+                                                                   cate if changes were made. The images or other third party material
+each component to benefit from future advances. Still, this        in this article are included in the article’s Creative Commons licence,
+design also limits information sharing across steps, which         unless indicated otherwise in a credit line to the material. If material
+could lead to accumulating errors. Similarly, our approach         is not included in the article’s Creative Commons licence and your
+benefits from reusing established monocular methods within         intended use is not permitted by statutory regulation or exceeds the
+                                                                   permitted use, you will need to obtain permission directly from the copy-
+a post hoc multi-view aggregation framework, at the cost of        right holder. To view a copy of this licence, visit http://creativecomm
+hindering information flow due to the isolation of feature         ons.org/licenses/by/4.0/.
+extraction and inference. Multi-view feed-forward models
+inspired by recent works such as VGGT [26] or MapAnything
+[27] have significant potential to solve this limitation.
+   Although our experiments rely on a single dataset, it           References
+currently offers the most accurate multi-view RGB-D anno-
+tations available. Future work should extend this evaluation        1. Molnár C, Nagy TD, Elek RN, Haidegger T (2020) Visual servoing-
+to broader and more diverse surgical scenarios.                        based camera control for the da vinci surgical system. 2020 IEEE
+                                                                       18th International symposium on intelligent systems and informat-
+                                                                       ics (SISY). pp 107–112. https://doi.org/10.1109/SISY50555.2020.
+                                                                       9217086
+Conclusion                                                          2. Xu H, Weld A, Xu C, Roddan A, Cartucho J, Karaoglu MA,
+                                                                       Ladikos A, Li Y, Li Y, Shen D, Lee G, Park S, Shin J, Fothergill
+                                                                       L, Jones D, Valdastri P, Sarikaya D, Giannarou S (2025) Sur-
+This work presents a feasibility study for a training-free             gripe challenge: benchmark of surgical robot instrument pose
+detection and pose estimation of unseen surgical instru-               estimation. Med Image Anal 105:103674. https://doi.org/10.1016/
+ments. The proposed pipeline combines the generalization               j.media.2025.103674
+capabilities of foundation models with the geometric consis-        3. Wu Z, Schmidt A, Moore R, Zhou H, Banks A, Kazanzides P,
+                                                                       Salcudean SE (2025) Surgpose: a dataset for articulated robotic
+tency of a multi-view framework, requiring only a reference
+                                                                       surgical tool pose estimation and tracking. 2025 IEEE International
+CAD model as prior knowledge. A multi-view, contour-                   conference on robotics and automation (ICRA). pp 10507–10514.
+based refinement step is introduced to improve pose accuracy,          https://doi.org/10.1109/ICRA55743.2025.11127958
+
+
+123
+International Journal of Computer Assisted Radiology and Surgery (2026) 21:909–917                                                              917
+
+
+ 4. Lecuyer G, Ragot M, Martin N, Launay L, Jannin P (2020) Assisted       20. Wen B, Yang W, Kautz J, Birchfield S (2024) Foundationpose:
+    phase and step annotation for surgical videos. Int J Comput Assist         unified 6d pose estimation and tracking of novel objects. Proceed-
+    Radiol Surg 15(4):673–680. https://doi.org/10.1007/s11548-019-             ings of the IEEE/CVF conference on computer vision and pattern
+    02108-8                                                                    recognition (CVPR). pp 17868–17879
+ 5. Hein J, Giraud F, Calvet L, Schwarz A, Cavalcanti NA, Prokudin         21. Doignon C, Nageotte F, Mathelin M (2007) Segmentation and guid-
+    S, Farshad M, Tang S, Pollefeys M, Carrillo F, Fürnstahl P (2024)          ance of multiple rigid objects for intra-operative endoscopic vision.
+    Creating a digital twin of spinal surgery: a proof of concept. Pro-        Dynamical vision. Springer, pp 314–327
+    ceedings of the IEEE/CVF conference on computer vision and             22. Sundermeyer M, Hodaň T, Labbé Y, Wang G, Brachmann E, Drost
+    pattern recognition (CVPR) Workshops. pp 2355–2364                         B, Rother C, Matas J (2023) Bop challenge 2022 on detection,
+ 6. Ding H, Seenivasan L, Killeen BD, Cho SM, Unberath M (2024)                segmentation and pose estimation of specific rigid objects. Pro-
+    Digital twins as a unifying framework for surgical data science: the       ceedings of the IEEE/CVF conference on computer vision and
+    enabling role of geometric scene understanding. Artif Intell Surg          pattern recognition (CVPR) workshops. pp 2785–2794
+    4(3):109–138. https://doi.org/10.20517/ais.2024.16                     23. Luijten G, Gsaxner C, Li J, Pepe A, Ambigapathy N, Kim M,
+ 7. Härtl R, Lam KS, Wang J, Korge A, Kandziora F, Audigé L                    Chen X, Kleesiek J, Hölzle F, Puladi B, Egger J (2023) 3d surgical
+    (2013) Worldwide survey on the use of navigation in spine surgery.         instrument collection for computer vision and extended reality. Sci
+    World Neurosurg 79(1):162–172. https://doi.org/10.1016/j.wneu.             Data 10(1):796. https://doi.org/10.1038/s41597-023-02684-0
+    2012.03.011                                                            24. Li, J, Zhou Z, Yang J, Pepe A, Gsaxner C, Luijten G, Qu C, Zhang
+ 8. Hein J, Cavalcanti N, Suter D, Zingg L, Carrillo F, Calvet L, Far-         T, Chen X, Li W, Wodzinski M, Friedrich P, Xie K, Jin Y, Ambi-
+    shad M, Navab N, Pollefeys M, Fürnstahl P (2025) Next-generation           gapathy N, Nasca E, Solak N, Melito GM, Vu VD, Memon AR,
+    surgical navigation: marker-less multi-view 6dof pose estimation           Schlachta C, Ribaupierre SD, Patel R, Eagleson R, Chen X, Mäch-
+    of surgical instruments. Med Image Anal 103:103613                         ler H, Kirschke JS, Rosa E, Christ PF, Li HB, Ellis DG, Aizenberg
+ 9. Ravi N, Gabeur V, Hu Y-T, Hu R, Ryali C, Ma T, Khedr H, Rädle              MR, Gatidis S, Küstner T, Shusharina N, Heller N, Andrearczyk V,
+    R, Rolland C, Gustafson L, Mintun E, Pan J, Alwala KV, Carion              Depeursinge A, Hatt M, Sekuboyina A, Löffler MT, Liebl H, Dorent
+    N, Wu C-Y, Girshick R, Dollár P, Feichtenhofer C (2024) SAM 2:             R, Vercauteren T, Shapey J, Kujawa A, Cornelissen S, Langen-
+    Segment Anything in Images and Videos. arxiv:2408.00714                    huizen P, Ben-Hamadou A, Rekik A, Pujades S, Boyer E, Bolelli
+10. Oquab M, Darcet T, Moutakanni T, Vo H, Szafraniec M, Khalidov              F, Grana C, Lumetti L, Salehi H, Ma J, Zhang Y, Gharleghi R, Beier
+    V, Fernandez P, Haziza D, Massa F, El-Nouby A, Assran M, Ballas            S, Sowmya A, Garza-Villarreal EA, Balducci T, Angeles-Valdez D,
+    N, Galuba W, Howes R, Huang P-Y, Li S-W, Misra I, Rabbat M,                Souza R, Rittner L, Frayne R, Ji Y, Ferrari V, Chatterjee S, Dubost
+    Sharma V, Synnaeve G, Xu H, Jegou H, Mairal J, Labatut P, Joulin           F, Schreiber S, Mattern H, Speck O, Haehn D, John C, Nürnberger
+    A, Bojanowski P (2024) DINOv2: learning robust visual features             A, Pedrosa J, Ferreira C, Aresta G, Cunha A, Campilho A, Suter
+    without supervision.arxiv:2304.07193                                       Y, Garcia J, Lalande A, Vandenbossche V, Oevelen AV, Duquesne
+11. He Y, Sun W, Huang H, Liu J, Fan H, Sun J (2020) Pvn3d: a deep             K, Mekhzoum H, Vandemeulebroucke J, Audenaert E, Krebs C,
+    point-wise 3d keypoints voting network for 6dof pose estimation.           Leeuwen T, Vereecke E, Heidemeyer H, Röhrig R, Hölzle F, Badeli
+    In: Proceedings of the IEEE/CVF conference on computer vision              V, Krieger K, Gunzer M, Chen J, Meegdenburg T, Dada A, Balzer
+    and pattern recognition (CVPR)                                             M, Fragemann J, Jonske F, Rempe M, Malorodov S, Bahnsen FH,
+12. Wang G, Manhardt F, Tombari F, JX (2021) Gdr-net: geometry-                Seibold C, Jaus A, Marinov Z, Jaeger PF, Stiefelhagen R, Santos
+    guided direct regression network for monocular 6d object pose              AS, Lindo M, Ferreira A, Alves V, Kamp M, Abourayya A, Nensa
+    estimation. Proceedings of the IEEE/CVF conference on computer             F, Hörst F, Brehmer A, Heine L, Hanusrichter Y, Weßling M, Dudda
+    vision and pattern recognition (CVPR). pp 16611–16621                      M, Podleska LE, Fink MA, Keyl J, Tserpes K, Kim M-S, Elhabian
+13. Haugaard RL, Buch AG (2022) Surfemb: dense and continuous                  S, Lamecker H, Zukić D, Paniagua B, Wachinger C, Urschler M,
+    correspondence distributions for object pose estimation with learnt        Duong L, Wasserthal J, Hoyer PF, Basu O, Maal T, Witjes MJH,
+    surface embeddings. Proceedings of the IEEE/CVF conference on              Schiele G, Chang T-C, Ahmadi S-A, Luo P, Menze B, Reyes M,
+    computer vision and pattern recognition (CVPR). pp 6749–6758               Deserno TM, Davatzikos C, Puladi B, Fua P, Yuille AL, Kleesiek J,
+14. Nguyen VN, Groueix T, Salzmann M, Lepetit V (2024) Gigapose:               Egger J, (2025) Medshapenet - a large-scale dataset of 3d medical
+    fast and robust novel object pose estimation via one correspon-            shapes for computer vision. Biomed Eng/Biomedizinische Technik
+    dence. Proceedings of the IEEE/CVF conference on computer                  70(1):71–90. https://doi.org/10.1515/bmt-2024-0396
+    vision and pattern recognition (CVPR). pp 9903–9913                    25. Deng W, Campbell D, Sun C, Zhang J, Kanitkar S, Shaffer ME,
+15. Xiang Y, Schmidt T, Narayanan V, Fox D (2018) Posecnn: a convo-            Gould S (2025) Pos3r: 6d pose estimation for unseen objects made
+    lutional neural network for 6d object pose estimation in cluttered         easy. Proceedings of the IEEE/CVF conference on computer vision
+    scenes. Robotics: Science and Systems (RSS)                                and pattern recognition (CVPR). pp 16818–16828
+16. Caraffa A, Boscaini D, Hamza A, Poiesi F (2025) Freeze: Training-      26. Wang J, Chen M, Karaev N, Vedaldi A, Rupprecht C, Novotny
+    free zero-shot 6d pose estimation with geometric and vision                D (2025) Vggt: visual geometry grounded transformer. Proceed-
+    foundation models. In: European conference on computer vision.             ings of the IEEE/CVF conference on computer vision and pattern
+    Springer, pp. 414–431                                                      recognition (CVPR). pp 5294–5306
+17. Lowe DG (2004) Distinctive image features from scale-invariant         27. Keetha N, Müller N, Schönberger J, Porzi L, Zhang Y, Fis-
+    keypoints. Int J Comput Vision 60(2):91–110. https://doi.org/10.           cher T, Knapitsch A, Zauss D, Weber E, Antunes N, Luiten J,
+    1023/B:VISI.0000029664.99615.94                                            Lopez-Antequera M, Bulò SR, Richardt C, Ramanan D, Scherer
+18. Hinterstoisser S, Lepetit V, Ilic S, Holzer S, Bradski G, Konolige         S, Kontschieder P (2026) MapAnything: universal feed-forward
+    K, Navab N (2012) Model based training, detection and pose esti-           metric 3D reconstruction.(International conference on 3D vision
+    mation of texture-less 3d objects in heavily cluttered scenes. Asian       (3DV). IEEE)
+    conference on computer vision. Springer, pp 548–562
+19. Nguyen VN, Groueix T, Ponimatkin G, Lepetit V, Hodan T (2023)
+    Cnos: a strong baseline for cad-based novel object segmentation.
+                                                                           Publisher’s Note Springer Nature remains neutral with regard to juris-
+    Proceedings of the IEEE/CVF international conference on com-
+                                                                           dictional claims in published maps and institutional affiliations.
+    puter vision (ICCV) workshops. pp 2134–2140
+
+
+
+                                                                                                                                       123
+

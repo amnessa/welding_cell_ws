@@ -1,0 +1,767 @@
+CAD-prior-driven teaching-free robotic welding
+trajectory generation for complex structural
+components
+dahao sun
+
+
+
+ Hubei University of Arts and Science https://orcid.org/0009-0001-1254-5695
+Kepeng Chen
+ Hubei University of Arts and Science https://orcid.org/0000-0001-5980-3420
+Haisheng Liu
+ Hubei University of Arts and Science
+Zhongren Wang
+ Hubei University of Arts and Science
+Rongli Zhao
+ Hubei University of Arts and Science
+Wen Zhang
+ Hubei University of Arts and Science
+Mengfeii Wang
+ Hubei University of Arts and Science
+
+
+
+Research Article
+
+Keywords: Teaching-free robotic welding, CAD-prior-driven planning, active pose planning, deviation- eld
+reconstruction, trajectory smoothing correction, welding trajectory generation
+
+Posted Date: October 6th, 2026
+
+DOI: https://doi.org/10.21203/rs.3.rs-10268457/v1
+
+License:   This work is licensed under a Creative Commons Attribution 4.0 International License.
+Read Full License
+     fi
+CAD-prior-driven teaching-free robotic welding
+trajectory generation for complex structural
+components
+Dahao Sun12 Kepeng Chen12 Haisheng Liu12 Zhongren Wang 12 Rongli Zhao12, Wen Zhang 12
+and Mengfei Wang12
+
+
+
+Abstract
+To address challenges such as visual occlusion, specular reflection, localized high-frequency measurement noise, and random
+assembly deviations encountered during the teach-free welding of complex structural components (e.g., multi-curvature assemblies),
+this paper proposes a method for active perception and trajectory generation based on CAD priors. The method automatically
+extracts theoretical weld seams from 3D CAD models and plans continuous eye-in-hand imaging trajectories while accounting for
+the sensor's field of view, observation quality, and kinematic feasibility. Coordinate decoupling and global registration strategies
+are employed to compensate for pose errors caused by clamping and to establish a unified physical reference frame. For the
+extraction of actual weld seam features, local point clouds surrounding each theoretical sampling point are projected onto a normal
+cross-section perpendicular to the weld tangent; this transforms the 3D feature search into a 2D profile intersection search, thereby
+suppressing noise and outliers. The extracted feature points are used to reconstruct a smooth deviation field, enabling the correction
+of the theoretical welding model at the source and the generation of executable TCP poses for the robot. Experimental results
+demonstrate a point cloud coverage rate of 98.6% in complex intersection regions. The mean absolute error in point cloud length is
+0.19 mm, with a maximum unidirectional coordinate error of 0.28 mm. Physical welding trials confirm the successful formation of
+continuous weld seams across both straight and spatially curved intersection regions.
+
+
+
+Keywords: Teaching-free robotic welding, CAD-prior-driven planning, active pose planning, deviation-field reconstruction,
+trajectory smoothing correction, welding trajectory generation
+
+
+
+                                                                         experience or pre-established machining models. When
+1 Introduction
+                                                                     workpiece types change frequently or random assembly
+     With the accelerated transition of manufacturing toward         deviations occur, their changeover cost and on-site debugging
+flexibility and intelligent production, the demand for               workload increase substantially [2,3].
+automated welding of complex structural components, such as             In this context, three-dimensional vision, because of its non-
+multi-curvature assemblies and irregular pipe frames, is             contact measurement, high adaptability and ability to acquire
+increasing [1].                                                      rich spatial information, reduces the dependence on manual
+     Traditional teach-and-repeat and offline programming            teaching and provides a data basis for autonomous trajectory
+modes generally depend on manual teaching, process                   generation. It has therefore become an important sensing
+                                                                     approach in intelligent welding systems [4,5].
+  Kepeng Chen
+                                                                        Existing teaching-free robotic welding systems still suffer
+       chenkphust@163.com                                            from insufficient perception stability in engineering
+                                                                     applications [6]. During point-cloud acquisition, many systems
+                                                                     still rely on manual on-site adjustment or empirically selected
+ 1
+       School of Mechanical Engineering, Hubei University of Arts
+       and Science, Xiangyang 441053, CHN                            fixed-view scanning, and their adaptability to weld geometry,
+                                                                     the camera visible region and robot reachability remains
+ 2
+       Xiangyang Key Laboratory of Intelligent Manufacturing and     limited [7]. Under harsh conditions such as metallic specular
+       Machine Vision, Xiangyang 441053, CHN                         reflection, physical occlusion or deep and narrow grooves,
+                                                                     point clouds are prone to large missing regions or high-
+frequency noise, which may cause feature-extraction failure or      reduction feature extraction and deviation-field reconstruction
+large trajectory-planning deviations [8,9]. Meanwhile, the weld     algorithm is introduced. The 3D feature search is converted
+geometry, topological adjacency and adjacent-surface normals        into a contour-intersection problem in 2D normal cross-
+embedded in CAD models provide explicit structural                  sections, and a regularized energy functional is used to
+constraints. However, most visual weld-tracking studies focus       reconstruct a smooth and differentiable continuous deviation
+on local feature detection and error compensation in measured       field. Finally, the reconstructed deviation field performs
+images or point clouds [10], and these CAD-derived priors           source-level correction of the theoretical weld model. Robot-
+have not been systematically used in the active visual pose-        executable welding trajectories are generated through tool
+planning stage. As a result, it remains difficult to plan the       center point (TCP) pose mapping and inverse kinematics,
+camera trajectory at the source level and to acquire weld-region    thereby enabling teaching-free robotic welding of complex
+point clouds with complete coverage and a low noise level.          structural components.
+   After point-cloud data are obtained, accurate weld-feature
+extraction and smooth trajectory generation constitute another
+key problem. Random assembly gaps and local deformation are         2 Experimental object and CAD geometric-prior weld
+inevitably introduced during pre-assembly, producing complex        identification
+and non-uniform spatial deviations between the theoretical
+CAD model and the measured point cloud. Existing 3D weld-           2.1 Experimental object
+extraction studies mainly locate the seam through plane
+segmentation, intersection-line solving or local point-cloud
+feature extraction, but they are still vulnerable to occlusion,     To verify the effectiveness and engineering applicability of the
+noise and assembly deviation in complex spatial structures          proposed method, a structural component with three-
+[11,12]. Studies on 3D vision-based seam extraction and point-      dimensional spatial weld seams was designed and fabricated as
+cloud trajectory planning for medium-thickness plate                the experimental object. As shown in Figure 1, the weld region
+structures further show that point-cloud quality and geometric      contains not only conventional straight fillet welds on both
+model constraints directly affect the continuity and                sides but also a spatial curved weld that intersects them in the
+executability of the final trajectory [13,14]. In addition, if a    middle. Similar components with complex topological
+noisy measured point cloud is fitted directly, local visual noise   interfaces are widely used in heavy equipment and construction
+may disturb the fitting result and cause the generated trajectory   machinery manufacturing.
+to drift away from the physical weld root. Such systematic                The experimental structural component is in an initial
+position drift may lead to weld deviation or lack of fusion.        fixed state produced by manual spot welding. This state is used
+Filtering noise-induced trajectory deviations and generating a      mainly to constrain the spatial degrees of freedom between the
+stable smooth trajectory are therefore essential for system         plates and maintain the basic configuration. However, random
+reliability [15].                                                   assembly gaps and local deformation are inevitably introduced
+   To address these problems, this study proposes a CAD-prior-      during spot-welded pre-assembly. Combined with the inherent
+driven active perception and trajectory generation method for       spatial curved geometry of the component, these deviations
+complex weld seams. First, the 3D model is automatically            make it difficult for conventional teach-and-repeat or offline
+parsed and the theoretical weld seam is parametrically              programming approaches to keep the welding torch pose well
+represented. Weld-geometry and topology priors in the CAD           matched with the actual physical weld. The final forming
+model constrain the generation of candidate camera poses and        quality and structural connection stability may consequently be
+guide continuous imaging-trajectory planning for the eye-in-        affected.
+hand system. Second, the physical field of view of the sensor,            Based on these practical engineering problems, the core
+measurement-accuracy constraints, local spatial pose and robot      goal of the experimental validation in this study is to overcome
+kinematic constraints are integrated into a comprehensive           the limitations of traditional manual programming and to
+evaluation function for local observation quality. A continuous     achieve robust front-end autonomous perception and three-
+imaging trajectory is then planned to reduce the influence of       dimensional welding trajectory generation for components
+occlusion and reflection on weld-region point-cloud                 with assembly deviations and complex curved features.
+acquisition. Third, a prior-constrained local dimensionality-
+                                                                   Fig.1 Experimental object
+2.2 Automatic identification of theoretical weld seams
+based on CAD geometric priors
+
+
+   For the three-dimensional model of a multi-body welded
+plate structure, a theoretical weld-identification algorithm
+based on topological adjacency and contact-geometry
+constraints is constructed. Compared with traditional methods
+that manually specify weld seams or rely only on point-cloud
+feature extraction, this algorithm aims to automatically extract
+a weld-line set with explicit geometric and topological
+information from the CAD prior model, thereby providing
+reliable reference input for subsequent active pose planning of
+the visual sensor.
+   Assume that the input multi-body assembly model contains
+𝑁 solids. The boundary representation (B-Rep) information of                              Fig. 2 (a) Initial set of contact edges (b) Final weld line
+all solids is extracted. The set of model faces is denoted as S =                 To remove redundant interference boundaries, adjacent face-
+{F1 , F2 , … , Fm }, its face-domain normal vector and boundary                   contact pairs are clustered into single contact surface regions
+topological-edge set are obtained. The initial contact-line set is                according to connectivity; complex curved surfaces are further
+then extracted by determining contact relationships between                       subdivided by a curvature threshold. The closed outer-
+faces.                                                                            boundary loop set of each contact region is extracted. In the
+   For any two adjacent faces             and        belonging to                 weld-line screening stage, a global reference direction ⃗⃗⃗⃗⃗⃗⃗⃗ is
+different solids, a contact candidate is determined by                            set according to the actual process requirements. Any candidate
+calculating their minimum spatial distance:                                       boundary γ in Γ is uniformly discretized into a point
+                                                                                  set     = { ,1 , … , , } , and a multi-objective evaluation
+       D(Fi , Fj ) = min pFi , qFj p − q  ò                    (1)             function (γ ) is constructed as follows:
+                                                                                                                     
+Here, ϵ denotes the assembly-tolerance threshold. To improve                             W ( k ) = 1
+                                                                                                         1 u
+                                                                                                              (        )        L
+                                                                                                            pk ,r  vref + 2 L k + 3( k )
+                                                                                                         u r =1                 max
+                                                                                                                                                  (2)
+
+robustness against real assembly errors, a surface-normal
+                                                                                     In Eq. (2), the first two terms represent the mean height
+constraint is introduced in addition to the distance constraint.                  projection of the curve in the reference direction and the
+The angle θ between the two candidate-face normal vectors                         normalized arc length, respectively, (where            is the
+                                                                                  maximum length of the candidate boundary in the face region
+                                            ⃗⃗⃗⃗ ⋅⃗⃗⃗⃗
+ni and ⃗⃗⃗
+⃗⃗⃗    nj is calculated: θ = arccos (|⃗⃗⃗⃗ ||⃗⃗⃗⃗ ) . According to                and is used to suppress short fragmented edges). Ψ(γ ) is the
+                                                         |
+                                                                                  consistency penalty between the curve tangent and the
+typical plate-joining processes, such as fillet, lap and butt joints,             adjacent-surface normals, and λ1 ∼ λ3 are weighting
+adjacent face pairs whose included angles                    fall within the      coefficients. The curve with the maximum evaluation value is
+                                                                                  selected as the weld line:γ∗ = arg max        (γ ). The final
+specified process intervals, for example [75°, 105°] or [170°,                                                        γ  ∈Γ
+                                                                                  result is shown in Figure 2(b); the theoretical weld seam
+180°], are retained. Boolean intersection or boundary-                            corresponding to the maximum evaluation value among
+alignment operations are then performed on the face                               multiple candidates is used as the spatial geometric prior for
+                                                                                  subsequent active-sensing pose planning.
+boundaries to generate an initial contact-edge                       Γ
+covering the complete connection region, as shown in Figure
+2(a)
+3 Active perception trajectory planning for weld                       Here,      is the observation distance,          is the local
+                                                                    deflection angle, and      is an auxiliary basis vector jointly
+observation quality
+                                                                    determined by the weld tangent and the local observation
+                                                                    direction. The camera optical axis is always directed toward the
+   To acquire point clouds that satisfy the observation-quality     center of the local weld region to ensure that the weld
+requirements in complex spatial weld regions, this study uses       neighborhood remains within the effective field of view.
+the theoretical weld line identified in Section 2.2 as the
+                                                                    After candidate poses are generated, they are screened from
+geometric prior and constructs an adaptive imaging-trajectory
+planning method according to the physical characteristics of        five aspects: field-of-view coverage, observation distance,
+the Kinect V2 sensor. In three-dimensional visual measurement,      incidence angle, local occlusion and robot reachability. Related
+structured-light and monocular-vision sensing methods               next-best-view planning studies show that task-oriented
+commonly extract 3D weld information through geometric
+constraints, while the sensor field of view, effective working      viewpoint selection can reduce redundant scanning and
+distance and local occlusion directly affect the observation        improve the coverage of the target region [20]. Accordingly, a
+completeness of the weld region [16, 17]. For multi-layer and       comprehensive observation-quality function is defined to
+multi-pass welding and curve-weld start-point guidance,
+                                                                    evaluate the suitability of different candidate poses for local
+existing studies also indicate that local visibility, observation
+incidence angle and start-point localization accuracy influence     weld-observation tasks:
+subsequent path generation and tracking stability [18, 19].
+Therefore, the present method incorporates the local geometric       Qi , j = w1Qicov
+                                                                                  , j + w2Qi , j + w3Qi , j + w4Qi , j + w5Qi , j
+                                                                                            dis        ang        occ        kin
+                                                                                                                                    (5)
+state of the weld, sensor imaging constraints and robot motion
+constraints into a unified pose-evaluation process. Candidate           In Eq. (5), cov,  represents weld-neighborhood coverage
+poses are screened by quantitative indicators, and dynamic          within the field of view, dis, represents consistency between
+
+programming is used to ensure the continuity and smoothness         the observation distance and the preferred working distance,
+                                                                      ang
+of the imaging trajectory.                                             ,   represents whether the incidence angle satisfies local
+                                                                    observation requirements, occ  ,  denotes the visibility of the
+                                                                                             kin
+                                                                    target region, and        ,  denotes the feasibility of robot
+3.1 Construction of a local observation reference frame
+                                                                    kinematic execution. The terms            1 ～     5    are the
+                                                                    corresponding weights. To eliminate the influence of different
+   Discrete acquisition points          are uniformly extracted     dimensions and numerical ranges, all sub-items are normalized
+along the arc length of the theoretical weld. The unit normals      before weighting. After screening and evaluation, a candidate-
+of the adjacent surfaces and the weld tangent are combined to       pose set is obtained at each weld sampling point.
+construct a preferred local observation direction that reflects
+the local opening direction jointly formed by the plates on both    3.3 Continuous imaging trajectory planning based on
+sides of the weld. Candidate camera poses are then generated
+by translating a specified working distance along the               dynamic programming
+observation direction and introducing a local deflection angle
+so that the camera optical axis points toward the local target        To avoid large pose jumps during image acquisition, discrete
+region.                                                             candidate poses are organized into a layered graph. Existing
+   Let the unit normal vectors of two adjacent connection           next-best-view methods based on set covering and shadow
+surfaces be 1 and 2 , and let the weld tangent be . The             casting provide useful references for candidate-view
+local observation basis vector       is defined as:                 evaluation from the perspectives of coverage completeness and
+                                                                    occlusion avoidance [21, 22]. On this basis, the present study
+
+       b =
+           ( n + n ) − ( n + n )  t  t
+                 1
+                 i
+                       2
+                       i
+                                 1
+                                 i
+                                       2
+                                       i     i   i
+                                                                    further considers the spatial displacement, pose variation and
+                                                       (3)          robot joint-space variation between adjacent candidate poses,
+           ( n + n ) − ( n + n )  t  t
+        i
+                 1
+                 i
+                       2
+                       i
+                                 1
+                                 i
+                                       2
+                                       i     i   i
+                                                                    and constructs a transition cost between neighboring sampling
+                                                                    points so that the imaging sequence satisfies both local
+  This direction reflects the local opening direction formed by     observation-quality requirements and robot-motion continuity.
+the neighboring surfaces of the weld and can be used as the         The transition cost ( , , +1, ) between adjacent sampling
+preferred reference axis of the camera optical axis.                points is defined as
+
+                                                                    e(vi , j , vi +1,l ) = 1 oi +1,l − oi , j + 2 R + 3J       (6)
+3.2 Candidate-pose generation and comprehensive quality
+evaluation                                                             In particular, || +1, − , || represents the spatial
+                                                                    displacement between adjacent poses, denotes the change in
+                                                                    pose, represents the spatial change in the robot's joints, and is
+  Candidate camera poses are generated around each weld
+                                                                    the corresponding weight coefficient. This cost function takes
+sampling point. Let the camera optical center be , . The j-th
+                                                                    into account both imaging continuity and the smoothness of the
+candidate pose at the i-th sampling point can be expressed as:
+                                                                    robot's motion. Under the combined influence of node
+       oi , j = pi + d j ( cos  j bi + sin  j ui )   (4)          observation quality and edge transition cost, the optimal
+                                                                    imaging sequence for the entire weld can be expressed as
+                                                                        smooth motion, spline interpolation is applied to the camera
+                                          
+  P = arg min  c(vi ) +  e(vi , vi +1 )  (7)
+    *                                                                   optical-center trajectory, and continuous interpolation is
+         P     i         i                                            applied to the orientation sequence. B-spline interpolation
+                                                                        studies show that appropriate choices of nodes and knot vectors
+   Here, ( ) is the node cost and is generally taken as the             help improve path continuity and smoothness [23]. Therefore,
+negative value of the observation quality. Dynamic                      the proposed method further improves the curvature continuity
+programming is used to solve this path-optimization problem,            of the imaging path through trajectory interpolation, and finally
+obtaining a discrete pose sequence that satisfies local                 obtains a continuous imaging trajectory in the theoretical
+observation quality and continuity constraints. Because                 workpiece coordinate system, as shown in Figure 3.
+directly executing discrete poses may still cause locally non-
+
+
+
+
+                                                     Fig. 3 Fitted imaging trajectory
+3.4 Coordinate unification and transformation of imaging
+trajectory based on global registration
+
+
+   In physical experiments, positioner clamping inevitably
+introduces random rigid-body pose fluctuations. If this initial
+deviation is not eliminated, direct execution of the theoretically
+planned imaging trajectory will cause the camera to deviate
+from the intended observation viewpoint.
+   To address this issue, a pose-decoupling strategy based on a
+unified reference frame is adopted. The system first drives the
+robot to acquire a global coarse-positioning point cloud of the
+workpiece. Combined with the hand-eye calibration matrix
+      and the robot forward-kinematic transformation matrix
+    , the actual point cloud is transformed into the robot base
+coordinate system { }, as shown in Figure 4.                                      Fig. 4 Three-dimensional coordinate transformation
+   The theoretical installation inverse matrix         −1
+                                                           of the         After this matrix establishes the global spatial reference of
+workpiece is then used to back-map the actual data into the             the physical workpiece, the theoretical imaging trajectory can
+theoretical model coordinate space { } . In the unified                 be transformed into the robot base coordinate system for
+coordinate system { }, the standard iterative closest point (ICP)       execution, providing reference poses for subsequent effective
+algorithm is called to register the mapped actual point cloud           active perception.
+with the theoretical CAD point cloud [24]. The solved
+transformation matrix Δ represents the workpiece pose
+deviation caused by clamping error, as shown in Figure 5.
+                                                                     plates. To overcome local outlier interference, an iterative
+                                                                     least-squares algorithm is used to robustly fit the two point sets.
+                                                                     Let the two fitted 2D lines on the left and right sides be 1 and
+                                                                      2 . Solving the simultaneous equations gives their spatial
+                                                                     intersection point. This point is regarded as the actual weld
+                                                                     feature point after local noise suppression in the current cross-
+                                                                     section, as shown in Figure 6(c).
+                                                                        After the discrete actual weld-intersection sequence is
+                                                                     obtained { } =1 , the initial spatial deviation vector at the
+                                                                     sampling point is defined as Δ = − i. Because a directly
+                                                                     calculated three-dimensional distance deviation lacks clear
+                                                                     welding-physical meaning, it is decomposed in physical space
+Fig. 5 Theoretical-model-to-workpiece pose registration              according to the local orthogonal basis, as shown in Figure 6(d):
+                                                                                 i =  i e1i + i e2i +  i ti        (8)
+
+4 Reconstruction of actual weld deviation field and
+                                                                        Here, α is the lateral alignment-deviation component,
+                                                                     which characterizes the offset of the welding-torch TCP
+trajectory generation                                                relative to the weld center; β is the depth-deviation
+                                                                     component, which reflects the influence of the actual assembly
+4.1 Prior-constrained local dimensionality-reduction                 gap on the wire stick-out; and γ is the tangential drift
+feature extraction and deviation-field reconstruction
+                                                                     component along the weld. Although local dimensionality
+                                                                     reduction effectively suppresses spatial visual noise, the initial
+                                                                     deviation-component sequence          = [α , β , γ ] still exhibits
+   Random assembly gaps and local deformation are inevitably         high-frequency fluctuations owing to random depth-camera
+introduced during the actual pre-assembly of structural              measurement errors and non-uniform physical deformation of
+components, resulting in complex and non-uniform spatial             the component surface. If this discrete sequence is directly used
+deviations between the theoretical CAD model and the                 for robot trajectory inversion, local high-frequency fluctuations
+measured point cloud. To address this problem, a prior-guided        caused by point-cloud noise may accumulate and eventually
+local dimensionality-reduction extraction and deviation-field        cause the generated welding trajectory to deviate from the
+reconstruction algorithm is proposed.                                actual weld. Studies on trajectory-deviation detection in multi-
+   First, the theoretical weld prior is mapped into the measured     pass TIG welding also show that local deviation in welding
+point-cloud space and discretely sampled. A local orthogonal         paths must be identified and corrected through a continuous
+frame is constructed using the angle-bisector direction of the       model [27]. Accordingly, a regularized energy functional with
+adjacent-surface normals and the theoretical tangent. To reduce      smoothness constraints is introduced to globally reconstruct the
+the risk of 3D feature-search misidentification caused by metal      discrete deviation field:
+reflection, the noisy measured point cloud within the                            N
+observation domain is intercepted and orthogonally projected           E ( D) =  pi +  i e1i + i e2i +  i ti − qi       +
+                                                                                                                        2
+
+onto a 2D normal cross-section along the tangent direction. The                  i =1                                           (9)
+3D feature search is thereby reduced to a 2D contour-                     N −1                           N
+                                                                       1  di +1 − 2di + di −1 + 2   i2
+                                                                                                 2
+intersection problem. Studies on variable-gap root-pass                   i =2                           i =1
+welding and laser-stripe tracking show that the stable
+                                                                        The energy-functional optimization model consists of three
+extraction of local visual features directly affects weld-tracking
+                                                                     physical constraints. The first term is a data-fidelity term that
+accuracy [25, 26]. Therefore, robust line fitting and intersection
+                                                                     forces the smoothed correction to remain close to the actual
+solving are further performed for the two point sets on both
+                                                                     physical observation features of the local cross-section. The
+sides of the cross-section to obtain actual weld feature points
+                                                                     second term is a second-order Laplacian smoothing penalty,
+with reduced influence from high-frequency visual noise.
+                                                                     which is equivalent to constraining curve-bending energy; it
+   A cylindrical local observation domain with a fixed radius is
+                                                                     effectively suppresses high-frequency abrupt changes and
+established around the theoretical point          , and the noisy
+                                                                     serration in the deviation field along the seam and helps
+measured point cloud within the observation domain is
+                                                                     improve the continuity of robot TCP velocity and acceleration.
+extracted, as shown in Figure 6(a). The three-dimensional local
+                                                                     The third term is a tangential-drift penalty that limits along-
+point set is orthogonally projected along the tangent direction
+                                                                     seam sliding components without clear physical meaning. By
+onto the two-dimensional normal cross-section spanned by
+                                                                     solving for the sequence that minimizes ( ) ,the energy
+( 1 , 2 ) the local basis, as shown in Figure 6(b). The
+                                                                     functional using an unconstrained optimization algorithm, the
+originally complicated three-dimensional feature search is thus
+                                                                     fluctuating discrete deviations are converted into a continuous,
+transformed into a two-dimensional contour-intersection
+                                                                     smooth, and differentiable local deviation field. This
+problem. In the 2D cross-section, the consistency between the
+                                                                     continuous deviation field Δ∗ ( ), provides a stable data basis
+normal of each projected point and the theoretical adjacent-
+                                                                     for subsequent source-level geometric correction and TCP pose
+surface normals is calculated, and the projected points are
+                                                                     back-calculation.
+divided into point sets belonging to the left and right support
+                                         Fig. 6 Core extraction method and decoupling principle
+4.2 Deviation-field-driven source-level geometric                       bisector principle, and the first derivative of the corrected curve
+                                                                        is used as the tangent to construct a local moving welding
+correction and welding trajectory generation
+                                                                        coordinate frame. Studies on feature extraction for narrow-gap
+                                                                        U-type grooves and wide-dynamic vision tracking indicate that
+   To avoid error accumulation caused by directly fitting noisy         the coupling relationship between local weld geometry and
+point clouds, this study adopts a strategy of forward correcting        torch pose directly affects trajectory-tracking stability [28, 29].
+the geometric model and inversely calculating the control               In the moving frame, a welding-torch end coordinate system is
+trajectory. The reconstructed continuous and smooth deviation           further defined to ensure consistency between the TCP pose
+field is superimposed on the mathematical parametric equation           and the actual weld geometry. The construction process is
+of the theoretical weld seam, thereby directly generating an            shown in Figure 7(b).
+actual weld curve that matches the state of the physical                   Finally, as shown in Figure 7(c), the position coordinates and
+component at the source level, as shown in Figure 7(a).                 pose relationships are combined to synthesize the spatial
+   After the actual weld curve is established, the unit normals         homogeneous transformation matrix of the robot TCP in each
+of the actual adjacent surfaces are extracted according to the          control cycle. Continuous control commands that directly drive
+dihedral-angle characteristics of the component. The weld               the robot servo joints are then output through inverse
+centerline direction is determined using the dihedral-angle             kinematics.
+
+
+
+
+                                Fig. 7 Principle of weld trajectory reconstruction and moving-pose planning
+                                                                      by the theoretical weld seam, the system integrates camera field
+5 System implementation and experimental validation
+                                                                      of view, occlusion and kinematic constraints to plan the
+                                                                      imaging trajectory of the eye-in-hand system, enabling
+5.1 Overall workflow                                                  autonomous acquisition of point clouds that satisfy subsequent
+                                                                      feature-extraction requirements.
+   The design of a teaching-free robotic welding system for              Third, feature dimensionality-reduction extraction and
+complex structural components must consider both visual               deviation reconstruction are performed. The three-dimensional
+perception accuracy and the real-time coordination of the robot       feature search is reduced to contour intersection in two-
+execution mechanism. The core methodological framework of             dimensional normal cross-sections, improving measured-point
+this study is shown in Figure 8 and consists of four main stages.     extraction accuracy; a regularized energy functional is
+   First, theoretical weld-seam automatic identification is           introduced to reconstruct a smooth and differentiable
+performed. The topological adjacency and geometric                    continuous deviation field.
+constraints of the CAD model are used to automatically parse             Fourth, trajectory reconstruction and pose planning are
+the theoretical weld seam with a parametric expression, which         completed. The reconstructed deviation field is used to
+serves as the spatial geometric prior of the system.                  forward-correct the theoretical weld seam and generate the
+   Second, active camera-pose planning is conducted. Guided           actual weld seam, while dihedral-angle features are used for
+                                                                      pose planning and inverse kinematics solution.
+
+
+
+
+                                                        Fig. 8 System framework
+5.2 Experimental platform and calibration                             positioner was also used to assist in adjusting the pose of the
+                                                                      structural component. The visual perception system used a
+   The computational unit used in the experiment was a high-          Kinect V2 depth camera with a resolution of 512 × 424 pixels
+performance industrial computer equipped with an Intel i9-            and a sampling frame rate of 30 Hz to acquire the initial point
+12900K processor, an NVIDIA GeForce RTX 3090 Ti graphics              cloud of the component. Its depth measurement is based on the
+card with 24 GB memory and 64 GB DDR4 RAM. The system                 time-of-flight (ToF) principle. In complex scenes such as
+ran on Windows 10. C++ combined with the Point Cloud                  narrow-gap welding, visual sensing information can be used to
+Library was used for point-cloud preprocessing and feature            identify groove width, torch pose and outlier interference and
+extraction, while MATLAB was used for deviation-field                 can provide a basis for subsequent deviation compensation [30,
+reconstruction and visualization analysis of trajectory-planning      31]. In this study, the camera was mounted on the robot end-
+results. The industrial computer communicated with the robot          effector through a high-rigidity adapter plate to form an eye-in-
+controller in real time through the TCP/IP protocol for               hand visual system, and the six-degree-of-freedom robot
+command transmission and state feedback.                              motion was used for active multi-view scanning of complex
+   As shown in Figure 9, the experimental system consisted            components.
+mainly of a welding execution system and a three-dimensional
+visual perception system. The welding execution system
+included a Siasun SR10C industrial welding robot, a robot
+control cabinet, a digital welding power source, a fully
+automatic wire feeder and a supporting gas system. A
+                                                                             cloud coverage. A comparative point-cloud acquisition
+                                                                             experiment was designed for the experimental structural
+                                                                             component. The spatial curved intersection region in the
+                                                                             component shown in Figure 1, where occlusion and visual
+                                                                             blind zones are likely to occur, was selected as the core test
+                                                                             object.
+                                                                                   Figure 11 compares two data acquisition strategies used
+                                                                             in the experiment. The conventional method used a fixed
+                                                                             empirical-view scanning strategy commonly adopted in
+                                                                             engineering practice, in which the camera optical axis was set
+                                                                             at a fixed angle relative to the main reference plate surface and
+                                                                             the camera moved smoothly along the approximate direction
+                                                                             of the weld. The proposed method used the comprehensive
+                      Fig. 9 Experimental platform                           observation-quality evaluation model developed in this study
+   During system calibration, Zhang's calibration method was                 and automatically calculated and executed an imaging
+used to calibrate the intrinsic parameters of the Kinect V2                  trajectory satisfying occlusion-avoidance and visibility
+camera. The checkerboard corner-extraction results for the                   constraints based on CAD priors.
+calibration images are shown in Figure 10(a) and Figure 10(b).
+Because the accuracy of visual-robot spatial mapping directly
+affects subsequent torch-pose planning and trajectory-
+execution stability [32], the translational errors of the hand-eye
+calibration samples and the TCP positioning errors of the
+validation points were quantitatively analyzed. As shown in
+Figure 10(c), the mean translational error was 0.62 mm, below
+the 0.8 mm threshold; the mean TCP positioning error was 0.14
+mm, satisfying the positioning-accuracy requirements of the
+subsequent trajectory generation and physical welding
+validation in this study.                                                     Fig. 11 (a) Comparison of traditional fixed-view and active planning
+                                                                                   results (b) Comparison of effective point cloud coverage
+                                                                                   As shown in Figure 11(a), when the spatial intersection
+                                                                             region with a deep narrow groove and abrupt normal changes
+                                                                             was scanned using the conventional fixed-view strategy,
+                                                                             physical occlusion by the side plates led to large discontinuous
+                                                                             bands and missing regions in the point cloud, and the effective
+                                                                             point-cloud coverage was only 72.4%. In contrast, the
+                                                                             proposed method uses CAD-prior guidance so that the camera
+                                                                             adaptively adjusts the observation incidence angle and avoids
+                                                                             physical occlusion. The statistical results in Figure 11(b) show
+                                                                             that the active planning strategy acquired more complete point-
+                                                                             cloud features in the bottom region of the fillet weld and
+                                                                             increased the effective point-cloud coverage to 98.6%. This
+                                                                             more complete initial point cloud with fewer missing regions
+                                                                             provides data support for subsequent three-dimensional feature
+                                                                             dimensionality reduction and physical deviation reconstruction.
+     Fig. 10 Camera calibration and hand-eye calibration results                   To quantitatively evaluate the spatial geometric fidelity of
+                                                                             the point cloud acquired under the active perception strategy,
+                                                                             seven representative weld features, including short and long
+5.3 Verification of active perception quality                                straight welds, were selected on the experimental component.
+                                                                             Their spatial lengths L2 in the point-cloud model were
+     To verify the effectiveness of the continuous camera                    compared with the actual design lengths L1 in the CAD model.
+imaging-trajectory planning method for local observation                     The measurement results are shown in Table 1.
+quality proposed in Section 3.3, the ratio of the effective point-           Table 1 Length Errors in Weld Point Clouds
+cloud area in the weld-neighborhood target region to the
+theoretical target-region area is defined as the effective point-
+                No.      Nominal length L1           Point-cloud length L2       Absolute error L3          Relative error A / %
+
+                1        20.00                       20.12                       0.120                      0.600
+                2        20.00                       19.91                       0.090                      0.450
+               3      150.00                    150.18                      0.180                    0.120
+
+               4      150.00                    149.85                      0.150                    0.100
+
+               5      110.00                    110.21                      0.210                    0.191
+
+               6      220.00                    220.32                      0.320                    0.145
+
+               7      220.00                    219.74                      0.260                    0.118
+
+               Mean   —                         —                           0.190                    0.246
+
+
+     The data show that the absolute errors of the point-cloud          algorithm in three-dimensional space, coordinate extraction
+lengths for all weld sections are controlled within 0.35 mm,            accuracy tests were performed for the start and end points of
+with a mean absolute error of 0.190 mm and a mean error                 seven curved or straight welds on the component. The
+percentage of 0.246%. Considering the systematic ranging                calibrated robot TCP was used to obtain the three-dimensional
+noise of the depth camera and the tolerances allowed in the             coordinates        of the actual physical weld feature points in
+actual machining of the component, the point-cloud length               the robot base coordinate system { } through end-effector
+error is at a relatively low level. The results indicate that the       contact precision teaching. The taught points were then
+planned active camera imaging trajectory not only avoids                mapped into the workpiece coordinate system { } by the
+visual blind zones but also ensures good dimensional                    inverse global transformation matrix          and used as the
+consistency of the reconstructed point cloud in the global              physical reference benchmark. The weld feature-point
+coordinate system, providing reliable data for subsequent               coordinates extracted by the proposed point-cloud
+deviation decoupling and trajectory generation.                         dimensionality-reduction algorithm        were compared with
+                                                                        the reference coordinates in the workpiece coordinate system.
+5.4 Local feature extraction accuracy                                   The results are shown in Table 2.
+                                                                        Table 2 Coordinate accuracy of the algorithm-extracted feature
+     To quantitatively verify the localization accuracy of the          points
+prior-guided dimensionality-reduction feature extraction
+               No.     Reference coordinates / mm        Extracted coordinates / mm        X error     Y error    Z error
+
+                1           (-99.8,0.3,-0.2)               (-99.68,0.25,-0.05)              0.12       -0.05       0.15
+                            (-80.2,0.1,0.1)                (-80.29,0.24,-0.02)              -0.09       0.14       -0.12
+                2          (100.3,-0.2,0.1)                (100.41,-0.28,0.17)              0.11       -0.08       0.07
+                            (79.7,0.2,-0.1)                 (79.46,0.40,-0.26)              -0.24       0.20       -0.16
+                3           (-99.8,0.3,-0.2)               (-99.98,0.41,-0.11)              -0.18       0.11       0.09
+                          (-100.1,149.7,0.2)              (-100.05,149.50,0.01)             0.05       -0.20       -0.21
+                4          (100.3,-0.2,0.1)                (100.47,-0.26,0.24)              0.17       -0.06       0.14
+                          (100.2,150.3,-0.2)              (99.95,150.45,-0.45)              -0.25       0.15       -0.25
+                5          (-55.2,219.8,5.1)              (-55.32,219.61,4.95)              -0.12      -0.19       -0.15
+                           (55.1,220.2,5.2)                (55.27,220.29,5.48)              0.17        0.09       0.28
+                6           (-54.8,-0.1,4.9)               (-54.59,-0.25,4.77)              0.21       -0.15       -0.13
+                           (-55.2,219.8,5.1)              (-55.36,220.02,5.20)              -0.16       0.22       0.10
+                7          (55.1,220.2,5.2)                (54.95,220.38,5.46)              -0.15       0.18       0.26
+                               (55.2,0.1,4.8)               (55.40,-0.06,4.56)              0.20       -0.16       -0.24
+              Mean                  —                               —                       0.16        0.14       0.17
+
+
+
+
+5.5 Robot welding trajectory generation and physical                    requirements but also be stably converted into low-level
+                                                                        motion commands executable by the controller. Data-driven
+welding validation
+                                                                        process characterization and adaptive control studies indicate
+                                                                        that geometric deviations, process parameters and weld quality
+     As the final closed-loop step of the teaching-free                 are strongly coupled during trajectory execution [33].
+perception and planning system, the robot welding trajectory            Therefore, this section focuses on verifying the robot
+must not only satisfy the spatial geometric correction
+executability of the corrected trajectory and its physical              and intelligent integration point out that trajectory planning,
+welding effect.
+                                                                        pose control and controller coordination are important for the
+5.5.1 Robot welding trajectory generation
+                                                                        automation of complex welding tasks [34]. Accordingly, while
+     To enable the theoretical matrix sequence to be directly
+recognized and executed by the Siasun SR10C industrial robot            generating trajectories for multi-segment intersecting welds,
+controller, robot-instruction parsing and post-processing are           the proposed system also processes collision-free transfer paths
+required.                                                               and the process signals for arc starting and arc stopping. Figure
+                                                                        12 shows the generated robot trajectory and moving pose.
+                                                                        5.5.2 Physical welding validation
+                                                                               To further examine the engineering reliability of the
+                                                                        system under real conditions, the planned continuous trajectory
+                                                                        commands were sent to the Siasun SR10C industrial robot for
+                                                                        physical welding experiments. During welding, the generated
+                                                                        TCP pose sequence remained continuous in the intersecting
+                                                                        weld region, and no over-limit alarm or singularity alarm
+                                                                        occurred during robot execution, indicating that the trajectory
+                                                                        satisfied the execution conditions of the physical controller.
+                                                                        Figure 13 shows the main welding results of the experimental
+                                                                        component driven by the teaching-free system. Research on
+                                                                        robotic seam-tracking systems combining convolutional
+                                                                        filtering andweld deep reinforcement learning shows that
+                                                                        trajectory adaptivity in complex conditions is an important
+       Fig. 12 Robot trajectory and moving-pose generation
+                                                                        factor for improving welding stability [35]. In the present
+After the moving welding coordinate system is established               experiments, front-end active perception and deviation-field
+based on the reconstructed smooth geometric curve, the system           correction provided stable trajectory input for the robot. The
+                                                                        post-weld results show that both the straight sections and the
+synthesizes the spatial homogeneous transformation matrix of
+                                                                        spatial-curve intersection region exhibit relatively continuous
+the robot TCP and generates a robot-executable program                  bead formation, verifying the engineering executability of the
+containing continuous linear interpolation motion through               generated trajectory.
+inverse kinematics. Studies on welding robot control systems
+
+
+
+
+                                                     Fig. 13 Physical welding results
+                                                                           absolute errors of the extracted weld feature point coordinates
+6 Conclusions
+                                                                           in the X, Y, and Z directions are 0.16 mm, 0.14 mm, and 0.17
+This study focuses on the autonomous perception, feature                   mm, respectively, with a maximum unidirectional error of 0.28
+extraction, and trajectory execution of complex spatial weld               mm. These results provide reliable feature point inputs for
+seams in teaching-free welding, and has established a complete             subsequent deviation field reconstruction and trajectory
+methodological process from CAD model analysis, active                     correction.
+observation planning, local deviation reconstruction to robot              Third, the geometry source correction driven by the deviation
+trajectory generation. This method avoids direct reliance on               field enables the generation of executable robotic welding
+manual      teaching     and    fixed    experience      perspectives,     trajectories. By using the reconstructed deviation field to
+transforming the analyzable geometric relationships in the                 correct the theoretical weld seam model, and integrating a local
+workpiece model into the constraints in the perception and                 welding coordinate system to complete TCP pose mapping, the
+control process. The following main conclusions are drawn                  system can convert the corrected trajectory into robot control
+based on the validation using experimental structural                      commands, thereby realizing teaching-free automatic welding
+components:                                                                of complex structural components. Actual welding results
+First, the weld geometry and topology information in the CAD               demonstrate that the generated trajectories did not exhibit
+assembly model can provide effective constraints for active                significant interruptions, over-limit alarms, or singularity
+perception pose planning. By incorporating the weld centerline,            alarms during experimental execution. The weld seams showed
+adjacent surface normals, sensor field of view, occlusion                  a relatively stable forming in both straight segments and spatial
+relationships, and robot reachability into a unified evaluation            curve intersection regions, verifying the engineering feasibility
+process, the system can plan a continuous shooting trajectory              of the proposed method.
+                                                                           Authors contributions Dahao Sun: Conceptualization,
+based on the local geometric state of the weld. Experimental
+                                                                           Writing – original draft. Kepeng Chen: Overall scheme design,
+results demonstrate that in spatially intersecting weld regions,           Funding acquisition, Validation. Haisheng Liu: Investigation.
+the effective coverage of the point cloud obtained by the active           Zhongren Wang: Writing – review and editing, Software.
+planning method is increased from 72.4% with the traditional               Rongli Zhao: Data curation, Investigation. Wen Zhang: Formal
+                                                                           analysis, Experiments. Mengfei Wang: Methodology, Data
+fixed-viewpoint method to 98.6%, thereby improving the point               curation.
+cloud completeness in complex regions.
+Second, the local feature extraction method based on normal                Funding This work was financially supported by the Natural
+                                                                           Science Foundation Project of Hubei Province (Grant No.
+plane dimensionality reduction can improve the stability of
+                                                                           2022CFD080).
+weld feature localization in noisy point clouds. Using the
+theoretical weld sampling points as local references, the                  Data availability The data are available on reasonable req
+                                                                           uest.
+neighboring point cloud is projected onto a normal plane
+orthogonal to the weld tangent. The search for weld points in
+three-dimensional space is transformed into a contour                      Declarations
+
+intersection problem within a two-dimensional section, thus
+                                                                           Competing interests The authors declare no competing int
+reducing the impact of local outliers and surface reflections on           erests.
+feature recognition. Experimental results show that the mean
+                                                                           4.   Biber J, Hesebeck O, Klink M, Endres B, Reisgen U (2024) Robo
+                                                                                tic welding system for adaptive process control in gas metal arc w
+References                                                                      elding. Welding in the World 68:2311–2320. https://doi.org/10.1007/
+                                                                                s40194-024-01756-y
+                                                                           5.   Xu F, Wang X, Luo H, He W, Ruan J, Hu S (2022) Application
+1.   Skriko T, Ahola A, Björk T (2022) Overview on the digitized pro            of sensing technology in intelligent robotic arc welding: a review.
+     duction of welded steel structures. Welding in the World 66:799–8          Journal of Manufacturing Processes 79:854–880. https://doi.org/10.1
+     13. https://doi.org/10.1007/s40194-021-01224-x                             016/j.jmapro.2022.05.029
+2.   Sarivan IM, Madsen O, Wæhrens BV (2024) Automatic welding-ro          6.   Wang B, Hu SJ, Sun L, Freiheit T (2020) Intelligent welding syst
+     bot programming based on product-process-resource models. The In           em technologies: state-of-the-art review and perspectives. Journal of
+     ternational Journal of Advanced Manufacturing Technology 132:193             Manufacturing Systems 56:373–391. https://doi.org/10.1016/j.jmsy.2
+     1–1950. https://doi.org/10.1007/s00170-024-13409-x                         020.06.020
+3.   Zheng C, Li YF, Tam HY, Dong HC, Zhao P (2022) A hybrid of            7.   Marumoto T, Uno K, Obara S et al (2025) Development of autom
+     fline programming method for robotic welding systems. Robotics a           ation and monitoring methods for narrow-gap hot-wire laser weldin
+     nd Computer-Integrated Manufacturing 73:102238. https://doi.org/10.
+     1016/j.rcim.2021.102238
+      g using camera images. Welding in the World 69:269–280. https://           25. Lin J, Lei T, Zhou L, Liu Y (2023) Weld seam tracking method
+      doi.org/10.1007/s40194-024-01849-8                                             of root pass welding with variable gap based on magnetically cont
+8.    Wang W, Shi Y, Li C, Chen H, Chen S (2025) Passive vision-bas                  rolled arc sensor. The International Journal of Advanced Manufactu
+      ed wire-filling weaving GTAW weld seam tracking. Welding in th                 ring Technology 126:5227–5243. https://doi.org/10.1007/s00170-023-
+      e World 69:1219–1228. https://doi.org/10.1007/s40194-025-01939-1               11442-w
+9.    Wang N, Zhong K, Shi X, Zhang X (2020) A robust weld seam                  26. Wang N, Yan Z, Yan Z, Du W, Li H, Zhong K (2024) Robust
+      recognition method under heavy noise based on structured-light visi            weld seam tracking method based on detection and tracking of las
+      on. Robotics and Computer-Integrated Manufacturing 61:101821. htt              er stripe. The International Journal of Advanced Manufacturing Tec
+      ps://doi.org/10.1016/j.rcim.2019.101821                                        hnology 130:3481–3493. https://doi.org/10.1007/s00170-023-12667-5
+10.   Xu F, Wang X, Zhang H, He W, Ruan J, Luo H (2022) Autono                   27. Boutin T, Bendaoud I, Delmas J, Borel D, Bordreuil C (2024) De
+      mous weld seam tracking under strong noise based on feature-supe               velopment of a machine learning model for deviation from trajecto
+      rvised tracker-driven generative adversarial network. Journal of Ma            ry detection in multi-pass TIG welding in a narrow gap. Welding
+      nufacturing Processes 74:151–167. https://doi.org/10.1016/j.jmapro.20          in the World 68(4):743–753. https://doi.org/10.1007/s40194-023-016
+      21.12.004                                                                      26-z
+11.   Yang B, Wang Z, Xu Y, Hu S, Fu J (2024) A 3D vision-based                  28. Wang W, Shi Y, Li C, Gu Y (2023) Feature information extractio
+      weld seam extraction method for arbitrarily placed spatial planar w            n method for narrow gap U-type groove based on laser vision. Jo
+      eldments. Applied Sciences 14(18):8493. https://doi.org/10.3390/app1           urnal of Manufacturing Processes 104:257–272. https://doi.org/10.10
+      4188493                                                                        16/j.jmapro.2023.08.053
+12.   Yang L, Liu Y, Peng J, Liang Z (2020) A novel system for off-li            29. Xia L, Lei T, Rong Y et al (2023) Real-time seam tracking durin
+      ne 3D seam extraction and path planning based on point cloud se                g narrow gap GMAW process based on the wide dynamic vision
+      gmentation for arc welding robot. Robotics and Computer-Integrate              sensing method. Journal of Manufacturing Processes 101:820–834.
+      d Manufacturing 64:101929. https://doi.org/10.1016/j.rcim.2019.1019            https://doi.org/10.1016/j.jmapro.2023.06.045
+      29                                                                         30. Su N, Jia H, Li W et al (2022) Infrared visual sensing detection
+13.   Geng Y, Zhang Y, Tian X, Shi X, Wang X, Cui Y (2023) A nov                     approach of swing arc narrow gap weld deviation based on passiv
+      el seam extraction and path planning method for robotic welding o              e vision and outlier filtering. IEEE Sensors Journal 22(16):16339–1
+      f medium-thickness plate structural parts based on 3D vision. Robo             6350. https://doi.org/10.1109/JSEN.2022.3189681
+      tics and Computer-Integrated Manufacturing 79:102433. https://doi.o        31. Su N, Chen L, Wang J, Liu J, Fang G (2022) Infrared visual sen
+      rg/10.1016/j.rcim.2022.102433                                                  sing detection of groove width for swing arc narrow gap welding.
+14.   Zhang Y, Jiang Y, Tian X, Xu X, Geng Y, Lai M (2023) A poin                    Sensors 22(7):2555. https://doi.org/10.3390/s22072555
+      t cloud-based welding trajectory planning method for plane welds.          32. Su N, Jia H, Chen L, Wang J, Wang J, Song Y (2024) Passive v
+      The International Journal of Advanced Manufacturing Technology 1               ision detection of torch pose in swing arc narrow gap welding. Se
+      25:1645–1659. https://doi.org/10.1007/s00170-022-10699-x                       nsors 24(15):4996. https://doi.org/10.3390/s24154996
+15.   Zhou P, Peng R, Xu M, Wu V, Navarro-Alarcon D (2021) Path p                33. Wang P, Gao RX, Yan R et al (2022) Data-driven process charact
+      lanning with automatic seam extraction over point cloud models fo              erization and adaptive control in robotic arc welding. CIRP Annals
+      r robotic arc welding. IEEE Robotics and Automation Letters 6(3):                71(1):45–48. https://doi.org/10.1016/j.cirp.2022.04.046
+      5002–5009. https://doi.org/10.1109/LRA.2021.3070828                        34. Kahnamouei JT, Moallem M (2024) Advancements in control syste
+16.   Lu Z, Fan J, Hou Z, Deng S, Zhou C, Jing F (2021) Automatic                    ms and integration of artificial intelligence in welding robots: a re
+      3D seam extraction method for welding robot based on monocular                 view. Ocean Engineering 312:119294. https://doi.org/10.1016/j.ocean
+      structured light. IEEE Sensors Journal 21(14):16359–16370. https://            eng.2024.119294
+      doi.org/10.1109/JSEN.2021.3076341                                          35. Zou Y, Zhang Y, Liu L, Gao Y, Luo Y (2022) Robotic seam trac
+17.   Deng L, Lei T, Wu C, Liu Y, Cao S, Zhao S (2023) A weld sea                    king system combining convolution filter and deep reinforcement le
+      m feature real-time extraction method of three typical welds based             arning. Mechanical Systems and Signal Processing 165:108372. http
+      on target detection. Measurement 207:112424. https://doi.org/10.101            s://doi.org/10.1016/j.ymssp.2021.108372
+      6/j.measurement.2022.112424
+18.   Liu C, Wang H, Huang Y, Rong Y, Meng J, Li G, Zhang G (20
+      22) Seam tracking system based on laser vision and CGAN for ro
+      botic multi-layer and multi-pass MAG welding. Engineering Applic
+      ations of Artificial Intelligence 116:105377. https://doi.org/10.1016/j.
+      engappai.2022.105377
+19.   Ma Y, Fan J, Deng S, Luo Y, Ma X, Jing F, Tan M (2021) Effi
+      cient and accurate start point guiding and seam tracking method fo
+      r curve weld based on structure light. IEEE Transactions on Instru
+      mentation and Measurement 70:1–10. https://doi.org/10.1109/TIM.20
+      21.3072103
+20.   Border R, Gammell JD (2024) The surface edge explorer (SEE): a
+        measurement-direct approach to next-best-view planning. The Inter
+      national Journal of Robotics Research 43(10):1506–1532. https://doi.
+      org/10.1177/02783649241230098
+21.   Pan S, Hu H, Wei H (2022) SCVP: learning one-shot view planni
+      ng via set covering for unknown object reconstruction. IEEE Robo
+      tics and Automation Letters 7(2):1463–1470. https://doi.org/10.1109/
+      LRA.2022.3140449
+22.   Batinovic A, Ivanovic A, Petrovic T, Bogdan S (2022) A shadowc
+      asting-based next-best-view planner for autonomous 3D exploration.
+        IEEE Robotics and Automation Letters 7(2):2969–2976. https://doi.
+      org/10.1109/LRA.2022.3146586
+23.   Hu L, Zhang W (2020) NSGA-II approach for proper choice of n
+      odes and knots in B-spline curve interpolation. Computer-Aided De
+      sign 127:102885. https://doi.org/10.1016/j.cad.2020.102885
+24.   Zhang J, Yao Y, Deng B (2022) Fast and robust iterative closest
+      point. IEEE Transactions on Pattern Analysis and Machine Intellige
+      nce 44(7):3450–3466. https://doi.org/10.1109/TPAMI.2021.3054619
+

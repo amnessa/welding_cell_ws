@@ -1,0 +1,569 @@
+                                                                      PhysPart: Physically Plausible Part Completion
+                                                                                 for Interactable Objects
+                                                                       Rundong Luo∗1 , Haoran Geng∗2,3 , Congyue Deng3 , Puhao Li4 ,
+                                                                      Zan Wang4 , Baoxiong Jia4 , Leonidas Guibas3 , and Siyuan Huang4
+                                                                                  Geometric conditioning      Implausible    3D printing          Robot simulation
+                                                                                   & physical constraints   state & motion
+arXiv:2408.13724v3 [cs.CV] 4 Feb 2025
+
+
+
+
+                                                        Sequential
+                                                        generation
+
+                                        Fig. 1: Left: Given an incomplete object base, we propose a diffusion-based model to generate physically plausible parts that allow
+                                        articulated interactions. Right: Our model naturally applies to real-world scenarios and embodied AI tasks, including 3D printing and
+                                        robot manipulation, where physical plausibility is essential to the object interactivity and success of the tasks. For example, a small surface
+                                        bump or a slight size mismatch can get the part stuck during interactions. Bottom: Our model supports sequential generation of dependent
+                                        parts (e.g., cabinet→door→handle) for more complex object hierarchies.
+                                           Abstract— Interactable objects are ubiquitous in our daily                                 I. I NTRODUCTION
+                                        lives. Recent advances in 3D generative models make it possible          The creation of 3D objects that facilitate human interactions
+                                        to automate the modeling of these objects, benefiting a range
+                                                                                                                 is a critical and long-standing problem in industrial engi-
+                                        of applications from 3D printing to the creation of robot
+                                        simulation environments. However, while significant progress has         neering, with applications ranging from manufacturing to
+                                        been made in modeling 3D shapes and appearances, modeling                the development of simulation environments. With the recent
+                                        object physics, particularly for interactable objects, remains           proliferation of AI-facilitated 3D content creation [48], [32],
+                                        challenging due to the physical constraints imposed by inter-            [10], [65], [78], [37], [51], [36], a line of efforts has been
+                                        part motions. In this paper, we tackle the problem of physically
+                                                                                                                 made to model interactable objects, particularly articulated
+                                        plausible part completion for interactable objects, aiming to
+                                        generate 3D parts that not only fit precisely into the object            ones, with 3D generative models [28], [35]. Imagine having
+                                        but also allow smooth part motions. To this end, we propose a            a cabinet with a broken drawer; rather than engaging in
+                                        diffusion-based part generation model that utilizes geometric            labor-intensive carpentry with jigs and saws, a more efficient
+                                        conditioning through classifier-free guidance and formulates             solution would be to generate a 3D model of the drawer
+                                        physical constraints as a set of stability and mobility losses
+                                                                                                                 and print it using a 3D printer, thus eliminating the need for
+                                        to guide the sampling process. Additionally, we demonstrate
+                                        the generation of dependent parts, paving the way toward                 specialized human expertise.
+                                        sequential part generation for objects with complex part-whole              However, unlike rigid objects, whose modeling primarily
+                                        hierarchies. Experimentally, we introduce a new metric for               focuses on shapes and appearances, interactable object
+                                        measuring physical plausibility based on motion success rates.           modeling presents the additional challenge of intricate part
+                                        Our model outperforms existing baselines over shape and
+                                                                                                                 motions under human interactions, constrained by geometry
+                                        physical metrics, especially those that do not adequately model
+                                        physical constraints. We also demonstrate our applications in            and physics. This complexity is particularly problematic for
+                                        3D printing, robot manipulation, and sequential part generation,         real-world applications, where high accuracy and robustness
+                                        showing our strength in realistic tasks with the demand for              are essential. For instance, in the case of a drawer, even a
+                                        high physical plausibility.                                              slight size mismatch or a minor surface bump can cause it
+                                                                                                                 to get stuck in the cabinet.
+                                                                                                                    In this paper, we address the problem of generating 3D
+                                          1 Cornell University,
+                                                                                                                 object parts that are physically plausible both in their rest
+                                          2 University of California, Berkeley
+                                          3 Stanford University                                                  states and under interactions. Previous work on physics-
+                                          4 Beijing Institute for General Artificial Intelligence (BIGAI)        constrained shape generation has predominantly concentrated
+                                          ∗Equal Contribution                                                    on rigid objects, emphasizing connectivity [40], [21], [22] or
+structural stability [39]. However, for interactable objects          have greatly advanced applications in simulation [18], [67]
+with part motions, a significant challenge arises: while              and robot manipulation [66], [4], [12], [69], [29], [14], [15].
+the generated shapes are static, the inherent state changes           Beyond these perspectives, the intricate per-part state changes
+are crucial for physical plausibility. Consequently, both             and inter-part motions, which formulates how objects interact
+“first-order” constraints on static states and “second-order”         and respond to interactions, also play important roles. For
+constraints on state changes must be carefully considered.            instance, [16] categorizes parts based on their actions, [68]
+   We propose a diffusion-based framework for physically              learns part segmentation by analyzing point clouds during
+plausible part completion for interactable objects. Given an          part motions, and [43], [24], [62] focus on reconstructing
+object point cloud with a missing part, we represent the              parts and joints across various motion states. Most studies
+part as an implicit surface and generate its shape with a             focus on part motions at the pose level, often overlooking the
+latent diffusion model on quantized latent embeddings, To             crucial interaction between physics and detailed part geometry.
+guide the diffusion sampling process toward a physically              This gap is particularly important in 3D generation, where
+plausible solution, we introduce two types of conditions: the         physical plausibility is key for practical use. However, recent
+geometric conditioning applied via classifier-free guidance           research has under-explored this aspect, concentrating more
+and the physical constraints formulated as inference-time             on structure and shape [28], [35]. For a more comprehensive
+losses applied to the score functions. Specifically, we design        overview, refer to [34].
+two sets of losses for physical constraints: stability losses that    Physics-Aware Shape Generation. Previous research in
+consider collisions and contacts at rest states and mobility          physics-aware 3D object generation has primarily focused
+losses that consider part motions. To incorporate the physical        on rigid shapes without complex self-interactions. [40], [21],
+losses into the sampling process, we approximate their                [22] have used persistence diagrams to ensure topological
+gradients using a prediction of the noise-free sample at              connectivity, and [39] introduced a differentiable physical
+each time step and add the approximated gradients to the              simulation layer to enhance stability under gravity. In contrast,
+score function. Finally, we also demonstrate the generation           physical principles have been extensively applied in other
+of dependent parts, paving the way toward sequential part             areas, such as in PhyScene [67], which aids in synthesizing
+generation for objects with complex part-whole hierarchies.           interactable 3D scenes, and in human pose and motion
+   For evaluation, we construct a benchmark with metrics for          generation, where studies [74], [75], [63] incorporate physics-
+assessing both the shapes and the physics of the generation           aware constraints to reduce collisions and enhance realism.
+results. Besides the widely adopted metrics for 3D generative         Additionally, built on diffusion models, SceneDiffuser [23]
+models, we introduce a physical plausibility metric that              and PhysDiff [71] achieve physically plausible generation
+directly evaluates the part motions. With both qualitative and        by incorporating physical optimization into the denoising
+quantitative results, we show that our framework generates            process. Our approach extends this by embedding physical
+high-quality shapes, outperforming methods that lack proper           constraints into a generative diffusion model, enabling the
+modeling of geometric conditioning or physical constraints.           creation of physically plausible parts.
+Furthermore, we demonstrate 3D printing and robot manipu-             3D Shape Completion. Shape completion is a vital step for
+lation applications, showcasing our strong potential in real-         reconstructing the missing parts of 3D shapes, traditionally
+world applications that require high physical plausibility.           tackled with techniques such as Laplacian hole filling [57],
+   To summarize, our key contributions are:                           [45], [76] and Poisson surface reconstruction [25], [26]. These
+                                                                      methods primarily address small gaps and basic geometric
+   • We introduce the task of physically plausible part com-
+                                                                      forms. Another strategy employs structural regularities, like
+     pletion for interactable objects, along with a benchmark
+                                                                      symmetries, to infer unobserved parts of shapes [61], [41],
+     that includes comprehensive evaluation metrics for both
+                                                                      [47], [52], [58]. With the advent of extensive 3D datasets,
+     shape and physical properties.
+                                                                      retrieval-based approaches [59], [31], [44], [27] have emerged,
+   • We propose a diffusion-based part generative model
+                                                                      searching databases to find the best matches for incomplete
+     that incorporates geometric conditioning and physical
+                                                                      inputs, alongside learning-based methods [46], [13], [9], [7],
+     constraints, formulated as stability and mobility losses.
+                                                                      [70], [19], [56], [6] that minimize discrepancies between
+     Our model achieves superior results in both shape quality
+                                                                      network predictions and actual shapes. Notably, 3D-EPN [9]
+     and physical plausibility compared to baseline models,
+                                                                      utilizes a 3D encoder-decoder architecture to predict complete
+     demonstrating its effectiveness.
+                                                                      shapes from partial volumetric data, while Scan2Mesh [8]
+   • We highlight physics-intensive applications of our model,
+                                                                      transforms range scans into 3D meshes through direct mesh
+     such as 3D printing, robotic manipulation, and sequential
+                                                                      surface optimization. PatchComplete [50] leverages local
+     part generation, where high physical realism is essential.
+                                                                      structural priors to fill in shapes from unseen categories.
+                     II. R ELATED W ORK                               Alternatively, generative methods like GANs [77], [73], [3],
+Articulated Object Modeling. Articulated object modeling              [64], [53] and AutoEncoders [42], [1] offer a different
+is a crucial and longstanding field in 3D vision and robotics,        approach by generating diverse, plausible shapes from partial
+encompassing a wide range of work in perception [16], [68],           inputs, though they often compromise on completion accuracy.
+[11], [30], [33], [15], [17], [14], [18], reconstruction [2], [43],   Our method leverages diffusion models and physics-aware
+[24], [62], and generation [28], [35]. These contributions            loss guidance, effectively reducing surface artifacts and
+            Input object       Condition                                   Latent diffusion                          Generation result
+                                𝑑×𝑑×𝑑 latent vec.
+
+
+                                                    …                                     …
+
+
+
+                Pose
+              proposal                                      Loss-guided sampling
+
+                                     Stability loss                                    Mobility loss
+
+
+
+
+              bounding box            collision loss      sample motion #1         sample motion #2        sample motion #3
+              motion axis             contact loss      collision & contact loss    contact loss only No loss (constraints satisfied)
+Fig. 2: Pipeline of our proposed framework. We train a pose proposal model to predict the missing part’s bounding box and a latent
+diffusion model conditioned on the input object’s point cloud and the missing part’s bounding box within the latent space of part SDF.
+During inference, the trained pose proposal model first predicts the missing part’s bounding box. We then apply the proposed physical-aware
+losses (contact and collision losses in static or dynamics states) to guide the sampling process.
+
+surpassing current state-of-the-art methods in producing                    A. Geometry-Conditioned Part Generation
+realistic and physics-plausible 3D shapes.
+                           III. M ETHOD                                            a) SDF Generation with Latent Diffusion.
+Given the full point cloud of an articulated object O that                     SDFusion [5] introduces a diffusion-based 3D generative
+has a missing part, we aim to generate a replacement part p                 model. The approach begins by compressing high-dimensional
+that integrates seamlessly into the object while adhering to                SDFs into a compact latent space using a 3D-VQVAE.
+geometric and physical constraints. We employ volumetric                    Specifically, an SDF X ∈ RD×D×D is encoded into a latent
+Truncated Signed Distance Fields (T-SDF) to model object                    vector z ∈ Rd×d×d by the encoder Eϕ . The encoded SDF is
+parts and train a 3D-VQVAE to compress these models into                    then reconstructed by the decoder Dτ after passing z through
+a discrete and compact latent space. Unlike prior research                  a vector quantization codebook VQ, i.e.,
+that employs SDF representation that often overlooks the
+                                                                                           z = Eϕ (X), and X ′ = Dτ (VQ(z)).             (1)
+object’s scale as generating SDF usually involves normalizing
+the part to the unit cube, our framework also emphasizes                    Afterwards, conditional diffusion model is trained on this
+accurate scaling of the objects for manufacturing purposes.                 learned latent distribution. The classifier-free guidance [20]
+Upon this part representation, our method utilizes a coarse-                and DDIM [55] sampling techniques are employed to enhance
+to-fine approach, involving two diffusion-based sub-models:                 the flexibility and efficiency of the generation process.
+a pose proposal model that determines the part’s approximate
+                                                                            Geometric Conditioning. The above framework allows
+position at the coarse level, and a part code generator that
+                                                                            the generation of missing parts using point cloud as the
+refines the shape based on geometric conditions (Sec. III-
+                                                                            condition. However, due to limited training data and the point
+A) and physical constraints (Sec. III-B). This integrated
+                                                                            cloud’s inherent ambiguity, relying solely on the point cloud
+framework ensures that the generated part can interact
+                                                                            often yields unsatisfactory results. To improve the model’s
+properly with external forces and fit accurately within the
+                                                                            performance, we leverage the part bounding box predicted by
+existing object structure. An overview of our pipeline is
+                                                                            our pose estimation model. Specifically, given the predicted
+shown in Fig. 2.
+                                                                            bounding box of the desired part, we rotate to canonical
+Part-Pose Proposal. We propose a diffusion-based pose
+                                                                            space and employ the ratio of the dimensions along the three
+estimator to determine the bounding box of the part to be
+                                                                            axes as an auxiliary condition for the diffusion model. We
+generated from the object point cloud P. Drawing inspiration
+                                                                            use the length ratio rather than absolute values since SDF
+from GenPose [72], we train a score-based diffusion model
+                                                                            representation is scale-agnostic. Note that although we allow
+Φθ alongside an energy-based diffusion model Ψϕ . First,
+                                                                            rotation to the input point cloud, the mesh is always generated
+we generate pose candidates pi i = 1K using Φθ. Then, the
+                                                                            in its canonical pose.
+pose energies Ψϕ (pi , P) are computed for each candidate via
+Ψϕ . By ranking the candidates based on their energies and                    Empirically, we adopt the PointNet++ [49] (ϕ1 ) to encode
+filtering out the lower-ranked ones, the remaining bounding                 the point cloud c1 ∈ RN ×3 , and a sinusoidal positional
+box candidates are aggregated into the final output using                   encoding followed by a two-layer MLP (ϕ2 ) to encode the
+mean pooling.                                                               bounding box ratio c2 ∈ R3 . The training objective for the
+TABLE I: Quantitative generation results on self-moving parts. “Phys.” denotes our percentage physical plausibility metric. “Ours, w/o
+loss-guided samp.” denotes our method without using the proposed loss-guided sampling.
+                                                                 Self-moving parts                                                        Dependent parts
+                                                 Slider drawer                           Hinge door                         Line handle                       Hinge knob
+     Method
+                                        CD↓          F-score↑     Phys.         CD↓          F-score↑     Phys.    CD↓        F-score ↑    Phys.     CD↓        F-score↑   Phys.
+     C-VAE                             0.00248        0.683        38.9        0.00106        0.867       45.6    0.01000       0.403      63.3     0.00028      0.894     31.5
+     Ours, w/o loss-guided samp.       0.00082        0.818        49.3        0.00083        0.873       71.1    0.00174       0.742      71.1     0.00026      0.912     78.9
+     Ours                              0.00060        0.862        74.3        0.00081        0.883       92.2    0.00173       0.744      85.9     0.00024      0.917     84.2
+
+                                   𝒚                     𝒚
+        𝒚                                                                  𝒚                          a scale-agnostic canonical space, we adjust the scale of each
+                                                                                                      part to match the predicted volume and apply transformations
+                                                 𝒛
+ 𝒛
+                        𝒛                    𝒙                     𝒙
+                                                                                                      according to the predicted pose during loss calculations.
+                  𝒙
+                                                                       𝒛                 𝒙
+                                                                                                      Mobility Losses. As shown in Fig. 3, certain part categories
+                                                                                                      must follow shared motion constraints. For instance, drawers
+Fig. 3: Normalized 3D coordinate and shared motion constraints                                        can move “out,” and hinge doors can rotate around one of the
+for certain part categories. Specifically, drawers could be pulled
+out along the +z axis, while doors could rotate around +x, −x,
+                                                                                                      four potential rotation axes. Thus, we extend both stability
++y, and −y axes.                                                                                      losses with motion. Since the joints of these parts have only
+                                                                                                      one degree of freedom, we could ensure the feasibility of
+diffusion model θ and encoders ϕ1 , ϕ2 is formulated as:
+                                                                                                      consistent part motion by random sampling the part states.
+     L(θ,ϕ1 , ϕ2 ) :=                                                                                 The enhanced loss functions are defined as follows:
+                  h                                            i
+                                                             2
+                                                                                                                                      X
+         Ez,c,e,t ∥ϵ − ϵθ (zt , t, D(ϕ1 (c1 )), D(ϕ2 (c2 )))∥ , (2)                                     ℓcoll−m (X, P) = EX̂∼M (X)       ReLU(−X̂(p) − α), (5)
+                                                                                                                                              p∈P
+where D(·) denotes a dropout operation, c1 , c2 are the
+                                                                                                         ℓcont−m (X, P) = EX̂∼M (X) min ReLU(X̂(p) − α).                           (6)
+conditions, and zt is the noisy latent variable at timestamp t.                                                                                p∈P
+   Finally, using the predicted bounding box from the pose
+                                                                                                      where M (X) is a set of transformed SDF. Note that for hinge
+proposal model, we scale the mesh by the cube root of the
+                                                                                                      doors, the ground truth rotation axis is unavailable during
+volume ratio between the predicted bounding box and the axis-
+                                                                                                      inference. However, as all four potential axes impose similar
+aligned bounding box of the generated mesh. This ensures the
+                                                                                                      constraints when rotating from 0 to 90 degrees, we opt for
+mesh is sized appropriately to fit the object’s empty region.
+                                                                                                      a shared axis for all hinge door instances. To ensure both
+B. Loss-Guided Physical Constraints
+                                                                                                      losses are differentiable, we opt to transform the point cloud
+Given an object’s point cloud, we predict the bounding box
+                                                                                                      instead of transforming the SDF directly.
+for the missing part, generate the desired part by sampling
+from the diffusion model using both the object’s point cloud                                          Loss-Guided Sampling. Conditional diffusion models aim
+and the bounding box as conditions, and scale the generated                                           to generate samples x0 given the condition y, where the
+mesh using the bounding box volume ratio. However, this                                               conditional score at timestamp t is derived using Bayes’ rule:
+generation process is agnostic to physical constraints and                                              ∇xt log pt (xt |y) = ∇xt log pt (xt ) + ∇xt log pt (y|xt )
+may result in parts incompatible with the original object. To                                                    1
+address this, we introduce physics-aware losses to guide the                                            = −√            ϵθ (xt , t) + ∇xt log pt (y|xt )
+                                                                                                               1 − αt
+diffusion sampling process, ensuring physical compatibility.                                                     1                    √
+Stability Losses. The most critical criterion for the generated                                         = −√            (ϵθ (xt , t) − 1 − αt · ∇xt log pt (y|xt )). (7)
+                                                                                                               1 − αt
+part is to avoid collision with the provided object point cloud
+P. Therefore, we define the collision loss by considering the                                            Hence, the ω-weighted modified score ϵθ is expressed as:
+predicted part-SDF value X(p) of the object point p:                                                                                  √
+                           X                                                                            ϵθ (xt , t, y) = ϵθ (xt , t) − 1 − αt ω · ∇xt log pt (y|xt ), (8)
+            ℓcoll (X, P) =      ReLU(−X(p) − α),             (3)
+                                                                                                         where the gradient term ∇xt log pt (y|xt ) is written as
+                                       p∈P                                                                 1
+                                                                                                      − √1−α    (ϵθ (xt , t, y) − ϵθ (xt , t)) in classifier-free guidance.
+                                                                                                              t
+where α represents a margin of tolerance. This loss function                                             To introduce physical constraints into the sampling process,
+penalizes the SDF values when object points are inside the                                            we approximate the gradient using our defined physics-aware
+predicted SDF (i.e., X(p) < 0), ensuring no parts of the                                              loss functions. As loss functions are defined on noise-free
+object intersect the generated part. Additionally, maintaining                                        samples, we compute the loss on the predicted noise-free
+proximity between the generated part and the object is crucial.                                       sample at time step t, denoted as x̂0 :
+Thus, we define contact loss to ensure no part of the object
+is beyond a distance α from the generated part:                                                        ∇xt log pt (y|xt ) ≈ ∇xt log pt (y|x̂0 )
+                                                                                                                                    exp(−ℓy (x̂0 ))
+                ℓcont (X, P) = min ReLU(X(p) − α),                                        (4)                             = ∇xt log                 = −ℓy (x̂0 ), (9)
+                                        p∈P                                                                                                 Z
+which penalizes excessive distances between the object points                                         where Z is the normalizing constant independent of xt .
+and the predicted SDF. Given that all parts are generated in                                            Thus, we combine classifier-free guidance and loss guid-
+                                TABLE II: Ablation studies on the pose proposal model and conditional generation model.
+                                                            Self-moving parts                                                            Dependent parts
+                                            Slider drawer                          Hinge door                           Line handle                             Hinge knob
+       Method
+                                    CD↓        F-score↑      Phys.        CD↓        F-score↑    Phys.        CD↓          F-score ↑       Phys.       CD↓         F-score↑        Phys.
+       Regress. pose proposal     0.00059        0.847        73.6       0.00134      0.736       50.0      0.00252          0.655          74.2     0.00036         0.847         81.1
+       w/o bbox condition         0.00178        0.740        53.5       0.00433      0.791       74.4      0.00784          0.572          67.0     0.00033         0.885         80.7
+       Full model                 0.00060        0.862        74.3       0.00081      0.883       92.2      0.00173          0.744          85.9     0.00024         0.917         84.2
+
+
+ Algorithm 1: Physical Plausibility Metric
+     input : Object point cloud P, mesh of the predicted missing part
+                x, set of position candidate C1 determined by grid search,
+                set of small movement C2 , and loss margin β.
+     output : Whether mesh x is physically plausible
+     initiate : C0 = ∅
+1  Remove components in x with volume < 10−7 ;
+2  if x contains multiple components or is not watertight then
+ 3      return false;
+4  Transform the mesh x into SDF representation X;
+5  forall position candidate c ∈ C1 do
+ 6      P c ← P − c; // translate point cloud by −c
+ 7      if ℓcollision−m (X, P c ) < β and ℓcontact−m (X, P c ) < β
+                                                                                                  (a) C-VAE (b) w/o loss-guided samp. (c) Ours     (a) C-VAE (b) w/o loss-guided samp. (c) Ours
+          then
+ 8           Add c to C0 ;                                                                      Fig. 4: Results of self-moving part generation. All visualizations
+          ′
+9 forall c ∈ C2 do
+                                                                                                are done in the objects’ canonical poses, with the base shapes in
+                                                                     ′                          green and the generated parts in red. While all methods can generate
+10       if exists c ∈ C0 where (ℓcollision−m (X, P c+c ) ≥ β
+                                   ′                                                            part shapes that are roughly reasonable, the bumpy surfaces and size
+           or ℓcontact−m (X, P c+c ) ≥ β) then
+11            return true;
+                                                                                                mismatches in baseline results hinder their physical plausibility.
+
+12   return false;
+
+ance to obtain the modified score:
+ϵθ (xt , t, y) = ϵθ (xt , t)+ω1 (ϵθ (xt , t, y)−ϵθ (xt , t))+ω2 ℓy (x̂0 ),
+                                                                   (10)
+where the ω1 , ω2 are guidance weights. Denote X0 to be the
+                                                                                                  (a) C-VAE (b) w/o loss-guided samp. (c) Ours      (a) C-VAE (b) w/o loss-guided samp. (c) Ours
+decoded SDF of latent code x0 , the ℓy (x0 ) is the sum of our
+defined physical-aware losses:                                                                  Fig. 5: Results of dependent part generation. All visualizations
+                                                                                                are done in the objects’ canonical poses, with the base shapes in
+           ℓy (x0 ) = ℓcoll + ℓcont + ℓcoll−m + ℓcont−m .                            (11)       green and the generated parts in red.
+                                                                                                agnostic SDF representation. To ensure fair comparisons, we
+                      IV. E XPERIMENTS                                                          scale the generated parts using our predicted pose and then
+This section demonstrates the effectiveness of our method in                                    use the same settings to process the results. We also include
+generating four types of common articulated objects: slider                                     our method’s performance without the proposed loss-guided
+drawers, hinge doors, hinge knobs, and line handles, where                                      sampling to demonstrate its effectiveness.
+the first two allow self-movements and the latter two must                                      A. Physics-Plausible Generation
+be attached to other parts (denoted as dependent parts). We                                     Metrics. We introduce a physical plausibility metric to
+then explore its potential applications in 3D printing, robot                                   evaluate the viability of generated shapes. As illustrated
+manipulation, and sequential part generation tasks.                                             in Algorithm 1, we first preprocess the meshes, excluding
+Data and Implementation. We train our models on the                                             those with multiple large connected parts or those that are
+GAPartNet dataset [16], a part-centric object model dataset                                     not watertight as physically infeasible. For the remaining
+with part-level annotations and actionability alignment across                                  meshes, a grid search around the part’s ground truth position
+part classes. Approximately 90% of instances are allocated for                                  is conducted to locate positions where both collision loss
+training for each part category, with the remainder reserved                                    (Eq. (5)) and contact loss (Eq. (6)) fall below a specified
+for evaluation. All part categories utilize the same VQVAE                                      threshold. A part is deemed physically plausible if its
+model trained across all part categories at an input SDF                                        movement along the +x and −x axes (for slider drawers)
+resolution of 128, while a separate diffusion model is trained                                  or along the −z axis (for other part categories) causes these
+for each category. Both our method and all baselines involve                                    losses to exceed the threshold. Notably, for hinge doors, a
+random rotation of input point clouds around the vertical axis                                  shared rotation axis is used during loss-guided sampling,
+during training for fair comparisons. For testing, we sample                                    while the ground truth rotation axis is used for evaluation.
+three different rotation angles for each object instance.                                       Besides, we also employ the Chamfer Distance (CD) and
+Baselines. Our primary baseline is the Conditional Variational                                  F-score [60] (@2%) for evaluation.
+Autoencoder (C-VAE) [54], which similarly utilizes a scale-                                     Self-moving Part Generation. As shown in Tab. I, our
+                       (a) 3D printing                                            (b) Sequential generation                   (c) Simulation for robot manipulation
+                  Rest state           Motion         Input point cloud Self-moving parts Dependent parts       Motion           "open the door"   "open the drawer"
+
+
+
+
+Fig. 6: Downstream applications of our method: (a) 3D printing for real-world object completion, (b) sequential part generation for
+complex structures, and (c) simulation for robot manipulation.
+
+                                                                                                        as the condition to generate the dependent parts.
+                                                                                                           Fig. 6(b) shows our results. Although only trained on
+                                                                                                        objects with one missing part, our model presents outstanding
+                                                                                                        generalizability to objects with multiple missing parts. This ca-
+                                                                                                        pability allows for the sequential part generation that adheres
+                                                                                                        to physical constraints, showcasing real-world applications
+w/ bounding box w/o bounding box   w/ bounding box w/o bounding box w/o bounding box w/ bounding box
+                                                                                                        such as obtaining a hierarchy of physically plausible parts
+Fig. 7: Comparison of incorporating the bounding box as                                                 given only bounding box-level design.
+condition. Adding the bounding box alongside the point cloud
+                                                                                                        Simulation for Robot Manipulation. To further validate
+improves the alignment of the generated part with the target object.
+                                                                                                        the physical plausibility and quality of our generated object,
+method significantly outperforms the baseline in terms of                                               we demonstrate that the generated parts can be manipulated
+both generation quality and physical plausibility on generating                                         using simple heuristics. Following the setup in [16], [15],
+self-moving parts. The results also highlight the essential role                                        we load the objects in URDF format into the IsaacGym
+of our proposed physical guidance in the generation process.                                            simulator [38] and apply a heuristic policy based on the
+Notably, as illustrated in Fig. 4, while the baseline method                                            estimated pose. Fig. 6(c) shows that our generated shapes
+or the absence of physical guidance often leads to collisions                                           exhibit high quality and can be successfully manipulated.
+or misalignments at the interface between the object and the                                            C. Ablation Studies and Analysis
+generated part, our approach consistently delivers parts that                                           This section delves into the effectiveness of different model
+seamlessly integrate with the original object, establishing a                                           components through ablation studies.
+robust foundation for subsequent dependent part generation.                                             Bounding Box Condition. We first verify the design of
+Dependent Part Generation. As shown in Tab. I, our                                                      adding the bounding box condition to the diffusion model.
+approach continues to markedly surpass the baseline on                                                  As shown by the results in Tab. II and Fig. 7, relying solely on
+dependent parts. Fig. 5 reveals that while the baseline                                                 the point cloud condition often yields part generation results
+method frequently produces a degenerated distribution (such                                             that fail to fit the input object, such as drawers colliding
+as generating oval-shaped handles regardless of input or                                                or doors not filling the whole empty space. Conversely,
+producing broken knobs), our method achieves consistent                                                 incorporating the bounding box as an auxiliary condition
+high-fidelity results that meet the physical requirements.                                              significantly improves the overall performance of our model.
+B. Downstream Applications                                                                              Pose Proposal Model. We then verify the effectiveness of
+3D Printing. To better illustrate the effectiveness and physical                                        adopting the diffusion-based pose proposal model. As also
+plausibility of our model, we 3D-printed the generated                                                  shown in Tab. II, leveraging the diffusion-based structure
+meshes. The printed parts not only fit seamlessly into the                                              produces object bounding boxes of higher accuracy, thus
+corresponding articulated objects but also demonstrated highly                                          benefiting the overall part generation quality.
+effective motions. Figure 6(a) shows these 3D-printed shapes,                                                                 V. C ONCLUSIONS
+                              1
+which were scaled down to 200    of their original size, resulting                                      In this paper, we propose a diffusion-based framework that
+in dimensions of approximately 10cm × 10cm × 10cm.                                                      integrates geometric conditioning and physical constraints,
+Sequential Part Generation. We then explore our method’s                                                ensuring high accuracy and fidelity of the generated parts in
+potential in sequential part generation. For an object with                                             shape and function under real-world interactions. Our results
+multiple missing parts, we first generate the self-moving parts                                         demonstrate substantial improvements in shape quality and
+using the ground truth bounding box of each missing part                                                physical plausibility over existing methods. These enhance-
+as the condition simultaneously. Once all self-moving parts                                             ments significantly benefit downstream applications such as
+are generated, they are assembled with the original object. A                                           3D printing and robot manipulation, where precision is crucial
+point cloud is then re-sampled from this assembly and serves                                            for the tasks’ success.
+                             R EFERENCES                                         [21] Hu, J., Fei, B., Xu, B., Hou, F., Yang, W., Wang, S., Lei, N., Qian,
+                                                                                      C., He, Y.: Topology-aware latent diffusion for 3d shape generation.
+ [1] Achlioptas, P., Diamanti, O., Mitliagkas, I., Guibas, L.: Learning repre-
+                                                                                      arXiv preprint arXiv:2401.17603 (2024)
+     sentations and generative models for 3d point clouds. In: International
+     Conference on Machine Learning (ICML) (2018)                                [22] Huang, Q.: Enhancing implicit shape generators using topological
+ [2] Chen, Q., Memmel, M., Fang, A., Walsman, A., Fox, D., Gupta, A.:                 regularizations. In: Joint Mathematics Meetings (2024)
+     Urdformer: Constructing interactive realistic scenes from real images       [23] Huang, S., Wang, Z., Li, P., Jia, B., Liu, T., Zhu, Y., Liang, W., Zhu,
+     via simulation and generative modeling. In: Towards Generalist Robots:           S.C.: Diffusion-based generation, optimization, and planning in 3d
+     Learning Paradigms for Scalable Skill Acquisition @ CoRL 2023                    scenes. In: Conference on Computer Vision and Pattern Recognition
+     (2023)                                                                           (CVPR) (2023)
+ [3] Chen, X., Chen, B., Mitra, N.J.: Unpaired point cloud completion on         [24] Jiang, Z., Hsu, C.C., Zhu, Y.: Ditto: Building digital twins of articulated
+     real scans using adversarial training. In: International Conference on           objects from interaction. In: Conference on Computer Vision and
+     Learning Representations (ICLR) (2020)                                           Pattern Recognition (CVPR) (2022)
+ [4] Cheng, K., Wu, R., Shen, Y., Ning, C., Zhan, G., Dong, H.: Learning         [25] Kazhdan, M., Bolitho, M., Hoppe, H.: Poisson surface reconstruction.
+     environment-aware affordance for 3d articulated object manipulation              In: Proceedings of Eurographics Symposium on Geometry Processing
+     under occlusions. In: Advances in Neural Information Processing                  (2006)
+     Systems (NeurIPS) (2023)                                                    [26] Kazhdan, M., Hoppe, H.: Screened poisson surface reconstruction.
+ [5] Cheng, Y.C., Lee, H.Y., Tulyakov, S., Schwing, A.G., Gui, L.Y.: Sdfu-            ACM Transactions on Graphics (TOG) 32(3), 1–13 (2013)
+     sion: Multimodal 3d shape completion, reconstruction, and generation.       [27] Kim, Y.M., Mitra, N.J., Yan, D.M., Guibas, L.: Acquiring 3d indoor
+     In: Conference on Computer Vision and Pattern Recognition (CVPR)                 environments with variability and repetition. ACM Transactions on
+     (2023)                                                                           Graphics (TOG) 31(6), 1–11 (2012)
+ [6] Chibane, J., Alldieck, T., Pons-Moll, G.: Implicit functions in feature     [28] Lei, J., Deng, C., Shen, B., Guibas, L., Daniilidis, K.: Nap: Neural 3d
+     space for 3d shape reconstruction and completion. In: Conference on              articulation prior. arXiv preprint arXiv:2305.16315 (2023)
+     Computer Vision and Pattern Recognition (CVPR) (2020)                       [29] Li, P., Liu, T., Li, Y., Han, M., Geng, H., Wang, S., Zhu, Y.,
+ [7] Dai, A., Diller, C., Nießner, M.: Sg-nn: Sparse generative neural                Zhu, S.C., Huang, S.: Ag2manip: Learning novel manipulation skills
+     networks for self-supervised scene completion of rgb-d scans. In:                with agent-agnostic visual and action representations. arXiv preprint
+     Conference on Computer Vision and Pattern Recognition (CVPR)                     arXiv:2404.17521 (2024)
+     (2020)                                                                      [30] Li, X., Wang, H., Yi, L., Guibas, L.J., Abbott, A.L., Song, S.: Category-
+ [8] Dai, A., Nießner, M.: Scan2mesh: From unstructured range scans to 3d             level articulated object pose estimation. In: Conference on Computer
+     meshes. In: Conference on Computer Vision and Pattern Recognition                Vision and Pattern Recognition (CVPR) (2020)
+     (CVPR) (2019)                                                               [31] Li, Y., Dai, A., Guibas, L., Nießner, M.: Database-assisted object
+ [9] Dai, A., Ruizhongtai Qi, C., Nießner, M.: Shape completion using                 retrieval for real-time 3d reconstruction. In: Computer Graphics Forum
+     3d-encoder-predictor cnns and shape synthesis. In: Conference on                 (2015)
+     Computer Vision and Pattern Recognition (CVPR) (2017)                       [32] Lin, C.H., Gao, J., Tang, L., Takikawa, T., Zeng, X., Huang, X., Kreis,
+[10] Deng, C., Jiang, C., Qi, C.R., Yan, X., Zhou, Y., Guibas, L., Anguelov,          K., Fidler, S., Liu, M.Y., Lin, T.Y.: Magic3d: High-resolution text-to-
+     D., et al.: Nerdi: Single-view nerf synthesis with language-guided               3d content creation. In: Conference on Computer Vision and Pattern
+     diffusion as general image priors. In: Conference on Computer Vision             Recognition (CVPR) (2023)
+     and Pattern Recognition (CVPR) (2023)                                       [33] Liu, G., Sun, Q., Huang, H., Ma, C., Guo, Y., Yi, L., Huang, H.,
+[11] Deng, C., Lei, J., Shen, W.B., Daniilidis, K., Guibas, L.J.: Banana:             Hu, R.: Semi-weakly supervised object kinematic motion prediction.
+     Banach fixed-point network for pointcloud segmentation with inter-part           In: Conference on Computer Vision and Pattern Recognition (CVPR)
+     equivariance. In: Advances in Neural Information Processing Systems              (2023)
+     (NeurIPS) (2024)                                                            [34] Liu, J., Savva, M., Mahdavi-Amiri, A.: Survey on modeling of
+[12] Ding, Y., Geng, H., Xu, C., Fang, X., Zhang, J., Dai, Q., Wei, S.,               articulated objects. arXiv preprint arXiv:2403.14937 (2024)
+     Zhang, Z., Wang, H.: Open6DOR: Benchmarking open-instruction                [35] Liu, J., Tam, H.I.I., Mahdavi-Amiri, A., Savva, M.: Cage: Controllable
+     6-dof object rearrangement and a VLM-based approach. In: Robotics:               articulation generation. In: Conference on Computer Vision and Pattern
+     Science and Systems (RSS) (2024)                                                 Recognition (CVPR) (2024)
+[13] Firman, M., Mac Aodha, O., Julier, S., Brostow, G.J.: Structured
+                                                                                 [36] Liu, M., Xu, C., Jin, H., Chen, L., Varma T, M., Xu, Z., Su, H.: One-
+     prediction of unobserved voxels from a single depth image. In:
+                                                                                      2-3-45: Any single image to 3d mesh in 45 seconds without per-shape
+     Conference on Computer Vision and Pattern Recognition (CVPR)
+                                                                                      optimization. In: Advances in Neural Information Processing Systems
+     (2016)
+                                                                                      (NeurIPS) (2023)
+[14] Geng, H., Li, Z., Geng, Y., Chen, J., Dong, H., Wang, H.: Partmanip:
+                                                                                 [37] Liu, R., Wu, R., Van Hoorick, B., Tokmakov, P., Zakharov, S., Vondrick,
+     Learning cross-category generalizable part manipulation policy from
+                                                                                      C.: Zero-1-to-3: Zero-shot one image to 3d object. In: International
+     point cloud observations. In: Conference on Computer Vision and
+                                                                                      Conference on Computer Vision (ICCV) (2023)
+     Pattern Recognition (CVPR) (2023)
+[15] Geng, H., Wei, S., Deng, C., Shen, B., Wang, H., Guibas, L.: Sage:          [38] Makoviychuk, V., Wawrzyniak, L., Guo, Y., Lu, M., Storey, K., Macklin,
+     Bridging semantic and actionable parts for generalizable articulated-            M., Hoeller, D., Rudin, N., Allshire, A., Handa, A., State, G.: Isaac gym:
+     object manipulation under language instructions. In: Robotics: Science           High performance gpu-based physics simulation for robot learning.
+     and Systems (RSS) (2024)                                                         arXiv preprint arXiv:2108.10470 (2021)
+[16] Geng, H., Xu, H., Zhao, C., Xu, C., Yi, L., Huang, S., Wang, H.:            [39] Mezghanni, M., Bodrito, T., Boulkenafed, M., Ovsjanikov, M.: Physical
+     Gapartnet: Cross-category domain-generalizable object perception and             simulation layer for accurate 3d modeling. In: Conference on Computer
+     manipulation via generalizable and actionable parts. In: Conference on           Vision and Pattern Recognition (CVPR) (2022)
+     Computer Vision and Pattern Recognition (CVPR) (2023)                       [40] Mezghanni, M., Boulkenafed, M., Lieutier, A., Ovsjanikov, M.:
+[17] Geng, Y., An, B., Geng, H., Chen, Y., Yang, Y., Dong, H.: End-to-                Physically-aware generative network for 3d shape modeling. In:
+     end affordance learning for robotic manipulation. In: International              Conference on Computer Vision and Pattern Recognition (CVPR)
+     Conference on Robotics and Automation (ICRA) (2023)                              (2021)
+[18] Gong, R., Huang, J., Zhao, Y., Geng, H., Gao, X., Wu, Q., Ai, W.,           [41] Mitra, N.J., Guibas, L.J., Pauly, M.: Partial and approximate symmetry
+     Zhou, Z., Terzopoulos, D., Zhu, S.C., et al.: Arnold: A benchmark                detection for 3d geometry. ACM Transactions on Graphics (TOG)
+     for language-grounded task learning with continuous states in realistic          25(3), 560–568 (2006)
+     3d scenes. In: International Conference on Computer Vision (ICCV)           [42] Mittal, P., Cheng, Y.C., Singh, M., Tulsiani, S.: Autosdf: Shape priors
+     (2023)                                                                           for 3d completion, reconstruction and generation. In: Conference on
+[19] Han, X., Li, Z., Huang, H., Kalogerakis, E., Yu, Y.: High-resolution             Computer Vision and Pattern Recognition (CVPR) (2022)
+     shape completion using deep neural networks for global structure and        [43] Mu, J., Qiu, W., Kortylewski, A., Yuille, A., Vasconcelos, N., Wang, X.:
+     local geometry inference. In: International Conference on Computer               A-sdf: Learning disentangled signed distance functions for articulated
+     Vision (ICCV) (2017)                                                             shape representation. In: International Conference on Computer Vision
+[20] Ho, J., Salimans, T.: Classifier-free diffusion guidance. arXiv preprint         (ICCV) (2021)
+     arXiv:2207.12598 (2022)                                                     [44] Nan, L., Xie, K., Sharf, A.: A search-classify approach for cluttered
+     indoor scene understanding. ACM Transactions on Graphics (TOG)               [70] Yu, X., Rao, Y., Wang, Z., Liu, Z., Lu, J., Zhou, J.: Pointr: Diverse point
+     31(6), 1–10 (2012)                                                                cloud completion with geometry-aware transformers. In: International
+[45] Nealen, A., Igarashi, T., Sorkine, O., Alexa, M.: Laplacian mesh                  Conference on Computer Vision (ICCV) (2021)
+     optimization. In: Proceedings of International Conference on Computer        [71] Yuan, Y., Song, J., Iqbal, U., Vahdat, A., Kautz, J.: Physdiff: Physics-
+     Graphics and Interactive Techniques in Australasia and Southeast Asia             guided human motion diffusion model. In: International Conference
+     (2006)                                                                            on Computer Vision (ICCV) (2023)
+[46] Nguyen, D.T., Hua, B.S., Tran, K., Pham, Q.H., Yeung, S.K.: A field          [72] Zhang, J., Wu, M., Dong, H.: Genpose: Generative category-level
+     model for repairing 3d shapes. In: Conference on Computer Vision                  object pose estimation via diffusion models. In: Advances in Neural
+     and Pattern Recognition (CVPR) (2016)                                             Information Processing Systems (NeurIPS) (2023)
+[47] Pauly, M., Mitra, N.J., Wallner, J., Pottmann, H., Guibas, L.J.:             [73] Zhang, J., Chen, X., Cai, Z., Pan, L., Zhao, H., Yi, S., Yeo, C.K.,
+     Discovering structural regularity in 3d geometry. ACM Transactions                Dai, B., Loy, C.C.: Unsupervised 3d shape completion through gan
+     on Graphics (TOG) 27(3), 1–11 (2008)                                              inversion. In: Conference on Computer Vision and Pattern Recognition
+[48] Poole, B., Jain, A., Barron, J.T., Mildenhall, B.: Dreamfusion: Text-to-          (CVPR) (2021)
+     3d using 2d diffusion. arXiv preprint arXiv:2209.14988 (2022)                [74] Zhang, S., Zhang, Y., Ma, Q., Black, M.J., Tang, S.: Place: Proximity
+[49] Qi, C.R., Yi, L., Su, H., Guibas, L.J.: Pointnet++: Deep hierarchical             learning of articulation and contact in 3d environments. In: International
+     feature learning on point sets in a metric space. In: Advances in Neural          Conference on 3D Vision (3DV) (2020)
+     Information Processing Systems (NeurIPS) (2017)                              [75] Zhang, Y., Hassan, M., Neumann, H., Black, M.J., Tang, S.: Generating
+[50] Rao, Y., Nie, Y., Dai, A.: Patchcomplete: Learning multi-resolution               3d people in scenes without people. In: Conference on Computer Vision
+     patch priors for 3d shape completion on unseen categories. In: Advances           and Pattern Recognition (CVPR) (2020)
+     in Neural Information Processing Systems (NeurIPS) (2022)                    [76] Zhao, W., Gao, S., Lin, H.: A robust hole-filling algorithm for triangular
+[51] Shi, R., Chen, H., Zhang, Z., Liu, M., Xu, C., Wei, X., Chen, L.,                 mesh. The Visual Computer 23, 987–997 (2007)
+     Zeng, C., Su, H.: Zero123++: a single image to consistent multi-view         [77] Zheng, X., Liu, Y., Wang, P., Tong, X.: Sdf-stylegan: Implicit sdf-based
+     diffusion base model. arXiv preprint arXiv:2310.15110 (2023)                      stylegan for 3d shape generation. In: Computer Graphics Forum (2022)
+[52] Sipiran, I., Gregor, R., Schreck, T.: Approximate symmetry detection         [78] Zhou, Z., Tulsiani, S.: Sparsefusion: Distilling view-conditioned
+     in partial 3d meshes. In: Computer Graphics Forum (2014)                          diffusion for 3d reconstruction. In: Conference on Computer Vision
+[53] Smith, E.J., Meger, D.: Improved adversarial systems for 3d object                and Pattern Recognition (CVPR) (2023)
+     generation and reconstruction. In: Conference on Robot Learning
+     (CoRL) (2017)
+[54] Sohn, K., Lee, H., Yan, X.: Learning structured output representation
+     using deep conditional generative models. In: Advances in Neural
+     Information Processing Systems (NeurIPS) (2015)
+[55] Song, J., Meng, C., Ermon, S.: Denoising diffusion implicit models. In:
+     International Conference on Learning Representations (ICLR) (2021)
+[56] Song, S., Yu, F., Zeng, A., Chang, A.X., Savva, M., Funkhouser, T.:
+     Semantic scene completion from a single depth image. In: Conference
+     on Computer Vision and Pattern Recognition (CVPR) (2017)
+[57] Sorkine, O., Cohen-Or, D.: Least-squares meshes. In: Proceedings
+     Shape Modeling Applications (2004)
+[58] Speciale, P., Oswald, M.R., Cohen, A., Pollefeys, M.: A symmetry
+     prior for convex variational 3d reconstruction. In: European Conference
+     on Computer Vision (ECCV) (2016)
+[59] Sung, M., Kim, V.G., Angst, R., Guibas, L.: Data-driven structural
+     priors for shape completion. ACM Transactions on Graphics (TOG)
+     34(6), 1–11 (2015)
+[60] Tatarchenko, M., Richter, S.R., Ranftl, R., Li, Z., Koltun, V., Brox, T.:
+     What do single-view 3d reconstruction networks learn? In: Conference
+     on Computer Vision and Pattern Recognition (CVPR) (2019)
+[61] Thrun, S., Wegbreit, B.: Shape from symmetry. In: International
+     Conference on Computer Vision (ICCV) (2005)
+[62] Tseng, W.C., Liao, H.J., Yen-Chen, L., Sun, M.: Cla-nerf: Category-
+     level articulated neural radiance field. In: International Conference on
+     Robotics and Automation (ICRA) (2022)
+[63] Wang, J., Xu, H., Xu, J., Liu, S., Wang, X.: Synthesizing long-term
+     3d human motion and interaction in 3d scenes. In: Conference on
+     Computer Vision and Pattern Recognition (CVPR) (2021)
+[64] Wu, R., Chen, X., Zhuang, Y., Chen, B.: Multimodal shape com-
+     pletion via conditional generative adversarial networks. In: European
+     Conference on Computer Vision (ECCV) (2020)
+[65] Xu, D., Jiang, Y., Wang, P., Fan, Z., Wang, Y., Wang, Z.: Neurallift-
+     360: Lifting an in-the-wild 2d photo to a 3d object with 360deg views.
+     In: Conference on Computer Vision and Pattern Recognition (CVPR)
+     (2023)
+[66] Xu, Z., He, Z., Song, S.: Universal manipulation policy network for
+     articulated objects. IEEE Robotics and Automation Letters (RA-L)
+     7(2), 2447–2454 (2022)
+[67] Yang, Y., Jia, B., Zhi, P., Huang, S.: Physcene: Physically interactable
+     3d scene synthesis for embodied ai. In: Conference on Computer Vision
+     and Pattern Recognition (CVPR) (2024)
+[68] Yi, L., Huang, H., Liu, D., Kalogerakis, E., Su, H., Guibas, L.: Deep part
+     induction from articulated object pairs. arXiv preprint arXiv:1809.07417
+     (2018)
+[69] Yu, X., Zhang, J., Liu, H., Li, D., Geng, H., Wang, H., Ding, Y.,
+     Chen, J.: Dexgraspnet 2.0: Learning generative dexterous grasping in
+     large-scale synthetic cluttered scenes. In: 2nd Workshop on Dexterous
+     Manipulation: Design, Perception and Control (RSS) (2024)
+

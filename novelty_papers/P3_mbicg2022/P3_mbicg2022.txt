@@ -1,0 +1,1459 @@
+                                                                                                                                                                                             1
+
+
+
+
+                                                     A Multi-body Tracking Framework -
+                                                 From Rigid Objects to Kinematic Structures
+                                                                Manuel Stoiber, Martin Sundermeyer, Wout Boerdijk, and Rudolph Triebel
+
+                                              Abstract—Kinematic structures are very common in the real world. They range from simple articulated objects to complex mechanical
+                                              systems. However, despite their relevance, most model-based 3D tracking methods only consider rigid objects. To overcome this
+                                              limitation, we propose a flexible framework that allows the extension of existing 6DoF algorithms to kinematic structures. Our approach
+                                              focuses on methods that employ Newton-like optimization techniques, which are widely used in object tracking. The framework
+                                              considers both tree-like and closed kinematic structures and allows a flexible configuration of joints and constraints. To project
+                                              equations from individual rigid bodies to a multi-body system, Jacobians are used. For closed kinematic chains, a novel formulation
+arXiv:2208.01502v2 [cs.CV] 14 Feb 2023
+
+
+
+
+                                              that features Lagrange multipliers is developed. In a detailed mathematical proof, we show that our constraint formulation leads to an
+                                              exact kinematic solution and converges in a single iteration. Based on the proposed framework, we extend ICG, which is a
+                                              state-of-the-art rigid object tracking algorithm, to multi-body tracking. For the evaluation, we create a highly-realistic synthetic dataset
+                                              that features a large number of sequences and various robots. Based on this dataset, we conduct a wide variety of experiments that
+                                              demonstrate the excellent performance of the developed framework and our multi-body tracker.
+
+                                              Index Terms—Multi-body tracking, 3D object tracking, Pose estimation, Real-time
+
+                                                                                                                      F
+
+                                         1    I NTRODUCTION
+
+
+                                         T    RACKING objects in 3D space and estimating their six
+                                              degrees of freedom (6DoF) pose is an essential task in
+                                         computer vision. The goal is to provide the position and
+                                                                                                                          and runtime. However, most state-of-the-art methods only
+                                                                                                                          implement the tracking of rigid objects without considering
+                                                                                                                          multi-body systems. While, in theory, such algorithms could
+                                         orientation with respect to the camera at high frequency,                        track bodies independently, in most cases, the task is un-
+                                         given consecutive images and the 3D model. For kinematic                         feasible without kinematic information. As a consequence,
+                                         structures, the object’s configuration is also required. It                      many methods with desirable properties can not be used in
+                                         directly corresponds to the 6DoF pose of all individual                          applications that feature kinematic structures.
+                                         rigid bodies in the system. Typical applications of 3D ob-                           To overcome this limitation, we propose a flexible frame-
+                                         ject tracking range from augmented reality to robotics. For                      work that allows the extension of rigid object tracking
+                                         augmented reality, the pose and configuration are used                           methods to kinematic structures. Our approach focuses on
+                                         to superimpose digital information on real-world objects.                        Newton-like optimization, which is widely used in various
+                                         In robotics, continuous estimates are needed to facilitate                       tracking techniques. The resulting framework allows a flex-
+                                         complex manipulation tasks and allow robots to react to                          ible configuration of multi-body systems with various joints
+                                         unpredicted changes in the environment. In many such                             and constraints. To the best of our knowledge, it is the first
+                                         applications, objects are not rigid. Instead, they consist of                    that is able to accurately model closed kinematic chains.
+                                         multiple connected bodies that form kinematic structures.                        Based on the developed framework, we extend our previous
+                                         Typical examples range from various tools, furniture, and                        work ICG [15] to multi-body tracking. ICG combines region
+                                         appliances to machinery and robots.                                              and depth information, is highly efficient, and performs well
+                                             For 3D object tracking, multiple challenges exist, includ-                   for a wide variety of objects and scenarios. Example images
+                                         ing occlusions, cluttered environments, motion blur, texture-                    of the extended method are shown in Fig. 1. In a thorough
+                                         less surfaces, object symmetries, computational complexity,                      evaluation on a novel, highly-realistic synthetic dataset, we
+                                         and many more. As a consequence, a wide variety of ap-                           demonstrate the quality and consistency of the developed
+                                         proaches have been developed [1], [2]. Methods are typically                     approach. In summary, our contributions are as follows:
+                                         differentiated by their use of keypoints [3], [4], explicit
+                                         edges [5], [6], direct optimization [7], [8], deep learning                         •   A unified framework that combines the projection to
+                                         [9], [10], image regions [11], [12], and depth information                              a minimal parameterization and the application of
+                                         [13], [14]. Depending on the application, all techniques                                pose constraints in a single formulation.
+                                         have their own advantages and disadvantages, showing                                •   Constraint equations that consider pose differences
+                                         different properties with respect to accuracy, robustness,                              and that directly operate on the rotation vector, cov-
+                                                                                                                                 ering the entire space of possible rotations.
+                                                                                                                             •   Thorough mathematical derivations with a proof that
+                                         •   M. Stoiber, M. Sundermeyer, W. Boerdijk, and R. Triebel are with the
+                                             Institute of Robotics and Mechatronics, German Aerospace Center (DLR),              shows that constraints enforce an exact solution for
+                                             82234 Wessling, Germany and with the Department of Informatics,                     which pose differences converge in a single iteration.
+                                             Technical University of Munich (TUM), 80333 Munich, Germany.                    •   A multi-body 3D tracking method that extends ICG
+                                             E-mail: {firstname.lastname}@dlr.de
+                                                                                                                                 and considers both depth and region information.
+                                                                                                                                             2
+
+                                                                                  In contrast to the use of a minimal parameterization,
+                                                                              Drummond and Cipolla [6] proposed an approach that
+                                                                              adopts Lagrange multipliers in combination with a Lie
+                                                                              group formalism. Their method first predicts the 6DoF
+                                                                              pose variation of all rigid bodies independently and later
+                                                                              ensures compatibility using velocity constraints. A detailed
+                                                                              comparison of this postimposed approach compared to preim-
+                                                                              posed methods using Jacobians was later presented [23]. The
+                                                                              experiments demonstrate that results for the two techniques
+                                                                              are identical. Also, they showed that while postimposed con-
+                                                                              straints are very efficient for simple kinematic chains and al-
+Fig. 1. Real-world examples that show the tracking of kinematic struc-
+                                                                              low temporary constraints, preimposed methods scale better
+tures. To illustrate the predicted pose and configuration, the object model   for more complex tree-like kinematic structures. In contrast
+is rendered as an overlay. The image on the left shows the tracking           to those mathematically exact constraints, approaches that
+of the medical robot MIRO, which consists of a 7 degrees-of-freedom           minimize the Mahalanobis distance [24] or that introduce
+chain structure. In the right image, the palm, wrist, and forearm of the
+humanoid robot David are tracked. The kinematic structure includes            soft revolute joints [25] were also proposed.
+multiple closed chains and consists of 12 individual bodies.                      Based on the presented principles to model kinematic
+                                                                              structures, various methods that employ different tracking
+                                                                              techniques have been developed. Approaches that consider
+     •   A realistic synthetic dataset that features a large                  depth information using the Iterative Closest Point (ICP) algo-
+         number of sequences with various moving robots.                      rithm [26] were proposed by [27] and [28]. Later, [29] fused
+    In the following, we first discuss related work on multi-                 information from region fitting, dense optical flow, and SIFT
+body object tracking. Subsequently, our multi-body tracking                   features [30]. Similarly, [31] combined SIFT features and
+framework is introduced, which allows to extend tracking                      dense color information with ICP-like depth measurements.
+algorithms that use Newton-like optimization techniques.                      Information from depth sensors and joint encoders was
+The framework is formulated without considering a par-                        utilized by [32]. Also, joint positions that are predicted using
+ticular parameterization. We then focus on the popular                        pixel-wise part classification on depth images were used
+axis-angle representation and derive all equations required                   [33]. Similarly, [34] employed pixel-wise part classification
+for joints and constraints. In addition, properties of our                    but directly considered depth values instead of joint po-
+constraint formulation are analyzed mathematically. This is                   sitions. Lately, an algorithm that fuses region and dense
+followed by a description of all modifications to ICG that are                color information was also presented [35]. With DART [13],
+required for multi-body tracking. Finally, after introducing                  [36], a general user-friendly method was developed that
+the created dataset, a thorough evaluation of the developed                   extends 6DoF tracking with signed distance functions [37]
+framework and multi-body tracker is presented. Note that                      to articulated objects. Later, the integration of DART with
+both the source code of our tracker and the developed                         a tactile sensor was studied by [38]. A similarly general
+dataset are publicly available.1,2                                            method that uses dense optical flow and ICP-like depth
+                                                                              measurements was developed by [39]. It was later renamed
+                                                                              to SimTrack [40]. Except for SimTrack, which implements
+2     R ELATED W ORK                                                          the postimposed constraints of Drummond and Cipolla [6],
+In the following section, we provide a detailed overview                      most methods use preimposed formulations similar to the
+of trackers for multi-body objects with a focus on gradient-                  approach of Lowe [18].
+based techniques and rigid bodies. Algorithms for elastic                         Apart from gradient-based methods, other optimization
+objects, such as human hands or bodies, are only briefly                      techniques were also adopted for the tracking of multi-body
+discussed. While some early methods [16], [17] employed                       objects. In the work of [41], an Unscented Kalman Filter (UKF)
+search algorithms to determine the pose and configuration                     was used to fuse different sources of information. A method
+of objects, Lowe [18] proposed the use of nonlinear least-                    that employs a Random Forest to directly regress to joint
+squares optimization. He showed that the approach is both                     angles was proposed by [42]. Also, [43] used the Coordinate
+robust and efficient, and allows to determine the state of                    Particle Filter [44] to track robot manipulators, considering
+articulated objects for large frame-to-frame motion. Simi-                    information from both depth images and joint measure-
+lar techniques were later adopted for model-based hand                        ments. Finally, deep learning was employed to recognize
+tracking [19] and to recover human body configurations                        2D keypoints on a robot [45] or use a render-and-compare
+[20]. Also, [21] proposed the tracking of articulated objects                 strategy for pose estimation [46]. In addition to methods
+using feature points in an Extended Kalman Filter (EKF). Fi-                  for rigid objects, a large amount of work on the tracking
+nally, a more formal derivation motivated by the Lagrange-                    of human hands and bodies exists. While deep learning
+d’Alembert formulation in classical physics was also pre-                     has become highly popular for those tasks [47], [48], [49],
+sented [22]. In all those methods, Jacobian matrices that                     some model-based methods still use the original formula-
+describe the variation of individual points or measurements                   tion of Lowe to consider the underlying kinematic structure
+for a minimal set of parameters are derived.                                  [50], [51], [52]. However, because techniques like keypoint
+                                                                              detection and regularization are highly optimized for their
+    1. https://zenodo.org/record/7548537                                      respective domains, there is no straightforward application
+    2. https://github.com/DLR-RM/3DObjectTracking                             of such algorithms to arbitrary multi-body systems.
+                                                                                                                                                 3
+
+3     M ULTI - BODY T RACKING                                                                       b 34
+In the following, we derive a flexible framework that allows                           θ3                          θ4            θ5
+to extend tracking algorithms from rigid objects to kinematic
+structures. For this, the general architecture of methods                               θ j3           b 14        θ j4         θ j5
+that are compatible with our approach is discussed. This is                                                                            b 25
+                                                                                               θ1                          θ2
+followed by an extension to tree-like structures and, finally,
+to closed kinematic structures. The provided formulation                                            θ j1            θ j2
+                                                                                                              θ0
+is very general and allows different parameterizations of
+poses, joints, and constraints.                                                                            θ j0
+
+
+3.1   Rigid Objects                                                  Fig. 2. Relation between variation parameters in a kinematic structure.
+                                                                     The 6DoF pose variations θ 0 to θ 5 of bodies are illustrated as vertices in
+For the task of 3D object tracking, a wide variety of al-            a graph. For the root body, the vertex is colored yellow. Connections to
+gorithms that use different sources of information have              parent bodies and the associated joint variations θ j1 to θ j5 are indicated
+been developed. Based on the considered data, most meth-             by blue arrows. For the root body, which does not have a parent, the joint
+                                                                     variation θ j0 directly describes the pose variation θ 0 . Finally, dashed red
+ods derive an energy function E(θθ ) or probability density          lines indicate the constraints b 14 , b 34 , and b 25 between bodies.
+function (PDF) p(θθ ) that depends on the pose variation
+vector θ . Given such a function, the pose that best explains
+the considered data is found by minimizing the energy or             where variation vectors θ i of individual bodies are functions
+maximizing the probability. While different techniques have          of the combined variation θ k . Given the definitions of gradi-
+been employed for this optimization task, the following              ent vectors and Hessian matrices, we can now write
+framework focuses on Newton-like methods.
+                                                                                                   n                       n
+    In general, Newton-like optimization iteratively esti-                          ∂Ek            X  ∂Ei ∂θθ i            X
+                                                                            g>
+                                                                             k =                 =                       =   g >J i ,          (3)
+mates the variation vector and updates the object pose. The                         ∂θθ k θ k =00 i=1 ∂θθ i ∂θθ k θ k =00 i=1 i
+estimated pose variation θ̂ is thereby calculated as follows
+                                                                                                   n
+                                                                                    ∂ 2 Ek            ∂θθ i > ∂ 2 Ei ∂θθ i
+                               H −1g ,
+                                                                                                   X
+                         θ̂ = −H                               (1)         Hk =                  ≈
+                                                                                    ∂θθ k θ k =00 i=1 ∂θθ k ∂θθ i2 ∂θθ k θ k =00
+                                                                                         2
+where the gradient vector g and the Hessian matrix H are                                           n                                           (4)
+the first- and second-order derivatives of the energy func-
+                                                                                                   X
+                                                                                                 ≈   J>i H i J i,
+tion E(θθ ) or the negative logarithmic probability − ln(p(θθ )).                                            i=1
+In the following, we derive our approach for the en-
+ergy function E(θθ ). Note, however, that with the relation          with g i and H i the gradient vector and the Hessian matrix
+E(θθ ) = − ln(p(θθ )), exactly the same equations can be used        of the rigid body i. Note that second-order derivatives of
+for PDFs. Finally, (1) is not only limited to classical New-         pose variations θ i with respect to θ k were neglected. The
+ton optimization with an exact Hessian matrix but also               Jacobian matrices J i describe how the variation of the entire
+allows the use of approximations from Gauss-Newton or                kinematic structure affects the pose of individual bodies. A
+quasi-Newton methods. As a consequence, many popular                 detailed derivation of the required body Jacobians is given
+algorithms, such as RAPID [5], PWP3D [11], or the object             in Section 4.2. One major difference of our formulation in
+tracker employed in Slam++ [53], are compatible with the             comparison to the approach of Lowe [18] is that we do not
+developed framework.                                                 calculate the change of each measurement with respect to
+                                                                     the combined variation θ k . Instead, the change of a body’s
+3.2   Tree-like Structures                                           measurements is first computed for the minimal 6DoF
+                                                                     pose variation θ i and then projected to the full kinematic
+In general, tree-like kinematic structures consist of individ-
+                                                                     structure. This has the advantage that the same gradient
+ual bodies that are connected by joints. All bodies, except for
+                                                                     vectors and Hessian matrices as for single object tracking
+the root, have a single parent. Based on those connections,
+                                                                     can be used. In addition, for kinematic structures with large
+the 6DoF pose variation θ of each body is described by joint
+                                                                     numbers of bodies and measurements, it is more efficient.
+variations θ j ∈ Rnj along the kinematic chain from the root.
+The number nj ∈ [0..6] describes how many degrees of
+freedom a particular joint allows for a body relative to its
+                                                                     3.3    Closed Kinematic Structures
+parent. Finally, the full variation of a kinematic structure
+with n bodies is hdescribedi by a combination of all joint           To model closed kinematic structures, we start from the
+                      >         >                                    previously defined tree-like structures and include addi-
+variations θ > k = θ j0 . . . θ jn . Note that, for the root body,
+the joint variation θ j0 directly describes the pose variation       tional constraints. A constraint describes any relation be-
+θ 0 . An example that shows the relation between individual          tween bodies that can be expressed by a constraint equation
+parameters in a kinematic structure is given in Fig. 2.              b (θθ k ) = 0 . A simple example is a rotational joint, where
+      Starting from the energy functions Ei (θθ i ) of individual    translational differences normal to the rotation axis have
+bodies, the combined energy of the kinematic structure can           to be zero. An illustration of the topology of a tree-like
+be calculated as the sum of the energy of all bodies                 kinematic structure with constraints between individual
+                                    n
+                                                                     bodies is shown in Fig. 2. Given n constraints, the full
+                                    X                                constraint equation for the kinematic structure is written
+                     Ek (θθ k ) =         Ei (θθ i ),          (2)
+                                                                     as b>          >       >
+                                                                            k = b 0 . . . b n . To integrate those constraints into the
+                                    i=1
+                                                                                                                                               4
+
+combined energy function Ek (θθ k ), we write the following                             Body                   MT P           Parent
+Lagrangian function
+                                                                                   θ                                          P     θp
+                                                                                            M                     J
+                L(θθ k , λ ) = Ek (θθ k ) + b k (θθ k )>λ ,    (5)
+                                                                                                        θ̄ j
+where λ is the vector of Lagrange multipliers. To find a                                        JT M                   PT J
+solution for θ k that satisfies the imposed constraints and
+minimizes the energy function, the following equation has            Fig. 3. Visualization of a body that is connected to its parent by a joint.
+                                                                     Model, parent, and joint coordinate frames M, P, and J are illustrated
+to be solved                                                         in yellow, blue, and red, respectively. For the coordinate frames, the
+                                                                     corresponding variation vectors θ , θ̄ j , and θ p , as well as the relative
+                          g (θθ ) + B k (θθ k )>λ !
+                                                
+                                                                     homogeneous transformations JT M , PT J , and MT P , are shown.
+          ∇L(θθ k , λ ) = k k                      = 0,  (6)
+                                 bk (θθ k )
+
+where the constraint Jacobian B k is the first-order derivative      4.1   Preliminaries
+of b k with respect to θ k . Detailed derivations of the con-        To define the pose between two reference frames A and B,
+straint function and Jacobian are given in Section 4.3.              the following transformation matrix AT B ∈ SE(3) is used
+      Analogous to the minimization of the nonlinear energy                                                
+function E(θθ ) of a single object, we want to linearize (6)                                    AR B   At B
+                                                                                          T
+                                                                                         A B =                ,              (8)
+around θ k = 0 and iteratively find a solution. For this, we                                      0     1
+use the first-order approximations g k (θθ k ) ≈ g k + H kθ k and    where AR B ∈ SO(3) is a rotation matrix and At B ∈ R3 is
+b k (θθ k ) ≈ b k + B kθ k to derive the following linear equation   a translation vector. They together describe the transforma-
+                " #      "                    #−1 " #                tion from B to A. For the variation of poses with a minimal
+                 θ̂ k     Hk            B>k        gk                set of parameters, we adopt the axis-angle representation for
+                      =−                              .        (7)   the rotation and write
+                  λ̂       Bk            0         bk
+                                                                                                                   
+                                                                                                 exp([θθ r ]× ) θ t
+Similar to (1), the derived linear equation is used to estimate
+                                                                                      T (θθ ) =                       ,        (9)
+                                                                                                     0          1
+θ̂ k and to iteratively minimize Ek (θθ k ) while, at the same
+time, considering the constraints b k (θθ k ) = 0 . Note that, in    where θ r ∈ R3 and θ t ∈ R3 are the rotational and    transla-
+                                                                     tional components of the variation vector θ > = θ >         θ>
+                                                                                                                                    
+general, given a positive definite Hessian H k and unique                                                                   r     t ,
+
+and non-contradicting constraint equations that lead to non-         and [θθ r ]× is the skew-symmetric cross-product matrix of θ r .
+zero and linearly independent row vectors in the constraint          Finally, to project the variation vector θ from reference frame
+Jacobian B k , the matrix in (7) is invertible and a unique          B to A, the following adjoint representation is used
+                                                                                                                     
+solution exists for the estimated variation vector θ̂ k .                                              AR B        0
+                                                                                      Ad(AT B ) =                       .        (10)
+     Finally, in contrast to the postimposed method of Drum-                                       [At B ]× AR B AR B
+mond and Cipolla [6], which first predicts unconstrained
+                                                                     Based on those general mathematical concepts, we are able
+poses and applies constraints later, our formulation directly
+                                                                     to describe kinematic structures and derive the required
+estimates a variation vector that is compatible with con-
+                                                                     body Jacobians and constraint equations.
+straints. In addition, the approach is not limited to velocity
+constraints. Together with our formulation for tree-like kine-
+matic structures, the developed multi-body tracking frame-           4.2   Body Jacobians
+work supports an efficient minimal parameterization while            Each body has a defined location relative to its joint and
+simultaneously providing the flexibility to add constraints          corresponding parent. In the following, we introduce a
+for closed chains and temporary limitations. It, therefore,          general class of joints that allow motion along a user-defined
+combines the best of both worlds.                                    set of rotational and translational axes. Based on the joint
+                                                                     reference frame J, motion along these directions is modeled
+                                                                     by the variation vector θ j . The full 6DoF pose variation θ of
+4   PARAMETERIZATION                                                 a body’s model frame M given the variation of its parent
+                                                                     and joint is then defined as follows
+In this section, we derive all equations that are required to                          T (θθ ) = MT P T (θθ p ) PT J T (θ̄ j ) JT M ,       (11)
+define a kinematic structure. For the pose parameterization,
+we thereby focus on the axis-angle representation. Note              where P is the reference frame of the parent and θ p the
+that while tracking algorithms based on Euler angles, twist          corresponding 6DoF variation vector. An illustration of the
+coordinates, or quaternions have also been developed, in             transformations is shown in Fig. 3. The bar above the joint
+our experience, this parameterization is the most popular.           variation vector θ̄ j indicates the extension of θ j , which has
+After an introduction to general mathematical concepts,              nj dimensions, to a 6DoF vector. For a typical joint that only
+Jacobian matrices and constraint equations are derived. In           allows movement along specified axes of the joint frame, we
+both cases, we allow to lock or release the rotation and trans-      simply set fixed directions to zero.
+lation along individual coordinate axes, facilitating various            To project equations of individual bodies to the multi-
+different joints and constraints. Finally, we describe how to        body system, Jacobians are used. Given a body’s joint and
+update the pose of individual bodies.                                parent, we are able to formulate a recursive strategy to
+                                                                                                                                                                      5
+
+calculate the Jacobian. Based on the Jacobian of the parent                                                             θa, θ b)
+                                                                                                                  AT B (θ
+                                                                                                           Ma                                Mb T B
+body J p , we calculate                                                                                            A T Ma          B                Body b
+                                                                                                     θa
+            ∂θθ             ∂θθ       h
+                                                       θ
+                                                      ∂θ
+                                                              i
+        J =               =       Jp + 0               θj
+                                                      ∂θ    0              ,   (12)                                                          Mb       θb
+            ∂θθ k θ k =00   ∂θθ p                                      0
+                                                                  θ k =0                            Body a                A
+                                  θ
+                                 ∂θ
+where the partial derivative ∂θ   θ j has to be added at the                                                             Ma T Mb
+correct location that corresponds to the position of θ j in
+the vector θ k . The advantage of this recursive strategy is                          Fig. 4. Illustration of a constraint between two bodies a and b. The
+that it is not necessary to assemble the derivatives of all                           model coordinate frames Ma and Mb , as well as the variation vectors
+                                                                                      θ a and θ b are illustrated in yellow and blue, respectively. The constraint
+individual joints along the kinematic chain. Instead, we                              coordinate frames A and B associated with bodies a and b are colored
+simply consider the kinematic chain using the Jacobian of                             in red. The relative transformation AT B (θθ a , θ b ) is calculated from Mb T B ,
+the parent. For the root body, the parent Jacobian J p is                             Ma T Mb , and AT Ma and is considered in the constraint equation.
+
+simply zero. To calculate the Jacobian, we now only require
+the partial derivatives of the body variation with respect to
+the variations of the joint and parent.                                               the extended 6DoF constraint equation for all rotational and
+   Starting from (11) and knowing that the adjoint repre-                             translational axes as follows
+                                                                                                                                            
+sentation in (10) can be used to project variation vectors                                                                   Ar B (θθa, θ b)
+                                                                                                      b̄ ab (θθ a , θ b ) =                    , (18)
+between reference frames, we write the following relations                                                                          θa, θ b)
+                                                                                                                              At B (θ
+
+                          θ |θ j =00 = Ad(MT P ) θ p ,                         (13)   where Ar B is the rotation vector, and At B is the translation
+                                                                                      vector of the transformation matrix AT B . The rotation vector
+                          θ |θ p =00 = Ad(MT J ) θ̄ j .                        (14)   and the rotation matrix are related by the exponential map
+                                                                                      AR B = exp([Ar B ]× ). Note that, depending on the directions
+As can be seen from those equations, the required first-order                         that should be constrained, only individual elements of the
+derivatives are                                                                       extended constraint equation b̄ ab are used. The resulting
+                          ∂θθ                                                         reduced constraint equation is denoted b ab .
+                                        = Ad(MT P ),                           (15)       Given a constraint equation, the corresponding con-
+                          ∂θθ p θ k =00
+                                                                                      straint Jacobian can be calculated using body Jacobians J
+                           ∂θθ                                                        that were derived in the previous section as follows
+                                         = Ad(MT J ).                          (16)
+                           ∂θ̄ j θ k =00                                                                   ∂bbab           ∂bbab      ∂bbab
+                                                                                                 B ab =                  =       Ja +       Jb        .           (19)
+Note that (16) considers the derivative with respect to the                                                ∂θθ k θ k =00   ∂θθ a      ∂θθ b         0
+                                                                                                                                               θ k =0
+extended variation vector θ̄ j . To get the first-order derivative
+  θ
+ ∂θ
+                                                                                      For the required partial derivatives of the extended con-
+∂θθ j θ k =0
+           0
+             with respect to the variation vector θ j , one simply                    straint equation b̄ ab with respect to the pose variations θ a
+assembles the columns from the partial derivative in (16)                             and θ b , the calculation is quite lengthy. This is especially the
+that are considered by θ j . With the derived formulation,                            case for the rotational constraint, which considers the non-
+we are able to model various joints, including revolute,                              trivial change of the rotation vector Ar B for the variation of
+prismatic, or spherical joints. For more specific joints, such                        the two bodies. Consequently, we provide the full derivation
+as screw connections, it is typically also straightforward to                         in Appendix A and only state the following final results
+derive the necessary first-order derivatives as a combination                                                                               
+of the motion along individual axes. Instead of directly                                          ∂b̄ ab             −CC A R Ma         0
+                                                                                                                 =                             ,    (20)
+assembling columns from (16), one then simply multiplies                                           ∂θθ a θ k =00    AR Ma [Ma t B ]× −A R Ma
+                                        ∂θ̄
+with the joint’s partial derivative ∂θθ jj to get the derivative                                                                           
+                                                                                                  ∂b̄ ab               C A R Mb         0
+ θ
+∂θ     ∂θθ ∂θ̄ j                                                                                                 =                            .     (21)
+ θ j = ∂θ̄ j ∂θ
+∂θ            θ j required for the body Jacobian.                                                  ∂θθ b θ =00
+                                                                                                            k
+                                                                                                                    −AR Mb [Mb t B ]× AR Mb
+                                                                                      To obtain the derivatives for the reduced constraint equation
+4.3     Constraint Equations                                                          b ab , which are required in (19), one simply assembles the
+In the following, we derive constraints that consider ro-                             rows from (20) and (21) that correspond to the constrained
+tational and translational differences between two bodies                             axes of coordinate frame A. Finally, given the Jacobians B ab
+along individual axes. Differences are calculated with re-                            of individual constraints, the full constraint Jacobian B k can
+spect to the constraint reference frames A and B, which are                           be assembled by row-wise concatenation of those matrices.
+defined for the corresponding bodies a and b. Constrained                                   The matrix C , which is used in the calculated first-order
+differences between those two frames are enforced to be                               derivatives and which we call variation matrix, is defined as
+zero. The relative pose between frames A and B, given the                                       α     α       α             α      α 
+                                                                                         C = cot           I − [ee]× + 1 − cot              ee > , (22)
+pose variation vectors θ a and θ b , is written as                                              2       2       2              2       2
+            θ a , θ b ) = AT Ma T (θθ a )   −1
+                                                            θ b ) Mb T B ,            where α ∈ R is the rotation angle and e ∈ R3 with keek2 = 1
+      AT B (θ                                    Ma T Mb T (θ                  (17)
+                                                                                      is the rotation axis of the rotation vector Ar B = αee evaluated
+where Ma and Mb are the model frames of bodies a                                      at θ k = 0 . The matrix describes how the rotation vector Ar B
+and b. An illustration of the transformation is shown in                              changes with the variation of a subsequent infinitesimal ro-
+Fig. 4. Based on the relative pose AT B (θθ a , θ b ), we define                      tation. It is derived in Appendix A as part of the calculation
+                                                                                                                                  6
+
+of (20) and (21). In Appendix B, we show that the variation        pose update. With the estimated joint variation θ̂ j and the
+matrix C is a normal, non-symmetric, and non-orthogonal            pose of the parent, the body pose is updated as follows
+matrix that is directly related to the rotation matrix by                                +                ˆ
+                                                                                      AT M = AT P PT J T (θ̄ j ) JT M ,        (25)
+                            >       −1        −1    >
+                 AR B = C       C        =C        C .     (23)
+                                                                   where A is some arbitrary frame of reference such as the
+Also, for the rotation vector Ar B , we are able to prove that     camera frame. Like in (11), the full 6DoF variation vector
+                                          >                        θ̄ˆj has to be used for the calculation of the transformation
+                   Ar B = C Ar B = C          Ar B .       (24)
+                                                                   matrix. Again, it is simply created by adding zeros to the
+This shows that the rotation vector Ar B is an eigenvector of      fixed axes of our joint variation. Note that for the pose of
+both the original and transposed variation matrix C .              the joint coordinate frame J, either the transformation with
+    For the approach in Section 3.2, which uses body Jaco-         respect to the body JT M or the parent PT J is fixed. The other
+bians to project equations to a minimal parameterization,          is inferred from the previous pose estimates of the body and
+only exact solutions are possible. At the same time, for the       parent, as well as the fixed transformation. While most of the
+constraint approach in Section 3.3 and the equations pro-          time, both options are valid, for some joints, which allow, for
+posed in this section, kinematic compliance is not apparent.       example, rotation around two axes, it makes a difference if
+Especially for the rotation, which is highly non-linear in         JT M or PT J is fixed.
+Euclidean space, one could expect that multiple iterations               Finally, to update the root body, which does not have a
+of the Newton optimization are required to converge to a           parent, the following strategy is adopted
+kinematically accurate result. However, in Appendix C, we
+                                                                                     +                     ˆ
+are able to prove mathematically that this is not the case. In                    AT M0 = AT M0 M0 T J0 T (θ̄ j0 ) J0 T M0 .   (26)
+our proof, the developed constraint equations and Jacobians        It considers the variation with respect to the previous pose
+are introduced into the linear equations of the Newton             estimate in the joint’s frame of reference. In summary, the
+optimization. Also, the previously developed property that         developed approach allows us to estimate all body poses
+Ar B = C Ar B is used. Based on this, we calculate the relative    in the kinematic structure, ensuring that variation vectors
+pose change per iteration. The results demonstrate that            comply with constraints and poses are only updated along
+both rotational and translational constraints converge to a        free joint directions.
+kinematically compliant result in a single iteration. While
+the proof in Appendix C assumes that constraint coordinate
+frames are equal to model frames, experiments in Section 6.4       5     I MPLEMENTATION
+demonstrate that results also hold for more general cases.         The following section considers the extension of our work
+    If constraint equations are fulfilled and b̄ ab = 0 , the      ICG [15] to multi-body tracking. ICG is a highly-efficient
+coordinate frames A and B are equal, and the variation             probabilistic tracker that considers sparse region and depth
+matrix C reduces to the identity matrix. As a consequence,         information for the tracking of multiple independent ob-
+the derivatives in (20) and (21) turn into the adjoint repre-      jects. For an efficient representation of geometry that avoids
+sentations − Ad(AT Ma ) and Ad(AT Mb ). A short proof of this      online rendering, it utilizes a so-called sparse viewpoint
+is given in Appendix D. The derived expressions directly           model that stores randomly sampled contour and surface
+correspond to the formulation of Drummond and Cipolla              points, as well as other information, for views all around
+[6]. This equivalence demonstrates that our approach is            the object. For the region modality, color histograms are
+an extension of their method. However, the big advantage           used to differentiate between the object and the background.
+of our generalization is that we directly operate on pose          During tracking, contour points are projected into the image
+differences instead of velocities. This ensures that even if       to define the location of so-called correspondence lines. For
+the pose constraint is not fulfilled initially, our method         each line, a discrete probability distribution for the contour
+will automatically converge to a consistent result. As a           location is computed based on the probability that pixels be-
+consequence, it is possible to model closed chains or add          long to the foreground or background. For the depth modal-
+temporary constraints that are not currently fulfilled. Both       ity, an ICP-like approach is implemented that computes the
+cases are not viable using velocity constraints. In addition,      distance between surface model points and closest corre-
+we would like to highlight the benefits of directly using          spondence points from the depth image. It uses the point-
+the rotation vector in the constraint equations. Compared          to-plane error metric and assumes a normal distribution.
+to other options, such as using orthogonal axes, our formu-        For the maximization of the joint PDF, ICG employs Newton
+lation has the advantage that it provides consistent results       optimization with Tikhonov regularization. To parameterize
+over the entire space of possible rotations. We are, therefore,    the pose variation, it adopts the axis-angle representation.
+able to successfully recover even from maximum rotational          ICG, therefore, fits perfectly into the developed multi-body
+differences of α = π in a single iteration.                        tracking framework. For the implementation, we directly
+                                                                   build on the available source code3 . If not stated otherwise,
+4.4   Pose Update                                                  parameter values from the corresponding publication [15]
+                                                                   are used. In the following, we describe modifications that
+Given the derived Jacobians and constraint equations, we
+                                                                   are required for the extension to multi-body tracking.
+are able to estimate   the variation   vector of the kinematic
+                h
+                  >          >
+                               i                                        For kinematic structures, it is very common that indi-
+structure θ >
+            k = θ j0 . . . θ jn using the linear relation of the   vidual bodies intersect or that they are very close together.
+Newton optimization in (7). Similar to the calculation of
+body Jacobians, we formulate a recursive strategy for the              3. https://github.com/DLR-RM/3DObjectTracking
+                                                                                                                                           7
+
+                                                                              length and surface area of all views and bodies within an
+         Region Modality                     Depth Modality
+                                                                              object as reference. Also, except for the Medical Robot, which
+                                                                              is shown in Fig. 6, a maximum of 300 correspondence lines
+                                                                              and points is deployed per body. For the Medical Robot,
+                                                                              which consists of equally sized bodies, we only use 100 lines
+                                                                              and points to improve computational efficiency.
+                                                                                  The last modification considers the maximization of the
+                                                                              joint probability using the Newton method. Similar to ICG,
+                                                                              the required variation vector θ̂θ k is estimated using the
+                                                                              linear relation in (7). However, in contrast to the original
+Fig. 5. Validation strategies for the region and depth modality. Valid        implementation, we do not add regularization to each body
+points are visualized with a circle, while invalid points are marked by a     separately. Instead, we directly add the diagonal regulariza-
+cross. For the region modality, the body in the center and lower right        tion matrix Σ to the Hessian of the kinematic structure H k .
+corner are rendered with the same region ID. To check if a contour point
+is valid, pixels on a line along the normal vector are evaluated. If the
+                                                                              The diagonal elements of Σ consist of the rotational and
+distance to the inside is interrupted by another silhouette or the distance   translational parameters λr = 100 and λt = 1000. They
+to the outside is interrupted by the same silhouette, the corresponding       are applied to the respective rotational and translational
+contour point is rejected. For the depth modality, all bodies are rendered    components of the full variation vector θ k . Finally, the
+with unique values. Any surface point that is not on the body’s own
+silhouette is invalid.                                                        constraint Jacobian B k and the Hessian matrix H k have
+                                                                              very different orders of magnitude. To ensure stability when
+                                                                              solving the linear equation of the optimization, we use a
+Also, different bodies often belong to the same region.                       robust Cholesky decomposition with pivoting.
+As a consequence, one of the main modifications of ICG                            Since, in the evaluation, our tracker deals with large
+considers the validation of contour and surface points. To                    frame-to-frame pose differences, we conduct 6 iterations
+validate surface points from depth modalities, a silhouette                   in which correspondences are established. For the scale
+image is rendered that contains all bodies. Based on this                     parameter of the region modality, we use s = {9, 7, 5, 2}.
+image, surface points of a body are considered valid if they                  Also, the correspondence point threshold of the depth
+fall on the corresponding silhouette. Note that the same                      modality, which is given in millimeters, is defined as rt =
+rendering can be employed for multiple modalities that use                    {100, 80, 50}, and is sampled with a stride of 8 mm. Note
+the same camera. For contour points from region modalities,                   that values for the thresholds rt and the stride are scaled
+we also render a silhouette image. However, instead of                        according to the depth of model points and are defined at
+using a unique ID for each body, a region ID is assigned                      a reference distance of 1 m. In addition to those parame-
+to each body, which is rendered to the respective silhouette.                 ters, we use the standard deviations σr = {25, 15, 10} and
+Bodies with the same region ID belong to the same region                      σd = {50, 30, 20}, which are given in pixels and millimeters,
+and consider similar color statistics. As described in [15], it is            respectively. The provided sets define parameters for each
+essential that, for each correspondence line, the body region                 iteration, with the last value employed in all remaining
+on the inside and the non-body region on the outside of                       iterations. Finally, with the developed framework and the
+the contour are not interrupted for a minimum continuous                      described modifications, our Multi-body ICG algorithm can
+distance along the line, which was defined as 3 segments.                     be used for the tracking of a wide variety of open and closed
+Consequently, for each contour point, we check if rendered                    kinematic structures.
+pixels along the normal vector fulfill this rule. If it is vi-
+olated, the contour point is rejected. An illustration of the
+described validation strategies is shown in Fig. 5. In addition               6     E VALUATION
+to contour point validation, the silhouette image is also used
+to check whether pixel values that should be assigned to                      In the following section, we provide a detailed evaluation
+color histograms are on the correct silhouette. If they are on                of the developed framework and Multi-body ICG tracker.
+the wrong silhouette, they are ignored. Both the rendering                    For this, a newly created dataset and the used evaluation
+and validation are repeated for each correspondence search.                   metrics are introduced. Based on those sequences, we assess
+    In addition to validation strategies, we allow indi-                      different configurations of kinematic structures with respect
+vidual region modalities to share color histograms. This                      to quality and efficiency. After this, the convergence of
+is especially beneficial if individual bodies are occluded                    constraints is analyzed. In addition, while the focus of this
+while other bodies that model the same region are still                       paper is a general framework that can be used with various
+visible. Also, color histograms consider more information                     methods, a comparison to another algorithm is also pro-
+and, therefore, perform slightly better. Another modification                 vided. Finally, we discuss limitations of our approach. All
+required for multi-body tracking considers the number of                      experiments are conducted on a computer with an Intel Core
+correspondence lines and points each modality deploys.                        i9-11900K CPU and a NVIDIA RTX A5000 GPU. Qualitative
+Since the size of bodies varies widely, the number has to                     results in real-world applications, as well as sequences from
+be dynamically adapted to uniformly cover the contour and                     our dataset, are provided in the supplementary video.4 Note
+surface of all bodies. We, therefore, scale the number of lines               that both the source code for our tracker and the dataset are
+and points according to the surface area and contour length                   publicly available.1,2
+of a body’s current silhouette relative to a reference area
+and length. In the evaluation, we use the maximum contour                         4. https://www.youtube.com/watch?v=0ORZvDDbDjA
+                                                                                                                                                                8
+
+
+             Gripper                          Medical Pliers                         Ground Truth                               Azure Kinect
+
+
+
+
+         Medical Robot                         Picker Robot                           Active Stereo                                   Stereo
+
+
+
+
+         Robot Fingers                          Robot Wrist                 Fig. 7. Depth image qualities provided in the RTB dataset, featuring
+                                                                            Ground Truth with perfect measurements, noise characteristics from an
+                                                                            Azure Kinect camera, and stereo reconstructions from SGM. For Active
+                                                                            Stereo, the pattern from a dot projector is simulated to add additional
+                                                                            texture information, while Stereo operates without a pattern.
+
+                                                                                                          TABLE 1
+                                                                                      Characteristic numbers and thresholds for objects
+                                                                                                included in the RTB dataset.
+
+Fig. 6. Multi-body objects included in the RTB dataset, featuring the
+
+
+
+
+                                                                                                                  Medical
+
+
+                                                                                                                            Medical
+                                                                                                        Gripper
+Gripper, Medical Pliers, Medical Robot, Picker Robot, Robot Fingers,
+
+
+
+
+                                                                                                                                               Fingers
+                                                                                                                                      Picker
+                                                                                                                            Robot
+
+
+                                                                                                                                      Robot
+
+                                                                                                                                               Robot
+
+
+                                                                                                                                                         Robot
+                                                                                                                  Pliers
+
+
+
+
+                                                                                                                                                         Wrist
+and Robot Wrist. The Gripper, Picker Robot, and Robot Wrist contain
+closed kinematic chains. Note that for the Robot Fingers, the wrist is
+locked, and only finger joints are moving, while the Robot Wrist features
+locked fingers and a movable wrist.                                          Number of Bodies            9          5        8        11        16        12
+                                                                             Degrees of Freedom          2          4        7         3        15         2
+                                                                             Closed Chains               4          0        0         6         0         4
+6.1   Robot Tracking Benchmark                                               Error Threshold et [m]    0.01       0.01      0.1       0.1      0.05      0.05
+
+In the past, evaluations of multi-body tracking and pose
+estimation methods considered only a very limited number
+                                                                            different characteristics. While the first quality provides per-
+of sequences. Consequently, experiments were typically of
+                                                                            fect ground truth, the second considers measurements with
+a more qualitative nature [31], [32], [33], [36], [40], [54]. The
+                                                                            the distance-dependent noise characteristics of the Azure
+main reason is that diverse real-world data with moving
+                                                                            Kinect time-of-flight sensor [56]. Smoothed depth is thereby
+cameras and high-quality pose annotations is hard to obtain,
+                                                                            modeled using random Gaussian shifting, and, at very dark
+even if object configurations can be measured. However,
+                                                                            surfaces, missing measurements are considered. Finally, for
+for a reliable evaluation, a sufficient number of realistic
+                                                                            the Active Stereo and Stereo qualities, two stereo RGB images
+sequences with accurate ground truth is essential.
+                                                                            with and without a pattern from a simulated dot projector
+    We therefore created the Robot Tracking Benchmark (RTB).
+                                                                            were rendered. Depth images were then reconstructed using
+It is a novel synthetic dataset that was developed using
+                                                                            the Semi-Global Matching (SGM) algorithm [57]. Examples of
+the procedural rendering pipeline BlenderProc5 . Example
+                                                                            the four depth qualities are shown in Fig. 7.
+images of the dataset are shown in Fig. 6. To facilitate the
+creation of the dataset, we extended BlenderProc to load                        The benchmark features six robotic systems with differ-
+robot models from URDF files. Also, for the generation                      ent kinematics, ranging from simple open-chain and tree
+of articulated motions, forward and backward kinematics                     topologies to structures with complex closed kinematics.
+were integrated. Our open-source pipeline produces photo-                   Example images of all multi-body objects included in the
+realistic sequences with HDRi lighting6 and physically-                     dataset are shown in Fig. 6. An overview of their kinematic
+based materials. Perfect ground truth annotations for cam-                  structure is given in Tab. 1. For each robotic system, we
+era and robot trajectories are provided in the BOP format                   provide three difficulty levels: Easy, Medium, and Hard. In
+[55]. Many physical effects, such as motion blur, rolling                   all sequences, the kinematic system is in motion. However,
+shutter, and camera shaking, are accurately modeled to                      while for Easy sequences, the camera is mostly static with
+reflect real-world conditions. For each frame, we also gener-               respect to the robot, Medium and Hard sequences feature
+ated the following four depth qualities: Ground Truth, Azure                faster and shakier motions for both the robot and camera.
+Kinect, Active Stereo, and Stereo. They simulate sensors with               Consequently, motion blur increases, which also reduces the
+                                                                            quality of stereo matching. Finally, for each object, difficulty
+  5. https://github.com/DLR-RM/BlenderProc                                  level, and depth image quality, 10 sequences with 150
+  6. https://polyhaven.com/hdris                                            frames were rendered. In total, this results in 108.000 frames
+                                                                                                                                                                                        9
+
+that feature different kinematic structures, motion patterns,                                    TABLE 2
+depth measurements, scenes, and lighting conditions. In            Comparison of different kinematic configurations on the RTB dataset,
+                                                                    showing ADD-S area-under-curve scores in percent and average
+summary, given the diverse data, the Robot Tracking Bench-          runtimes in milliseconds. Tree-like structures are indicated by a ? .
+mark allows to extensively measure, compare, and ablate
+the performance of multi-body tracking algorithms, which
+
+
+
+
+                                                                                                                                                                                 Runtime
+                                                                                                                                               Fingers?
+
+
+
+
+                                                                                                                                                                  Average
+                                                                                                                  Medical
+
+
+                                                                                                                            Medical
+                                                                                                       Gripper
+is essential for further progress in the field.
+
+
+
+
+                                                                                                                            Robot?
+                                                                                                                  Pliers?
+
+
+
+                                                                                                                                      Picker
+                                                                                                                                      Robot
+                                                                                                                                               Robot
+
+
+                                                                                                                                                          Robot
+                                                                                                                                                          Wrist
+
+
+
+
+                                                                                                                                                                                 [ms]
+                                                                   Config-
+                                                                   urations
+6.2    Metrics
+                                                                   Independent                         21.6       34.6      52.1      21.0     28.5       28.3    31.0           13.2
+For the evaluation on the RTB dataset, the ADD and ADD-S           Projected                           71.1       81.7      95.1      54.0     90.0       86.1    79.7           13.5
+area-under-curve scores [58] are used, which we modify for         Constrained                         87.4       79.9      92.9      93.7     84.3       96.8    89.2           16.2
+multi-body structures. The average-distance (ADD) error            Combined                            87.9       81.7      95.1      94.7     90.0       97.4    91.1           13.8
+eADD and average-shortest-distance (ADD-S) error eADD-S
+are thereby computed for each body and frame as follows
+                                                                                               6
+
+
+
+
+                                                                      Optimization Time [ms]
+                 n
+             1 X  v
+                                                                                                        Projected
+      eADD =          MX i − MT MGT MX i 3×1 2 ,           (27)                                          Constrained
+                        e               e
+             nv i=1
+                                                                                               4
+                vn
+           1 X                                      
+  eADD-S =         min      MX i − MT MGT MX j 3×1 2 ,     (28)
+                              e                 e
+           nv i=1 j∈[nv ]
+                                                                                               2
+where MT MGT is the transformation between the ground
+truth and estimated model pose, X    e i is a vertex from the
+3D mesh of the body written in homogeneous coordinates,                                        0
+                                                                                                   0         10        20       30                        40                50
+nv is the number of vertices, and ()3×1 denotes the first three                                                      Number of Bodies
+elements of a vector. Note that, in the case that a rigid body
+is composed of multiple 3D meshes, one simply averages            Fig. 8. Optimization time per iteration for the projected and constrained
+the conventional and shortest distance error over all meshes.     configuration over the number of bodies in a kinematic chain.
+Based on the errors of individual bodies and frames eij , we
+compute the area-under-curve score for an entire kinematic
+structure and sequence as follows                                 chains, such as the Gripper, Picker Robot, and Robot Wrist,
+                       nb X
+                          nf                                      it is a significant disadvantage to not use the full kinematic
+                 1     X             eij 
+             s=               max 1 −    ,0 ,              (29)   information. Finally, what is most interesting is the com-
+                nb nf i=1 j=1         et                          parison of the constrained and combined configurations. Even
+                                                                  though both include the full kinematic information, the
+with nb the number of bodies, nf the number of frames,
+                                                                  combined version performs better than the constrained. The
+and et an error threshold. For the computation of ADD and
+                                                                  main reason for this is a difference in regularization. For the
+ADD-S area-under-curve scores sADD and sADD-S , we use the
+                                                                  constrained configuration, the regularization considers the
+error metrics eADD and eADD-S , respectively. Error thresholds
+                                                                  full pose variation of each body independently. On the other
+et that are used for the considered multi-body objects are
+                                                                  hand, for the combined case, relative joint variations between
+given in Tab. 1. They are defined to be approximately ten
+                                                                  bodies are regularized. Since bodies in a kinematic structure
+percent of each object’s diameter. The resulting score con-
+                                                                  move relative to each other and the entire structure moves
+siders each body equally important, takes into account the
+                                                                  with respect to the camera, the relative regularization of
+size of the kinematic structure, and rewards accuracy while
+                                                                  the combined configuration is closer to reality. Consequently,
+limiting the impact of bad predictions.
+                                                                  using projection and combining it with constraints to model
+                                                                  closed chains works best.
+6.3    Kinematic Configuration                                         In addition to tracking quality, we also compare compu-
+Using the RTB dataset, we thoroughly evaluate the pro-            tational efficiency. Results in Tab. 2 show that runtimes for
+posed multi-body tracking framework. For this, we com-            the independent, projected, and combined configurations are
+pare four kinematic configurations per object. We thereby         almost equal. For the constrained configuration, it is, how-
+differentiate between (i) independently tracked bodies, (ii)      ever, noticeably larger. To analyze this difference in more
+projection to a minimal parameterization with Jacobians, (iii)    detail, we create an additional experiment that compares
+constraints using Lagrange multipliers, and (iv) a combination    the projected and constrained configurations. We thereby con-
+of projection and constraints. In the combined case, the main     sider a kinematic chain with one rotational link per body
+configuration is equal to the projected scenario. However,        and a variable number of bodies. For the comparison, we
+all chains are closed using additional constraints from the       measure the runtime required for a single iteration of the
+constrained version.                                              optimization and the pose update. Results over the number
+    Results of the evaluation are shown in Tab. 2. The ex-        of bodies are given in Fig. 8. The plots show a significant
+periments clearly demonstrate that independent tracking of        difference between the two configurations. The main reason
+bodies is not an option for kinematic structures. Also, while     is that, while for the constrained version, 11 unknowns are
+the projection to a minimal parameterization works very well      added per additional body, with 6 parameters for the body
+for tree-like structures, for objects with closed kinematic       pose and 5 for the constraint, only 1 unknown is required
+                                                                                                                                                  10
+
+                  Rotation Vector Constraints (Ours)                            To provide additional context, we compare our results to
+   π                                1                                       convergence plots that use orthogonality constraints for the
+                                                                            rotation. One thereby enforces orthogonality between the
+  π                                                                         axes of the constraint coordinate frames A and B as follows
+  2                                  0.5
+                                                                                         brijab (θθ a , θ b ) = Ae >       θ a , θ b ) Be j ,
+                                                                                                                   i AR B (θ                    (30)
+   0                                   0
+       0      1     2      3     4         0   1      2      3       4      with the tuple (i, j) ∈ {(x, y), (y, z), (z, x)}. Derivatives
+                        Orthogonality Constraints
+                                                                            that are required for the implementation are given in Ap-
+                                                                            pendix E. Convergence plots of the experiment are again
+   π                                  1
+                                                                            shown in Fig. 9. The results demonstrate that multiple itera-
+  π                                                                         tions are required to converge to a kinematically compliant
+  2                                  0.5                                    result. However, what is even worse is that the orthogo-
+                                                                            nality requirement is not unique over the space of possible
+   0                                   0                                    rotations. In total, 7 additional pose configurations exist that
+       0      1     2      3     4         0   1      2      3       4
+                                                                            fulfill the defined orthogonality constraints. In Fig. 9, those
+              Rotational errors kAr B k2 in [rad] over iterations           cases are visible in the convergence towards a rotational
+              Translational errors kAt B k2 in [m] over iterations          error of π and 23 π . In conclusion, our experiments demon-
+                                                                            strate that, in contrast to other approaches, the developed
+Fig. 9. Convergence plots showing rotational and translational errors       constraints converge to a kinematically exact solution over
+over iterations of the Newton method. Initial errors are uniformly dis-     the entire space of possible rotations while requiring only a
+tributed with a maximum of kAr B k2 = π and kAt B k2 = 1 m. For
+the translation, the constraint At B = 0 is used. For the rotation, we
+                                                                            single iteration.
+differentiate between our constraints, which restrict the rotation vector
+using Ar B = 0 , and orthogonality constraints that ensure that axes of
+reference frame A are orthogonal to axes of reference frame B. Dark
+                                                                            6.5   Multi-body ICG
+lines visualize error deciles while bright lines show error percentiles.    In addition to the framework’s evaluation, we compare
+                                                                            our Multi-body ICG tracker to DART [13], [36]. DART is
+                                                                            one of the few general-purpose algorithms for the tracking
+in the projected scenario. Together with the Cholesky de-
+                                                                            of kinematic structures that is publicly available. It uses
+composition’s computational complexity of O(n3 ), which is
+                                                                            signed distance functions to consider depth information and
+used to solve the linear system of equations, this explains
+                                                                            allows the configuration of kinematic structures with both
+the obtained results. Also, while the difference between the
+                                                                            rotational and prismatic joints. For our evaluation, we use
+two formulations decreases for joints with more than one
+                                                                            the available source code7 and leave all parameters at their
+degree of freedom, the constrained configuration is never
+                                                                            default values. Except for the Picker Robot, all experiments
+more efficient than the projected. In conclusion, experiments
+                                                                            are conducted on the same computer.8 Results of the eval-
+in this section demonstrate that using projection where
+                                                                            uation are shown in Tab. 3. The comparison emphasizes
+possible and combining it with constraints where necessary
+                                                                            the performance of our Multi-body ICG tracker. While for
+works best both for quality and efficiency.
+                                                                            Easy sequences, DART is still able to track some objects
+                                                                            well, for Medium and Hard, most sequences are impossible.
+6.4        Constraint Convergence                                           The main reason is that, due to the large pose differences
+In Appendix C we proved mathematically that constraints                     between frames, the algorithm quickly loses most objects.
+converge in a single iteration for the special case of equal                This suggests that using depth alone and not being able
+model and constraint coordinate frames. In the following,                   to model closed kinematic structures significantly limits
+we analyze the more general case of unequal coordinate                      tracking performance. In comparison, our Multi-body ICG
+frames. For this, random transformations AT Ma and BT Mb                    approach is able to successfully track almost all objects and
+are defined. Also, we start with an initial random difference               achieves relatively high scores even for Hard sequences.
+AT B between constraint reference frames A and B. Transfor-
+                                                                                With respect to runtime, both DART and our Multi-body
+mations are thereby generated using normalized 3D rotation                  ICG tracker are able to operate well above 30 Hz, which is
+and translation vectors with a random orientation from a                    the frequency of most consumer RGB-D cameras. For DART,
+uniform distribution. The length of those rotation and trans-               the largest runtime is observed for the Robot Fingers, which
+lation vectors is then sampled from uniform distributions on                has the maximum number of bodies. For our approach, most
+the intervals [−1, 1] and [−π, π], with translations in meters              resources are required for the tracking of the Medical Robot,
+and rotations in radians. Given an initial pose difference                  which uses a large number of correspondence lines and
+AT B , four Newton iterations are conducted. For each iter-
+                                                                            points. With its highly-optimized CUDA implementation
+ation, absolute rotation and translation errors kAr B k2 and                and the used NVIDIA RTX A5000 GPU, DART is even faster
+kAt B k2 are computed. In total, we evaluate 100.000 random                 than our approach. At the same time, for our method, the
+cases and report error percentiles. Obtained results are                    GPU is only required to validate contour and surface points.
+visualized in Fig. 9. The plots demonstrate that, like in our               Consequently, it remains mostly idle. Also, the algorithm
+proof, both rotational and translational constraints converge
+                                                                              7. https://github.com/tschmidt23/dart
+in a single iteration. Also, while we do not report them here,
+                                                                              8. Due to memory requirements of the Picker Robot, the object’s
+similar results are obtained if individual components of the                evaluation with DART had to be conducted on a computer with an
+rotation and translation are constrained.                                   Intel Xeon Gold 6254 CPU and a NVIDIA RTX A6000 GPU.
+                                                                                                                                                     11
+
+                                                                  TABLE 3
+              Comparison of tracking algorithms on the RTB dataset, showing ADD and ADD-S area-under-curve scores in percent
+                   and average runtimes in milliseconds.8 Objects with tree-like kinematic structures are indicated by a ? .
+
+
+ Object                    Gripper          Medical Pliers?       Medical Robot?         Picker Robot   Robot Fingers?   Robot Wrist    Average
+ App.       Level       ADD ADD-S               ADD ADD-S          ADD ADD-S             ADD ADD-S       ADD ADD-S       ADD ADD-S     ADD ADD-S
+            Easy         33.9     57.2          29.7     44.9          75.1   86.3       27.9   33.8     54.3   64.8     51.6   63.3   45.4   58.4
+            Medium        1.4      3.1          11.0     25.5          12.1   20.7        3.2    5.4      2.9    4.7      4.9    8.3    5.9   11.3
+ DART
+            Hard          1.4      3.1           8.1     20.1           3.6    7.8        1.0    2.2      1.2    2.1      1.4    2.6    2.8    6.3
+ [13]
+            All          12.2     21.2          16.2     30.1          30.2   38.3       10.7   13.8     19.5   23.9     19.3   24.7   18.0   25.3
+            Runtime        4.1 ms                 3.7 ms                 5.8 ms             9.6 ms         12.8 ms         11.4 ms       7.9 ms
+            Easy         92.1     94.1          78.3     86.8          93.1   97.0       96.0   97.3     95.6   96.8     97.9   98.5   92.2   95.1
+            Medium       81.5     86.7          64.6     79.0          86.5   94.2       90.8   93.6     86.9   91.0     96.6   97.8   84.4   90.4
+ Mb-ICG
+            Hard         78.6     83.0          62.9     79.2          81.8   94.1       90.7   93.0     76.5   82.2     94.0   95.9   80.7   87.9
+ (Ours)
+            All          84.1     87.9          68.6     81.7          87.1   95.1       92.5   94.7     86.3   90.0     96.2   97.4   85.8   91.1
+            Runtime        9.7 ms                 6.8 ms                 20.5 ms           11.4 ms         16.7 ms         17.5 ms       13.8 ms
+
+
+
+                              TABLE 4                                                based techniques. Also, in this work, we only derived equa-
+Tracking results on the RTB dataset for different depth image qualities,             tions based on the axis-angle representation. Note, however,
+      with ADD and ADD-S area-under-curve scores in percent.
+                                                                                     that it is relatively easy to derive equations required for
+                                                                                     other parameterizations. Another limitation comes from the
+        Approach                  DART                 Mb-ICG (Ours)                 Newton method itself. Because each iteration considers the
+        Depth Quality        ADD ADD-S                 ADD ADD-S                     energy function only at a single point, the algorithm can get
+        Ground Truth            21.1     29.0           88.7    93.0
+                                                                                     stuck in local minima. Like for most tracking methods, this
+        Azure Kinect            16.2     22.4           87.9    92.5                 limits maximum configuration changes and pose differences
+        Active Stereo           18.0     25.3           86.2    91.5                 between frames. Also, algorithms that should be extended
+        Stereo                  16.9     24.5           80.4    87.6                 with our framework have to deal with multiple bodies at
+                                                                                     the same time. Typical challenges thereby include bodies
+                                                                                     that are very close together or even intersect. Like in our
+runs on a single CPU core. In summary, while differences                             extension of ICG, it might be necessary to modify the
+with respect to runtime and required computational re-                               original algorithm to successfully deal with such cases.
+sources exist, both DART and Multi-body ICG are highly                                   Finally, if our framework is applied to a specific ap-
+efficient and provide real-time performance.                                         proach, strengths and weaknesses of the original method
+    Finally, in addition to difficulty levels, we evaluate both                      remain mostly unchanged. For example, the original ICG
+approaches with respect to different depth image qualities                           algorithm requires objects to be distinguishable from the
+provided in the RTB dataset. Results of the experiments are                          background and needs reasonable depth measurements for
+given in Tab. 4. For DART, the evaluation shows a notable                            the object’s surface. In addition, the algorithm might strug-
+difference between Ground Truth and other depth image                                gle in situations where the object geometry is not conclusive,
+qualities that are more realistic and imperfect. In compar-                          such as, for example, in the case of a rotationally symmetric
+ison, for our approach, differences between Ground Truth,                            cylinder. Naturally, the same characteristics also apply to
+Azure Kinect, and Active Stereo are less severe, and results are                     our extension. Fortunately, strengths of the original algo-
+mostly comparable. Only for Stereo, for which depth images                           rithm are also preserved. Like ICG, the developed Multi-
+often have missing measurements and provide consider-                                body ICG tracker is therefore highly efficient, accurate, and
+ably less information, the tracking performance is lower. In                         robust, without requiring object texture.
+summary, the results demonstrate that our Multi-body ICG
+approach does not require perfect depth images. Instead, its
+combination of region and depth information ensures high-                            7    C ONCLUSION
+quality tracking even in challenging scenarios with imper-                           In this work, we developed a framework that allows to ex-
+fect depth measurements. Note that additional experiments                            tend existing 6DoF algorithms to multi-body object tracking.
+that demonstrate the performance for real-world sequences                            It combines projection to a minimal parameterization and
+are provided in the supplementary video.                                             the application of pose constraints into a single formulation.
+                                                                                     With the efficiency and realistic regularization of projection
+                                                                                     and the ability to model temporary connections and ad-
+6.6   Limitations                                                                    ditional constraints, it combines the best of both worlds.
+While our framework allows to model various kinematic                                The resulting formulation allows to model a wide variety
+structures and is compatible with a wide variety of algo-                            of kinematic structures and, to the best of our knowledge, is
+rithms, some limitations remain. First, it focuses on ap-                            the first that accurately considers closed kinematic chains. In
+proaches that employ Newton-like optimization techniques                             a detailed mathematical proof, as well as in experiments, we
+such as Gauss-Newton, Levenberg-Marquardt, or quasi-                                 were able to show that the developed constraints enforce an
+Newton methods. The framework is, therefore, not compat-                             exact kinematic solution and converge in a single iteration of
+ible with particle-based methods or existing deep learning-                          the Newton optimization. In contrast to previous work, our
+                                                                                                                                         12
+
+constraints directly operate on pose differences instead of              define Ar B (θθ ) = γn
+                                                                                              n, θ = θvv , and Ar B = αee. Based on those
+velocities. This ensures that kinematic errors are minimized             values, one can then define the following equations
+and can not accumulate over time.                                               γ          θ       α         θ      α
+    Based on the developed framework, we extended the                       cos       = cos        cos       − sin     sin      v >e , (34)
+                                                                                 2             2         2          2         2
+6DoF object tracker ICG [15] to multi-body tracking. For                        γ           θ       α           θ      α
+a thorough, quantitative evaluation, we created the RTB                     sin      n = sin        cos       v + cos      sin     e
+dataset. It features highly-realistic sequences and multiple                     2               2         2           2        2      (35)
+                                                                                                      θ       α
+robots, both with open and closed kinematic chains. The                                        + sin        sin     v × e.
+dataset also provides numerous sequences in various set-                                                2        2
+tings with distinct difficulty levels and depth qualities. In            For a detailed derivation and geometrical explanation of this
+a detailed comparison, we demonstrated that our Multi-                   relation, we point interested readers to [59]. To express the
+body ICG approach significantly outperforms DART [13],                   required vector Ar B (θθ ), we define two variables x = cos( γ2 )
+which is a state-of-the-art articulated object tracker. With             and y = sin( γ2 )n  n. They are the right-hand sides of (34)
+the obtained results and new possibilities for quantitative              and (35). Based on their reformulation γ = 2 cos−1 (x) and
+evaluations, we are confident that both our tracker and                  n = sin( γ2 )−1y , one can write
+dataset will find many applications in robotics and aug-
+mented reality. Also, given the versatility of our framework                                     2 cos−1 (x)      2 cos−1 (x)
+                                                                                   θ ) = γn
+                                                                             Ar B (θ      n=                  y =  √          y.       (36)
+and its compatibility with a wide variety of existing and                                      sin(cos−1 (x))        1 − x2
+potential future methods, we hope that more approaches                       Finally, starting from this definition, we calculate the
+will move from rigid objects to kinematic structures.                    first-order derivative with respect to the scalar parameter
+                                                                         θ, which is the magnitude of the variation vector θ
+                                                                                              √
+A PPENDIX A                                                                            √ −2                           −x
+                                                                                                1 − x2 − 2 cos−1 (x) √1−x
+                                                                              ∂ Ar B     1−x2                             2 ∂x
+                                                                                     =                                         y
+D ERIVATIVES OF C ONSTRAINT E QUATIONS                                         ∂θ                     1−x    2              ∂θ   (37)
+In the following, we derive the first-order derivatives of the                                2 cos−1 (x) ∂yy
+                                                                                           + √                ,
+extended constraint equation b̄b̄(θθ a , θ b ) with respect to θ a and                           1 − x2 ∂θ
+θ b . We thereby consider the rotational constraint Ar B (θθ a , θ b )   Also, based on the right-hand sides of (34) and (35), we
+and the translational constraint At B (θθ a , θ b ) separately. Con-     calculate
+straint equations are introduced in Section 4.3.
+                                                                                  ∂x    sin( θ2 ) cos( α2 ) cos( θ2 ) sin( α2 ) >
+                                                                                     =−                    −                   v e,    (38)
+                                                                                  ∂θ             2                   2
+A.1   Rotational Constraint
+                                                                                  ∂yy   cos( θ2 ) cos( α2 )       sin( θ2 ) sin( α2 )
+Starting from (17), the variated rotation between the coordi-                         =                     v−                        e
+                                                                                  ∂θ             2                         2            (39)
+nate frames A and B can be expressed using the exponential                                       cos( θ2 ) sin( α2 )
+map as follows                                                                               +                       v × e.
+                                                                                                          2
+                                                          
+        exp [Ar B (θθ ra , θ rb )]× = exp [−AR Ma θ ra ]×                By evaluating the derivatives at θ = 0, for which, according
+                                      exp [AR Mb θ rb ]×
+                                                         
+                                                             (31)        to (34) and (35), x = cos( α2 ) and y = sin( α2 )ee, the following
+                                                                        equations are obtained
+                                      exp [Ar B ]× ,
+                                                                            ∂ Ar B    −2 + α cot( α2 ) ∂x       α ∂yy
+The vectors θ ra and θ rb are the rotational components of                          =         α       e    +                  ,        (40)
+                                                                             ∂θ θ=0      sin( 2 )       ∂θ   sin( α2 ) ∂θ θ=0
+the pose variation vectors θ a and θ b . The constant rotation
+vector Ar B is evaluated at θ ra = θ rb = 0 . Note that for the                ∂x         1   α
+calculation of (31), the following relation was used                                  = − sin    v >e ,                                (41)
+                                                                               ∂θ θ=0     2    2
+                R exp([x    R−1 = exp([R
+                       x]× )R          Rx ]× ).                  (32)          ∂yy      1   α    1    α
+                                                                                      = cos    v + sin     v × e.                      (42)
+                                                                               ∂θ θ=0 2      2     2     2
+Knowing that we only need to calculate the derivative with
+respect to either θ ra or θ rb while the other is zero, we reduce        Introducing (41) and (42) in (40) and extracting the pose
+(31) to take a single variation vector θ and write                       variation’s rotation axis v results in the final expression for
+                                                                      the first-order derivative
+          exp [Ar B (θθ )]× = exp [θθ ]× exp [Ar B ]× .       (33)
+                                                                                  ∂ Ar B            α       α 
+                                                                                            = 1 − cot             ev > e
+For the vector θ , one can then simply substitute one of the                        ∂θ θ=0            2       2                     (43)
+rotated variation vectors θ = −AR Ma θ ra or θ = AR Mb θ rb .                                          α      α      α
+                                                                                                    + cot         v + v ×e
+    While the relation in (33) looks relatively simple, it is not                                      2       2       2
+trivial to calculate the rotation vector Ar B (θθ ) from θ and Ar B .                          
+                                                                                                 α       α     α
+Fortunately, a closed-form solution exists that dates back to                               =       cot      I − [ee]×
+                                                                                                 2        2       2
+Olinde Rodrigues. For this, each rotation vector has to be                                                                         (44)
+split into an axis and an angle. Using the angles γ, θ, α ∈ R
+                                                                                                            α      α 
+                                                                                                    + 1 − cot            ee > v .
+and the axes n, v , e ∈ R3 with kn nk2 = kvv k2 = keek2 = 1, we                                              2       2
+                                                                                                                                                13
+
+    Equation (44) shows that the derivative with respect to            where the expression O(θθ 2 ) models higher-order terms.
+the rotation angle θ consists of a linear combination of               Using this relation in (50) and (51) and neglecting higher-
+column vectors with the rotation axis v . For the rotation             order terms, it is straightforward to calculate the final results
+vector θ = θvv , the rotation axis v projects the scalar angle θ       for the first-order derivatives of the translational constraint
+in a similar fashion. Knowing that                                                 ∂ AtB                                 
+                                                                                                 = AR Ma [Ma t B ]× −AR Ma ,        (55)
+                  ∂ Ar B   ∂ Ar B ∂θθ   ∂ Ar B                                     ∂θθ a θ k =00
+                         =            =        v,              (45)
+                   ∂θ       ∂θθ ∂θ       ∂θθ                                       ∂ At B                                           
+we are finally able to extract the first-order derivative with                                   = −ARMb [Mb tB ]×          A R Mb       .    (56)
+                                                                                   ∂θθ b θ k =00
+respect to the rotation vector θ from (44) and write
+          ∂ Ar B      α    α    α                                    A PPENDIX B
+                     = cot    I − [ee]×                                P ROPERTIES OF THE VARIATION M ATRIX
+           ∂θθ θ =00  2     2     2                            (46)
+                               α    α                              The variation matrix C , which was derived in Appendix A.1
+                         + 1 − cot        ee > .
+                                2     2                                describes how the rotation vector Ar B changes with the vari-
+                                                                       ation of a subsequent infinitesimal rotation. It is computed
+   For the originally required derivatives of the rotational
+                                                                       according to (49) and depends on the rotational difference
+constraint Ar B (θθ a , θ b ) with respect to the rotational pose
+                                                                       between the coordinate frames A and B. In the following,
+variation vectors θ ra and θ rb , one simply substitutes θ =
+                                                                       we investigate its relation to the rotation matrix AR B and
+−AR Ma θ ra and θ = AR Mb θ rb . Considering the partial
+              θ
+             ∂θ                       ∂θθ                              the rotation vector Ar B . For brevity, we drop the subscripts
+             θ ra = −AR Ma and ∂θ
+derivatives ∂θ                         θ rb = AR Mb , we then obtain   A and B in the notation and simply write R and r .
+the following final results for the first-order derivatives of
+                                                                           Given the rotation vector r = αee with the angle α and
+the rotational constraint
+                                                                       the normalized axis e , the rotation matrix can be computed
+                 ∂ Ar B                                              using the Rodrigues formula
+                               = −C
+                                  C A R Ma       0 ,           (47)
+                 ∂θθ a θ k =00                                                                                        α 2
+                                                                                   R = I + sin(α)[ee]× + 2 sin              [ee]2× .           (57)
+                 ∂ Ar B                                                                                              2
+                                = C A R Mb     0 .             (48)    With the knowledge that [ee]×e = 0 , we are able to calculate
+                  ∂θθ b θ k =00
+                                                                       the following product for the rotation and variation matrix
+The matrix C , which we call variation matrix, is thereby                       α     α       α                  α      α 
+defined as                                                              RC = cot           I − [ee]× + 1 − cot                       ee >
+                                                                                2       2       2                 2         2
+       α    α      α            α     α                                        α               α              α
+  C = cot        I − [ee]× + 1 − cot          ee > . (49)                         + sin(α) cot           [ee]× − sin(α)[ee]2×                  (58)
+        2      2     2             2      2                                          2                2             2
+                                                                                           α 2      α                      α 2
+It is the partial derivative of ∂∂θAr B
+                                           and is computed                        + α sin         cot        [ee]2× − α sin           [ee]3× .
+                                    θ θ =0
+                                         0                                                   2          2                        2
+using the angle and axis of the current rotation vector
+                                                                       Using the relations
+Ar B = αee. The variation matrix C describes how the rotation
+                                                                                    α              α                     α 2
+vector Ar B changes for the variation with a subsequent                                sin(α) cot         = α − α sin               ,          (59)
+infinitesimal rotation. Properties of the matrix are derived                         2               2                        2
+in Appendix B.                                                                           α 2     α         α
+                                                                                  α sin        cot        = sin(α),                            (60)
+                                                                                          2          2          2
+A.2   Translational Constraint                                                                          [ee]3× = −[ee]× ,                     (61)
+For the translational constraint, we again start from (17) to          one can simplify (58) and write
+formulate the variated translation between the coordinate
+                                                                                α    α       α        α     α 
+frames A and B. Using the knowledge that derivatives are                RC = cot          I + [ee]× + 1 − cot       ee > (62)
+either calculated with respect to θ a or θ b , one can write                    2      2       2         2      2
+                                                                              = C >,                                                         (63)
+    At B (θθ a ) = AR Ma R (−θθ ra )(Ma t B − θ ta ) + At Ma , (50)
+                                                                      which shows that the product of the rotation and variation
+           θ b ) = AR Mb R (θθ rb ) Mb t B + θ tb + At Mb ,
+     At B (θ                                                   (51)    matrix is simply the transposed variation matrix. Looking
+                                                                       at (34) and (35), one notices that changing the order of
+where the vectors θ ta and θ tb are the translational compo-
+                                                                       the rotations r and θ only changes the sign in the cross
+nents of the variation vectors θ a and θ b .
+                                                                       product term in (35). Deriving the corresponding variation
+    Using the Taylor series expansion of the exponential map
+                                                                       matrix then leads to the same expression as in (62), which
+and the knowledge that [x    x]×y = −[yy ]×x , we define the
+                                                                       is simply the transposed of the original variation matrix
+following general relation
+                                                                       C . The transposed variation matrix C > therefore describes
+                 R (θθ )tt = exp(θθ )tt                        (52)    how the rotation vector r changes with the variation of a
+                                                                       preceding infinitesimal rotation. Based on this interpretation,
+                         = (II + [θθ ]× + O(θθ 2 ))tt          (53)    (63) shows that rotating the variation matrix C with the ro-
+                                                                       tation matrix R changes the order in which the infinitesimal
+                         = t − [tt]×θ + O(θθ 2 )tt,            (54)    rotation θ is applied to the rotation r .
+                                                                                                                               14
+
+    Similarly, transposing the relation in (63) and using the     Based on those assumptions, the constraint equation and
+knowledge that for valid rotation matrices R > = R −1 , one       constraint Jacobian can be written as
+is able to write
+                                                                                       b k = Ar B ,                          (69)
+        R C = C > ⇔ C >R > = C ⇔ C > = C R .               (64)                                             
+                                                                                      B k = −C  C     C AR B .               (70)
+This shows that R and C are commutative. Hence, applying          Introducing both statements in (7) and given some arbitrary
+the rotation matrix R on either side of the variation matrix      Hessian matrices and gradient vectors for body a and b, we
+C changes the location of the infinitesimal rotation from         obtain the linear equation for a single Newton step
+a subsequent to a preceding rotation. Finally, based on the
+                                                                                              C>
+                                                                                                                
+relations in (64), we are able to express the rotation matrix          −HHa        0                     θ ra    ga
+with respect to the variation matrix as follows                        0        −HHb     −A R >
+                                                                                               B C
+                                                                                                    >  θ  =  g  .
+                                                                                                           rb      b     (71)
+                                                                         C      −C
+                                                                                 C AR B        0          λ     Ar B
+                  R = C >C −1 = C −1C > .                  (65)
+                                                                  Based on the first two lines of the equation, one can directly
+The equation shows that because C and C > consider the            write
+variation with respect to the frames before and after the
+rotation, the matrix R is implicitly encoded in the variation
+                                                                                 θ ra = H −1 C >λ − g a ),
+                                                                                          a (C                               (72)
+matrix C . Also, (65) shows that the variation matrix is                         θ rb = H −1     > >
+                                                                                          b (−AR B C λ − g b ),              (73)
+normal with C C > = C >C . However, at the same time,
+experiments show that, with C > 6= C and C > 6= C −1 , it         where the only unknown is λ . Subsequently, introducing
+is neither symmetric nor orthogonal.                              (72) and (73) into the last line of (71) leads to the following
+    Finally, we also want to analyze how the rotation vector r    expression
+is connected to the variation matrix C . For this, the product
+                                                                              C (X      C >λ + C (−x
+                                                                                 X + Y )C          x + y ) = Ar B ,          (74)
+C r is computed. With the relations [ee]×e = 0 and e >e = 1,
+                                                                                                                         −1
+we calculate                                                      where the matrices X = H −1   a   and Y =                   >
+                                                                                                                  AR B H b AR B ,
+              α       α           α      α                as well as the vectors x = H −1 a g a and y     = AR B H −1
+                                                                                                                            b g b
+      Cr = α      cot       e + α 1 − cot           e,     (66)   are used for conciseness. Rewriting this equation leads to
+                2       2              2       2
+                                                                  an expression for λ that only depends on gradient vectors,
+         = r.                                              (67)
+                                                                  Hessian matrices, and the current rotational difference
+Given the knowledge that the rotation vector r is the eigen-                λ = C −> (X
+                                                                                      X + Y )−1 (x
+                                                                                                 x − y + C −1 Ar B ).        (75)
+vector of the rotation matrix R for the eigenvalue λ = 1,
+one is able to define the relation r = Rr . Together with the     Finally, using the proof from Appendix B, which shows that
+results from (63), we can therefore show that                     Ar B is an eigenvector of the variation matrix C and that
+                                                                  C −1 Ar B = Ar B , we can further simplify and write
+            C r = r ⇔ C R r = r ⇔ C >r = r .               (68)
+                                                                              λ = C −> (X
+                                                                                        X + Y )−1 (x
+                                                                                                   x − y + Ar B ).           (76)
+This demonstrates that the rotation vector r is an eigenvec-
+                                                                      To assess the convergence of our method, we compute
+tor of both the original and transposed variation matrix C .
+                                                                  how the rotational difference changes for a single Newton
+Hence, it is an eigenvector of both the variation matrix for a
+                                                                  step. Using the axis-angle representation, the change in
+subsequent and preceding infinitesimal rotation.
+                                                                  rotation is thereby calculated as
+                                                                                                                   
+                                                                              ∆RR = exp [−θθ ra ]× exp [AR B θ rb ]× .  (77)
+A PPENDIX C
+C ONSTRAINT C ONVERGENCE                                          By introducing (72) and (73), one can then write
+                                                                                  X C >λ + x ]× exp [−Y  Y C >λ − y ]× . (78)
+                                                                                                                     
+Given the developed constraint equations and first-order            ∆RR = exp [−X
+derivatives, in the following, we analyze how fast the New-       Extending this equation with Y − Y and X − X leads to
+ton method converges to a compliant kinematic result. For                                                    
+this, two bodies with an initial rotational or translational         ∆RR = exp 21 (YY − X − X − Y )CC >λ + 2x
+                                                                                                            x ×
+difference of AR B or At B are considered. Based on this                                                          (79)
+initial error, the relative pose update for a full rotational                exp 12 (XX − Y − X − Y )CC >λ − 2yy × .
+or translational constraint is analyzed. Experiments, which
+demonstrate that the obtained mathematical results also           Subsequently, we introduce λ from (76) and multiply it with
+hold for more general cases, are provided in Section 6.4.         the expression (−X      C > in (79) to obtain
+                                                                                   X − Y )C
+                                                                                                               
+                                                                     ∆RR = exp 12 (Y       C >λ + x + y − Ar B ×
+                                                                                    Y − X )C
+C.1   Rotational Constraint                                                                                          (80)
+                                                                              exp 12 (X      C >λ − x − y − Ar B × ,
+                                                                                      X − Y )C
+Without loss of generality, we assume that constraint coor-
+dinate frames are equal to model frames with A = Ma and           which has the following highly symmetric structure
+B = Mb . Also, the translation
+                            > of both
+                                      bodies is fixed and the                                                    
+combined variation θ >k = θ ra    θ>
+                                   rb only considers rotation.
+                                                                     ∆RR = exp 21 [zz − Ar B ]× exp 12 [−zz − Ar B ]× .      (81)
+                                                                                                                                           15
+
+Finally, observing that the two exponents are commutative           A PPENDIX D
+and knowing that commutative exponents can be summed,               A DJOINT E QUIVALENCE
+we get the following result for the rotational difference
+                                                                    In the following, we demonstrate that if the constraint
+               ∆RR = exp [−Ar B ]× = AR −1
+                                    
+                                                          (82)      coordinate frames A and B are equal, the first-order deriva-
+                                            B
+                                                                    tives of the constraint equation in (20) and (21) reduce to
+This shows that a single iteration of the Newton method is          an adjoint representation. Given that in such a case the
+enough to minimize an initial rotational error of AR B to zero      variation matrix C is equal to the identity matrix, only the
+and obtain an exact kinematic solution.                             partial derivatives of the translational difference At B with
+                                                                    respect to the rotational variation vectors θ ra and θ rb differ
+                                                                    from the adjoint representation defined in (10). However, we
+C.2   Translational Constraint                                      can show that
+                                                                                                                     −1
+Without loss of generality, we again assume that constraint                   AR Ma [Ma t B ]× = AR Ma [Ma t A ]× AR Ma AR Ma            (92)
+coordinate frames are equal to model frames with A = Ma
+and B = Mb . Furthermore, the rotation of both bodies is                                       = [AR Ma Ma t A ]× AR Ma                (93)
+fixed and the combined variation vector θ >  k = θ ta
+                                                     >
+                                                        θ>tb                                     = −[At Ma ]× AR Ma ,                    (94)
+only considers translation. The constraint equation and con-
+straint Jacobian can then be written as                             and similarly that
+
+                      b k = At B ,                          (83)                     − AR Mb [Mb t B ]× = [At Mb ]× AR Mb .              (95)
+                            
+                      B k = −II
+                                                                   This demonstrates that if A and B are equal, the derivatives
+                                       AR B       .         (84)
+                                                                    in (20) and (21) turn into − Ad(AT Ma ) and Ad(AT Mb ).
+Introducing both statements in (7), we obtain the following
+linear equation for a single Newton step                            A PPENDIX E
+         
+           −HHa      0       I>
+                                     
+                                     θ ta       ga                  D ERIVATIVES OF O RTHOGONALITY C ONSTRAINTS
+          0       −HH b −A R > B
+                                   θ tb  =  g b  . (85)        In the following, we calculate the first-order derivatives of
+             I    −AR B       0       λ        At B                 the rotational orthogonality constraint equation. They are
+                                                                    required for the calculation of the constraint Jacobian in (19).
+Based on the first two rows of this relation, variation vectors     Starting from (30), the constraint equation is defined as
+are computed as
+                                                                               brijab (θθ a , θ b ) = Ae >
+                                                                                                                                
+                                                                                                         i exp [−AR Ma θ ra ]×
+                  θ ta = H −1 λ − g a ),
+                           a (λ                             (86)
+                                                                                                                              
+                                                                                                           exp [AR Mb θ rb ]×     (96)
+
+                  θ tb = H −1     >                                                                       AR B Be j ,
+                           b (−AR B λ − g b ).              (87)
+                                                                    with the tuple (i, j) ∈ {(x, y), (y, z), (z, x)}. Similar to (53)
+For conciseness, we again define the matrices X = H −1   a and      and (54), we first linearize using the Taylor series expansion
+Y = AR B H −1    R
+             b A B
+                     >
+                       , as well as the vectors x = H −1
+                                                      a  g a and    exp([θθ ]× ) ≈ I + [θθ ]× and then use [xx]×y = −[yy ]×x . With
+y = AR B H −1b g b . We   then introduce  (86) and (87) into  the   this, the following first-order derivatives can be calculated
+last row of (85) to compute the following relation for λ that
+includes only known variables                                                      ∂brijab
+                                                                                                   = Ae >
+                                                                                                        i [ A R B B e j ] × A R Ma ,     (97)
+                                                                                    ∂θθ ra θ k =00
+                               −1
+                     X +Y )
+                λ = (X                x − y + At B ).
+                                     (x                     (88)
+                                                                                   ∂brijab
+                                                                                                   = Ae >
+                                                                                                        i [ A R B B e j ] × A R Mb .     (98)
+   To assess the convergence, we consider the change of the                         ∂θθ rb θ k =00
+translational difference between frame A and B and write
+                                                                    Knowing that first-order derivatives with respect to the
+                    ∆tt = −θθ ta + AR B θ tb .              (89)    translational variations θ ta and θ tb are zero, we are able
+                                                                    to compute the constraint Jacobians B ab required in the
+Introducing the variation vectors from (86) and (87) then           Newton optimization.
+leads to the relation
+
+                 ∆tt = −(X      λ + x − y.
+                         X + Y )λ                           (90)    R EFERENCES
+                                                                    [1]   V. Lepetit and P. Fua, Monocular Model-Based 3D Tracking of Rigid
+Finally, with the definition of λ from (88), we are able to               Objects: A Survey. Foundations and Trends in Computer Graphics
+                                                                          and Vision, 2005.
+write the following result
+                                                                    [2]   A. Yilmaz, O. Javed, and M. Shah, “Object tracking: A survey,”
+                                                                          ACM Computing Surveys, vol. 38, no. 4, p. 13, 2006.
+                          ∆tt = −At B .                     (91)    [3]   L. Vacchetti, V. Lepetit, and P. Fua, “Stable real-time 3D tracking
+                                                                          using online and offline information,” IEEE Transactions on Pattern
+Similar to the rotational case, this demonstrates that a single           Analysis and Machine Intelligence, vol. 26, no. 10, pp. 1385–1391,
+iteration of the Newton method is enough to overcome                      2004.
+                                                                    [4]   E. Rublee, V. Rabaud, K. Konolige, and G. Bradski, “ORB: An effi-
+the translational error At B and obtain an exact kinematic                cient alternative to SIFT or SURF,” in IEEE International Conference
+solution.                                                                 on Computer Vision, 2011, pp. 2564–2571.
+                                                                                                                                                          16
+
+[5]  C. Harris and C. Stennett, “RAPID - A video rate object tracker,”            [28] S. Pellegrini, K. Schindler, and D. Nardi, “A generalisation of the
+     in British Machine Vision Conference, 1990, pp. 15.1–15.6.                        ICP algorithm for articulated bodies,” in British Machine Vision
+[6] T. Drummond and R. Cipolla, “Real-time visual tracking of com-                     Conference, 2008, pp. 87.1–87.10.
+     plex structures,” IEEE Transactions on Pattern Analysis and Machine          [29] T. Brox, B. Rosenhahn, J. Gall, and D. Cremers, “Combined region
+     Intelligence, vol. 24, no. 7, pp. 932–946, 2002.                                  and motion-based 3D tracking of rigid and articulated objects,”
+[7] B. D. Lucas and T. Kanade, “An iterative image registration                        IEEE Transactions on Pattern Analysis and Machine Intelligence,
+     technique with an application to stereo vision,” in Proceedings of                vol. 32, no. 3, pp. 402–415, 2010.
+     the 7th International Joint Conference on Artificial Intelligence, vol. 2,   [30] D. G. Lowe, “Distinctive image features from scale-invariant key-
+     1981, pp. 674–679.                                                                points,” International Journal of Computer Vision, vol. 60, no. 2, pp.
+[8] A. Crivellaro and V. Lepetit, “Robust 3D tracking with descriptor                  91–110, 2004.
+     fields,” in IEEE Conference on Computer Vision and Pattern Recogni-          [31] M. Krainin, P. Henry, X. Ren, and D. Fox, “Manipulator and object
+     tion, 2014, pp. 3414–3421.                                                        tracking for in-hand 3D object modeling,” The International Journal
+[9] B. Wen, C. Mitash, B. Ren, and K. E. Bekris, “se(3)-TrackNet: Data-                of Robotics Research, vol. 30, no. 11, pp. 1311–1327, 2011.
+     driven 6D pose tracking by calibrating image residuals in synthetic          [32] M. Klingensmith, T. Galluzzo, C. M. Dellin, M. Kazemi, J. A.
+     domains,” in IEEE/RSJ International Conference on Intelligent Robots              Bagnell, and N. Pollard, “Closed-loop servoing using real-time
+     and Systems, 2020, pp. 10 367–10 373.                                             markerless arm tracking,” 2013.
+[10] X. Deng, A. Mousavian, Y. Xiang, F. Xia, T. Bretl, and D. Fox,               [33] J. Bohg, J. Romero, A. Herzog, and S. Schaal, “Robot arm pose
+     “PoseRBPF: A Rao–Blackwellized particle filter for 6-D object pose                estimation through pixel-wise part classification,” in IEEE Interna-
+     tracking,” IEEE Transactions on Robotics, vol. 37, no. 5, pp. 1328–               tional Conference on Robotics and Automation, 2014, pp. 3143–3150.
+     1342, 2021.                                                                  [34] C. Rauch, T. Hospedales, J. Shotton, and M. Fallon, “Visual articu-
+[11] V. A. Prisacariu and I. D. Reid, “PWP3D: Real-time segmentation                   lated tracking in the presence of occlusions,” in IEEE International
+     and tracking of 3D objects,” International Journal of Computer Vision,            Conference on Robotics and Automation, 2018, pp. 643–650.
+     vol. 98, no. 3, pp. 335–354, 2012.                                           [35] Y. Liu and A. Namiki, “Articulated object tracking by high-speed
+[12] M. Stoiber, M. Pfanne, K. H. Strobl, R. Triebel, and A. Albu-                     monocular RGB camera,” IEEE Sensors Journal, vol. 21, no. 10, pp.
+     Schäffer, “SRT3D: A sparse region-based 3D object tracking ap-                   11 899–11 915, 2021.
+     proach for the real world,” International Journal of Computer Vision,        [36] T. Schmidt, K. Hertkorn, R. Newcombe, Z. Marton, M. Suppa,
+     vol. 130, no. 4, p. 1008–1030, 2022.                                              and D. Fox, “Depth-based tracking with physical constraints for
+[13] T. Schmidt, R. Newcombe, and D. Fox, “DART: Dense articulated                     robot manipulation,” in IEEE International Conference on Robotics
+     real-time tracking with consumer depth cameras,” Autonomous                       and Automation, 2015, pp. 119–126.
+     Robots, vol. 39, no. 3, pp. 239–258, 2015.                                   [37] A. W. Fitzgibbon, “Robust registration of 2D and 3D point sets,”
+[14] J. Issac, M. Wüthrich, C. G. Cifuentes, J. Bohg, S. Trimpe, and                  Image and Vision Computing, vol. 21, no. 13-14, pp. 1145–1153, 2003.
+     S. Schaal, “Depth-based object tracking using a robust gaussian              [38] G. Izatt, G. Mirano, E. Adelson, and R. Tedrake, “Tracking objects
+     filter,” in IEEE International Conference on Robotics and Automation,             with point clouds from vision and touch,” in International Confer-
+     2016, pp. 608–615.                                                                ence on Robotics and Automation, 2017, pp. 4000–4007.
+[15] M. Stoiber, M. Sundermeyer, and R. Triebel, “Iterative correspond-           [39] K. Pauwels, L. Rubio, and E. Ros, “Real-time model-based artic-
+     ing geometry: Fusing region and depth for highly efficient 3D                     ulated object pose detection and tracking with variable rigidity
+     tracking of textureless objects,” in IEEE/CVF Conference on Com-                  constraints,” in IEEE Conference on Computer Vision and Pattern
+     puter Vision and Pattern Recognition, 2022, pp. 6855–6865.                        Recognition, 2014, pp. 3994–4001.
+[16] D. Hogg, “Model-based vision: A program to see a walking                     [40] K. Pauwels and D. Kragic, “SimTrack: A simulation-based frame-
+     person,” Image and Vision Computing, vol. 1, no. 1, pp. 5–20, 1983.               work for scalable real-time object pose detection and tracking,” in
+[17] D. Gavrila and L. Davis, “3-D model-based tracking of humans in                   IEEE/RSJ International Conference on Intelligent Robots and Systems,
+     action: A multi-view approach,” in IEEE Computer Society Confer-                  2015, pp. 1300–1307.
+     ence on Computer Vision and Pattern Recognition, 1996, pp. 73–80.            [41] P. Hebert, N. Hudson, J. Ma, T. Howard, T. Fuchs, M. Bajracharya,
+[18] D. G. Lowe, “Fitting parameterized three-dimensional models                       and J. Burdick, “Combined shape, appearance and silhouette for
+     to images,” IEEE Transactions on Pattern Analysis and Machine                     simultaneous manipulator and object tracking,” in International
+     Intelligence, vol. 13, no. 5, p. 441–450, 1991.                                   Conference on Robotics and Automation, 2012, pp. 2405–2412.
+[19] J. M. Rehg and T. Kanade, “Visual tracking of high dof articulated           [42] F. Widmaier, D. Kappler, S. Schaal, and J. Bohg, “Robot arm
+     structures: An application to human hand tracking,” in European                   pose estimation by pixel-wise regression of joint angles,” in IEEE
+     Conference on Computer Vision, J.-O. Eklundh, Ed., 1994, pp. 35–46.               International Conference on Robotics and Automation, 2016, pp. 616–
+[20] C. Bregler and J. Malik, “Tracking people with twists and expo-                   623.
+     nential maps,” in IEEE Computer Society Conference on Computer               [43] C. G. Cifuentes, J. Issac, M. Wüthrich, S. Schaal, and J. Bohg,
+     Vision and Pattern Recognition, 1998, pp. 8–15.                                   “Probabilistic articulated real-time tracking for robot manipula-
+[21] K. Nickels and S. Hutchinson, “Model-based tracking of complex                    tion,” IEEE Robotics and Automation Letters, vol. 2, no. 2, pp. 577–
+     articulated objects,” IEEE Transactions on Robotics and Automation,               584, 2017.
+     vol. 17, no. 1, pp. 28–36, 2001.                                             [44] M. Wüthrich, J. Bohg, D. Kappler, C. Pfreundt, and S. Schaal,
+[22] A. I. Comport, Éric Marchand, and F. Chaumette, “Kinematic sets                  “The coordinate particle filter - A novel particle filter for high
+     for real-time robust articulated object tracking,” Image and Vision               dimensional systems,” in IEEE International Conference on Robotics
+     Computing, vol. 25, no. 3, pp. 374–391, 2007.                                     and Automation, 2015, pp. 2454–2461.
+[23] T. E. de Campos, B. J. Tordoff, and D. W. Murray, “Recovering                [45] Y. Zuo, W. Qiu, L. Xie, F. Zhong, Y. Wang, and A. L. Yuille,
+     articulated pose: A comparison of two pre and postimposed con-                    “CRAVES: Controlling robotic arm with a vision-based economic
+     straint methods,” IEEE Transactions on Pattern Analysis and Machine               system,” in IEEE/CVF Conference on Computer Vision and Pattern
+     Intelligence, vol. 28, no. 1, pp. 163–168, 2006.                                  Recognition, 2019, pp. 4209–4218.
+[24] D. Demirdjian, T. Ko, and T. Darrell, “Constraining human body               [46] Y. Labbé, J. Carpentier, M. Aubry, and J. Sivic, “Single-view
+     tracking,” in Ninth IEEE International Conference on Computer Vi-                 robot pose and joint angle estimation via render & compare,” in
+     sion, 2003, pp. 1071–1078 vol.2.                                                  IEEE/CVF Conference on Computer Vision and Pattern Recognition,
+[25] L. Mündermann, S. Corazza, and T. P. Andriacchi, “Accurately                     2021, pp. 1654–1663.
+     measuring human movement using articulated ICP with soft-                    [47] C. Zimmermann and T. Brox, “Learning to estimate 3D hand
+     joint constraints and a repository of articulated models,” in IEEE                pose from single RGB images,” in IEEE International Conference
+     Conference on Computer Vision and Pattern Recognition, 2007, pp. 1–6.             on Computer Vision, 2017, pp. 4913–4921.
+[26] P. J. Besl and N. D. McKay, “A method for registration of 3-D                [48] A. Kanazawa, M. J. Black, D. W. Jacobs, and J. Malik, “End-to-end
+     shapes,” IEEE Transactions on Pattern Analysis and Machine Intelli-               recovery of human shape and pose,” in IEEE/CVF Conference on
+     gence, vol. 14, no. 2, pp. 239–256, 1992.                                         Computer Vision and Pattern Recognition, 2018, pp. 7122–7131.
+[27] G. Dewaele, F. Devernay, and R. Horaud, “Hand motion from                    [49] L. Ge, Z. Ren, Y. Li, Z. Xue, Y. Wang, J. Cai, and J. Yuan, “3D
+     3D point trajectories and a smooth surface model,” in European                    hand shape and pose estimation from a single RGB image,” in
+     Conference on Computer Vision, T. Pajdla and J. Matas, Eds., 2004,                IEEE/CVF Conference on Computer Vision and Pattern Recognition,
+     pp. 495–507.                                                                      2019, pp. 10 825–10 834.
+                                                                                                                                                    17
+
+[50] D. J. Tan, T. Cashman, J. Taylor, A. Fitzgibbon, D. Tarlow,                                      Wout Boerdijk is a PhD student at the Technical
+     S. Khamis, S. Izadi, and J. Shotton, “Fits like a glove: Rapid                                   University of Munich and a research scientist at
+     and reliable hand shape personalization,” in IEEE Conference on                                  the German Aerospace Center, where he is part
+     Computer Vision and Pattern Recognition, 2016, pp. 5610–5619.                                    of the Perception and Cognition department in
+[51] J. Taylor, L. Bordeaux, T. Cashman, B. Corish, C. Keskin, T. Sharp,                              the Institute of Robotics and Mechatronics. His
+     E. Soto, D. Sweeney, J. Valentin, B. Luff, A. Topalian, E. Wood,                                 research interests include computer vision meth-
+     S. Khamis, P. Kohli, S. Izadi, R. Banks, A. Fitzgibbon, and J. Shot-                             ods for learning of and interacting with objects.
+     ton, “Efficient and precise interactive hand tracking through joint,
+     continuous optimization of pose and correspondences,” ACM
+     Transactions on Graphics, vol. 35, no. 4, 2016.
+[52] S. Han, B. Liu, R. Cabezas, C. D. Twigg, P. Zhang, J. Petkau, T.-H.
+     Yu, C.-J. Tai, M. Akbay, Z. Wang, A. Nitzan, G. Dong, Y. Ye, L. Tao,
+     C. Wan, and R. Wang, “MEgATrack: Monochrome egocentric
+     articulated hand-tracking for virtual reality,” ACM Transactions on
+     Graphics, vol. 39, no. 4, 2020.                                                                 Rudolph Triebel leads the department of Per-
+[53] R. F. Salas-Moreno, R. A. Newcombe, H. Strasdat, P. H. Kelly, and                               ception and Cognition at the DLR Institute of
+     A. J. Davison, “SLAM++: Simultaneous localisation and mapping                                   Robotics and Mechatronics. He received his
+     at the level of objects,” in IEEE Conference on Computer Vision and                             PhD in computer science in 2007 from the Uni-
+     Pattern Recognition, 2013, pp. 1352–1359.                                                       versity of Freiburg, Germany and the habilitation
+[54] F. Michel, A. Krull, E. Brachmann, M. Yang, S. Gumhold, and                                     in 2015 from the Technical University of Munich.
+     C. Rother, “Pose estimation of kinematic chain instances via object                             Before working at DLR, he was a postdoctoral
+     coordinate regression,” in British Machine Vision Conference, 2015,                             researcher at ETH Zurich and at the University
+     pp. 181.1–181.11.                                                                               of Oxford, UK. From 2013 to 2021, he was also
+[55] T. Hodaň, M. Sundermeyer, B. Drost, Y. Labbé, E. Brachmann,                                   appointed as a lecturer in computer science at
+     F. Michel, C. Rother, and J. Matas, “BOP challenge 2020 on 6D                                   TU Munich. Since the beginning of 2022, he is
+     object localization,” in European Conference on Computer Vision           appointed as a guest professor in the TUM School of Engineering and
+     Workshops, 2020, pp. 577–594.                                             Design.
+[56] M. Tölgyessy, M. Dekan, L. Chovanec, and P. Hubinskỳ, “Evalua-
+     tion of the azure kinect and its comparison to kinect v1 and kinect
+     v2,” Sensors, vol. 21, no. 2, 2021.
+[57] H. Hirschmüller, “Accurate and efficient stereo processing by
+     semi-global matching and mutual information,” in IEEE Computer
+     Society Conference on Computer Vision and Pattern Recognition, vol. 2,
+     2005, pp. 807–814.
+[58] S. Hinterstoisser, V. Lepetit, S. Ilic, S. Holzer, G. Bradski, K. Kono-
+     lige, and N. Navab, “Model based training, detection and pose
+     estimation of texture-less 3D objects in heavily cluttered scenes,”
+     in Asian Conference on Computer Vision, 2013, pp. 548–562.
+[59] S. L. Altmann, Rotations, Quaternions, and Double Groups. Courier
+     Corporation, 2005.
+
+
+
+
+                        Manuel Stoiber received a B.Sc. and M.Sc. de-
+                        gree from the Technical University of Munich and
+                        spent time at the Queensland University of Tech-
+                        nology and ETH Zurich. Currently, he is a PhD
+                        student at the Technical University of Munich and
+                        a research scientist at the German Aerospace
+                        Center, where he is part of the Perception and
+                        Cognition department in the Institute of Robotics
+                        and Mechatronics. In 2020, he received the Best
+                        Paper Saburo Tsuji Award from the Asian Con-
+                        ference on Computer Vision. His research inter-
+ests include computer vision techniques and probabilistic methods for
+real-world robotic applications.
+
+
+
+
+                       Martin Sundermeyer is a PhD student at the
+                       Technical University of Munich and a research
+                       scientist at the German Aerospace Center,
+                       where he is part of the Perception and Cogni-
+                       tion department in the Institute of Robotics and
+                       Mechatronics. He also performed research at
+                       the University of Tokyo and NVIDIA, received
+                       the Best Paper Award at ECCV 2018, is a core
+                       developer of BlenderProc and organizer of 6D
+                       pose estimation workshops and challenges. His
+                       research interests include computer vision meth-
+ods for spatial robotic tasks with known and unknown objects, self-
+supervised learning from demonstrations and sim2real transfer.
+

@@ -1,0 +1,2630 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title>WO2010051381A1 - Multi-goal path planning of welding robots with automatic sequencing 
+        - Google Patents</title>
+
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta charset="UTF-8">
+    <meta name="referrer" content="origin-when-crossorigin">
+    <link rel="canonical" href="https://patents.google.com/patent/WO2010051381A1/en">
+    <meta name="description" content="
+     A system and method for multi-goal path planning of welding robots with automatic sequencing. Input parameters associated with a number of goal points are obtained. The robot is moved through the multiple goal points based on the obtained inputs. One or more allowed cyclic paths are identified based on the obtained inputs. Weights are assigned to pre-defined attributes for path segments for each of the allowed cyclic paths. A cumulative score based on the values and assigned weights of the pre-defined attributes is calculated. An optimal path for the movement of robot across the goal points is identified based on the cumulative score. 
+   
+   ">
+    <meta name="DC.type" content="patent">
+    <meta name="DC.title" content="Multi-goal path planning of welding robots with automatic sequencing 
+       ">
+    <meta name="DC.date" content="2009-10-29" scheme="dateSubmitted">
+    <meta name="DC.description" content="
+     A system and method for multi-goal path planning of welding robots with automatic sequencing. Input parameters associated with a number of goal points are obtained. The robot is moved through the multiple goal points based on the obtained inputs. One or more allowed cyclic paths are identified based on the obtained inputs. Weights are assigned to pre-defined attributes for path segments for each of the allowed cyclic paths. A cumulative score based on the values and assigned weights of the pre-defined attributes is calculated. An optimal path for the movement of robot across the goal points is identified based on the cumulative score. 
+   
+   ">
+    <meta name="citation_patent_application_number" content="PC:T/US2009/062607">
+    <meta name="citation_pdf_url" content="https://patentimages.storage.googleapis.com/92/a8/0b/2639ccea9caabd/WO2010051381A1.pdf">
+    <meta name="citation_patent_publication_number" content="WO:2010051381:A1">
+    <meta name="DC.date" content="2010-05-06">
+    <meta name="DC.contributor" content="Sandipan Bandyopadhyay" scheme="inventor">
+    <meta name="DC.contributor" content="Ashish Gupta" scheme="inventor">
+    <meta name="DC.contributor" content="GM Global Technology Operations LLC" scheme="assignee">
+    <meta name="DC.relation" content="EP:0484911:A2" scheme="references">
+    <meta name="DC.relation" content="EP:0556031:A2" scheme="references">
+    <meta name="DC.relation" content="EP:0945227:A2" scheme="references">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:400,400italic,500,500italic,700">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Product+Sans">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700">
+
+    <style>
+      
+      #gb { position: absolute; top: 6px; left: auto; right: 0; width: auto; min-width: 135px !important; }   
+      body { transition: none; }
+    </style>
+    <script></script>
+
+    <script>
+      window.version = 'patent-search.search_20261211_RC01';
+
+      function sendFeedback() {
+        userfeedback.api.startFeedback({
+          'productId': '713680',
+          'bucket': 'patent-search-web',
+          'productVersion': window.version,
+        });
+      }
+
+      window.experiments = {};
+      window.experiments.patentCountries = "ae,ag,al,am,ao,ap,ar,at,au,aw,az,ba,bb,bd,be,bf,bg,bh,bj,bn,bo,br,bw,bx,by,bz,ca,cf,cg,ch,ci,cl,cm,cn,co,cr,cs,cu,cy,cz,dd,de,dj,dk,dm,do,dz,ea,ec,ee,eg,em,ep,es,fi,fr,ga,gb,gc,gd,ge,gh,gm,gn,gq,gr,gt,gw,hk,hn,hr,hu,ib,id,ie,il,in,ir,is,it,jo,jp,ke,kg,kh,km,kn,kp,kr,kw,kz,la,lc,li,lk,lr,ls,lt,lu,lv,ly,ma,mc,md,me,mg,mk,ml,mn,mo,mr,mt,mw,mx,my,mz,na,ne,ng,ni,nl,no,nz,oa,om,pa,pe,pg,ph,pl,pt,py,qa,ro,rs,ru,rw,sa,sc,sd,se,sg,si,sk,sl,sm,sn,st,su,sv,sy,sz,td,tg,th,tj,tm,tn,tr,tt,tw,tz,ua,ug,us,uy,uz,vc,ve,vn,wo,yu,za,zm,zw";
+      
+      
+      window.experiments.keywordWizard = true;
+      
+      
+      
+      window.experiments.definitions = true;
+      window.experiments.plogs = true;
+
+      window.Polymer = {
+        dom: 'shady',
+        lazyRegister: true,
+      };
+    </script>
+
+    <script src="//www.gstatic.com/patent-search/frontend/patent-search.search_20261211_RC01/scs/compiled_dir/webcomponentsjs/webcomponents-lite.min.js"></script>
+    <link rel="import" href="//www.gstatic.com/patent-search/frontend/patent-search.search_20261211_RC01/scs/compiled_dir/search-app-vulcanized.html">
+  </head>
+  <body unresolved>
+    
+    
+    <script></script>
+    <script src="//www.gstatic.com/patent-search/frontend/patent-search.search_20261211_RC01/scs/compiled_dir/search-app-vulcanized.js"></script>
+    <search-app>
+      
+      
+
+      <article class="result" itemscope itemtype="http://schema.org/ScholarlyArticle">
+  <h1 itemprop="pageTitle">WO2010051381A1 - Multi-goal path planning of welding robots with automatic sequencing 
+        - Google Patents</h1>
+  <span itemprop="title">Multi-goal path planning of welding robots with automatic sequencing 
+       </span>
+
+  <meta itemprop="type" content="patent">
+  <a href="https://patentimages.storage.googleapis.com/92/a8/0b/2639ccea9caabd/WO2010051381A1.pdf" itemprop="pdfLink">Download PDF</a>
+  <h2>Info</h2>
+
+  <dl>
+    <dt>Publication number</dt>
+    <dd itemprop="publicationNumber">WO2010051381A1</dd>
+    <meta itemprop="numberWithoutCodes" content="2010051381">
+    <meta itemprop="kindCode" content="A1">
+    <meta itemprop="publicationDescription" content="International application published with international search report">
+    <span>WO2010051381A1</span>
+    <span>PCT/US2009/062607</span>
+    <span>US2009062607W</span>
+    <span>WO2010051381A1</span>
+    <span>WO 2010051381 A1</span>
+    <span>WO2010051381 A1</span>
+    <span>WO 2010051381A1</span>
+    <span>  </span>
+    <span> </span>
+    <span> </span>
+    <span>US 2009062607 W</span>
+    <span>US2009062607 W</span>
+    <span>US 2009062607W</span>
+    <span>WO 2010051381 A1</span>
+    <span>WO2010051381 A1</span>
+    <span>WO 2010051381A1</span>
+
+    <dt>Authority</dt>
+    <dd itemprop="countryCode">WO</dd>
+    <dd itemprop="countryName">WIPO (PCT)</dd>
+
+    <dt>Prior art keywords</dt>
+    <dd itemprop="priorArtKeywords" repeat>robot</dd>
+    <dd itemprop="priorArtKeywords" repeat>path</dd>
+    <dd itemprop="priorArtKeywords" repeat>goal</dd>
+    <dd itemprop="priorArtKeywords" repeat>welding</dd>
+    <dd itemprop="priorArtKeywords" repeat>points</dd>
+
+    <dt>Prior art date</dt>
+    <dd><time itemprop="priorArtDate" datetime="2008-10-31">2008-10-31</time></dd>
+
+    <dt>Legal status (The legal status is an assumption and is not a legal conclusion. Google has not performed a legal analysis and makes no representation as to the accuracy of the status listed.)</dt>
+    <dd itemprop="legalStatusIfi" itemscope>
+      <span itemprop="status">Ceased</span>
+    </dd>
+  </dl>
+
+  <dt>Application number</dt>
+  <dd itemprop="applicationNumber">PCT/US2009/062607</dd>
+
+  <dt>Other languages</dt>
+  <dd itemprop="otherLanguages" itemscope repeat>
+    <a href="/patent/WO2010051381A1/fr">
+      <span itemprop="name">French</span> (<span itemprop="code">fr</span>)
+    </a>
+  </dd>
+
+  
+
+  <dt>Inventor</dt>
+  <dd itemprop="inventor" repeat>Sandipan Bandyopadhyay</dd>
+  <dd itemprop="inventor" repeat>Ashish Gupta</dd>
+
+  <dt>Current Assignee (The listed assignees may be inaccurate. Google has not performed a legal analysis and makes no representation or warranty as to the accuracy of the list.)</dt>
+  <dd itemprop="assigneeCurrent" repeat>
+    GM Global Technology Operations LLC
+  </dd>
+
+  <dt>Original Assignee</dt>
+  <dd itemprop="assigneeOriginal" repeat>GM Global Technology Operations LLC</dd>
+
+  <dt>Priority date (The priority date is an assumption and is not a legal conclusion. Google has not performed a legal analysis and makes no representation as to the accuracy of the date listed.)</dt>
+  <dd><time itemprop="priorityDate" datetime="2008-10-31">2008-10-31</time></dd>
+
+  <dt>Filing date</dt>
+  <dd><time itemprop="filingDate" datetime="2009-10-29">2009-10-29</time></dd>
+
+  <dt>Publication date</dt>
+  <dd><time itemprop="publicationDate" datetime="2010-05-06">2010-05-06</time></dd>
+
+  
+  <dd itemprop="events" itemscope repeat>
+    <time itemprop="date" datetime="2009-10-29">2009-10-29</time>
+    <span itemprop="title">Application filed by GM Global Technology Operations LLC</span>
+    <span itemprop="type">filed</span>
+    <span itemprop="critical" content="true" bool>Critical</span>
+    
+    
+    
+    <span itemprop="assigneeSearch">GM Global Technology Operations LLC</span>
+  </dd>
+  <dd itemprop="events" itemscope repeat>
+    <time itemprop="date" datetime="2009-10-29">2009-10-29</time>
+    <span itemprop="title">Priority to CN2009801432207A</span>
+    <span itemprop="type">priority</span>
+    <span itemprop="critical" content="true" bool>Critical</span>
+    
+    
+    <span itemprop="documentId">patent/CN102203687A/en</span>
+    
+  </dd>
+  <dd itemprop="events" itemscope repeat>
+    <time itemprop="date" datetime="2009-10-29">2009-10-29</time>
+    <span itemprop="title">Priority to DE112009002602T</span>
+    <span itemprop="type">priority</span>
+    
+    
+    
+    <span itemprop="documentId">patent/DE112009002602T5/en</span>
+    
+  </dd>
+  <dd itemprop="events" itemscope repeat>
+    <time itemprop="date" datetime="2010-05-06">2010-05-06</time>
+    <span itemprop="title">Publication of WO2010051381A1</span>
+    <span itemprop="type">publication</span>
+    <span itemprop="critical" content="true" bool>Critical</span>
+    
+    
+    <span itemprop="documentId">patent/WO2010051381A1/en</span>
+    
+  </dd>
+  <dd itemprop="events" itemscope repeat>
+    <time itemprop="date" datetime="2011-04-30">2011-04-30</time>
+    <span itemprop="title">Anticipated expiration</span>
+    <span itemprop="type">legal-status</span>
+    <span itemprop="critical" content="true" bool>Critical</span>
+    
+    
+    
+    
+  </dd>
+  <dd itemprop="events" itemscope repeat>
+    <time itemprop="date">Status</time>
+    <span itemprop="title">Ceased</span>
+    <span itemprop="type">legal-status</span>
+    <span itemprop="critical" content="true" bool>Critical</span>
+    <span itemprop="current" content="true" bool>Current</span>
+    
+    
+    
+  </dd>
+
+  <h2>Links</h2>
+  <ul>
+    
+
+    <li itemprop="links" itemscope repeat>
+        <meta itemprop="id" content="espacenetLink">
+        <a href="https://worldwide.espacenet.com/publicationDetails/biblio?CC=WO&amp;NR=2010051381A1&amp;KC=A1&amp;FT=D" itemprop="url" target="_blank"><span itemprop="text">Espacenet</span></a>
+      </li>
+      
+
+    
+
+    <li itemprop="links" itemscope repeat>
+      <meta itemprop="id" content="globalDossierLink">
+      <a href="https://globaldossier.uspto.gov/result/application/WIPO/PCTUS2009062607/1" itemprop="url" target="_blank"><span itemprop="text">Global Dossier</span></a>
+    </li>
+
+    
+
+      
+
+      <li itemprop="links" itemscope repeat>
+        <meta itemprop="id" content="patentscopeLink">
+        <a href="https://patentscope.wipo.int/search/en/WO2010051381" itemprop="url" target="_blank"><span itemprop="text">PatentScope</span></a>
+      </li>
+
+      
+      <li itemprop="links" itemscope repeat>
+        <meta itemprop="id" content="stackexchangeLink">
+        <a href="https://patents.stackexchange.com/questions/tagged/WO2010051381A1" itemprop="url"><span itemprop="text">Discuss</span></a>
+      </li>
+  </ul>
+
+  
+
+  
+
+  <section>
+    <h2>Classifications</h2>
+    <ul>
+      <li>
+        <ul itemprop="classifications" itemscope repeat>
+          <li itemprop="classifications" itemscope repeat>
+            <span itemprop="Code">B</span>&mdash;<span itemprop="Description">PERFORMING OPERATIONS; TRANSPORTING</span>
+            <meta itemprop="IsCPC" content="true">
+          </li>
+          <li itemprop="classifications" itemscope repeat>
+            <span itemprop="Code">B23</span>&mdash;<span itemprop="Description">MACHINE TOOLS; METAL-WORKING NOT OTHERWISE PROVIDED FOR</span>
+            <meta itemprop="IsCPC" content="true">
+          </li>
+          <li itemprop="classifications" itemscope repeat>
+            <span itemprop="Code">B23K</span>&mdash;<span itemprop="Description">SOLDERING OR UNSOLDERING; WELDING; CLADDING OR PLATING BY SOLDERING OR WELDING; CUTTING BY APPLYING HEAT LOCALLY, e.g. FLAME CUTTING; WORKING BY LASER BEAM</span>
+            <meta itemprop="IsCPC" content="true">
+          </li>
+          <li itemprop="classifications" itemscope repeat>
+            <span itemprop="Code">B23K37/00</span>&mdash;<span itemprop="Description">Auxiliary devices or processes, not specially adapted for a procedure covered by only one of the other main groups of this subclass</span>
+            <meta itemprop="IsCPC" content="true">
+          </li>
+          <li itemprop="classifications" itemscope repeat>
+            <span itemprop="Code">B23K37/02</span>&mdash;<span itemprop="Description">Carriages for supporting the welding or cutting element</span>
+            <meta itemprop="IsCPC" content="true">
+          </li>
+          <li itemprop="classifications" itemscope repeat>
+            <span itemprop="Code">B23K37/0258</span>&mdash;<span itemprop="Description">Electric supply or control circuits therefor</span>
+            <meta itemprop="Leaf" content="true"><meta itemprop="FirstCode" content="true"><meta itemprop="IsCPC" content="true">
+          </li>
+        </ul>
+      </li>
+    </ul>
+  </section>
+
+  
+
+  
+
+  <section>
+    <h2>Definitions</h2>
+    <ul>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">This invention</span>
+        <span itemprop="definition">relates generally to a system and method for providing multi-goal path planning for a robot and, more particularly, to a system and method for providing multi-goal path planning for a welding robot that identifies an optimum path based on an accumulative score for each allowed cycle path of the robot.</span>
+        <meta itemprop="num_attr" content="p0005">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">a welding robot</span>
+        <span itemprop="definition">may be used that has to move through multiple weld points where a welding operation has to be performed with specified orientations.</span>
+        <meta itemprop="num_attr" content="p0007">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the path of the robot</span>
+        <span itemprop="definition">includes points that are not weld points, but are inserted manually or by software to avoid interference with obstacles, such as parts, fixtures and tools, from movement of the robot.</span>
+        <meta itemprop="num_attr" content="p0007">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">Path planning of the welding robots</span>
+        <span itemprop="definition">is a key step in the automotive BIW manufacturing process design. The generation and validation of the robot path is essentially a manual process assisted by robot simulation software. Existing commercial tools have the capability to generate point-to-point (PTP) collision-free paths between two sets of user-specified positions and orientation pairs.</span>
+        <meta itemprop="num_attr" content="p0007">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">PTP</span>
+        <span itemprop="definition">point-to-point</span>
+        <meta itemprop="num_attr" content="p0007">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the path</span>
+        <span itemprop="definition">is a multi-goal path, meaning that the robot has to reach a number of weld-points in a single cycle.</span>
+        <meta itemprop="num_attr" content="p0007">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the goals</span>
+        <span itemprop="definition">are non-continuous, i.e., obstacles separate the welds.</span>
+        <meta itemprop="num_attr" content="p0007">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the sequence of welds to be reached by the robot</span>
+        <span itemprop="definition">has to be turned manually and in addition to the natural weld points, new via points may need to be introduced.</span>
+        <meta itemprop="num_attr" content="p0007">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the path thus generated</span>
+        <span itemprop="definition">has to be validated for interference, and also to meet cycle time constraints.</span>
+        <meta itemprop="num_attr" content="p0007">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the planned path</span>
+        <span itemprop="definition">may not meet these conditions the first time, and hence the entire operation needs to be modified and revalidated. Therefore, the existing process involves manual iterations having a number of drawbacks including that the process is time consuming and interactive, the quality of results depend on the skill and experience of the user of the simulation tools, and the results meet only feasibility requirements in that they are not optimal in general.</span>
+        <meta itemprop="num_attr" content="p0007">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">a system and method</span>
+        <span itemprop="definition">for multi-goal path planning for a robot.</span>
+        <meta itemprop="num_attr" content="p0011">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">Input parameters associated with several goal points</span>
+        <span itemprop="definition">are obtained.</span>
+        <meta itemprop="num_attr" content="p0011">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the robot</span>
+        <span itemprop="definition">is moved through multiple goal points based on the obtained inputs.</span>
+        <meta itemprop="num_attr" content="p0011">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">One or more allowed cyclic paths</span>
+        <span itemprop="definition">are identified based on the obtained inputs.</span>
+        <meta itemprop="num_attr" content="p0011">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">Weights</span>
+        <span itemprop="definition">are assigned to pre-defined attributes for path segments for each of the allowed cyclic paths.</span>
+        <meta itemprop="num_attr" content="p0011">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">a cumulative score</span>
+        <span itemprop="definition">based on the values and assigned weights of the pre-defined attributes is calculated.</span>
+        <meta itemprop="num_attr" content="p0011">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">An optimal path for the movement of the robot through the goal points</span>
+        <span itemprop="definition">is identified based on the cumulative score.</span>
+        <meta itemprop="num_attr" content="p0011">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">Figure 1</span>
+        <span itemprop="definition">illustrates a three-dimensional view of a wire frame model of a sample part showing multiple weld points marked on the part;</span>
+        <meta itemprop="num_attr" content="p0014">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">Figure 2</span>
+        <span itemprop="definition">is a simple plan view of a robot including a weld gun</span>
+        <meta itemprop="num_attr" content="p0015">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">Figures 3, 4, 5 and 6</span>
+        <span itemprop="definition">show some of the possible cyclic paths through which the movement of the robot can take place.</span>
+        <meta itemprop="num_attr" content="p0016">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">Figure 7</span>
+        <span itemprop="definition">is a flow diagram illustrating a method for multi-goal path planning for a robot.</span>
+        <meta itemprop="num_attr" content="p0017">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the present invention</span>
+        <span itemprop="definition">proposes a multi-goal optimal path- planning algorithm for a welding robot that takes the same geometric inputs, such as the goal configurations, i.e., weld points and gun orientation at weld points, geometry of the parts and fixtures, etc., and generates a collision free path that automatically determines the optimal sequence of welds based on a certain cost function associated with the entire path.</span>
+        <meta itemprop="num_attr" content="p0019">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the cost</span>
+        <span itemprop="definition">can include one or more of cycle time, smoothness criterion of the path and total joint motion of the robot.</span>
+        <meta itemprop="num_attr" content="p0019">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the algorithm</span>
+        <span itemprop="definition">would branch over all the possible configurations generated by inverse kinematics separately, and would therefore be free of singularities. The algorithm would also eliminate the costly manual iterations, and provide fast, smooth and collision-free paths.</span>
+        <meta itemprop="num_attr" content="p0019">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">Figure 1</span>
+        <span itemprop="definition">illustrates a three-dimensional wire-frame model of a sample part 10 showing a home position 12 and multiple weld points 14, 16, 18, 20 and 22 marked on the part 10.</span>
+        <meta itemprop="num_attr" content="p0020">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">a welding robot</span>
+        <span itemprop="definition">discussed below, would move from the home position 12 to each of the weld points 14-22 in some predetermined sequence to perform the welding operations on the part 10.</span>
+        <meta itemprop="num_attr" content="p0020">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the discussion herein</span>
+        <span itemprop="definition">is specific to a welding robot performing welding operations, the path planning of the invention will have application for other robots performing other operations besides welding.</span>
+        <meta itemprop="num_attr" content="p0020">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">FIG 2</span>
+        <span itemprop="definition">is a simple plan view of a typical six axis robot 50 suitable for the purposes described herein.</span>
+        <meta itemprop="num_attr" content="p0021">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the robot 50</span>
+        <span itemprop="definition">includes robotic arms 52 and joints 54 that allow the robot 50 to move to the desired location on the part 10.</span>
+        <meta itemprop="num_attr" content="p0021">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the robot 50</span>
+        <span itemprop="definition">includes a weld gun 56 that allows the robot 50 to weld the part 10 at the welds point 14, 16, 18, 20 and 22.</span>
+        <meta itemprop="num_attr" content="p0021">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the robot home position 12</span>
+        <span itemprop="definition">represents the default or idle state of the robot 50. Every operation starts from the home position 12, and once all the points 14-22 have been covered, the robot 50 returns to the home position 12.</span>
+        <meta itemprop="num_attr" content="p0021">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">a controller 58</span>
+        <span itemprop="definition">controls the operation of the robot 50 and performs the various operations and functions described below for that application.</span>
+        <meta itemprop="num_attr" content="p0021">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the robotic arms 52 of the welding robot 50</span>
+        <span itemprop="definition">have to cover all of the points 12-22 to perform the welding operations. In this process, the robotic arms 52 also have to move over the fixtures 24 and 26 to reach certain of the points 12-22.</span>
+        <meta itemprop="num_attr" content="p0023">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the robot 50</span>
+        <span itemprop="definition">moves from one point to the other based on certain input parameters.</span>
+        <meta itemprop="num_attr" content="p0023">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the input parameters</span>
+        <span itemprop="definition">include, but are not limited to, details related to the geometry of the part 10, such as positional parameters of the weld points, the height of the obstacle, etc., or the configuration details of the robot 50 at the weld points 14-22, such as gun orientation at the weld points 14-22.</span>
+        <meta itemprop="num_attr" content="p0023">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the robot 50</span>
+        <span itemprop="definition">can follow a number of possible paths to cover all of the weld points 14-22.</span>
+        <meta itemprop="num_attr" content="p0024">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the choice of path taken</span>
+        <span itemprop="definition">depends upon a set of pre-defined attributes that are characteristic of the movement of the robot 50.</span>
+        <meta itemprop="num_attr" content="p0024">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">these pre-defined attributes</span>
+        <span itemprop="definition">include, but are not limited to, the time taken to cover a path segment, the load experienced by the joints 54 of the robot 50 during the movement, the smoothness criterion of the entire path, etc.</span>
+        <meta itemprop="num_attr" content="p0024">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the movement of the robotic arms 52 across the weld points 14-22</span>
+        <span itemprop="definition">generates different values of pre-defined attributes across path segments for the different paths.</span>
+        <meta itemprop="num_attr" content="p0024">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the load on the robotic joints 54</span>
+        <span itemprop="definition">may differ from one path to another where the sequence of covering the weld points 14-22 is different.</span>
+        <meta itemprop="num_attr" content="p0024">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the importance of a particular pre-defined attribute for a particular path</span>
+        <span itemprop="definition">can be represented by assigning weights to the pre-defined attributes.</span>
+        <meta itemprop="num_attr" content="p0024">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the combination of the values of the pre-defined attributes and assigned weights to the predefined attributes</span>
+        <span itemprop="definition">is used to calculate a cumulative score for a particular path. Based on the factor or factors that need to be optimized during an operation involving the robot 50, an optimal path is selected. This is achieved by choosing a path that gives the minimum cumulative score with respect to the pre-defined attributes, which need to be optimized.</span>
+        <meta itemprop="num_attr" content="p0024">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the robotic joints 54</span>
+        <span itemprop="definition">do not undergo much load variation. However, if the robot 50 has to move over obstacles, the joints 54 have to be oriented accordingly, and once the operation has been performed, they are returned to the default orientation. Repeated change in the configuration of the robotic joints 54 results in load cycles over a short period and adds to the overall wear of the robot 50.</span>
+        <meta itemprop="num_attr" content="p0025">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the change in the orientation of the robotic joints 54 from one configuration to another</span>
+        <span itemprop="definition">may also lead to a situation where the instantaneous load value on a joint theoretically approaches infinity.</span>
+        <meta itemprop="num_attr" content="p0026">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">Such a configuration change</span>
+        <span itemprop="definition">is termed a singularity and is not allowed.</span>
+        <meta itemprop="num_attr" content="p0026">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">a path where a singularity occurs</span>
+        <span itemprop="definition">is not considered while choosing an optimal path for the robot as the configuration states that the robot passes through in such a case are not allowed.</span>
+        <meta itemprop="num_attr" content="p0026">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the load values of the robotic joints 54</span>
+        <span itemprop="definition">are obtained by using inverse kinematics.</span>
+        <meta itemprop="num_attr" content="p0026">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">Figures 3, 4, 5 and 6</span>
+        <span itemprop="definition">show exemplary cyclic paths through which the robot movement, as manifested by the movement of the robotic arms</span>
+        <meta itemprop="num_attr" content="p0027">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">FIG. 3</span>
+        <span itemprop="definition">shows such a path, termed as a path segment, where the robot 50 moves from one point to another in a straightforward sequence 12 ⁇ 14 ⁇ 16 ⁇ 18 ⁇ 20 ⁇ 22. In this path, the robot 50 has to move over the fixtures 24 and 26 on the sample part 10 three times. A fewer number of movements over the fixtures 24 and 26 can be achieved if a different path, such as 12-&gt;14-&gt;20-&gt;16-&gt;18-&gt;22, is chosen, as shown in figure 4.</span>
+        <meta itemprop="num_attr" content="p0028">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">Figures 5 and 6</span>
+        <span itemprop="definition">represent other possible paths, particularly</span>
+        <meta itemprop="num_attr" content="p0029">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the selection of an optimal robot path</span>
+        <span itemprop="definition">depends on a set of pre-defined attributes, and is a direct function of these attributes. These factors include attributes such as the total cost value, total load experienced on the robotic joints 54, total time for the movement of the robot 50 in a cyclic path, smoothness criterion etc.</span>
+        <meta itemprop="num_attr" content="p0030">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the weight assigned to a particular pre-defined attribute during a cyclic path</span>
+        <span itemprop="definition">is also one of the pre-defined attributes.</span>
+        <meta itemprop="num_attr" content="p0030">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the weights assigned to a parameter and value of the parameter</span>
+        <span itemprop="definition">is used to calculate a cumulative score for an allowed cyclic path.</span>
+        <meta itemprop="num_attr" content="p0030">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the cumulative score</span>
+        <span itemprop="definition">is an indication of the attributes or a set of attributes that needs to be minimized over a cyclic path. For example, if the total joint load value needs to be minimized for a particular path, then the weight attached to the joint load value for each segment of the cyclic path is higher than the weight assigned to the rest of the attributes.</span>
+        <meta itemprop="num_attr" content="p0030">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the score for each path segment of the cyclic path</span>
+        <span itemprop="definition">is obtained by combining the value of each pre-defined attribute and the assigned weights to the attributes.</span>
+        <meta itemprop="num_attr" content="p0030">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the cumulative scores for each allowed cyclic path</span>
+        <span itemprop="definition">is calculated by summing up the score for each path-segment, and the path with the minimum cumulative score is the optimal path with respect to the cycle time.</span>
+        <meta itemprop="num_attr" content="p0030">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">PTP</span>
+        <span itemprop="definition">point-to-point</span>
+        <meta itemprop="num_attr" content="p0030">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">PRM</span>
+        <span itemprop="definition">probabilistic road map</span>
+        <meta itemprop="num_attr" content="p0030">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">RRT</span>
+        <span itemprop="definition">random tree</span>
+        <meta itemprop="num_attr" content="p0030">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the total load parameter</span>
+        <span itemprop="definition">can be minimized for the cyclic path.</span>
+        <meta itemprop="num_attr" content="p0030">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">Such a path</span>
+        <span itemprop="definition">may increase the total distance travelled or the total cycle time for the process, however, the path chosen will be optimal with respect to the total load on the joints 54.</span>
+        <meta itemprop="num_attr" content="p0030">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">FIG. 7</span>
+        <span itemprop="definition">is a flow diagram illustrating a method 28 for multi- goal path planning of a robot.</span>
+        <meta itemprop="num_attr" content="p0031">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the method</span>
+        <span itemprop="definition">starts at step 30.</span>
+        <meta itemprop="num_attr" content="p0031">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the input parameters associated with the multiple goal points of the robot 50</span>
+        <span itemprop="definition">are obtained.</span>
+        <meta itemprop="num_attr" content="p0031">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the parameters</span>
+        <span itemprop="definition">include geometric inputs (co-ordinates of the goal points) and goal configurations (weld gun orientation at the weld points).</span>
+        <meta itemprop="num_attr" content="p0031">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the allowed cyclic paths</span>
+        <span itemprop="definition">are identified at step 34.</span>
+        <meta itemprop="num_attr" content="p0031">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the identification of allowed cyclic paths</span>
+        <span itemprop="definition">is done with the help of inverse kinematics, which calculates load values at robotic joints 54 in every configuration. In case the load value at any of the joints 54 approaches infinity theoretically in a configuration, such a path is not allowed. These configurations are termed as singularities.</span>
+        <meta itemprop="num_attr" content="p0031">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">weights</span>
+        <span itemprop="definition">are assigned to the pre-defined attributes for each segment of a cyclic path.</span>
+        <meta itemprop="num_attr" content="p0031">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">a cumulative score</span>
+        <span itemprop="definition">based on the assigned weights of the pre-defined attributes and the values of these attributes over a cyclic path.</span>
+        <meta itemprop="num_attr" content="p0031">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">an optimal path</span>
+        <span itemprop="definition">is identified based on the cumulative score. The method is terminated at step 42.</span>
+        <meta itemprop="num_attr" content="p0031">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the present invention</span>
+        <span itemprop="definition">provides a system and method for multi-goal path planning of welding robots with automatic sequencing.</span>
+        <meta itemprop="num_attr" content="p0032">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the invention</span>
+        <span itemprop="definition">results in reduction in total cycle time by eliminating tedious manual iterations, thereby improving the productivity.</span>
+        <meta itemprop="num_attr" content="p0032">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the process</span>
+        <span itemprop="definition">is automated and a faster determination of the weld sequence along with corresponding smooth path planning takes place. This translates into increased efficiency of the body-in-white (BIW) process and layout engineering.</span>
+        <meta itemprop="num_attr" content="p0032">
+      </li>
+      <li itemprop="definitions" itemscope repeat>
+        <span itemprop="subject">the process</span>
+        <span itemprop="definition">determines the optimal solution rather than just a feasible attainable by computer simulation. This eliminates re-work by activities such as robot programming and control. Furthermore, a complete elimination of human intervention is achieved, which reduces engineering costs.</span>
+        <meta itemprop="num_attr" content="p0032">
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Landscapes</h2>
+    <ul>
+      <li itemprop="landscapes" itemscope repeat>
+        <span itemprop="name">Physics &amp; Mathematics</span>
+        (<span itemprop="type">AREA</span>)
+      </li>
+      <li itemprop="landscapes" itemscope repeat>
+        <span itemprop="name">Optics &amp; Photonics</span>
+        (<span itemprop="type">AREA</span>)
+      </li>
+      <li itemprop="landscapes" itemscope repeat>
+        <span itemprop="name">Engineering &amp; Computer Science</span>
+        (<span itemprop="type">AREA</span>)
+      </li>
+      <li itemprop="landscapes" itemscope repeat>
+        <span itemprop="name">Mechanical Engineering</span>
+        (<span itemprop="type">AREA</span>)
+      </li>
+      <li itemprop="landscapes" itemscope repeat>
+        <span itemprop="name">Manipulator</span>
+        (<span itemprop="type">AREA</span>)
+      </li>
+      <li itemprop="landscapes" itemscope repeat>
+        <span itemprop="name">Numerical Control</span>
+        (<span itemprop="type">AREA</span>)
+      </li>
+    </ul>
+  </section>
+
+
+  <section itemprop="abstract" itemscope>
+    <h2>Abstract</h2>
+    
+    <div itemprop="content" html><abstract lang="EN" load-source="patent-office" mxw-id="PA78390473">
+    <div class="abstract">A system and method for multi-goal path planning of welding robots with automatic sequencing. Input parameters associated with a number of goal points are obtained. The robot is moved through the multiple goal points based on the obtained inputs. One or more allowed cyclic paths are identified based on the obtained inputs. Weights are assigned to pre-defined attributes for path segments for each of the allowed cyclic paths. A cumulative score based on the values and assigned weights of the pre-defined attributes is calculated. An optimal path for the movement of robot across the goal points is identified based on the cumulative score.</div>
+  </abstract>
+  </div>
+  </section>
+
+  <section itemprop="description" itemscope>
+    <h2>Description</h2>
+    
+    <div itemprop="content" html><div class="description" lang="EN" load-source="WIPO-OCR" mxw-id="PDES37277389">
+    
+    <div class="description-paragraph" num="p0001"> MULTI-GOAL PATH PLANNING OF WELDING ROBOTS WITH AUTOMATIC</div>
+    <div class="description-paragraph" num="p0002">SEQUENCING</div>
+    <div class="description-paragraph" num="p0003">BACKGROUND OF THE INVENTION</div>
+    <div class="description-paragraph" num="p0004">1. Field of the Invention</div>
+    <div class="description-paragraph" num="p0005">[0001] This invention relates generally to a system and method for providing multi-goal path planning for a robot and, more particularly, to a system and method for providing multi-goal path planning for a welding robot that identifies an optimum path based on an accumulative score for each allowed cycle path of the robot.</div>
+    <div class="description-paragraph" num="p0006">2. Discussion of the Related Art</div>
+    <div class="description-paragraph" num="p0007">[0002] In applications where robots are used in automotive manufacturing processes, particularly in the case of automotive body in white (BIW) design, a welding robot may be used that has to move through multiple weld points where a welding operation has to be performed with specified orientations. In some cases, the path of the robot includes points that are not weld points, but are inserted manually or by software to avoid interference with obstacles, such as parts, fixtures and tools, from movement of the robot. [0003] Path planning of the welding robots is a key step in the automotive BIW manufacturing process design. The generation and validation of the robot path is essentially a manual process assisted by robot simulation software. Existing commercial tools have the capability to generate point-to-point (PTP) collision-free paths between two sets of user-specified positions and orientation pairs. However, for welding applications, the path is a multi-goal path, meaning that the robot has to reach a number of weld-points in a single cycle. There are practical instances where the goals are non-continuous, i.e., obstacles separate the welds. In such cases, the sequence of welds to be reached by the robot has to be turned manually and in addition to the natural weld points, new via points may need to be introduced. The path thus generated has to be 
+
+ validated for interference, and also to meet cycle time constraints. However, the planned path may not meet these conditions the first time, and hence the entire operation needs to be modified and revalidated. Therefore, the existing process involves manual iterations having a number of drawbacks including that the process is time consuming and interactive, the quality of results depend on the skill and experience of the user of the simulation tools, and the results meet only feasibility requirements in that they are not optimal in general.</div>
+    <div class="description-paragraph" num="p0008">[0004] An algorithmic solution to this problem has been proposed by combining the PTP path planning problem with an optimal sequencing problem. However, this solution does not consider the problems that can occur due to the robot reaching and passing through singular configurations, and therefore, the solution may lead to uncontrollable robot paths.</div>
+    <div class="description-paragraph" num="p0009">[0005] Further, existing systems use software for the computation of point to point (PTP) paths for collision-free movement of the robot. Actual cases require the robot to move via several goal points rather than separate PTP segments. Goal points include weld points where welding has to be performed and intermediate points, where welding is not done, but that help in optimizing the path of the robot. Therefore, to traverse a complete path comprising multiple weld and intermediate points, continuous inputs to the robot simulation software are required to plan the movement of the robot.</div>
+    <div class="description-paragraph" num="p0010">SUMMARY OF THE INVENTION</div>
+    <div class="description-paragraph" num="p0011">[0006] In accordance with the teachings of the present invention, a system and method are disclosed for multi-goal path planning for a robot. Input parameters associated with several goal points are obtained. The robot is moved through multiple goal points based on the obtained inputs. One or more allowed cyclic paths are identified based on the obtained inputs. Weights are assigned to pre-defined attributes for path segments for each of the allowed cyclic paths. A cumulative score based on the values and assigned weights of the pre-defined 
+
+ attributes is calculated. An optimal path for the movement of the robot through the goal points is identified based on the cumulative score.</div>
+    <div class="description-paragraph" num="p0012">[0007] Additional features of the present invention will become apparent from the following description and appended claims, taken in conjunction with the accompanying drawings.</div>
+    <div class="description-paragraph" num="p0013">BRIEF DESCRIPTION OF THE DRAWINGS</div>
+    <div class="description-paragraph" num="p0014">[0008] Figure 1 illustrates a three-dimensional view of a wire frame model of a sample part showing multiple weld points marked on the part;</div>
+    <div class="description-paragraph" num="p0015">[0009] Figure 2 is a simple plan view of a robot including a weld gun;</div>
+    <div class="description-paragraph" num="p0016">[0010] Figures 3, 4, 5 and 6 show some of the possible cyclic paths through which the movement of the robot can take place; and</div>
+    <div class="description-paragraph" num="p0017">[0011] Figure 7 is a flow diagram illustrating a method for multi-goal path planning for a robot.</div>
+    <div class="description-paragraph" num="p0018">DETAILED DESCRIPTION OF THE EMBODIMENTS</div>
+    <div class="description-paragraph" num="p0019">[0012] The following discussion of the embodiments of the invention directed to a system and method for proving multi-goal path planning for welding robots is merely exemplarary in nature, and is in no way intended to limit the invention or its application or uses. [0013] The present invention proposes a multi-goal optimal path- planning algorithm for a welding robot that takes the same geometric inputs, such as the goal configurations, i.e., weld points and gun orientation at weld points, geometry of the parts and fixtures, etc., and generates a collision free path that automatically determines the optimal sequence of welds based on a certain cost function associated with the entire path. The cost can include one or more of cycle time, smoothness criterion of the path and total joint motion of the robot. The algorithm would branch over all the possible configurations generated by 
+
+ inverse kinematics separately, and would therefore be free of singularities. The algorithm would also eliminate the costly manual iterations, and provide fast, smooth and collision-free paths.</div>
+    <div class="description-paragraph" num="p0020">[0014] Figure 1 illustrates a three-dimensional wire-frame model of a sample part 10 showing a home position 12 and multiple weld points 14, 16, 18, 20 and 22 marked on the part 10. A welding robot, discussed below, would move from the home position 12 to each of the weld points 14-22 in some predetermined sequence to perform the welding operations on the part 10. Although the discussion herein is specific to a welding robot performing welding operations, the path planning of the invention will have application for other robots performing other operations besides welding.</div>
+    <div class="description-paragraph" num="p0021">[0015] Figure 2 is a simple plan view of a typical six axis robot 50 suitable for the purposes described herein. The robot 50 includes robotic arms 52 and joints 54 that allow the robot 50 to move to the desired location on the part 10. The robot 50 includes a weld gun 56 that allows the robot 50 to weld the part 10 at the welds point 14, 16, 18, 20 and 22. The robot home position 12 represents the default or idle state of the robot 50. Every operation starts from the home position 12, and once all the points 14-22 have been covered, the robot 50 returns to the home position 12. Although the discussion herein refers to the part 10 including the weld points 14-22, other types of robots may perform other operations on the part 10 other than welding where the weld points 14-22 will be other types of points, commonly referred to as goal points. For the discussion below, the weld points 14-22 are intended to represent any type of goal point on the part 10 or any other part. A controller 58 controls the operation of the robot 50 and performs the various operations and functions described below for that application.</div>
+    <div class="description-paragraph" num="p0022">[0016] The weld points 14-22 are distributed across the sample part</div>
+    <div class="description-paragraph" num="p0023">10 with some of the points bordered or surrounded by wall-like fixtures 24 and 26. The robotic arms 52 of the welding robot 50 have to cover all of the points 12-22 
+
+ to perform the welding operations. In this process, the robotic arms 52 also have to move over the fixtures 24 and 26 to reach certain of the points 12-22. The robot 50 moves from one point to the other based on certain input parameters. The input parameters include, but are not limited to, details related to the geometry of the part 10, such as positional parameters of the weld points, the height of the obstacle, etc., or the configuration details of the robot 50 at the weld points 14-22, such as gun orientation at the weld points 14-22.</div>
+    <div class="description-paragraph" num="p0024">[0017] The robot 50 can follow a number of possible paths to cover all of the weld points 14-22. The choice of path taken depends upon a set of pre- defined attributes that are characteristic of the movement of the robot 50. For example, these pre-defined attributes include, but are not limited to, the time taken to cover a path segment, the load experienced by the joints 54 of the robot 50 during the movement, the smoothness criterion of the entire path, etc. The movement of the robotic arms 52 across the weld points 14-22 generates different values of pre-defined attributes across path segments for the different paths. For example, the load on the robotic joints 54 may differ from one path to another where the sequence of covering the weld points 14-22 is different. The importance of a particular pre-defined attribute for a particular path can be represented by assigning weights to the pre-defined attributes. The combination of the values of the pre-defined attributes and assigned weights to the predefined attributes is used to calculate a cumulative score for a particular path. Based on the factor or factors that need to be optimized during an operation involving the robot 50, an optimal path is selected. This is achieved by choosing a path that gives the minimum cumulative score with respect to the pre-defined attributes, which need to be optimized.</div>
+    <div class="description-paragraph" num="p0025">[0018] When the points 14-22 are in one plane without any obstructions to separate them, the robotic joints 54 do not undergo much load variation. However, if the robot 50 has to move over obstacles, the joints 54 have to be oriented accordingly, and once the operation has been performed, they are 
+
+ returned to the default orientation. Repeated change in the configuration of the robotic joints 54 results in load cycles over a short period and adds to the overall wear of the robot 50.</div>
+    <div class="description-paragraph" num="p0026">[0019] The change in the orientation of the robotic joints 54 from one configuration to another may also lead to a situation where the instantaneous load value on a joint theoretically approaches infinity. Such a configuration change is termed a singularity and is not allowed. A path where a singularity occurs is not considered while choosing an optimal path for the robot as the configuration states that the robot passes through in such a case are not allowed. The load values of the robotic joints 54 are obtained by using inverse kinematics.</div>
+    <div class="description-paragraph" num="p0027">[0020] Figures 3, 4, 5 and 6 show exemplary cyclic paths through which the robot movement, as manifested by the movement of the robotic arms</div>
+    <div class="description-paragraph" num="p0028">52, can take to perform the same operation. The points 14-22 can be covered in a number of cyclic paths. Figure 3 shows such a path, termed as a path segment, where the robot 50 moves from one point to another in a straightforward sequence 12^14^16^18^20^22. In this path, the robot 50 has to move over the fixtures 24 and 26 on the sample part 10 three times. A fewer number of movements over the fixtures 24 and 26 can be achieved if a different path, such as 12-&gt;14-&gt;20-&gt;16-&gt;18-&gt;22, is chosen, as shown in figure 4.</div>
+    <div class="description-paragraph" num="p0029">[0021] Figures 5 and 6 represent other possible paths, particularly</div>
+    <div class="description-paragraph" num="p0030">12^22^18^20^16^14 and 12^18^22^20^16^14, respectively, through which the robot 50 can be moved, each denoting a cyclic path, which is optimal with respect to a particular pre-defined attribute. [0022] As mentioned above, the selection of an optimal robot path depends on a set of pre-defined attributes, and is a direct function of these attributes. These factors include attributes such as the total cost value, total load experienced on the robotic joints 54, total time for the movement of the robot 50 in a cyclic path, smoothness criterion etc. The weight assigned to a particular 
+
+ pre-defined attribute during a cyclic path is also one of the pre-defined attributes. The weights assigned to a parameter and value of the parameter is used to calculate a cumulative score for an allowed cyclic path. The cumulative score is an indication of the attributes or a set of attributes that needs to be minimized over a cyclic path. For example, if the total joint load value needs to be minimized for a particular path, then the weight attached to the joint load value for each segment of the cyclic path is higher than the weight assigned to the rest of the attributes. The score for each path segment of the cyclic path is obtained by combining the value of each pre-defined attribute and the assigned weights to the attributes. The cumulative scores for each allowed cyclic path is calculated by summing up the score for each path-segment, and the path with the minimum cumulative score is the optimal path with respect to the cycle time. Similar scores can be obtained for other attributes and even for a set of attributes. Again, based on the scores, an optimal path can be selected. [0023] Optimization of the multi-goal path for the robot 50 is performed with the help of algorithms and mathematical analyses. The movement of the joints 54, the arms 52 and the detection of singularities can be done with the help of the robot&#39;s DH parameters and inverse kinematics. The joint load values for each configuration can also be estimated using dynamic analysis and joint limits of the robot 50. For each of the allowed configurations obtained from the inverse kinematic calculations, cyclic paths covering all of the weld points 14-22 are constructed. The construction of such paths can be broken down into point-to-point (PTP) movements by using a probabilistic road map (PRM) and rapidly growing random tree (RRT) based path planners. When an entire path has been obtained, the robot 50 moves through all of the weld points. The sequence in which the points 14-22 need to be covered is decided by the cumulative score with respect to one or more pre-defined attributes, as described earlier. 
+
+ [0024] In some cases, intermediate points where welding is not performed may be introduced on the work surface to achieve a path with the minimum value of a particular parameter. For example, when the robot 50 moves over obstacles, it switches configurations, thereby increasing the load on the robotic joints 54. If an intermediate point chosen so that the robot 50 continues in the same configuration to reach the target point via the intermediate point, the total load parameter can be minimized for the cyclic path. Such a path may increase the total distance travelled or the total cycle time for the process, however, the path chosen will be optimal with respect to the total load on the joints 54.</div>
+    <div class="description-paragraph" num="p0031">[0025] Figure 7 is a flow diagram illustrating a method 28 for multi- goal path planning of a robot. The method starts at step 30. At step 32, the input parameters associated with the multiple goal points of the robot 50 are obtained. The parameters include geometric inputs (co-ordinates of the goal points) and goal configurations (weld gun orientation at the weld points). The allowed cyclic paths, based on the parameters obtained, are identified at step 34. The identification of allowed cyclic paths is done with the help of inverse kinematics, which calculates load values at robotic joints 54 in every configuration. In case the load value at any of the joints 54 approaches infinity theoretically in a configuration, such a path is not allowed. These configurations are termed as singularities. At step 36, weights are assigned to the pre-defined attributes for each segment of a cyclic path. At step 38, a cumulative score based on the assigned weights of the pre-defined attributes and the values of these attributes over a cyclic path. At step 40, an optimal path is identified based on the cumulative score. The method is terminated at step 42.</div>
+    <div class="description-paragraph" num="p0032">[0026] Various embodiments of the present invention offer one or more advantages. The present invention provides a system and method for multi-goal path planning of welding robots with automatic sequencing. The invention results in reduction in total cycle time by eliminating tedious manual 
+
+ iterations, thereby improving the productivity. Further, the process is automated and a faster determination of the weld sequence along with corresponding smooth path planning takes place. This translates into increased efficiency of the body-in-white (BIW) process and layout engineering. Additionally, the process determines the optimal solution rather than just a feasible attainable by computer simulation. This eliminates re-work by activities such as robot programming and control. Furthermore, a complete elimination of human intervention is achieved, which reduces engineering costs.</div>
+    <div class="description-paragraph" num="p0033">[0027] The foregoing discussion discloses and describes merely exemplary embodiments of the present invention. One skilled in the art will readily recognize from such discussion and from the accompanying drawings and claims that various changes, modifications and variations can be made therein without departing from the spirit and scope of the invention as defined in the following claims. 
+</div>
+  </div>
+  </div>
+  </section>
+
+  <section itemprop="claims" itemscope>
+    <h2>Claims</h2>
+    
+    <div itemprop="content" html><div class="claims ocr" lang="EN" load-source="WIPO-OCR" mxw-id="PCLM31903984">
+    <claim-statement>CLAIMS What is Claimed is:</claim-statement>
+    <claim id="clm-0001" num="1">
+      <div class="claim-text">1. A method for multi-goal path planning for a robot, said method comprising: obtaining parameters associated with each goal of the multi-goal path; identifying one or more allowed cyclic paths based on the obtained parameters; assigning weights to pre-defined attributes for path segments of each of the one or more allowed cyclic paths; calculating a cumulative score for each allowed cyclic path based on the assigned weights and values of the pre-defined attributes; and identifying an optimal path based on the cumulative score.</div>
+    </claim>
+    <claim id="clm-0002" num="2">
+      <div class="claim-text">2. The method according to claim 1 wherein the robot is a welding robot.</div>
+    </claim>
+    <claim id="clm-0003" num="3">
+      <div class="claim-text">3. The method according to claim 2 wherein the welding robot is used in automotive manufacturing process for welding a body in white.</div>
+    </claim>
+    <claim id="clm-0004" num="4">
+      <div class="claim-text">4. The method according to claim 1 wherein the goal points are welding points.</div>
+    </claim>
+    <claim id="clm-0005" num="5">
+      <div class="claim-text">5. The method according to claim 1 wherein the associated input parameters are geometric parameters corresponding to the path of the robot, parameters are selected from the group comprising goal configurations and geometry of a part being operated on by the robot.  </div>
+    </claim>
+    <claim id="clm-0006" num="6">
+      <div class="claim-text">6. The method according to claim 5 wherein the geometric parameters are selected from the group comprising goal configurations and geometry of a part being operated on by the robot.</div>
+    </claim>
+    <claim id="clm-0007" num="7">
+      <div class="claim-text">7. The method according to claim 1 wherein the pre-defined attributes are selected from a group comprising a total cost value, a total cycle time, a total joint motion of the robot and a smoothness criterion for the allowed cyclic path.</div>
+    </claim>
+    <claim id="clm-0008" num="8">
+      <div class="claim-text">8. A method for multi-goal path planning for a welding robot, said method comprising: obtaining parameters associated with each goal of the multi-goal path; identifying one or more allowed cyclic paths based on the obtained parameters by using inverse kinematics; measuring values of pre-defined attributes of path segments for each of the one or more allowed cyclic paths wherein the values are measured by moving the welding robot along the each allowed cyclic path; assigning weights to the pre-defined attributes; calculating a cumulative score for each allowed cyclic path based on the values and the assigned weights of the predefined attributes; and identifying an optimal path based on the cumulative score.</div>
+    </claim>
+    <claim id="clm-0009" num="9">
+      <div class="claim-text">9. The method according to claim 8 wherein the welding robot is used in automotive manufacturing process for welding a body in white.</div>
+    </claim>
+    <claim id="clm-0010" num="10">
+      <div class="claim-text">10. The method according to claim 8 wherein the associated input parameters are geometric parameters corresponding to the path of the welding robot.  </div>
+    </claim>
+    <claim id="clm-0011" num="11">
+      <div class="claim-text">11. The method according to claim 10 wherein the geometric parameters are selected from the group comprising goal configurations and geometry of a part being operated on by the robot.</div>
+    </claim>
+    <claim id="clm-0012" num="12">
+      <div class="claim-text">12. The method according to claim 10 wherein the goal point configurations are selected from a group comprising position of the weld points and the weld gun orientation at the welding points.</div>
+    </claim>
+    <claim id="clm-0013" num="13">
+      <div class="claim-text">13. A system for multi-goal path planning of a robot, said system comprising: means for obtaining inputs regarding parameters associated with each goal of the multi-goal path; means for identifying one or more allowed cyclic paths based on the obtained parameters; and means for calculating a cumulative score for each of the one or more allowed cyclic paths based on values and assigned weights of pre-defined attributes for path-segments of each allowed cyclic path, wherein an optimal path is identified based on the cumulative score.</div>
+    </claim>
+    <claim id="clm-0014" num="14">
+      <div class="claim-text">14. The system according to claim 13 wherein the robot is a welding robot.</div>
+    </claim>
+    <claim id="clm-0015" num="15">
+      <div class="claim-text">15. The system according to claim 14 wherein the welding robot is used in automotive manufacturing process for welding a body in white.</div>
+    </claim>
+    <claim id="clm-0016" num="16">
+      <div class="claim-text">16. The system according to claim 13 wherein the goal points are welding points.  </div>
+    </claim>
+    <claim id="clm-0017" num="17">
+      <div class="claim-text">17. The system according to claim 13 wherein the associated input parameters are geometric parameters corresponding to the path of the robot.</div>
+    </claim>
+    <claim id="clm-0018" num="18">
+      <div class="claim-text">18. The system according to claim 17 wherein the geometric parameters are selected from the group comprising goal configurations and geometry of a part being operated on by the robot.</div>
+    </claim>
+    <claim id="clm-0019" num="19">
+      <div class="claim-text">19. The system according to claim 13 wherein the pre-defined attributes are selected from a group comprising a total cost value, a total cycle time, a total joint motion of the robot and a smoothness criterion for the allowed cyclic path. </div>
+    </claim>
+  </div>
+  </div>
+  </section>
+
+  <section itemprop="application" itemscope>
+
+    <section itemprop="metadata" itemscope>
+      <span itemprop="applicationNumber">PCT/US2009/062607</span>
+      <span itemprop="priorityDate">2008-10-31</span>
+      <span itemprop="filingDate">2009-10-29</span>
+      <span itemprop="title">Multi-goal path planning of welding robots with automatic sequencing 
+       </span>
+      <span itemprop="ifiStatus">Ceased</span>
+      
+      <a href="/patent/WO2010051381A1/en">
+        <span itemprop="representativePublication">WO2010051381A1</span>
+        (<span itemprop="primaryLanguage">en</span>)
+      </a>
+    </section>
+
+    <h2>Priority Applications (2)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Application Number</th>
+          <th>Priority Date</th>
+          <th>Filing Date</th>
+          <th>Title</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr itemprop="priorityApps" itemscope repeat>
+          <td>
+            <span itemprop="applicationNumber">CN2009801432207A</span>
+            
+            <a href="/patent/CN102203687A/en">
+              <span itemprop="representativePublication">CN102203687A</span>
+                (<span itemprop="primaryLanguage">en</span>)
+            </a>
+          </td>
+          <td itemprop="priorityDate">2008-10-31</td>
+          <td itemprop="filingDate">2009-10-29</td>
+          <td itemprop="title">Multi-goal path planning of welding robots with automatic sequencing 
+       </td>
+        </tr>
+        <tr itemprop="priorityApps" itemscope repeat>
+          <td>
+            <span itemprop="applicationNumber">DE112009002602T</span>
+            
+            <a href="/patent/DE112009002602T5/en">
+              <span itemprop="representativePublication">DE112009002602T5</span>
+                (<span itemprop="primaryLanguage">en</span>)
+            </a>
+          </td>
+          <td itemprop="priorityDate">2008-10-31</td>
+          <td itemprop="filingDate">2009-10-29</td>
+          <td itemprop="title">
+  Planning of routes with several approach points of welding robots with automatic sequence control
+ 
+       </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Applications Claiming Priority (2)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Application Number</th>
+          <th>Priority Date</th>
+          <th>Filing Date</th>
+          <th>Title</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr itemprop="appsClaimingPriority" itemscope repeat>
+          <td>
+            <span itemprop="applicationNumber">US12/262,918</span>
+            <a href="/patent/US20100114338A1/en">
+              <span itemprop="representativePublication">US20100114338A1</span>
+                (<span itemprop="primaryLanguage">en</span>)
+            </a>
+          </td>
+          <td itemprop="priorityDate">2008-10-31</td>
+          <td itemprop="filingDate">2008-10-31</td>
+          <td itemprop="title">Multi-goal path planning of welding robots with automatic sequencing 
+       </td>
+        </tr>
+        <tr itemprop="appsClaimingPriority" itemscope repeat>
+          <td>
+            <span itemprop="applicationNumber">US12/262,918</span>
+            
+          </td>
+          <td itemprop="priorityDate"></td>
+          <td itemprop="filingDate">2008-10-31</td>
+          <td itemprop="title"></td>
+        </tr>
+      </tbody>
+    </table>
+
+    
+
+    
+
+    <h2>Publications (1)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Publication Number</th>
+          <th>Publication Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr itemprop="pubs" itemscope repeat>
+          <td>
+            <span itemprop="publicationNumber">WO2010051381A1</span>
+            
+            <span itemprop="thisPatent">true</span>
+            <a href="/patent/WO2010051381A1/en">
+              WO2010051381A1
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+          </td>
+          <td itemprop="publicationDate">2010-05-06</td>
+        </tr>
+      </tbody>
+    </table>
+
+  </section>
+
+  <section itemprop="family" itemscope>
+    <h1>Family</h1>
+    <h2>ID=42129274</h2>
+
+    <h2>Family Applications (1)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Application Number</th>
+          <th>Title</th>
+          <th>Priority Date</th>
+          <th>Filing Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr itemprop="applications" itemscope repeat>
+          <td>
+            <span itemprop="applicationNumber">PCT/US2009/062607</span>
+            <span itemprop="ifiStatus">Ceased</span>
+            
+            <a href="/patent/WO2010051381A1/en">
+              <span itemprop="representativePublication">WO2010051381A1</span>
+                (<span itemprop="primaryLanguage">en</span>)
+            </a>
+          </td>
+          <td itemprop="priorityDate">2008-10-31</td>
+          <td itemprop="filingDate">2009-10-29</td>
+          <td itemprop="title">Multi-goal path planning of welding robots with automatic sequencing 
+       </td>
+        </tr>
+      </tbody>
+    </table>
+
+    
+
+    
+
+    <h2>Country Status (4)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Country</th>
+          <th>Link</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr itemprop="countryStatus" itemscope repeat>
+          <td>
+            <span itemprop="countryCode">US</span>
+            (<span itemprop="num">1</span>)
+            
+          </td>
+          <td>
+            <a href="/patent/US20100114338A1/en">
+              <span itemprop="representativePublication">US20100114338A1</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+          </td>
+        </tr>
+        <tr itemprop="countryStatus" itemscope repeat>
+          <td>
+            <span itemprop="countryCode">CN</span>
+            (<span itemprop="num">1</span>)
+            
+          </td>
+          <td>
+            <a href="/patent/CN102203687A/en">
+              <span itemprop="representativePublication">CN102203687A</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+          </td>
+        </tr>
+        <tr itemprop="countryStatus" itemscope repeat>
+          <td>
+            <span itemprop="countryCode">DE</span>
+            (<span itemprop="num">1</span>)
+            
+          </td>
+          <td>
+            <a href="/patent/DE112009002602T5/en">
+              <span itemprop="representativePublication">DE112009002602T5</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+          </td>
+        </tr>
+        <tr itemprop="countryStatus" itemscope repeat>
+          <td>
+            <span itemprop="countryCode">WO</span>
+            (<span itemprop="num">1</span>)
+            <meta itemprop="thisCountry" content="true">
+          </td>
+          <td>
+            <a href="/patent/WO2010051381A1/en">
+              <span itemprop="representativePublication">WO2010051381A1</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Cited By (1)</h2>
+    <table>
+      <caption>* Cited by examiner, † Cited by third party</caption>
+      <thead>
+        <tr>
+          <th>Publication number</th>
+          <th>Priority date</th>
+          <th>Publication date</th>
+          <th>Assignee</th>
+          <th>Title</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr itemprop="forwardReferencesOrig" itemscope repeat>
+          <td>
+            <a href="/patent/WO2013160195A1/en">
+              <span itemprop="publicationNumber">WO2013160195A1</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2012-04-26</td>
+          <td itemprop="publicationDate">2013-10-31</td>
+          <td><span itemprop="assigneeOriginal">Siemens Aktiengesellschaft</span></td>
+          <td itemprop="title">Method and device for controlling the motion of a movable unit in space 
+       </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Families Citing this family (38)</h2>
+    <table>
+      <caption>* Cited by examiner, † Cited by third party</caption>
+      <thead>
+        <tr>
+          <th>Publication number</th>
+          <th>Priority date</th>
+          <th>Publication date</th>
+          <th>Assignee</th>
+          <th>Title</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/KR101667029B1/en">
+              <span itemprop="publicationNumber">KR101667029B1</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2009-08-10</td>
+          <td itemprop="publicationDate">2016-10-17</td>
+          <td><span itemprop="assigneeOriginal">삼성전자 주식회사</span></td>
+          <td itemprop="title">Method and apparatus of path planing for a robot 
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/DE102010008240B4/en">
+              <span itemprop="publicationNumber">DE102010008240B4</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2010-02-17</td>
+          <td itemprop="publicationDate">2015-10-15</td>
+          <td><span itemprop="assigneeOriginal">Siemens Aktiengesellschaft</span></td>
+          <td itemprop="title">
+        Method for operating a multi-axis, preferably six-axis, robot
+       
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/JP5715809B2/en">
+              <span itemprop="publicationNumber">JP5715809B2</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2010-03-29</td>
+          <td itemprop="publicationDate">2015-05-13</td>
+          <td><span itemprop="assigneeOriginal">株式会社ダイヘン</span></td>
+          <td itemprop="title">
+        Robot work program creation method, robot work program creation device, and robot control system
+       
+     </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/US9227323B1/en">
+              <span itemprop="publicationNumber">US9227323B1</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2013-03-15</td>
+          <td itemprop="publicationDate">2016-01-05</td>
+          <td><span itemprop="assigneeOriginal">Google Inc.</span></td>
+          <td itemprop="title">Methods and systems for recognizing machine-readable information on three-dimensional objects 
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/DE102015205631B4/en">
+              <span itemprop="publicationNumber">DE102015205631B4</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            
+            
+          </td>
+          <td itemprop="priorityDate">2014-06-05</td>
+          <td itemprop="publicationDate">2024-06-20</td>
+          <td><span itemprop="assigneeOriginal">Heidelberger Druckmaschinen Ag</span></td>
+          <td itemprop="title">
+        Method for automated printing of a curved surface of a three-dimensional object
+       
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CN105511458B/en">
+              <span itemprop="publicationNumber">CN105511458B</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2014-09-25</td>
+          <td itemprop="publicationDate">2019-06-28</td>
+          <td><span itemprop="assigneeOriginal">中国科学院深圳先进技术研究院</span></td>
+          <td itemprop="title">
+        Automatic walking device and its path planning method
+       
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CN105302062B/en">
+              <span itemprop="publicationNumber">CN105302062B</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2015-10-15</td>
+          <td itemprop="publicationDate">2017-10-03</td>
+          <td><span itemprop="assigneeOriginal">东南大学</span></td>
+          <td itemprop="title">A kind of generation method of the multi-robot Cooperation path of welding of task based access control decoupling 
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/US10350755B2/en">
+              <span itemprop="publicationNumber">US10350755B2</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            
+            
+          </td>
+          <td itemprop="priorityDate">2016-02-08</td>
+          <td itemprop="publicationDate">2019-07-16</td>
+          <td><span itemprop="assigneeOriginal">Berkshire Grey, Inc.</span></td>
+          <td itemprop="title">Systems and methods for providing processing of a variety of objects employing motion planning 
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CN106826834B/en">
+              <span itemprop="publicationNumber">CN106826834B</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2016-12-26</td>
+          <td itemprop="publicationDate">2019-02-15</td>
+          <td><span itemprop="assigneeOriginal">南京熊猫电子股份有限公司</span></td>
+          <td itemprop="title">A kind of robot welding automatic localization method 
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CN108268039A/en">
+              <span itemprop="publicationNumber">CN108268039A</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2018-01-19</td>
+          <td itemprop="publicationDate">2018-07-10</td>
+          <td><span itemprop="assigneeOriginal">广东美的智能机器人有限公司</span></td>
+          <td itemprop="title">The paths planning method and system of mobile robot 
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CN108646730A/en">
+              <span itemprop="publicationNumber">CN108646730A</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2018-04-13</td>
+          <td itemprop="publicationDate">2018-10-12</td>
+          <td><span itemprop="assigneeOriginal">北京海风智能科技有限责任公司</span></td>
+          <td itemprop="title">A kind of service robot and its multiple target autonomous cruise method based on ROS 
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CN109048895B/en">
+              <span itemprop="publicationNumber">CN109048895B</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2018-08-07</td>
+          <td itemprop="publicationDate">2021-12-21</td>
+          <td><span itemprop="assigneeOriginal">北京云迹科技有限公司</span></td>
+          <td itemprop="title">Tour method and tour robot 
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CN109163724A/en">
+              <span itemprop="publicationNumber">CN109163724A</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2018-09-07</td>
+          <td itemprop="publicationDate">2019-01-08</td>
+          <td><span itemprop="assigneeOriginal">五邑大学</span></td>
+          <td itemprop="title">Multiple target point autonomous navigation method based on Turtlebot2 robot building map 
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CN109669459B/en">
+              <span itemprop="publicationNumber">CN109669459B</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2018-12-28</td>
+          <td itemprop="publicationDate">2022-05-10</td>
+          <td><span itemprop="assigneeOriginal">西北工业大学</span></td>
+          <td itemprop="title">
+        A Dynamic Feedback Path Planning Method Using Invariant Sets
+       
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/JP7178900B2/en">
+              <span itemprop="publicationNumber">JP7178900B2</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2018-12-28</td>
+          <td itemprop="publicationDate">2022-11-28</td>
+          <td><span itemprop="assigneeOriginal">川崎重工業株式会社</span></td>
+          <td itemprop="title">
+        ROBOT WORK PLANNING METHOD AND WORK PLANNING DEVICE
+       
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CN110069812B/en">
+              <span itemprop="publicationNumber">CN110069812B</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2019-03-12</td>
+          <td itemprop="publicationDate">2023-06-16</td>
+          <td><span itemprop="assigneeOriginal">广州明珞汽车装备有限公司</span></td>
+          <td itemprop="title">
+        Configuration method, system and storage medium for attributes of robot path trajectory points
+       
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CN110135651B/en">
+              <span itemprop="publicationNumber">CN110135651B</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2019-05-23</td>
+          <td itemprop="publicationDate">2023-02-10</td>
+          <td><span itemprop="assigneeOriginal">广东工业大学</span></td>
+          <td itemprop="title">
+        Double welding robot and its collaborative path planning device and collaborative path planning method
+       
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CN113411486B/en">
+              <span itemprop="publicationNumber">CN113411486B</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            
+            
+          </td>
+          <td itemprop="priorityDate">2020-03-16</td>
+          <td itemprop="publicationDate">2022-05-17</td>
+          <td><span itemprop="assigneeOriginal">浙江宇视科技有限公司</span></td>
+          <td itemprop="title">
+        PTZ camera control method, device, PTZ camera and storage medium
+       
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/US11707843B2/en">
+              <span itemprop="publicationNumber">US11707843B2</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            
+            
+          </td>
+          <td itemprop="priorityDate">2020-04-03</td>
+          <td itemprop="publicationDate">2023-07-25</td>
+          <td><span itemprop="assigneeOriginal">Fanuc Corporation</span></td>
+          <td itemprop="title">Initial reference generation for robot optimization motion planning 
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CN111830060A/en">
+              <span itemprop="publicationNumber">CN111830060A</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2020-07-15</td>
+          <td itemprop="publicationDate">2020-10-27</td>
+          <td><span itemprop="assigneeOriginal">上汽通用五菱汽车股份有限公司</span></td>
+          <td itemprop="title">
+        Method, system and medium for 3D calibration of body-in-white solder joints based on template matching
+       
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/WO2022016152A1/en">
+              <span itemprop="publicationNumber">WO2022016152A1</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            
+            
+          </td>
+          <td itemprop="priorityDate">2020-07-17</td>
+          <td itemprop="publicationDate">2022-01-20</td>
+          <td><span itemprop="assigneeOriginal">Path Robotics, Inc.</span></td>
+          <td itemprop="title">Real time feedback and dynamic adjustment for welding robots 
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CN112806894B/en">
+              <span itemprop="publicationNumber">CN112806894B</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2021-01-20</td>
+          <td itemprop="publicationDate">2022-06-21</td>
+          <td><span itemprop="assigneeOriginal">湖南城市学院</span></td>
+          <td itemprop="title">
+        Glass curtain wall cleaning method and bionic robot
+       
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/KR102883759B1/en">
+              <span itemprop="publicationNumber">KR102883759B1</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            
+            
+          </td>
+          <td itemprop="priorityDate">2021-02-24</td>
+          <td itemprop="publicationDate">2025-11-11</td>
+          <td><span itemprop="assigneeOriginal">패스 로보틱스, 인코포레이티드</span></td>
+          <td itemprop="title">
+        Autonomous welding robot
+       
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/US20230109876A1/en">
+              <span itemprop="publicationNumber">US20230109876A1</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2021-10-08</td>
+          <td itemprop="publicationDate">2023-04-13</td>
+          <td><span itemprop="assigneeOriginal">Canon Kabushiki Kaisha</span></td>
+          <td itemprop="title">Information processing apparatus, information processing method, and method of manufacturing products 
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/US12277369B2/en">
+              <span itemprop="publicationNumber">US12277369B2</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2021-10-18</td>
+          <td itemprop="publicationDate">2025-04-15</td>
+          <td><span itemprop="assigneeOriginal">Path Robotics, Inc.</span></td>
+          <td itemprop="title">Generating simulated weld paths for a welding robot 
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CA3239078A1/en">
+              <span itemprop="publicationNumber">CA3239078A1</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            
+            
+          </td>
+          <td itemprop="priorityDate">2021-11-19</td>
+          <td itemprop="publicationDate">2023-05-25</td>
+          <td><span itemprop="assigneeOriginal">Path Robotics, Inc.</span></td>
+          <td itemprop="title">Machine learning logic-based adjustment techniques for robots 
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/US12104910B2/en">
+              <span itemprop="publicationNumber">US12104910B2</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            
+            
+          </td>
+          <td itemprop="priorityDate">2022-02-23</td>
+          <td itemprop="publicationDate">2024-10-01</td>
+          <td><span itemprop="assigneeOriginal">Toyota Research Institute, Inc.</span></td>
+          <td itemprop="title">Systems and methods for informable multi-objective and multi-direction rapidly exploring random tree route planning 
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CN114720489B/en">
+              <span itemprop="publicationNumber">CN114720489B</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2022-03-28</td>
+          <td itemprop="publicationDate">2026-03-24</td>
+          <td><span itemprop="assigneeOriginal">山西华羽盛泰科技有限公司</span></td>
+          <td itemprop="title">
+        Methods, devices, electronic equipment and media for managing non-destructive testing data of pressure vessels
+       
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/US12508665B2/en">
+              <span itemprop="publicationNumber">US12508665B2</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            
+            
+          </td>
+          <td itemprop="priorityDate">2022-04-19</td>
+          <td itemprop="publicationDate">2025-12-30</td>
+          <td><span itemprop="assigneeOriginal">Path Robotics, Inc.</span></td>
+          <td itemprop="title">Autonomous assembly robots 
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CN115293677A/en">
+              <span itemprop="publicationNumber">CN115293677A</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2022-07-12</td>
+          <td itemprop="publicationDate">2022-11-04</td>
+          <td><span itemprop="assigneeOriginal">浙江衣拿智能科技股份有限公司</span></td>
+          <td itemprop="title">Carrier moving path optimization method and device and electronic equipment 
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CN115293675A/en">
+              <span itemprop="publicationNumber">CN115293675A</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2022-07-12</td>
+          <td itemprop="publicationDate">2022-11-04</td>
+          <td><span itemprop="assigneeOriginal">浙江衣拿智能科技股份有限公司</span></td>
+          <td itemprop="title">Carrier moving path optimization method and device and electronic equipment 
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CN115293674A/en">
+              <span itemprop="publicationNumber">CN115293674A</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2022-07-12</td>
+          <td itemprop="publicationDate">2022-11-04</td>
+          <td><span itemprop="assigneeOriginal">浙江衣拿智能科技股份有限公司</span></td>
+          <td itemprop="title">Carrier moving path optimization method and device and electronic equipment 
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/US12521884B2/en">
+              <span itemprop="publicationNumber">US12521884B2</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            
+            
+          </td>
+          <td itemprop="priorityDate">2022-07-26</td>
+          <td itemprop="publicationDate">2026-01-13</td>
+          <td><span itemprop="assigneeOriginal">Path Robotics, Inc.</span></td>
+          <td itemprop="title">Techniques for multipass welding 
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CN115829178A/en">
+              <span itemprop="publicationNumber">CN115829178A</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2022-11-25</td>
+          <td itemprop="publicationDate">2023-03-21</td>
+          <td><span itemprop="assigneeOriginal">江苏杰瑞科技集团有限责任公司</span></td>
+          <td itemprop="title">Intelligent welding method and system for robot with complex structure of ship 
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/US12708955B2/en">
+              <span itemprop="publicationNumber">US12708955B2</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            
+            
+          </td>
+          <td itemprop="priorityDate">2023-01-20</td>
+          <td itemprop="publicationDate">2026-08-18</td>
+          <td><span itemprop="assigneeOriginal">Path Robotics, Inc.</span></td>
+          <td itemprop="title">Scan planning and scan operations for welding an object 
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CN116673968B/en">
+              <span itemprop="publicationNumber">CN116673968B</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2023-08-03</td>
+          <td itemprop="publicationDate">2023-10-10</td>
+          <td><span itemprop="assigneeOriginal">南京云创大数据科技股份有限公司</span></td>
+          <td itemprop="title">Mechanical arm track planning element selection method and system based on reinforcement learning 
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CN117300467B/en">
+              <span itemprop="publicationNumber">CN117300467B</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2023-10-20</td>
+          <td itemprop="publicationDate">2026-03-24</td>
+          <td><span itemprop="assigneeOriginal">青岛宇方机器人工业股份有限公司</span></td>
+          <td itemprop="title">
+        A method, apparatus, equipment and medium for managing a welding production line.
+       
+       </td>
+        </tr>
+        <tr itemprop="forwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CN119283049B/en">
+              <span itemprop="publicationNumber">CN119283049B</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2024-12-16</td>
+          <td itemprop="publicationDate">2025-07-01</td>
+          <td><span itemprop="assigneeOriginal">山东大学</span></td>
+          <td itemprop="title">Cooperative control method and device for pipe curtain method cutting and welding robot 
+       </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Citations (3)</h2>
+    <table>
+      <caption>* Cited by examiner, † Cited by third party</caption>
+      <thead>
+        <tr>
+          <th>Publication number</th>
+          <th>Priority date</th>
+          <th>Publication date</th>
+          <th>Assignee</th>
+          <th>Title</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr itemprop="backwardReferencesOrig" itemscope repeat>
+          <td>
+            <a href="/patent/EP0484911A2/en">
+              <span itemprop="publicationNumber">EP0484911A2</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">1990-11-06</td>
+          <td itemprop="publicationDate">1992-05-13</td>
+          <td>
+            <span itemprop="assigneeOriginal">Sony Corporation</span>
+          </td>
+          <td itemprop="title">Signal processing method 
+       </td>
+        </tr>
+        <tr itemprop="backwardReferencesOrig" itemscope repeat>
+          <td>
+            <a href="/patent/EP0556031A2/en">
+              <span itemprop="publicationNumber">EP0556031A2</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">1992-02-10</td>
+          <td itemprop="publicationDate">1993-08-18</td>
+          <td>
+            <span itemprop="assigneeOriginal">Honda Giken Kogyo Kabushiki Kaisha</span>
+          </td>
+          <td itemprop="title">System for obstacle avoidance path planning for multiple-degree-of-freedom mechanism 
+       </td>
+        </tr>
+        <tr itemprop="backwardReferencesOrig" itemscope repeat>
+          <td>
+            <a href="/patent/EP0945227A2/en">
+              <span itemprop="publicationNumber">EP0945227A2</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">1994-11-09</td>
+          <td itemprop="publicationDate">1999-09-29</td>
+          <td>
+            <span itemprop="assigneeOriginal">Amada Company Limited</span>
+          </td>
+          <td itemprop="title">Method for planning/controlling robot motion 
+       </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Family Cites Families (3)</h2>
+    <table>
+      <caption>* Cited by examiner, † Cited by third party</caption>
+      <thead>
+        <tr>
+          <th>Publication number</th>
+          <th>Priority date</th>
+          <th>Publication date</th>
+          <th>Assignee</th>
+          <th>Title</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr itemprop="backwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/US7974737B2/en">
+              <span itemprop="publicationNumber">US7974737B2</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2006-10-31</td>
+          <td itemprop="publicationDate">2011-07-05</td>
+          <td><span itemprop="assigneeOriginal">GM Global Technology Operations LLC</span></td>
+          <td itemprop="title">Apparatus and method of automated manufacturing 
+       </td>
+        </tr>
+        <tr itemprop="backwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/JP5448326B2/en">
+              <span itemprop="publicationNumber">JP5448326B2</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2007-10-29</td>
+          <td itemprop="publicationDate">2014-03-19</td>
+          <td><span itemprop="assigneeOriginal">キヤノン株式会社</span></td>
+          <td itemprop="title">
+        Gripping device and gripping device control method
+       
+     </td>
+        </tr>
+        <tr itemprop="backwardReferencesFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CN101231714A/en">
+              <span itemprop="publicationNumber">CN101231714A</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">2007-12-05</td>
+          <td itemprop="publicationDate">2008-07-30</td>
+          <td><span itemprop="assigneeOriginal">中原工学院</span></td>
+          <td itemprop="title">
+        3D Path Planning Method for Robot
+       
+       </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <ul>
+      <li itemprop="applicationsByYear" itemscope repeat>
+        <span itemprop="year">2008</span>
+        <ul>
+          <li itemprop="application" itemscope repeat>
+            <span itemprop="filingDate">2008-10-31</span>
+            <span itemprop="countryCode">US</span>
+            <span itemprop="applicationNumber">US12/262,918</span>
+            <a href="/patent/US20100114338A1/en"><span itemprop="documentId">patent/US20100114338A1/en</span></a>
+            <span itemprop="legalStatusCat">not_active</span>
+            <span itemprop="legalStatus">Abandoned</span>
+            
+          </li>
+        </ul>
+      </li>
+      <li itemprop="applicationsByYear" itemscope repeat>
+        <span itemprop="year">2009</span>
+        <ul>
+          <li itemprop="application" itemscope repeat>
+            <span itemprop="filingDate">2009-10-29</span>
+            <span itemprop="countryCode">DE</span>
+            <span itemprop="applicationNumber">DE112009002602T</span>
+            <a href="/patent/DE112009002602T5/en"><span itemprop="documentId">patent/DE112009002602T5/en</span></a>
+            <span itemprop="legalStatusCat">not_active</span>
+            <span itemprop="legalStatus">Withdrawn</span>
+            
+          </li>
+          <li itemprop="application" itemscope repeat>
+            <span itemprop="filingDate">2009-10-29</span>
+            <span itemprop="countryCode">CN</span>
+            <span itemprop="applicationNumber">CN2009801432207A</span>
+            <a href="/patent/CN102203687A/en"><span itemprop="documentId">patent/CN102203687A/en</span></a>
+            <span itemprop="legalStatusCat">not_active</span>
+            <span itemprop="legalStatus">Withdrawn</span>
+            
+          </li>
+          <li itemprop="application" itemscope repeat>
+            <span itemprop="filingDate">2009-10-29</span>
+            <span itemprop="countryCode">WO</span>
+            <span itemprop="applicationNumber">PCT/US2009/062607</span>
+            <a href="/patent/WO2010051381A1/en"><span itemprop="documentId">patent/WO2010051381A1/en</span></a>
+            <span itemprop="legalStatusCat">not_active</span>
+            <span itemprop="legalStatus">Ceased</span>
+            <span itemprop="thisApp" content="true" bool></span>
+          </li>
+        </ul>
+      </li>
+    </ul>
+
+    </section>
+
+  <section>
+    <h2>Patent Citations (3)</h2>
+    <table>
+      <caption>* Cited by examiner, † Cited by third party</caption>
+      <thead>
+        <tr>
+          <th>Publication number</th>
+          <th>Priority date</th>
+          <th>Publication date</th>
+          <th>Assignee</th>
+          <th>Title</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr itemprop="backwardReferences" itemscope repeat>
+          <td>
+            <a href="/patent/EP0484911A2/en">
+              <span itemprop="publicationNumber">EP0484911A2</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">1990-11-06</td>
+          <td itemprop="publicationDate">1992-05-13</td>
+          <td><span itemprop="assigneeOriginal">Sony Corporation</span></td>
+          <td itemprop="title">Signal processing method 
+       </td>
+        </tr>
+        <tr itemprop="backwardReferences" itemscope repeat>
+          <td>
+            <a href="/patent/EP0556031A2/en">
+              <span itemprop="publicationNumber">EP0556031A2</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">1992-02-10</td>
+          <td itemprop="publicationDate">1993-08-18</td>
+          <td><span itemprop="assigneeOriginal">Honda Giken Kogyo Kabushiki Kaisha</span></td>
+          <td itemprop="title">System for obstacle avoidance path planning for multiple-degree-of-freedom mechanism 
+       </td>
+        </tr>
+        <tr itemprop="backwardReferences" itemscope repeat>
+          <td>
+            <a href="/patent/EP0945227A2/en">
+              <span itemprop="publicationNumber">EP0945227A2</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+            <span itemprop="examinerCited">*</span>
+            
+          </td>
+          <td itemprop="priorityDate">1994-11-09</td>
+          <td itemprop="publicationDate">1999-09-29</td>
+          <td><span itemprop="assigneeOriginal">Amada Company Limited</span></td>
+          <td itemprop="title">Method for planning/controlling robot motion 
+       </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  
+
+  <h2>Cited By (1)</h2>
+  <table>
+    <caption>* Cited by examiner, † Cited by third party</caption>
+    <thead>
+      <tr>
+        <th>Publication number</th>
+        <th>Priority date</th>
+        <th>Publication date</th>
+        <th>Assignee</th>
+        <th>Title</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr itemprop="forwardReferences" itemscope repeat>
+        <td>
+          <a href="/patent/WO2013160195A1/en">
+            <span itemprop="publicationNumber">WO2013160195A1</span>
+            (<span itemprop="primaryLanguage">en</span>)
+          </a>
+          <span itemprop="examinerCited">*</span>
+          
+        </td>
+        <td itemprop="priorityDate">2012-04-26</td>
+        <td itemprop="publicationDate">2013-10-31</td>
+        <td><span itemprop="assigneeOriginal">Siemens Aktiengesellschaft</span></td>
+        <td itemprop="title">Method and device for controlling the motion of a movable unit in space 
+       </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <section>
+    <h2>Also Published As</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Publication number</th>
+          <th>Publication date</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr itemprop="docdbFamily" itemscope repeat>
+          <td>
+            <a href="/patent/CN102203687A/en">
+              <span itemprop="publicationNumber">CN102203687A</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+          </td>
+          <td itemprop="publicationDate">2011-09-28</td>
+        </tr>
+        <tr itemprop="docdbFamily" itemscope repeat>
+          <td>
+            <a href="/patent/DE112009002602T5/en">
+              <span itemprop="publicationNumber">DE112009002602T5</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+          </td>
+          <td itemprop="publicationDate">2012-08-02</td>
+        </tr>
+        <tr itemprop="docdbFamily" itemscope repeat>
+          <td>
+            <a href="/patent/US20100114338A1/en">
+              <span itemprop="publicationNumber">US20100114338A1</span>
+              (<span itemprop="primaryLanguage">en</span>)
+            </a>
+          </td>
+          <td itemprop="publicationDate">2010-05-06</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Similar Documents</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Publication</th>
+          <th>Publication Date</th>
+          <th>Title</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            <meta itemprop="isPatent" content="true">
+              <a href="/patent/US20100114338A1/en">
+                <span itemprop="publicationNumber">US20100114338A1</span>
+                (<span itemprop="primaryLanguage">en</span>)
+              </a>
+            
+            
+          </td>
+          <td>
+            <time itemprop="publicationDate" datetime="2010-05-06">2010-05-06</time>
+            
+            
+          </td>
+          <td itemprop="title">Multi-goal path planning of welding robots with automatic sequencing 
+       </td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            <meta itemprop="isPatent" content="true">
+              <a href="/patent/JP7661352B2/en">
+                <span itemprop="publicationNumber">JP7661352B2</span>
+                (<span itemprop="primaryLanguage">en</span>)
+              </a>
+            
+            
+          </td>
+          <td>
+            <time itemprop="publicationDate" datetime="2025-04-14">2025-04-14</time>
+            
+            
+          </td>
+          <td itemprop="title">
+        Collision-avoidance motion planning method for industrial robots	
+       
+       </td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            
+            <meta itemprop="isScholar" content="true">
+              <meta itemprop="scholarID" content="797704038362199619">
+              <a href="/scholar/797704038362199619"><span itemprop="scholarAuthors">Luo et al.</span></a>
+            
+          </td>
+          <td>
+            
+            <time itemprop="publicationDate" datetime="2022">2022</time>
+            
+          </td>
+          <td itemprop="title">Human–robot shared control based on locally weighted intent prediction for a teleoperated hydraulic manipulator system</td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            <meta itemprop="isPatent" content="true">
+              <a href="/patent/US7974737B2/en">
+                <span itemprop="publicationNumber">US7974737B2</span>
+                (<span itemprop="primaryLanguage">en</span>)
+              </a>
+            
+            
+          </td>
+          <td>
+            <time itemprop="publicationDate" datetime="2011-07-05">2011-07-05</time>
+            
+            
+          </td>
+          <td itemprop="title">Apparatus and method of automated manufacturing 
+       </td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            
+            <meta itemprop="isScholar" content="true">
+              <meta itemprop="scholarID" content="17169946519196984215">
+              <a href="/scholar/17169946519196984215"><span itemprop="scholarAuthors">Wang et al.</span></a>
+            
+          </td>
+          <td>
+            
+            <time itemprop="publicationDate" datetime="2019">2019</time>
+            
+          </td>
+          <td itemprop="title">Spot welding robot path planning using intelligent algorithm</td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            <meta itemprop="isPatent" content="true">
+              <a href="/patent/KR101732902B1/en">
+                <span itemprop="publicationNumber">KR101732902B1</span>
+                (<span itemprop="primaryLanguage">en</span>)
+              </a>
+            
+            
+          </td>
+          <td>
+            <time itemprop="publicationDate" datetime="2017-05-24">2017-05-24</time>
+            
+            
+          </td>
+          <td itemprop="title">Path planning apparatus of robot and method thereof 
+       </td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            <meta itemprop="isPatent" content="true">
+              <a href="/patent/US7912584B2/en">
+                <span itemprop="publicationNumber">US7912584B2</span>
+                (<span itemprop="primaryLanguage">en</span>)
+              </a>
+            
+            
+          </td>
+          <td>
+            <time itemprop="publicationDate" datetime="2011-03-22">2011-03-22</time>
+            
+            
+          </td>
+          <td itemprop="title">Power consumption estimation apparatus 
+       </td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            <meta itemprop="isPatent" content="true">
+              <a href="/patent/CN101998895B/en">
+                <span itemprop="publicationNumber">CN101998895B</span>
+                (<span itemprop="primaryLanguage">en</span>)
+              </a>
+            
+            
+          </td>
+          <td>
+            <time itemprop="publicationDate" datetime="2013-05-29">2013-05-29</time>
+            
+            
+          </td>
+          <td itemprop="title">Method and system for optimizing the layout of a robot work cell 
+       </td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            <meta itemprop="isPatent" content="true">
+              <a href="/patent/CN114137951A/en">
+                <span itemprop="publicationNumber">CN114137951A</span>
+                (<span itemprop="primaryLanguage">en</span>)
+              </a>
+            
+            
+          </td>
+          <td>
+            <time itemprop="publicationDate" datetime="2022-03-04">2022-03-04</time>
+            
+            
+          </td>
+          <td itemprop="title">Online robot motion planning framework 
+       </td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            <meta itemprop="isPatent" content="true">
+              <a href="/patent/CN113552877A/en">
+                <span itemprop="publicationNumber">CN113552877A</span>
+                (<span itemprop="primaryLanguage">en</span>)
+              </a>
+            
+            
+          </td>
+          <td>
+            <time itemprop="publicationDate" datetime="2021-10-26">2021-10-26</time>
+            
+            
+          </td>
+          <td itemprop="title">Initial reference generation for robot-optimized action planning 
+       </td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            <meta itemprop="isPatent" content="true">
+              <a href="/patent/CN100561491C/en">
+                <span itemprop="publicationNumber">CN100561491C</span>
+                (<span itemprop="primaryLanguage">en</span>)
+              </a>
+            
+            
+          </td>
+          <td>
+            <time itemprop="publicationDate" datetime="2009-11-18">2009-11-18</time>
+            
+            
+          </td>
+          <td itemprop="title">
+        Method and device for automatic path learning
+       
+       </td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            
+            <meta itemprop="isScholar" content="true">
+              <meta itemprop="scholarID" content="1451079403293224490">
+              <a href="/scholar/1451079403293224490"><span itemprop="scholarAuthors">Sadrfaridpour et al.</span></a>
+            
+          </td>
+          <td>
+            
+            <time itemprop="publicationDate" datetime="2016">2016</time>
+            
+          </td>
+          <td itemprop="title">An integrated framework for human-robot collaborative assembly in hybrid manufacturing cells</td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            <meta itemprop="isPatent" content="true">
+              <a href="/patent/US20110224815A1/en">
+                <span itemprop="publicationNumber">US20110224815A1</span>
+                (<span itemprop="primaryLanguage">en</span>)
+              </a>
+            
+            
+          </td>
+          <td>
+            <time itemprop="publicationDate" datetime="2011-09-15">2011-09-15</time>
+            
+            
+          </td>
+          <td itemprop="title">Industrial Robot And Path Planning Method For Controlling The Movement Of An Industrial Robot 
+       </td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            <meta itemprop="isPatent" content="true">
+              <a href="/patent/CN113650011B/en">
+                <span itemprop="publicationNumber">CN113650011B</span>
+                (<span itemprop="primaryLanguage">en</span>)
+              </a>
+            
+            
+          </td>
+          <td>
+            <time itemprop="publicationDate" datetime="2022-05-10">2022-05-10</time>
+            
+            
+          </td>
+          <td itemprop="title">Method and device for planning splicing path of mechanical arm 
+       </td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            <meta itemprop="isPatent" content="true">
+              <a href="/patent/CN106557072B/en">
+                <span itemprop="publicationNumber">CN106557072B</span>
+                (<span itemprop="primaryLanguage">en</span>)
+              </a>
+            
+            
+          </td>
+          <td>
+            <time itemprop="publicationDate" datetime="2019-03-15">2019-03-15</time>
+            
+            
+          </td>
+          <td itemprop="title">
+        Auxiliary Programming Method for Execution Program of NC Machining Equipment
+       
+       </td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            <meta itemprop="isPatent" content="true">
+              <a href="/patent/CN110647147A/en">
+                <span itemprop="publicationNumber">CN110647147A</span>
+                (<span itemprop="primaryLanguage">en</span>)
+              </a>
+            
+            
+          </td>
+          <td>
+            <time itemprop="publicationDate" datetime="2020-01-03">2020-01-03</time>
+            
+            
+          </td>
+          <td itemprop="title">Path tracking control method for optimizing PID (proportion integration differentiation) based on wolf algorithm 
+       </td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            <meta itemprop="isPatent" content="true">
+              <a href="/patent/CN113021356A/en">
+                <span itemprop="publicationNumber">CN113021356A</span>
+                (<span itemprop="primaryLanguage">en</span>)
+              </a>
+            
+            
+          </td>
+          <td>
+            <time itemprop="publicationDate" datetime="2021-06-25">2021-06-25</time>
+            
+            
+          </td>
+          <td itemprop="title">Robot track planning method and system for ingot trimming process 
+       </td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            <meta itemprop="isPatent" content="true">
+              <a href="/patent/US12290932B2/en">
+                <span itemprop="publicationNumber">US12290932B2</span>
+                (<span itemprop="primaryLanguage">en</span>)
+              </a>
+            
+            
+          </td>
+          <td>
+            <time itemprop="publicationDate" datetime="2025-05-06">2025-05-06</time>
+            
+            
+          </td>
+          <td itemprop="title">Trajectory generation device and automatic position control device 
+       </td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            <meta itemprop="isPatent" content="true">
+              <a href="/patent/US20210245364A1/en">
+                <span itemprop="publicationNumber">US20210245364A1</span>
+                (<span itemprop="primaryLanguage">en</span>)
+              </a>
+            
+            
+          </td>
+          <td>
+            <time itemprop="publicationDate" datetime="2021-08-12">2021-08-12</time>
+            
+            
+          </td>
+          <td itemprop="title">Method And Control System For Controlling Movement Trajectories Of A Robot 
+       </td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            <meta itemprop="isPatent" content="true">
+              <a href="/patent/CN116880209A/en">
+                <span itemprop="publicationNumber">CN116880209A</span>
+                (<span itemprop="primaryLanguage">en</span>)
+              </a>
+            
+            
+          </td>
+          <td>
+            <time itemprop="publicationDate" datetime="2023-10-13">2023-10-13</time>
+            
+            
+          </td>
+          <td itemprop="title">Robot time-energy optimal smooth track planning method 
+       </td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            <meta itemprop="isPatent" content="true">
+              <a href="/patent/US20230182299A1/en">
+                <span itemprop="publicationNumber">US20230182299A1</span>
+                (<span itemprop="primaryLanguage">en</span>)
+              </a>
+            
+            
+          </td>
+          <td>
+            <time itemprop="publicationDate" datetime="2023-06-15">2023-06-15</time>
+            
+            
+          </td>
+          <td itemprop="title">Online auto-interlock strategy 
+       </td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            <meta itemprop="isPatent" content="true">
+              <a href="/patent/US20210323154A1/en">
+                <span itemprop="publicationNumber">US20210323154A1</span>
+                (<span itemprop="primaryLanguage">en</span>)
+              </a>
+            
+            
+          </td>
+          <td>
+            <time itemprop="publicationDate" datetime="2021-10-21">2021-10-21</time>
+            
+            
+          </td>
+          <td itemprop="title">Disassembly based assembly planning 
+       </td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            <meta itemprop="isPatent" content="true">
+              <a href="/patent/JP6926533B2/en">
+                <span itemprop="publicationNumber">JP6926533B2</span>
+                (<span itemprop="primaryLanguage">en</span>)
+              </a>
+            
+            
+          </td>
+          <td>
+            <time itemprop="publicationDate" datetime="2021-08-25">2021-08-25</time>
+            
+            
+          </td>
+          <td itemprop="title">
+        Robot motion program generator
+       
+     </td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            <meta itemprop="isPatent" content="true">
+              <a href="/patent/CN117724472A/en">
+                <span itemprop="publicationNumber">CN117724472A</span>
+                (<span itemprop="primaryLanguage">en</span>)
+              </a>
+            
+            
+          </td>
+          <td>
+            <time itemprop="publicationDate" datetime="2024-03-19">2024-03-19</time>
+            
+            
+          </td>
+          <td itemprop="title">
+        A kinematic model mobile robot trajectory tracking control method and system
+       
+       </td>
+        </tr>
+        <tr itemprop="similarDocuments" itemscope repeat>
+          <td>
+            
+            <meta itemprop="isScholar" content="true">
+              <meta itemprop="scholarID" content="17427756958921699352">
+              <a href="/scholar/17427756958921699352"><span itemprop="scholarAuthors">Pashkevich et al.</span></a>
+            
+          </td>
+          <td>
+            
+            <time itemprop="publicationDate" datetime="1998">1998</time>
+            
+          </td>
+          <td itemprop="title">Multiobjective optimisation of robot location in a workcell using genetic algorithms</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Legal Events</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Code</th>
+          <th>Title</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr itemprop="legalEvents" itemscope repeat>
+          <td><time itemprop="date" datetime="2009-10-29">2009-10-29</time></td>
+          <td itemprop="code">WWE</td>
+          <td itemprop="title">Wipo information: entry into national phase</td>
+          <td>
+            <p itemprop="attributes" itemscope repeat>
+              <strong itemprop="label">Ref document number</strong>:
+              <span itemprop="value">200980143220.7</span>
+            </p>
+            <p itemprop="attributes" itemscope repeat>
+              <strong itemprop="label">Country of ref document</strong>:
+              <span itemprop="value">CN</span>
+            </p>
+          </td>
+        </tr>
+        <tr itemprop="legalEvents" itemscope repeat>
+          <td><time itemprop="date" datetime="2010-06-23">2010-06-23</time></td>
+          <td itemprop="code">121</td>
+          <td itemprop="title">Ep: the epo has been informed by wipo that ep was designated in this application</td>
+          <td>
+            <p itemprop="attributes" itemscope repeat>
+              <strong itemprop="label">Ref document number</strong>:
+              <span itemprop="value">09824139</span>
+            </p>
+            <p itemprop="attributes" itemscope repeat>
+              <strong itemprop="label">Country of ref document</strong>:
+              <span itemprop="value">EP</span>
+            </p>
+            <p itemprop="attributes" itemscope repeat>
+              <strong itemprop="label">Kind code of ref document</strong>:
+              <span itemprop="value">A1</span>
+            </p>
+          </td>
+        </tr>
+        <tr itemprop="legalEvents" itemscope repeat>
+          <td><time itemprop="date" datetime="2011-05-03">2011-05-03</time></td>
+          <td itemprop="code">WWE</td>
+          <td itemprop="title">Wipo information: entry into national phase</td>
+          <td>
+            <p itemprop="attributes" itemscope repeat>
+              <strong itemprop="label">Ref document number</strong>:
+              <span itemprop="value">1120090026028</span>
+            </p>
+            <p itemprop="attributes" itemscope repeat>
+              <strong itemprop="label">Country of ref document</strong>:
+              <span itemprop="value">DE</span>
+            </p>
+          </td>
+        </tr>
+        <tr itemprop="legalEvents" itemscope repeat>
+          <td><time itemprop="date" datetime="2011-12-07">2011-12-07</time></td>
+          <td itemprop="code">122</td>
+          <td itemprop="title">Ep: pct application non-entry in european phase</td>
+          <td>
+            <p itemprop="attributes" itemscope repeat>
+              <strong itemprop="label">Ref document number</strong>:
+              <span itemprop="value">09824139</span>
+            </p>
+            <p itemprop="attributes" itemscope repeat>
+              <strong itemprop="label">Country of ref document</strong>:
+              <span itemprop="value">EP</span>
+            </p>
+            <p itemprop="attributes" itemscope repeat>
+              <strong itemprop="label">Kind code of ref document</strong>:
+              <span itemprop="value">A1</span>
+            </p>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+</article>
+
+    </search-app>
+    
+    <script></script>
+    <script type="text/javascript" src="//www.gstatic.com/feedback/api.js"></script>
+    <script type="text/javascript" src="//www.gstatic.com/feedback/js/help/prod/service/lazy.min.js"></script>
+    <script type="text/javascript">
+      if (window.help && window.help.service) {
+        helpApi = window.help.service.Lazy.create(0, {apiKey: 'AIzaSyDTEI_0tLX4varJ7bwK8aT-eOI5qr3BmyI', locale: 'en-US'});
+        window.requestedSurveys = new Set();
+        window.requestSurvey = function(triggerId) {
+          if (window.requestedSurveys.has(triggerId)) {
+            return;
+          }
+          window.requestedSurveys.add(triggerId);
+          helpApi.requestSurvey({
+            triggerId: triggerId,
+            enableTestingMode: false,
+            callback: (requestSurveyCallbackParam) => {
+              if (!requestSurveyCallbackParam.surveyData) {
+                return;
+              }
+              helpApi.presentSurvey({
+                productData: {
+                  productVersion: window.version,
+                  customData: {
+                    "experiments": "",
+                  },
+                },
+                surveyData: requestSurveyCallbackParam.surveyData,
+                colorScheme: 1,
+                customZIndex: 10000,
+              });
+            }
+          });
+        };
+
+        window.requestSurvey('YXTwAsvoW0kedxbuTdH0RArc9VhT');
+      }
+    </script>
+    <script src="/sw/null_loader.js"></script>
+  </body>
+</html>

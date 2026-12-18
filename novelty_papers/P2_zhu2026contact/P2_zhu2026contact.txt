@@ -1,0 +1,516 @@
+                                             Object Reconstruction under Occlusion with Generative Priors and
+                                                                Contact-induced Constraints
+                                                            Minghan Zhu∗1,2 , Zhiyi Wang∗2 , Qihang Sun2 , Maani Ghaffari2 , and Michael Posa1
+
+
+                                            Abstract— Object geometry is key information for robot
+                                         manipulation. Yet, object reconstruction is a challenging task
+                                         because camera observations are partial due to occlusions. The
+                                         scene may not offer the flexibility for a robot to alter its
+                                         viewpoint to obtain a full observation of the object of interest.
+                                         In this paper, we leverage two extra sources of information to
+arXiv:2512.05079v2 [cs.CV] 28 Aug 2026
+
+
+
+
+                                         reduce the ambiguity of vision signals under occlusion. First,
+                                         generative models learn priors of the shapes of commonly seen
+                                         objects, allowing us to make reasonable guesses of the unseen
+                                         part of geometry. Second, contact information, which can be
+                                         obtained from videos and physical interactions, provides sparse
+                                         constraints on the boundary of the geometry. We combine
+                                         the two sources of information through contact-guided 3D
+                                         generation. The guidance formulation is inspired by drag-
+                                         based generative image editing. We explore different guidance
+                                         strategies and highlight the importance of short gradient paths
+                                         for guided generation. Experiments on synthetic and real-world
+                                         data show that our approach improves the object reconstruction
+                                         compared to pure 3D generation and contact-based optimiza-
+                                         tion methods. Project page: https://contactgen3d.github.io/
+
+                                                               I. INTRODUCTION
+                                            While vision is a primary perception modality, it funda-
+                                         mentally provides only partial scene information, making
+                                         environment state estimation a classic ill-posed problem for
+                                         robotics. In object manipulation, for instance, recovering
+                                         essential geometry and pose is often hindered by self-
+                                         occlusion and occlusions by other objects and the robot                    Fig. 1. This work develops a novel framework for 3D object reconstruction
+                                         itself. Furthermore, changing viewpoints to resolve these                  under occlusion by integrating data-driven 3D priors and physics-based
+                                         occlusions is frequently infeasible in dense environments                  contact information through guided generation. The two perspectives bring
+                                                                                                                    complementary insights that lead to high-quality and accurate 3D recon-
+                                         where workspace and visibility are strictly limited. This long-            struction.
+                                         standing challenge has steered some robotic research efforts
+                                         to end-to-end approaches [1, 2], where policies and actions
+                                         are generated directly from raw observations, but they still               geometry from large datasets, generative models can also
+                                         suffer from limited generalizability and interpretability.                 build a full object model from a partially occluded image. In-
+                                            The problem of object reconstruction from partial ob-                   terestingly, the information from contact-induced constraints
+                                         servations may be better solved if we go beyond the raw                    and data-driven shape priors is usually complementary, as
+                                         pixels and leverage other sources of information. We can                   the “inpainting” of unobserved geometry by the generative
+                                         obtain knowledge about the geometry of an object from its                  model often has multiple solutions, and the sparse contact
+                                         contacts with the environment. Contacts can only happen on                 constraints reduce the ambiguity.
+                                         the boundary of the geometry, thus imposing constraints on                    In this paper, we tackle the problem of visual object
+                                         the object shape. Consider, for example, a robot exploring                 reconstruction under occlusion by combining data-driven
+                                         objects in a cluttered kitchen cabinet. Items in the back are              3D priors and contact-induced constraints. A high-level
+                                         heavily occluded from all viewpoints, but as the robot pushes              overview is depicted in Fig. 1. We use the paradigm of
+                                         and nudges within the cabinet, contacts provide critical                   image-conditioned object generation to harness the powerful
+                                         information. On the other hand, by learning priors of object               generative prior of object shapes. Specifically, we use a flow-
+                                                                                                                    matching 3D generative model specifically designed to work
+                                           *These authors contributed equally to this work.                         with occluded 2D images, Amodal3R [3], as our base model
+                                           1 GRASP Laboratory, University of Pennsylvania, Philadelphia, PA 19104
+                                                                                                                    for 3D generation. On the other hand, we model contact
+                                         {minghz, posa}@seas.upenn.edu
+                                           2 University   of Michigan, Ann Arbor, MI 48109 {minghanz,               information as a sparse set of contact points. In the real-
+                                         jerrywzy, qhsun, maanigj}@umich.edu                                        world experiments, we employ Vysics [4] to estimate contact
+points from very brief (about 10 seconds long) videos and        B. Occlusion-aware 3D Reconstruction
+physical interactions.                                              Despite the significant progress in 3D generation, most
+   We formulate the fusion as 3D generation with training-       such models are trained to take an unoccluded image of the
+free contact guidance, where a contact-based energy function     target as input, and their performance degrades significantly
+is formulated based on the contact points and used to guide      when occlusion is present. To overcome this limitation,
+the inference of the flow-matching generative model. Specif-     recent research has explored three main directions.
+ically, we are inspired by drag-based editing in 2D image           1) Completing occluded areas in 2D: In this paradigm,
+generation, and propose a drag-based 3D energy function          the occluded single-view image is first processed by a 2D
+for contact guidance. In this way, we can build the object       amodal segmentation and completion model [27, 28] or an
+geometry model from heavily occluded visual observations         image inpainting model [29, 30] to recover the missing
+with high quality and good metric accuracy.                      regions in the image space. The completed image is then
+   We summarize the core contributions of this work as           provided to a 3D generative model for reconstruction. A rep-
+follows:                                                         resentative example is SceneComplete [31], which integrates
+  • We propose an object reconstruction framework that           BrushNet [32] with InstantMesh [33]. CAST [34] employs
+    improves the accuracy of generative 3D priors with           DINOv2’s masked-autoencoding capability [35] to complete
+    sparse physical cues when vision is partially occluded.      the occluded area in the image latent space. However, the
+  • We develop a guidance method for native 3D generation        effectiveness of this pipeline is constrained by the quality
+    using a drag-based energy function.                          of the 2D amodal completion or inpainting. It is also less
+  • Our method achieves superior object reconstruction in        straightforward to inject 3D guidance into the 2D generation
+    synthetic and real-world data, highlighting the impor-       process, which is important for our work.
+    tance of synthesizing data-driven and physics-driven            2) Shape completion from partial point clouds: It is
+    insights.                                                    possible to use partial point clouds as the input observation
+                                                                 to 3D generative models for shape completion [17, 18, 22,
+                                                                 36]. However, a lot of them require the input points to reside
+                  II. RELATED WORK
+                                                                 in the canonical object frame, which is usually unavailable
+A. 3D Object Reconstruction                                      in real-world use cases. They also typically require extra
+                                                                 image, text, or category condition, as a partial point cloud
+   There are different paradigms that can be applied to          alone may not carry enough information to recover the whole
+the problem of object reconstruction. Object SLAM [5,            object. Another paradigm is point cloud completion [37–39],
+6] approaches rely on low-level tracking and shape-pose          some of which do not require canonical-frame input [40, 41],
+optimization, achieving good efficiency and generalizability,    but they are typically trained on a smaller dataset [19] than
+but lack robustness against visual signal degradation. In        the 3D generative models, limiting their performance and
+this paper, we mainly discuss object reconstruction by 3D        generalizability. Therefore, we use images as the input for
+generation, in which data-driven priors are used to build the    our 3D reconstruction task.
+complete geometry (and sometimes appearance) model of an            3) Fine-tuning 3D generative models for occlusion:
+object from one or a few images.                                 Amodal3R [3] fine-tunes a native 3D generation frame-
+   The development of 3D generative methods is largely in-       work, TRELLIS [24], with occlusion and visibility masks
+spired and supported by the progress in 2D image generative      as additional input modalities, enabling robust handling of
+models. The denoising steps in 2D diffusion [7] can be           occlusions in single-view reconstruction.
+interleaved with the regression [8, 9] or optimization [10] of
+3D representations to reconstruct the 3D target. Moreover,       C. Adding Controllability to Pretrained Generative Models
+multi-view image generation from a single image input [11,          Here, we discuss three strategies for adding controllability
+12] provides strong 3D priors. Many works connect multi-         to pretrained generative models. First, fine-tuning. Tech-
+view image generation with multi-view 3D reconstruction for      nologies like ControlNet [42] and adapters [43] allow fine-
+3D generation from a single image [13–15], or repurpose          tuning a pretrained model to take in new modalities, usually
+multi-view image generation capability for pixel-aligned         spatial control signals such as edge maps and poses, without
+3D representation generation [16]. On the other hand, 3D         destroying the original representations. Second, training-free
+generative priors can also be learned natively in 3D without     guidance, which does not require training the generative
+relying on image generative priors. Earlier attempts [17,        model with the condition. The guidance signal is formu-
+18] are limited by the relatively small size of 3D datasets      lated as an energy function to represent the compatibility
+[19]. With larger datasets of 3D objects [20] being released,    between the generated states and the task-specific needs.
+3D generation models become much more powerful. Some             In diffusion or flow-matching models, the goal is to find
+[21–23] simply use implicit learnable tokens as the latent       a delta step in each denoising iteration to steer the output
+features for 3D generation, while others [24–26] use explicit    to satisfy the task-specific needs. There has been extensive
+3D primitives in the latent space for better interpretability    literature on diffusion guidance [44–46] and recently on
+and controllability. We used a model based on explicit latent    flow-matching [47] as well. Third, we can also treat the
+to formulate the contact-induced energy function more easily.    controllable generation problem as an editing problem, where
+uncontrolled generation is first performed, and then we apply    of regions of high contact force on the surface of the object
+generative editing [48, 49] to make the outcome follow           during the interactions, which could include sliding point-to-
+our specifications. In this paper, we incorporate the idea       surface contacts and surface-to-surface contacts (e.g., a table
+of editing in building a training-free guidance for contact-     surface supporting the object). In other words, one should
+conditioned 3D generation.                                       not interpret the number of contact points as the number of
+                                                                 required isolated pokes on the object. The contact points can
+D. Physics-based Reasoning in 3D Reconstruction                  be obtained through more natural and brief interactions. In
+   As discussed in the introduction, physics-based reasoning     this paper, we use the estimated contact points from Vysics
+helps reduce the ambiguity in visual signals and build a         as the guiding signal for the 3D generation under occlusion.
+physically plausible reconstruction. Many efforts assume
+the objects to be stable and static and use optimization to      C. Drag-based Generative Editing
+prevent penetration and unstable falling [50–52]. In [4, 53,        The operation “dragging” originates from 2D image edit-
+54], contact is analyzed in dynamic scenes to improve 3D         ing, where the goal is to move a point in the image to
+reconstruction. Estimated physics properties may also be         a different coordinate, while keeping the overall image
+used to generate physically realistic videos [55, 56].           semantically consistent and spatially reasonable. After the
+                                                                 pioneering work DragGAN [59], the drag-based editing is
+                  III. PRELIMINARIES                             also realized in diffusion models [48, 60]. On a high level,
+A. 3D Generation: TRELLIS and Amodal3R                           the drag-based editing in diffusion models can be done by
+   Amodal3R [3] is a 3D generation model taking occluded         adding noise to an image (as the reference) and denoising.
+images and masks as input. It is fine-tuned on TRELLIS [24],     In the denoising process, a drag-based loss encourages the
+a flow-matching model capable of image-to-3D and text-to-        features around the target point to resemble the reference
+3D generation. Our framework uses Amodal3R as the base           features around the source point, and a content-preservation
+model to provide 3D priors. Thus we will first introduce         loss encourages features everywhere else to be consistent
+TRELLIS and Amodal3R briefly.                                    with the reference. We will build our guidance in a similar
+   TRELLIS contains two stages for 3D generation: sparse         drag-based formulation.
+structure generation and structured latent generation, which
+are in charge of the generation of the overall geometry and                              IV. METHOD
+the local details and appearance, respectively. The sparse
+                                                                 A. Problem Formulation
+structure is an occupancy voxel grid of resolution 64,
+           3
+s ∈ R64 , representing the geometry in a unit cube. The             We formulate the fusion of data-driven 3D priors and
+structured latent is feature vectors attached to each occupied   sparse contact point data for object reconstruction as a guided
+voxel, which can be decoded into 3D Gaussians or FlexiCube       flow-matching problem. Flow-matching models define a vec-
+[57] representations of resolution 2563 for mesh generation.     tor field vt that establishes a probability path pt (xt ) from
+The first stage output resolution is high enough for mean-       an initial base distribution p1 (noise) to a target distribution
+ingful contact-induced guidance, thus we mainly focus on         p0 (3D objects). By drawing a sample x1 ∼ p1 (x1 ) and
+the first-stage guided generation in this paper, and keep the    integrating the ordinary differential equation (ODE) dxt =
+second stage as is. In the first stage, the latent space for     vt (xt )dt, we generate samples x0 that conform to the target
+sparse structure generation is a dense 3D voxel feature map      distribution p0 (x0 ). The flow-matching model learns the
+                                                   3
+with downsampled spatial resolution, x ∈ R16 ×8 (where           vector field vt (xt ) = T (xt ; t).
+16 is the spatial resolution and 8 is the feature dimension),       We extend this to a guided setting where the goal is to
+which can be mapped from and to the space of s through           steer the probability path toward a conditional distribution
+a UNet voxel encoder E and decoder D, respectively. The          pt (xt |c), where c represents the condition, i.e., the set of
+generation is through flow matching with Diffusion Trans-        specified contact points in this problem. This is achieved
+formers T (DiT) [58]. Amodal3R incorporates a visibility         by determining a guidance vector field gt (xt ) such that
+mask, which highlights the visible part of the object of         the updated vector field, vt′ (xt ) = vt (xt ) + gt (xt ), directs
+interest, and an occlusion mask highlighting the occluder,       the integration from p1 toward a state compatible with the
+as extra input. Please refer to the original papers for more     constraints. Following the principle of training-free energy-
+details.                                                         based guidance [45], we define an energy function J(xt ; c)
+                                                                 that represents the local discrepancy between the current state
+B. Vysics: Contact Estimation from Video                         and the contact constraints. The value of J should be small
+   In our real-world experiments, contact information comes      when xt is more compatible with the contact condition c, and
+from Vysics [4], an optimization-based object tracking and       large otherwise. The guidance vector is then computed as the
+3D reconstruction framework that also infers contact points      gradient of this energy with respect to the current state:
+and associated contact force from a video of an object
+                                                                                   gt (xt ) = −λt ∇xt J(xt ; c),               (1)
+interacting with a robot and the environment, and uses the
+estimated contacts to assist in building the object model.       where λt is the step length, typically a hyperparameter. J
+The set of contact points serves as a sparse representation      can be instantiated in various ways. Considering that xt is a
+noisy latent state with no clear geometric meaning, it may be
+tempting to map xt to the noise-free occupancy s0 to measure
+the compatibility with given contact points. However, the
+drag-based guidance formulation, which converts the point
+condition into a feature-similarity loss, offers more flexibility
+in designing the energy function J, as detailed in Sec. IV-B.
+
+B. Drag-based Contact Guidance                                                Fig. 2.   The three guidance options visualized in one denoising step.
+
+   The objective of contact guidance is to steer the generative
+process such that the resulting 3D geometry satisfies sparse                 where D(·) is the inverse normalized cosine similarity:
+physical constraints while remaining on the manifold of plau-
+sible shapes. We define the guidance energy J as the local                                                            1
+                                                                                               D(x, y) =             x·y        .
+discrepancy between the generated representation around a                                                    0.5 · ∥x∥∥y∥ + 0.5
+contact point pc ∈ c and a reference representation around
+some source location to “drag” from. To obtain this source,                  While this provides contact-point following of the same
+we first perform an unguided pass of the flow-matching                       spatial resolution as the voxel-space guidance, the backprop-
+model to generate a reference shape s∗0 , which should be a                  agation from x̂0 to xt still introduces artifacts, and the re-
+plausible shape given the image but unaware of the contact                   encoding needs extra computation.
+condition. Then we identify the nearest surface point ps on                    3) Feature-Space Guidance: Our recommended approach
+the reference shape as the source point for each target contact              applies guidance directly to the intermediate feature layers
+point pc .                                                                   Ft of the DiT T that takes xt as input. We target the middle
+   Given the source and target point pairs and the goal of                   and final blocks of the DiT to capture a balance of semantic
+matching the two neighborhoods, we now need to decide                        and geometric structure. This is similar to the practice in
+what feature space to measure the similarity and instantiate                 DragonDiffusion [48], which applies the drag-based image
+the guidance. We explore three options, representing different               editing loss on the intermediate layers of the denoising UNet.
+trade-offs between spatial resolution, numerical stability,                  Our guidance energy is defined as:
+and computational complexity. Fig. 2 illustrates the three
+                                                                                          1    X
+guidance options.                                                              Jfeat =           D (Ft (pc + ∆p), Ft∗ (ps + ∆p)) .                 (4)
+                                                                                         |Nϵ |
+   1) Voxel-Space Guidance: The most direct approach is to                                     ∆p∈Nϵ
+measure compatibility in the decoded occupancy space. The
+loss is computed as:                                                         By guiding the features internally, we shorten the gradient
+                                                                             path and avoid the instabilities associated with noise-free
+              1    X
+                                                                             state prediction. Although limited to the 163 resolution, this
+   Jvox =            |ŝ0 (pc + ∆p) − s∗0 (ps + ∆p)|2 ,               (2)
+             |Nϵ |                                                           manifold provides the highest stability and best overall 3D
+                   ∆p∈Nϵ
+                                                                             reconstruction accuracy, as shown later in Sec. V-E.
+where Nϵ is a 3D neighborhood, and ŝ0 = D(x̂0 ) = D(xt −
+vt t) is the decoded noise-free occupancy estimated from the                                        V. EXPERIMENTS
+current noisy latent state xt .1 While this offers high spatial
+resolution, the gradient path of backpropagation (ŝ0 → D →                  A. Shared setup for both experiments
+x̂0 → vt → DiT → xt , see Fig. 2) is deep and prone to
+accumulating gradient noise.                                                    The goal of our experiments is to demonstrate that sparse
+   2) Latent-Space Guidance with Sub-coarse-grid Shifting:                   physical cues can significantly refine a generative 3D prior
+To bypass the backpropagation through the decoder, one can                   when visual observations are heavily occluded. We evaluate
+guide the denoised latents x̂0 directly. However, the latent                 this on a large-scale synthetic dataset and a real-world robotic
+grid is coarser (163 ), meaning a standard drag would only                   interaction dataset. In both settings, the model receives a
+be precise to integer coarse-grid units. To achieve “sub-                    single 2D image of the target object with partial occlusion
+coarse-grid” precision, we shift the reference occupancy s∗0                 as visual input for the 3D generation. In the synthetic
+by integer units in the 643 fine grid such that the offset                   experiment, the points are sampled from the ground-truth
+between the source and target points is of integer units in the              object surface. In the real-world experiment, the points are
+coarse latent space. This shifted occupancy is re-encoded to                 estimated by Vysics [4].
+a target latent x∗∗                                                             We use the same set of hyperparameters for the ex-
+                 0 , and we apply a cosine-based drag loss:
+                                                                             periments on synthetic and real data. The flow-matching
+             1    X
+                                                                             model takes 12 timesteps in total for inference. The 3D
+   Jlat =           D (x̂0 (pc + ∆p), x∗∗  s
+                                       0 (p + ∆p)) ,                  (3)
+            |Nϵ |                                                            neighborhood Nϵ for drag-based contact guidance is set
+                 ∆p∈Nϵ
+                                                                             to a 213 cube in the fine voxel grid and 53 cube in the
+  1 Here we assume affine conditional probability path for the flow model,   coarse feature grid, which roughly correspond to the same
+which is true for TRELLIS.                                                   neighborhood area.
+                                            Reconstruction rendering           Error heatmap                Mesh                Contact point zoom-in
+ Ground truth                   Input
+                                            Unguided          Ours      Unguided          Ours       Unguided      Ours        Unguided         Ours
+
+
+
+                  Original
+                  (oracle)
+                  part-based
+                   Visible-
+                  Original
+                  (oracle)
+                  part-based
+                   Visible-
+                  Original
+                  (oracle)
+                  part-based
+                   Visible-
+                  Original
+                  (oracle)
+                  part-based
+                   Visible-
+
+
+
+
+Fig. 3. Qualitative comparison of the geometry reconstruction. For each object, we show the reconstruction under two input cropping conditions (see Sec.
+V-C). Occlusion masks are shown in black. The error heatmaps depict the one-sided point-wise Chamfer distance from the predicted shape to the ground
+truth. The mesh view shows predictions in blue (unguided) and green (guided) overlaid on the ground-truth mesh in gray. The contact points are shown
+in yellow crossings in both error heatmaps and mesh views, with one point in red zoomed-in in the right-most two columns with a black line connecting
+the contact point to the nearest point on the predicted surface.
+
+
+
+
+  Input                                  Chamfer Distance ↓      F@0.01 ↑           F@0.02 ↑         F@0.05 ↑      Contact Distance ↓    RGB-LPIPS ↓
+                Guidance method
+  condition                              Mean      Median      Mean  Median       Mean  Median     Mean  Median    Mean      Median     Mean   Median
+                Unguided [3]             0.0390    0.0329      0.380   0.350      0.658    0.677   0.910   0.968   0.0169    0.0108     0.154    0.135
+  Original      Voxel (Jvox )            0.0414    0.0380      0.360   0.323      0.629    0.624   0.901   0.955   0.0165    0.0112     0.303    0.302
+  (oracle)      Latent (Jlat )           0.0411    0.0381      0.354   0.306      0.626    0.599   0.904   0.948   0.0149    0.0100     0.175    0.163
+                Feature (Jfeat , ours)   0.0375    0.0309      0.384   0.379      0.665    0.693   0.918   0.976   0.0149    0.0114     0.156    0.137
+                Unguided [3]             0.0475    0.0429      0.330   0.288      0.585    0.563   0.868   0.923   0.0213    0.0152     0.161    0.145
+  Visible-
+                Voxel (Jvox )            0.0473    0.0415      0.327   0.294      0.583    0.564   0.868   0.935   0.0207    0.0139     0.303    0.302
+  part-
+                Latent (Jlat )           0.0467    0.0420      0.326   0.280      0.584    0.563   0.871   0.916   0.0185    0.0135     0.175    0.163
+  based
+                Feature (Jfeat , ours)   0.0430    0.0374      0.345   0.302      0.613    0.608   0.892   0.960   0.0179    0.0127     0.162    0.139
+
+                                                                TABLE I
+ Q UANTITATIVE EVALUATION OF 3D RECONSTRUCTION UNDER OCCLUSION ON THE GSO [61] DATASET, WITH TWO INPUT CONDITIONS . ↓ MEANS
+ SMALLER IS BETTER , ↑ MEANS LARGER IS BETTER . T HE BEST IS HIGHLIGHTED IN BOLD FONT. T HE OBJECTS ARE NORMALIZED IN A UNIT CUBE .
+                                                 Contact points 𝑃𝑉   Contact points 𝑃𝐴     mesh for evaluation. There are multiple videos of interac-
+   Video              Vysics [4]                     Pose 𝑇𝑉              Pose 𝑇𝑉𝐴
+                                                                                           tions, each approximately 10 seconds long, for every object,
+                                                                                           and the inference is on each video independently. Contact
+      Most visible
+                                                    Object 𝑄𝑉                              points are derived from each video of interaction, while
+                                                                          Pose 𝑇𝐴
+      frame                                    Match the                                   the generative model uses a single image frame from the
+                                                diagonal
+                                                                                           video when the area of the visible object mask is the largest.
+                                                     Scaled           FoundationPose
+   Image         Amodal3R [3]      Object 𝑄𝐴                                               We also crop the image around the visible mask using the
+                                                    Object 𝑄𝐴′       [6] w/ scale search
+                                                                                           same heuristic as in the synthetic experiment (Sec. V-C)
+                                                                                           to make the visible part of the object roughly centered
+Fig. 4. The process of converting contact points estimated by Vysics                       and occupy the major part of the image. We do not have
+to the prediction space of Amodal3R for contact-guidance in real-world
+experiments. TV , TA are the poses of objects QV , QA in the camera frame.
+                                                                                           privileged information about the hidden part of the object
+TVA converts between the two object frames.                                                when cropping the images.
+                                                                                              In order to convert the contact points to Amodal3R’s
+                                                                                           prediction frame, we first run the unguided Amodal3R to
+B. Implementation details on guidance
+                                                                                           obtain an initial reconstructed mesh. The mesh scale is
+   We empirically found that the voxel-space and latent-space                              initialized by matching the diagonal length of the best-fitting
+guidance is more numerically sensitive and requires careful                                oriented bounding box between Amodal3R’s predicted mesh
+scheduling of the guidance step size λt . We split the 12                                  and Vysics’ reconstructed mesh using Open3D [62]. Then we
+denoising steps into early, middle, and late stages, each with                             align the mesh to the RGBD image using FoundationPose [6]
+4 timesteps. λt is set to 0.2, 1.0, and 0.5, for the early,                                with scale refinement. Vysics also yields the object’s tracked
+middle, and late stages, respectively. We run the guidance                                 pose in each RGBD frame. Therefore, the contact points in
+recurrently [44] three times at each timestep. For the feature-                            Vysics’ object frame can be converted to Amodal3R’s object
+space guidance, we simply use λt = 1 and do not apply                                      frame. We then run a second run of Amodal3R generation
+recurrent guidance.                                                                        with the guidance of contact points. Vysics typically yields
+                                                                                           hundreds of contact points that could be redundant for
+C. Experiment on synthetic data                                                            explaining the contact dynamics. We subsample 20 points
+   The synthetic experiment utilizes the Google Scanned                                    using farthest point sampling for Amodal3R’s guidance. An
+Objects (GSO) [61] dataset, a collection of 3D-scanned                                     overview of this process is depicted in Fig. 4.
+household items. We randomly select 200 objects and render
+them with artificial occlusions by masking out half of the                                 E. Results on synthetic data
+image. We generate synthetic contact points by randomly                                       Table I shows the quantitative results of 3D reconstruction
+sampling 10 points from the unobserved parts of the object                                 under occlusion on the GSO dataset [61]. In terms of the
+surface. Since TRELLIS [24] is trained on object-centered                                  3D evaluation, we measure the Chamfer distance and the
+renderings, under heavy occlusion Amodal3R [3] tends to                                    F-score of the points on the predicted shape at different
+assume the full shape is centered too. Our masked GSO                                      distance thresholds. We also report contact distance as the
+renderings are themselves object-centered, which tends to                                  distance from the specified contact points to the reconstructed
+help the unguided baseline guess the occluded half more                                    mesh to show the adherence of the generation results to the
+accurately from this assumption alone, an advantage unavail-                               contact condition. Furthermore, we report the LPIPS score
+able in practice, where the full extent is unknown beforehand.                             [63] of the rendered RGB images, in order to evaluate the
+To control for this, we evaluate two input conditions on GSO:                              quality of the generated objects. Comparing the two input
+an Original (oracle) condition using the ground-truth object                               conditions, all methods achieve better 3D accuracy under the
+placement and scale, and a Visible-part-based condition,                                   Original (oracle) condition than under the Visible-part-based
+where the object is re-scaled and re-centered using only the                               condition, confirming that the position/scale prior leaks shape
+visible half heuristically, mirroring what is achievable under                             information when the object is rendered at its ground-truth
+real-world occlusion. Concretely, the crop scales the visible                              placement. Among the three guidance strategies, feature-
+mask’s maximal side length to a fixed ratio of the image,                                  space guidance is consistently the most accurate, and it is the
+and centers it with a left offset, shifted as needed to keep the                           only strategy that outperforms the unguided baseline in both
+whole mask inside the frame. This heuristic is not intended to                             input conditions. Under the oracle condition, voxel-space and
+be a research contribution, but a minimal engineering effort                               latent-space guidance strategies underperform the unguided
+to crop reasonably without knowledge of the full shape.                                    baseline while feature guidance slightly outperforms, since
+                                                                                           the baseline already benefits from the centering shortcut,
+D. Experiment on real-world data                                                           leaving guidance less room to help. In the Visible-part-
+  Real-world validation uses the Vysics [4] dataset featuring                              based condition, however, all three guidance strategies show
+a Franka robot interacting with tabletop objects through                                   a consistent improvement in Chamfer distance over the
+pushing, pivoting, and toppling. The data includes RGBD                                    unguided baseline, showing that guidance refines the shape
+videos with partially occluded objects, the corresponding                                  using the contact evidence itself, rather than relying on the
+masks, the robot trajectories, and the ground-truth object                                 centering prior. On the other hand, the unguided baseline
+ Categories      bakingbox bottle egg oatly milk styrofoam toblerone all            occlusion. This approach highlights contact as a novel and
+ BundleSDF [5]      3.84    2.65     3.70 2.45 3.17     2.55          2.44   2.98   exploitable modality that complements vision, harnessing the
+ Vysics [4]         1.83    1.36     1.05 1.25 1.53     1.45          1.02   1.45
+ Amodal3R [3]       1.12    1.32     0.85 1.13 1.42     1.26          0.89   1.18   physical constraints of the environment to enable robots to
+ Ours               1.07    1.54     0.82 0.77 1.60     1.13          0.83   1.11   build accurate object models for manipulation in cluttered
+                          TABLE II                                                  real-world settings. Under the paradigm of guided flow-
+    C HAMFER DISTANCE OF THE MESHES RECONSTRUCTED UNDER                             matching generation, we propose a drag-based contact loss
+  OCCLUSION ON THE V YSICS [4] REAL - WORLD DATASET. U NIT: CM .
+                                                                                    function to guide the dense geometry with sparse contact
+                                                                                    points. Experimental results on synthetic data and real-
+                                                                                    world data both show that our framework improves the
+Original video frame Cropped input      Unguided      Guided (ours)     GT object
+                                                                                    reconstruction accuracy by incorporating both sources of
+                                                                                    knowledge. We hope this work inspires more explorations
+                                                                                    of joining the merits of big data and physics-based insights
+                                                                                    for building more powerful robot vision systems.
+                                                                                       Our work still has limitations. The guided generation gets
+                                                                                    close to, but may not exactly land on, the specified contact
+                                                                                    points, and can introduce artifacts. The drag-based guidance
+                                                                                    loss assumes that the unguided results have a roughly correct
+                                                                                    structure, which may not always be true in practice. We will
+                                                                                    explore solutions to these problems in future work.
+Fig. 5. Qualitative examples of 3D reconstruction on Vysics data. The top
+row is a successful case, and the bottom row is a failure case.                                    ACKNOWLEDGMENT
+                                                                                      This work was supported by an NSF CAREER Award
+still tends to achieve better or comparable LPIPS scores                            under Grant No. FRR-2238480 and the RAI Institute.
+than the guided results across both conditions, suggesting                          M. Ghaffari was supported by AFOSR MURI FA9550-23-
+that our guidance can introduce visual artifacts, a limitation                      1-0400 and AFOSR YIP FA9550-25-1-0224.
+also visible for the last object in Fig. 3.                                                                      R EFERENCES
+   Fig. 3 shows qualitative examples of the 3D reconstruction                        [1]   C. Chi et al., “Diffusion policy: Visuomotor policy learning via
+on the GSO dataset under both input conditions, compar-                                    action diffusion,” The International Journal of Robotics Research,
+                                                                                           p. 02 783 649 241 273 668, 2023.
+ing the unguided and feature-guided predictions. The error                           [2]   A. Brohan et al., “Rt-1: Robotics transformer for real-world control
+heatmaps show that the guided reconstruction has a smaller                                 at scale,” arXiv preprint arXiv:2212.06817, 2022.
+error to the ground-truth shape. The zoomed-in mesh views                            [3]   T. Wu et al., “Amodal3R: Amodal 3D Reconstruction from Occluded
+                                                                                           2D Images,” arXiv preprint arXiv:2503.13439, 2025.
+further show that the predicted surface moves closer to the                          [4]   B. Bianchini et al., “Vysics: Object reconstruction under occlusion
+specified contact points after guidance, illustrating the local                            by fusing vision and contact-rich physics,” in Robotics: Science and
+geometric improvement induced by the contact guidance.                                     Systems (RSS), 2025.
+                                                                                     [5]   B. Wen et al., “Bundlesdf: Neural 6-dof tracking and 3d recon-
+                                                                                           struction of unknown objects,” in Proceedings of the IEEE/CVF
+F. Results on real-world data                                                              Conference on Computer Vision and Pattern Recognition, 2023,
+   Table II shows the quantitative results of the 3D recon-                                pp. 606–617.
+                                                                                     [6]   B. Wen et al., “Foundationpose: Unified 6d pose estimation and
+struction under occlusion in the real-world data provided                                  tracking of novel objects,” in Proceedings of the IEEE/CVF Confer-
+by Vysics [4]. The comparisons include BundleSDF [5],                                      ence on Computer Vision and Pattern Recognition, 2024, pp. 17 868–
+representing pure vision-based reconstruction; Vysics [4],                                 17 879.
+                                                                                     [7]   R. Rombach et al., “High-resolution image synthesis with latent
+representing joint optimization of vision and physics-based                                diffusion models,” in Proceedings of the IEEE/CVF Conference on
+reasoning; Amodal3R [3], representing visual reconstruction                                Computer Vision and Pattern Recognition, 2022, pp. 10 684–10 695.
+with generative prior knowledge; and ours, which combines                            [8]   S. Szymanowicz et al., “Viewset diffusion: (0-)image-conditioned 3d
+                                                                                           generative models from 2d data,” in Proceedings of the IEEE/CVF
+vision, generative priors, and physics-based insights of the                               international conference on computer vision, 2023, pp. 8863–8873.
+contacts. We use feature-space guidance in this experiment.                          [9]   Y. Xu et al., “Dmv3d: Denoising multi-view diffusion using 3d large
+Our method achieves the overall best geometric accuracy                                    reconstruction model,” in The Twelfth International Conference on
+                                                                                           Learning Representations, 2024.
+in terms of Chamfer distance. See Fig. 5 for example                                [10]   B. Poole et al., “Dreamfusion: Text-to-3d using 2d diffusion,” in
+cases. The guidance helps improve the aspect ratio of the                                  The Eleventh International Conference on Learning Representations,
+reconstructed objects when a vision model alone cannot infer                               2023.
+                                                                                    [11]   R. Liu et al., “Zero-1-to-3: Zero-shot One Image to 3D Object,” in
+correctly under heavy occlusion. The guidance also alleviates                              Proceedings of the IEEE/CVF international conference on computer
+the multi-head Janus problem [10, 64], likely due to the                                   vision, 2023, pp. 9298–9309.
+asymmetry introduced by the contact points.                                         [12]   P. Wang et al., “Imagedream: Image-prompt multi-view diffusion for
+                                                                                           3d generation,” arXiv preprint arXiv:2312.02201, 2023.
+                                                                                    [13]   M. Liu et al., “One-2-3-45: Any single image to 3d mesh in
+                       VI. CONCLUSIONS                                                     45 seconds without per-shape optimization,” Advances in Neural
+   We explored the integration of data-driven 3D shape                                     Information Processing Systems, vol. 36, pp. 22 226–22 246, 2023.
+                                                                                    [14]   J. Li et al., “Instant3d: Fast text-to-3d with sparse-view generation
+priors and physics-driven contact information to tackle the                                and large reconstruction model,” in The Twelfth International Con-
+challenging task of 3D object reconstruction under heavy                                   ference on Learning Representations, 2024.
+[15]   X. Long et al., “Wonder3d: Single image to 3d using cross-domain         [40]   M. Humt et al., “Shape completion with prediction of uncertain
+       diffusion,” in Proceedings of the IEEE/CVF conference on computer               regions,” in 2023 IEEE/RSJ International Conference on Intelligent
+       vision and pattern recognition, 2024, pp. 9970–9980.                            Robots and Systems (IROS), IEEE, 2023, pp. 1215–1221.
+[16]   C. Lin et al., “DiffSplat: Repurposing Image Diffusion Models for        [41]   Y. Wang et al., “Learning generalizable shape completion with sim
+       Scalable Gaussian Splat Generation,” in The Thirteenth International            (3) equivariance,” in Advances in Neural Information Processing
+       Conference on Learning Representations, 2025.                                   Systems (NeurIPS), 2025.
+[17]   P. Mittal et al., “AutoSDF: Shape Priors for 3D Completion, Recon-       [42]   L. Zhang et al., “Adding conditional control to text-to-image dif-
+       struction and Generation,” in Proceedings of the IEEE/CVF confer-               fusion models,” in Proceedings of the IEEE/CVF international
+       ence on computer vision and pattern recognition, 2022, pp. 306–315.             conference on computer vision, 2023, pp. 3836–3847.
+[18]   Y.-C. Cheng et al., “SDFusion: Multimodal 3D Shape Completion,           [43]   C. Mou et al., “T2i-adapter: Learning adapters to dig out more
+       Reconstruction, and Generation,” in Proceedings of the IEEE/CVF                 controllable ability for text-to-image diffusion models,” in Proceed-
+       conference on computer vision and pattern recognition, 2023,                    ings of the AAAI conference on artificial intelligence, vol. 38, 2024,
+       pp. 4456–4465.                                                                  pp. 4296–4304.
+[19]   A. X. Chang et al., “Shapenet: An information-rich 3d model              [44]   A. Bansal et al., “Universal guidance for diffusion models,” in
+       repository,” arXiv preprint arXiv:1512.03012, 2015.                             Proceedings of the IEEE/CVF conference on computer vision and
+[20]   M. Deitke et al., “Objaverse: A universe of annotated 3d objects,”              pattern recognition, 2023, pp. 843–852.
+       in Proceedings of the IEEE/CVF conference on computer vision and         [45]   J. Yu et al., “Freedom: Training-free energy-guided conditional
+       pattern recognition, 2023, pp. 13 142–13 153.                                   diffusion model,” in Proceedings of the IEEE/CVF International
+[21]   L. Zhang et al., “Clay: A controllable large-scale generative model             Conference on Computer Vision, 2023, pp. 23 174–23 184.
+       for creating high-quality 3d assets,” ACM Transactions on Graphics       [46]   H. Chung et al., “Diffusion posterior sampling for general noisy in-
+       (TOG), vol. 43, no. 4, pp. 1–20, 2024.                                          verse problems,” The Eleventh International Conference on Learning
+[22]   B. Zhang et al., “3DShape2VecSet: A 3D Shape Representation for                 Representations, ICLR 2023, 2023.
+       Neural Fields and Generative Diffusion Models,” ACM Transactions         [47]   R. Feng et al., “On the guidance of flow matching,” Forty-second
+       On Graphics (TOG), vol. 42, no. 4, pp. 1–16, 2023.                              International Conference on Machine Learning, 2025.
+[23]   Z. Zhao et al., Hunyuan3D 2.0: Scaling Diffusion Models for High         [48]   C. Mou et al., “Dragondiffusion: Enabling drag-style manipulation
+       Resolution Textured 3D Assets Generation, 2025.                                 on diffusion models,” arXiv preprint arXiv:2307.02421, 2023.
+[24]   J. Xiang et al., “Structured 3D Latents for Scalable and Versatile       [49]   Y. Shi et al., “Dragdiffusion: Harnessing diffusion models for inter-
+       3D Generation,” in Proceedings of the Computer Vision and Pattern               active point-based image editing,” in Proceedings of the IEEE/CVF
+       Recognition Conference, 2025, pp. 21 469–21 480.                                Conference on Computer Vision and Pattern Recognition, 2024,
+[25]   Z. Chen et al., “3dtopia-xl: Scaling high-quality 3d asset generation           pp. 8839–8849.
+       via primitive diffusion,” in Proceedings of the Computer Vision and      [50]   W. Agnew et al., “Amodal 3d reconstruction for robotic manipulation
+       Pattern Recognition Conference, 2025, pp. 26 576–26 586.                        via stability and connectivity,” in Conference on robot learning,
+[26]   L. Yushi et al., “Gaussiananything: Interactive point cloud flow                PMLR, 2021, pp. 1498–1508.
+       matching for 3d object generation,” in The Thirteenth International      [51]   J. Ni et al., “Phyrecon: Physically plausible neural scene reconstruc-
+       Conference on Learning Representations, 2025.                                   tion,” Advances in Neural Information Processing Systems, vol. 37,
+[27]   E. Ozguroglu et al., “Pix2gestalt: Amodal Segmentation by Syn-                  pp. 25 747–25 780, 2024.
+       thesizing Wholes,” in Proceedings of the IEEE/CVF conference on          [52]   K. Yao et al., “Cast: Component-aligned 3d scene reconstruction
+       computer vision and pattern recognition, 2024, pp. 3931–3940.                   from an rgb image,” ACM Transactions on Graphics (TOG), vol. 44,
+[28]   K. Chen et al., “Using Diffusion Priors for Video Amodal Segmenta-              no. 4, pp. 1–19, 2025.
+       tion,” in Proceedings of the Computer Vision and Pattern Recognition     [53]   W. Yang et al., “Twintrack: Bridging vision and contact physics
+       Conference, 2025, pp. 22 890–22 900.                                            for real-time tracking of unknown dynamic objects,” arXiv preprint
+[29]   S. Xie et al., “Smartbrush: Text and shape guided object inpainting             arXiv:2505.22882, 2025.
+       with diffusion model,” in Proceedings of the IEEE/CVF conference         [54]   C. Song et al., “Inferring 3d shapes of unknown rigid objects
+       on computer vision and pattern recognition, 2023, pp. 22 428–22 437.            in clutter through inverse physics reasoning,” IEEE robotics and
+[30]   A. Lugmayr et al., “Repaint: Inpainting using denoising diffusion               automation letters, vol. 4, no. 2, pp. 201–208, 2018.
+       probabilistic models,” in Proceedings of the IEEE/CVF Conference         [55]   B. Chen et al., “Physgen3d: Crafting a miniature interactive world
+       on Computer Vision and Pattern Recognition, 2022, pp. 11 461–                   from a single image,” in Proceedings of the Computer Vision and
+       11 471.                                                                         Pattern Recognition Conference, 2025, pp. 6178–6189.
+[31]   A. Agarwal et al., “SceneComplete: Open-World 3D Scene Comple-           [56]   H. Jiang et al., “Phystwin: Physics-informed reconstruction and
+       tion in Complex Real World Environments for Robot Manipulation,”                simulation of deformable objects from videos,” IEEE International
+       arXiv preprint arXiv:2410.23643, 2024.                                          Conference on Computer Vision (ICCV), 2025.
+[32]   X. Ju et al., “BrushNet: A Plug-and-Play Image Inpainting Model          [57]   T. Shen et al., “Flexible isosurface extraction for gradient-based mesh
+       with Decomposed Dual-Branch Diffusion,” in European Conference                  optimization,” ACM Transactions on Graphics (TOG), vol. 42, no. 4,
+       on Computer Vision, Springer, 2024, pp. 150–168.                                pp. 1–16, 2023.
+[33]   J. Xu et al., “Instantmesh: Efficient 3d mesh generation from a single   [58]   W. Peebles et al., “Scalable diffusion models with transformers,” in
+       image with sparse-view large reconstruction models,” arXiv preprint             Proceedings of the IEEE/CVF international conference on computer
+       arXiv:2404.07191, 2024.                                                         vision, 2023, pp. 4195–4205.
+[34]   K. Yao et al., “Cast: Component-aligned 3d scene reconstruction          [59]   X. Pan et al., “Drag your gan: Interactive point-based manipulation
+       from an rgb image,” ACM Transactions on Graphics (TOG), vol. 44,                on the generative image manifold,” in ACM SIGGRAPH 2023
+       no. 4, pp. 1–19, 2025.                                                          conference proceedings, 2023, pp. 1–11.
+[35]   M. Oquab et al., “Dinov2: Learning robust visual features without        [60]   H. Chen et al., “Mvdrag3d: Drag-based creative 3d editing
+       supervision,” Transactions on Machine Learning Research Journal,                via multi-view generation-reconstruction priors,” arXiv preprint
+       2024.                                                                           arXiv:2410.16272, 2024.
+[36]   G. Chou et al., “Diffusion-SDF: Conditional Generative Modeling          [61]   L. Downs et al., “Google scanned objects: A high-quality dataset of
+       of Signed Distance Functions,” in Proceedings of the IEEE/CVF                   3d scanned household items,” in 2022 International Conference on
+       international conference on computer vision, 2023, pp. 2262–2272.               Robotics and Automation (ICRA), IEEE, 2022, pp. 2553–2560.
+[37]   W. Yuan et al., “Pcn: Point completion network,” in 2018 interna-        [62]   Q.-Y. Zhou et al., “Open3d: A modern library for 3d data processing,”
+       tional conference on 3D vision (3DV), IEEE, 2018, pp. 728–737.                  arXiv preprint arXiv:1801.09847, 2018.
+[38]   X. Yu et al., “Pointr: Diverse point cloud completion with geometry-     [63]   R. Zhang et al., “The unreasonable effectiveness of deep features
+       aware transformers,” in Proceedings of the IEEE/CVF international               as a perceptual metric,” in Proceedings of the IEEE conference on
+       conference on computer vision, 2021, pp. 12 498–12 507.                         computer vision and pattern recognition, 2018, pp. 586–595.
+[39]   Z. Chen et al., “Anchorformer: Point cloud completion from dis-          [64]   Y. Shi et al., “Mvdream: Multi-view diffusion for 3d generation,” in
+       criminative nodes,” in Proceedings of the IEEE/CVF conference on                The Twelfth International Conference on Learning Representations,
+       computer vision and pattern recognition, 2023, pp. 13 581–13 590.               2024.
+

@@ -1,0 +1,74 @@
+F R A U N H O F E R I N S T I T U T E F O R M A N U F A C T U R I N G E N G I N E E R I N G A N D A U T O M AT I O N I PA
+
+
+
+
+                                            AUTOMATED WORK PIECE LOCALIZATION
+                                            AND PROGRAM GENERATION FOR ROBOTIC
+                                            WELDING
+                                                                                           tems for the efficient use of robots in a
+                                            Problem Description                            variety of applications. With this in mind,
+                                                                                           Fraunhofer IPA is designing and developing
+                                            Solid expertise combined with many years­      solutions that make welding robots more
+                                            of experience: that’s what is required for     intelligent and that simplify the collabora­
+                                            the high-quality production of welded          tion with workers. The goal is to sig­nifi­
+                                            components. Also, as there is a growing        cantly reduce the programming effort for
+                                            shortage of qualified skilled workers, exis-   automated production in small and medi-
+  Fraunhofer Institute for                  ting technological know-how should be          um-sized welding businesses. The resul-
+  Manufacturing Engineering and             transferred to robot systems in order to use   ting solution makes automation of welding
+  Automation IPA                            the worker expertise more efficiently. So      tasks profitable also in the case of small lot
+                                            far, automation of welding tasks in small      sizes and production quantities, by being
+  Nobelstrasse 12 | 70569 Stuttgart         lot size and high variant production is not    easy and intuitive to program by the welder.­
+  Germany                                   cost effective. The reason is the high pro-    The welding robot assistant can automati­
+                                            gramming effort required for robot sys-        cally generate programs thus minimizing
+  Contact                                   tems. What is needed is a robot system         the programming effort for new parts.
+  Dipl.-Ing. Alexander Kuss                 that autonomously generates and execu-         Further the programs are automatically ad-
+  Phone +49 711 970-1297                    tes robot programs for different work steps    apted to the actual position of the work
+  alexander.kuss@ipa.fraunhofer.de          based on CAD-data.                             piece that is measured by the robot. The
+                                                                                           programming effort is substantially redu-
+  Dr.-Ing. Werner Kraus                                                                    ced. Beyond that our solution the need
+  Phone +49 711 970-1049                    Our Solution                                   for product specific fixtures that are requi-
+  werner.kraus@ipa.fraunhofer.de                                                           red today in automated welding systems
+                                            The European research initiative SMErobo­      is avoided. This allows above all small and
+  www.ipa.fraunhofer.de/robotsystems        tics is developing new modular and inter-      medium-sized enterprises to respond more
+                                            active operating concepts and control sys-     flexibly to changes in customer orders.
+
+© Fraunh ofe r I PA                                         3 0 0 /412 e n                                             0 5 . 2014 / 0 8 . 2016
+System components                                Applications                                    Deburring
+                                                                                                 The developed approaches have already­
+Automatic program generation                     Continuous welding                              been applied by Fraunhofer IPA to related­
+Robot programs are automatically genera-         One possible application for the welding        processes, especially the deburring of edges.
+ted on the basis of models of the compo-         robot assistant is the continuous welding of    This, too, no longer requires precise, repro-
+nents, welding process and robot system.         pre-tacked assemblies. The work piece can       ducible positioning of the component on
+Intuitive operation of the automatic pro-        be positioned anywhere on the welding           the deburring table, because its exact posi­
+gram generation by the welding expert            table.­The position is automatically detec-     tion is detected by the robot and the pro-
+directly in the field at the robot cell allows   ted by optical 3D sensors and appropriate­      gram is automatically adapted to suit the
+changes to be quickly incorporated and           soft-ware, and the motions of the robot         situation.
+implemented. User inputs as well as sensor­-     are adapted accordingly. In addition, robot
+-detected data are brought into a logical­       programs can be generated without know-
+relationship. This information can then be       ledge of traditional robotics programming.      What we offer
+reused for various downstream processes,­        This allows welding experts without expe-
+such as grinding or quality control. This        rience in the use of robots to operate the      Fraunhofer IPA will assist you in the:
+makes it possible for programming and set-       welding assistant. Human expert and soft-       –	design of welding systems
+up times to be signifi-cantly reduced or         ware interact through a touchscreen tablet.     –	customization of our software to
+avoided at all.                                  The tablet allows selecting work piece edges,     accurately detect the position of the
+                                                 configuring weld-seam properties and che-         component in your application
+Component localization                           cking and correcting planning results. The      –	automatic generation of collision-free
+By comparing CAD and sensor data, the            robot program is then generated automati­         robot­programs from CAD data for your
+welding robot assistant is able to automa-       cally. In this way, the welding robot assis-      welding application
+ti-cally determine the precise position of       tant is able to take the process require-       –	implementation of robot cells in collabo-
+the component and therefore of the wel-          ments into consideration, e.g. avoidance          ration with system partners
+ding paths. This makes it possible to adapt      of collisions between the robot and other
+the robot path and to dispense with rigid        components as well as compliance with the       Contact us to discuss your own application
+fixtures for exact positioning of the com-       correct weld-ing angles and welding rates.      scenario.
+po-nents.                                        Through the use of additional models, it is
+                                                 also possible to automate subsidiary pro-
+                                                 cesses, such as grinding or quality control.
+                                                 Since many programming activities are
+                                                 carried out by intelligent software, this
+                                                 makes it possible to significantly reduce
+                                                 the time required for reprogramming the
+                                                 system. This allows cost-effective automati-
+                                                 on of welding processes also in case of
+                                                 lot size 1 production.
+

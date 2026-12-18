@@ -1,0 +1,681 @@
+      Physical Plausibility of 6D Pose Estimates
+          in Scenes of Static Rigid Objects
+
+         Dominik Bauer(B) , Timothy Patten , and Markus Vincze
+
+ Vision for Robotics Laboratory, Automation and Control Institute, TU Wien, 1040
+                                  Vienna, Austria
+                    {bauer,patten,vincze}@acin.tuwien.ac.at
+
+
+
+       Abstract. To enable robots to reason about manipulation of objects
+       and AR applications to present augmented scenes to human users, accu-
+       rate scene explanations based on objects and their 6D pose are required.
+       With the pose-error functions commonly used to evaluate 6D object pose
+       estimation approaches, the accuracy of estimates is measured by surface
+       alignment of a target object under the estimated and true pose. How-
+       ever, an object ﬂoating above the ground may yield the same error as an
+       object translated on the ground by the same magnitude. We argue that,
+       to be intelligible for human observers, pose estimates additionally need
+       to adhere to physical principles. To this end, we provide a deﬁnition of
+       physical plausibility in scenes of static rigid objects, derive novel pose-
+       error functions and compare them to existing evaluation approaches in
+       6D object pose estimation. Code to compute the presented pose-error
+       functions is publicly available at github.com/dornik/plausible-poses.
+
+
+       Keywords: 6D object pose estimation · Evaluation · Physical
+       plausibility · Static equilibrium
+
+
+1    Introduction
+6D object pose estimates allow to explain and reason about the spatial conﬁgu-
+ration of a scene of objects. Current approaches aim to determine a pose under
+which the estimated object would best align to the observed surface. For eval-
+uation, the surface alignment of a target object under estimated and true pose
+is determined. Surface alignment alone, however, cannot disambiguate equally
+misaligned but physically implausible object poses. As illustrated in Fig. 1, we
+argue that physically more plausible pose estimates should be favored in evalua-
+tion as they are more intelligible for human observers. For example, an estimate
+of an apple resting on a table will seem more plausible to a human than an apple
+ﬂoating in thin air, albeit both exhibiting the same translation error.
+    Two basic assumptions on physical plausibility are that all objects in a scene
+are non-intersecting and (indirectly) in contact with a static surface. Violations of
+these assumptions are especially noticeable to human observers. More generally,
+the static equilibrium of a scene is considered a condition for physical plausibility.
+c Springer Nature Switzerland AG 2020
+A. Bartoli and A. Fusiello (Eds.): ECCV 2020 Workshops, LNCS 12536, pp. 648–662, 2020.
+https://doi.org/10.1007/978-3-030-66096-3_43
+ Physical Plausibility of 6D Pose Estimates in Scenes of Static Rigid Objects       649
+
+But physical plausibility by itself is inherently ambiguous. For example, there is
+a practically inﬁnite number of plausible poses for an apple to rest on a plane.
+    Our goal is therefore to extend pose-error functions to jointly consider sur-
+face alignment and physical plausibility to overcome the pose ambiguity that
+occurs when using either evaluation approach in isolation. Under ambiguous sur-
+face alignment, the physically more plausible pose should be preferred – under
+ambiguous physical plausibility, the closer surface alignment should be preferred.
+We achieve this by
+
+– deﬁning physical plausibility in the context of 6D object pose estimation,
+– determining the physically plausible poses of target objects in given scenes
+  and
+– deriving two sets of visually and physically coherent pose-error functions.
+
+    In the following, we ﬁrst discuss prior work in Sect. 2. A deﬁnition of physi-
+cal plausibility for evaluation of 6D object pose estimates is given in Sect. 3. In
+Sect. 4, we derive the physical plausibility error eP P and the observable plausibility
+error eOP , both of which extend existing pose-error functions to account for physi-
+cal plausibility. Section 5 discusses how to determine the set of physically plausible
+poses of a target object required to evaluate the presented metrics. Finally, we pro-
+vide extensive evaluation of the proposed approaches and comparison with existing
+pose-error functions in artiﬁcial scenes of varying object-interaction complexity in
+Sect. 6. We show that our approach favors physically plausible poses where existing
+pose-error functions suﬀer from pose ambiguity.
+
+
+
+
+Fig. 1. A scene (gray) with the ground-truth pose (black) and pairs of erroneous pose
+estimates (dashed) for a target object. Each pair of estimates exhibits the same trans-
+lation and rotation error, resulting in ambiguous surface alignment. We argue that,
+instead, the physically plausible estimates (green) should be preferred over ﬂoating
+(left, blue), intersecting (mid, blue) or unstable (right, blue) estimates. (Color ﬁgure
+online)
+
+
+
+2    Related Work
+Existing pose-error functions in 6D object pose estimation are broadly cat-
+egorized into model-independent and surface alignment approaches. Model-
+independent pose-error functions operate on the 6D transformation itself, for
+example, by determining the Euclidean distance of the estimated translation
+or the angular distance of the estimated rotation to the ground-truth pose. It
+650     D. Bauer et al.
+
+is, however, non-trivial to consider both at once. Shotton et al. [19] propose to
+threshold translation and rotation individually, for example by 5 cm and 5◦ , to
+determine whether an estimate is to be considered correct. Kendall et al. [15]
+combine both components by adding a weighting factor to the rotational error.
+The authors determine the appropriate weighting factor experimentally, while
+related work [3] proposes to compute this factor from the object model’s covari-
+ance matrix for their experiments. Ideally, a model-independent approach con-
+siders the structure of the special Euclidean group SE(3) that embeds the space
+of 3D rotations and translations. Hou et al. [14] use the Riemannian geodesic
+distance on the manifold to determine the pose error for use in their loss function.
+    As Hodaň et al. argue [12], approaches based on surface alignment should be
+favored when evaluating the quality of 6D object pose estimates. Two of the most
+common pose-error functions from this category are proposed by Hinterstoisser
+et al. [11]. The Average Distance of Model Points (ADD) considers the average
+distance between corresponding points of the model under estimated and ground-
+truth pose, while the Average Distance of Model Points with Indistinguishable
+Views (ADI; also referred to as ADD-S) averages over the nearest-neighbor dis-
+tances. As ADI may overestimate the surface alignment, Xiang et al. [21] use
+ADI only for models that feature indistinguishable views and use ADD other-
+wise. Similar to ADD, Brachmann et al. [2] compute the average reprojection
+error resulting from estimated and ground-truth pose. Since these pose-error
+functions use the full model, the error will vary between two poses even if the
+misalignment of the visible surface is equal. To overcome this ambiguity, Hodaň
+et al. [12] propose three ambiguity-invariant pose-error functions, the Average
+and the Maximum Corresponding Point Distance (ACPD and MCPD) as well as
+the Visual Surface Discrepancy (VSD). The VSD considers the average distance
+between the surface visible under estimated and ground-truth pose within a max-
+imal discrepancy threshold per pixel. Ambiguity-invariant variations of ADD and
+the reprojection error, namely the Maximum Symmetry-Aware Surface Distance
+(MSSD) [7] and the Maximum Symmetry-Aware Projection Distance (MSPD)
+[13], consider the minimal error with respect to the global symmetries of an
+object. Both replace the averaging operation with a maximum over the surface
+misalignment. For a more in-depth review of the discussed pose-error functions,
+see [12,13]. In our evaluation, we compare against MSSD, MSPD and VSD.
+    Recent work in 6D object pose estimation [1,17,20] aims, as this work, to
+combine the consideration of physical plausibility and surface alignment. Mitash
+et al. [17] apply physics simulation to improve pose estimates and to generate
+plausible scenes. In turn, their approach disambiguates scene hypotheses dur-
+ing veriﬁcation. In addition to hypotheses veriﬁcation, Bauer et al. [1] integrate
+physics simulation with iterative reﬁnement to guide the joint process towards
+physical plausibility and surface alignment. Another approach to integrate plau-
+sibility considerations into iterative reﬁnement is presented by Wada et al. [20].
+The authors use a volumetric reconstruction of an observed scene to deﬁne a
+collision-aware variant of ICP, called the Iterative Collision Check (ICC). While
+ Physical Plausibility of 6D Pose Estimates in Scenes of Static Rigid Objects   651
+
+these methods’ goal is to estimate physically consistent and, thereby, accurate
+object poses from observation, we propose a means to evaluate given estimates.
+
+
+3      Physical Plausibility of 6D Object Pose Estimates
+
+The predictions of 6D object pose estimators are, in general, error aﬄicted.
+To evaluate their accuracy, pose-error functions such as ADD [11] or VSD [12]
+consider the surface alignment of a target object under estimated and true pose.
+However, estimates of ﬂoating or intersecting objects may yield the same surface
+alignment as physically plausible estimates of the same error magnitude.
+    We hypothesize that, for human observers, pose estimates that follow physical
+principles are more intelligible. In robotic grasping, implausible pose estimates
+that, e.g., intersect with the scene may result in a collision of the robot with its
+environment. We thus argue that physically plausible pose estimates should be
+preferred and that this needs to be reﬂected in the evaluation of pose estimators.
+As existing evaluation methods cannot disambiguate (im)plausible estimates, we
+propose a novel approach that explicitly considers the physical plausibility of
+object pose estimates and penalizes implausibility.
+    In the following, we assume that the scene objects are known, rigid (they
+do not deform under stress) and static (they do not move with respect to a
+known frame of reference). We further assume that the only external force fext
+acting on the scene is due to the gravitational ﬁeld of the earth, i.e., fext = mg.
+Friction-aﬄicted surface contacts are the only type of support that transmits
+this force. A typical scenario would be objects placed on a piece of furniture,
+which acts as static support.
+
+3.1     Feasible Object Poses
+
+Let al.l scene objects but a target object be under their ground-truth pose. We
+describe the interaction of the target object with the scene by how far points on
+its surface are from the surface of other objects. Let this surface distance be
+
+                            d(xi , S) = min xi − yi 2 ,                       (1)
+                                       yi ∈bdS
+
+where xi ∈ bdO is a point on the surface of a target object O and d is its
+Euclidean distance to the closest point on the surface of scene object S.
+   Based on the surface distance d, we deﬁne the set of contact points of O as
+                              
+                     C(O) =       {xi ∈ bdO|d(xi , S) < ε}                  (2)
+                                 S∈S
+
+      and the set of intersecting points of O as
+                             
+                   I(O) =       {xi ∈ (bdO ∩ intS)|d(xi , S) > ε},              (3)
+                           S∈S
+652       D. Bauer et al.
+
+where S is the set of scene objects (excluding target O) and ε is a small constant
+to account for the ﬁnite accuracy of the approximation of the surfaces of O and
+S ∈ S, e.g., through a mesh or point cloud. int denotes the interior of an object.
+    We deﬁne a pose as feasible, if the object is in contact with at least one other
+object (not floating) and does not intersect any other object (not intersecting).
+Thus, for O to be under a feasible pose, the conditions
+
+
+                              not ﬂoating:          |C(O)| > 0,                       (4)
+                              not intersecting:      |I(O)| = 0                       (5)
+
+      must be satisﬁed.
+
+3.2     Stable Object Poses
+We deﬁne the pose of a target object as stable, if it is in static equilibrium (SE)
+when supported at its contact points C(O). Let m be the mass of the object and
+cm ∈ R3 its center of mass. Then, in the described scenario, the conditions for
+an object to be in SE are [6,10]
+
+                                                              
+             force balance:                      fi + fext =           fi + mg = 0,   (6)
+                                             i                     i
+                                         
+             torque balance:                     (cm − xi ) × fi = 0,                 (7)
+                                             i
+             admissible contact force: fi ∈ K,                                        (8)
+
+where fi ∈ R3 is the contact force at contact point xi ∈ C(O) and K is a friction
+cone deﬁned [6] as       
+                                                         
+                               (t     2    
+                                 i fi ) + (bi fi ) ≤ μi ni fi ,
+                                                  2                                   (9)
+using the static friction coeﬃcient μi and the tangential plane at xi spanned
+by ti , bi , ni ∈ R3 . Eﬃcient algorithms that ﬁnd a set of fi such that (6)–(8) are
+satisﬁed, i.e., to test for SE, are proposed in related work [6,10].
+
+3.3     Physically Plausible Object Poses
+Note that object pose estimation is, in general, not a physically plausible process
+and may result in infeasible pose estimates. Such poses are not naturally covered
+by the notion of stability. Rather, feasibility is a necessary condition for stabil-
+ity. If both feasibility and stability are satisﬁed, we deﬁne this as a physically
+plausible pose.
+    Using the presented considerations, we can binarily classify whether the
+respective conditions are satisﬁed by evaluating the contact and intersecting
+points of an object under a given pose. On one hand, this can be used to verify
+pose estimates, e.g., before grasping a related object or when annotating pose
+estimation datasets. On the other hand, it allows to deﬁne a physically plausible
+pose-error function for evaluation of 6D object pose estimation approaches.
+ Physical Plausibility of 6D Pose Estimates in Scenes of Static Rigid Objects   653
+
+4     Physically Plausible Pose-Error Functions
+To enable the evaluation of object pose estimates with regards to their physical
+plausibility, we want to quantify how far an estimate is from being plausible
+(implausibility). Note that implausibility may be due to violation of any of the
+conditions (4)–(8). An implausibility metric should consider how these violations
+are resolved with minimal displacement of the object.
+
+
+4.1   Implausibility Measure
+
+To quantify this displacement, let e(Te , T ) denote a distance function of a pose
+estimate Te with respect to a reference pose T . Realizations of e would be, for
+example, ADD or a combination of translation and angular distance between Te
+and T . We deﬁne the implausibility of a pose estimate Te by
+
+                             eI (Te ) = min e(Te , Tp ),                        (10)
+                                       Tp ∈Tp
+
+where Tp is the set of all physically plausible poses of the target object in the
+current scene and Tp is the closest plausible pose. For evaluation, a pose estimate
+is considered correct with respect to the scene, if the implausibility is less than
+a scalar threshold φe . Note that the choice of φe depends on e.
+
+
+4.2   Augmenting Pose-Error Functions
+
+By simply considering the implausibility, we are not able to disambiguate equally
+plausible but misaligned estimates. For example, if the scene only consists of an
+object and a supporting plane, any in-plane translation estimate would be con-
+sidered equally plausible – even-though for most plausible poses, the estimated
+and true surface would not overlap. Therefore, we want to introduce the notion
+of plausibility to existing pose-error functions e, combining the disambiguation
+capabilities of both approaches. For evaluation, a pose estimate is considered
+correct with respect to the ground truth, if the value of e is lower than a scalar
+threshold θe .
+    We propose two physically plausible variations of existing pose-error func-
+tions. For the ﬁrst variant, the physical plausibility error eP P , we want to eﬀec-
+tively tighten the correctness threshold θe with respect to implausibility and
+deﬁne it as
+                                                    eI (Te )
+                           eP P = e(Te , Tgt ) + θe          .                  (11)
+                                                      φe
+As a result, for plausible poses (eI (Te ) = 0), the underlying pose-error function
+is unaﬀected. Intolerably implausible poses (eI (Te ) ≥ φe ) are always rejected.
+Finally, if the pose is tolerably implausible (0 < eI (Te ) < φe ), a penalty pro-
+portional to the implausibility is added. Note that the search for the closest
+plausible pose Tp can thus be limited to a range of (0, φe ).
+654     D. Bauer et al.
+
+    For the second variant, we want to limit the consideration of physical plausi-
+bility to cases where it is observable with respect to e. We deﬁne the observable
+plausibility error eOP , expressing implausibility in terms of e, as
+
+                              eOP = e(Te , Tgt ) + e(Te , Tp ),               (12)
+
+where Tp is determined as in eI . Note that there is always at least one plau-
+sible pose in the scene, the ground-truth pose Tgt . Moving away from Tgt in a
+plausible manner (Tp = Te ), the underlying pose-error function is again unaf-
+fected. Moving in the most implausible manner (Tp = Tgt ), however, the error
+is doubled. Moreover, the larger the error of Te with respect to Tgt , the smaller
+the admissible error with respect to Tp to still be considered a correct pose. The
+bounds on the admissible implausibility follow from (12) as
+
+ e(Te , Tgt ) ≤ e(Te , Tgt ) + e(Te , Tp ) < θe   →
+                                              0 ≤ e(Te , Tp ) < θe − e(Te , Tgt ).
+                                                                              (13)
+Equivalent considerations apply for the bound on the observation error.
+
+
+5     Determining the Set of Physically Plausible Poses
+
+To allow computation of the proposed pose-error functions, we need to determine
+the set of plausible poses Tp for a given scene and target object. We propose to
+generate a set of pose samples Ts , which are tested for physical plausibility to
+determine the subset Tp ⊆ Ts . The sampling should be deterministic to enable
+reproducible evaluation. As it would be computationally expensive to evaluate
+every pose within the scene bounds with a reasonable sampling rate, we only
+consider samples within the φe bound from Tgt and further prune them using
+the strategies described in this section.
+
+
+5.1   Isolated Objects
+
+Assume a single object O is resting on a horizontal plane and within the bounds
+of the scene. Then the object will only interact with the plane and we can
+simplify the constraints on physically plausible poses to the “support polygon
+principle” [18]. The convex hull of the xy-projection of the contact points C(O) is
+called the support polygon. The only constraint for SE is that the cm lies within
+the support polygon [16,18]. This can be determined by projecting the cm in the
+gravity direction onto the plane.
+    Consider cases with at least three contact points. These contact points must
+be on the boundary of the object and must lie within a plane that does not
+intersect the object. It follows that they must lie on a single face of the convex
+hull of the object and that the direction of the face normal coincides with the
+gravity direction. Therefore, if a face of the convex hull is intersected by a ray
+from cm in the direction of its face normal, it describes a stable pose up to
+in-plane translation and in-plane rotation.
+ Physical Plausibility of 6D Pose Estimates in Scenes of Static Rigid Objects          655
+
+   In-plane translations are sampled from a regular grid in R2 with resolution δt .
+Translation samples outside the φe range are pruned. In-plane rotations are
+sampled from [−π, π) at a rate of δr . We classify all samples and consider all
+plausible poses to deﬁne Tp .
+
+5.2     Interacting Objects
+
+Assume a scene is constructed by placing one object after the other, i.e, without
+additional support during construction. Each object can be placed in isolation or
+is in interaction with other objects in the scene. The ﬁrst case is handled by the
+approach discussed in the previous subsection. For the second case of interactions
+with potentially non-convex objects, we need to consider our general deﬁnition
+of physical plausibility. As discussed before, without further constraints, the
+set of physically plausible poses of an object is intangibly large. For evaluation
+purposes, however, it is suﬃcient to consider plausible poses within the φe range
+from the ground-truth pose Tgt . In addition, we can delimit the space in which
+an interaction might occur to further prune samples.
+
+
+      ɸe
+
+                                                               Ts
+
+                                    max
+                                  dint
+
+                                    min
+                                  dint
+
+Fig. 2. When the object is in interaction with the scene, the closest and farthest dis-
+tance of its origin from the scene are given by dmin      max
+                                                 int and dint (blue). When the object’s
+                                            min
+origin lies outside the objects boundary, dint is negative (right). To determine the set
+of physically plausible poses for evaluation, we can further restrict the origin’s location
+to be within the implausibility threshold φe (green dashed). The remaining sampling
+region Ts is shown in green. (Color ﬁgure online)
+
+
+      Two objects O and S are interacting if
+
+                       |{(xi ∈ bdO, yj ∈ bdS)|xi = yj }| > 0,                         (14)
+
+that is, if they are touching at least at one point of their surfaces. We can consider
+the scene ﬁxed, so only the pose of the target object determines the interaction.
+To describe the interaction space, we consider the translation of the object’s
+origin o ∈ R3 as it is invariant to rotation.
+    The farthest an object’s origin might be from the scene’s surface is the far-
+thest distance from o to x ∈ bdO. If the origin would lie farther from the scene,
+656     D. Bauer et al.
+
+the object would no longer be in interaction. We call this upper bound the
+maximal interaction distance
+                              dmax
+                               int = max o − x2 .                                (15)
+                                       x∈bdO
+
+    For the closest distance of the object’s origin to the scene, we identify two
+cases. First, if the origin lies inside the object (x ∈ intO), it cannot get closer to
+the scene than the closest distance from o to x ∈ bdO. It would be guaranteed
+to be in collision if it would lie any closer. Second, if the origin lies outside the
+object (x ∈ extO), it may lie below the contact point with the scene (in gravity
+direction). Consider, for example, a mug hanging from a hook. The origin may
+even lie within another object, e.g., if the origin lies outside the convex hull of
+the object. Let F (o, bdO) be the set of front facing surface points with respect
+to the origin, that is, the set of points whose surface normals face the origin. The
+closest distance to the scene is then determined by the farthest x ∈ F (o, bdO)
+and is negative. We deﬁne this lower bound as the minimal interaction distance
+                             ⎧
+                             ⎨ min o − x2              o ∈ intO,
+                                x∈bdO
+                    dmin
+                      int =                                                       (16)
+                             ⎩− max o − x2 o ∈ extO.
+                                 x∈F (o,bdO)
+
+    To determine the Ts of an interacting object, translations are sampled from a
+regular grid in R3 with resolution δt . Samples farther from Tgt than φe or outside
+the [dmin    max
+      int , dint ] range from the scene can be pruned, as illustrated in Fig. 2.
+    Further reduction of the number of samples is achieved by considering the
+model and its rotation. At each valid translation sample, rotations are sampled
+at a rate of δr . We test whether the x ∈ bdO with minimal z-coordinate under
+each sample pose is in collision with the scene and prune such infeasible samples.
+The remaining pose space samples Ts are then classiﬁed and the plausible subset
+of the samples deﬁnes Tp .
+
+6     Experiments
+In the following section, we ﬁrst validate the sampling of Tp and the matching of
+a given estimate Te to the closest plausible pose Tp . We then evaluate the impact
+of the proposed pose-error terms on diﬀerent pose-error functions in the isolated
+case and in two interaction scenarios. Namely, we compare against MSSD [7],
+MSPD [13] and VSD [12], all as implemented in the BOP toolkit [13]. Objects
+from the YCB-video dataset [21] are used to create artiﬁcial evaluation scenarios.
+    We use the Klampt framework [9] to compute the surface distance between
+the target and scene objects. The target object is represented as PointCloud
+and the scene objects as VoxelGrid. To evaluate a given pose, the contact and
+intersecting points of the object under this pose are determined and we test the
+conditions (4) and (5) to determine feasibility. For feasible poses, we use the
+static equilibrium testing implemented in Klampt to test if the contact points
+satisfy conditions (6)–(8), i.e., if the given pose is stable. If a pose is feasible and
+stable, it is classiﬁed as physically plausible.
+ Physical Plausibility of 6D Pose Estimates in Scenes of Static Rigid Objects        657
+
+6.1   Validation of Sampling and Matching
+
+
+
+
+Fig. 3. Stable poses. Top to bottom: The real object, quasi-stable estimation (QSE) [8]
+and our approach for isolated objects (ours). Multiple representatives of the same stable
+pose are transparently overlayed for QSE and ours. Both approaches determine the
+complete set of stable poses, albeit with redundant estimates.
+
+
+We consider quasi-static pose estimation (QSE) [8] as baseline for stable pose
+sampling. The implementation in trimesh [5] is used. QSE is a probabilistic app-
+roach to determine the poses into which an object will settle when dropped onto
+a planar surface. The results in Fig. 3 show that both, QSE and our approach
+for isolated objects, are able to determine the complete set of stable poses. Since
+certain stable poses relate to multiple faces of the convex hull, both estimated
+sets contain duplicates for a total of 9 poses. In addition to the stable poses,
+our approach samples the in-plane translations and rotations to cover the set of
+physically plausible poses.
+    When matching an estimate Te to the samples of Tp , the metric used to
+determine the closest Tp is of importance. As this should be dependent only on
+the object’s pose and not on the viewpoint, we select ADD [11], MSSD [7] and an
+extended version of the model-invariant metric used for evaluation in [3] (FRO).
+The latter uses the Euclidean distance on the translation error and the weighted
+Frobenius norm on the rotation error. The weighting factor is computed using
+the object’s covariance matrix. We extend this metric to consider symmetric
+poses, analogous to, e.g., MSSD. For a comparison, we sample in-plane rotations
+at 15deg intervals to generate Tp from the stable poses of the object. We observe
+slight mismatches using all three metrics, as shown in Fig. 4. ADD mismatches
+under a translation error, while MSSD and FRO produce a mismatch for an
+in-plane rotation error. Figure 4 also highlights the importance of a suﬃcient
+sampling coverage. In the bottom row, all three compared metrics are unable to
+ﬁnd a perfect match due to undersampling of the in-plane rotations. Since the
+658     D. Bauer et al.
+
+
+
+
+Fig. 4. Comparison of matching functions. For ADD, MSSD and FRO, the matched
+pose is overlayed by the estimate Te transformed to the matched pose to show the
+matching error. There is no perfect match in the bottom row, since in-plane rotations
+are undersampled in this example. The compared functions thus match to an erroneous
+closest pose in Tp .
+
+
+performance of the metrics is comparable in the tested scenarios, we use FRO
+in the following experiments as it is computationally more eﬃcient.
+
+6.2   Comparison of Pose-Error Functions
+To evaluate the impact of the proposed pose-error terms on common pose-error
+functions, we ﬁrst consider the case of an isolated object on a plane. This provides
+a controlled setting for validating the propositions made in Sect. 4.
+    As shown in Fig. 5, if the estimation error results in an unstable (left) or
+infeasible pose (right), the proposed terms penalize the respective estimates.
+Conversely, if the estimation error results in a physically plausible pose, no
+penalty is added to the pose error. In the example in Fig. 6, in-plane rota-
+tion (left) and in-plane translation (right) do not increase implausibility of the
+estimate. Note that, for VSD, the observable plausibility error is not zero due to
+mismatched poses of the not perfectly symmetric bowl. The physical plausibility
+error is not aﬀected as the used metric is symmetry-aware and computes the
+error with respect to the correct pose. For the same reason, the mismatch does
+not aﬀect MSSD or MSPD.
+    In addition, we evaluate the proposed pose-error terms’ impact in scenes of
+interacting objects where one target object per scene is chosen. The results in
+Fig. 7 and Fig. 8 show the applicability of the presented approach to scenes where
+convex and non-convex objects interact by stacking, leaning and combinations
+thereof. In Fig. 7, the rotation error (left) results in collision or ﬂoating of the
+marker, which is penalized by our proposed pose-error terms. The translation
+ Physical Plausibility of 6D Pose Estimates in Scenes of Static Rigid Objects        659
+
+
+
+
+Fig. 5. Comparison of pose-error functions in the isolated scenario. From top to bot-
+tom: The erroneous estimates Te , the closest plausible poses Tp and the pose error
+using MSSD, MSPD and VSD. Per pose-error function, the baseline (gray), the physical
+plausibility (green) and observable plausibility error (blue) are shown. Our approaches
+penalize violation of SE (left) and collision and ﬂoating (right). (Color ﬁgure online)
+
+
+
+
+Fig. 6. Comparison of MSSD, MSPD and VSD using our extensions on the bowl object
+(Fig. 5). Per pose-error function, the baseline (gray), the physical plausibility (green)
+and observable plausibility error (blue) are shown. Our approaches are unaﬀected by
+in-plane rotation (left) and in-plane translation (right). (Color ﬁgure online)
+
+
+
+
+Fig. 7. Comparison of pose-error functions with a leaning target object. From top
+to bottom: The erroneous estimates Te , the closest plausible poses Tp and the pose
+error using MSSD, MSPD and VSD. Per pose-error function, the baseline (gray), the
+physical plausibility (green) and observable plausibility error (blue) are shown. (Color
+ﬁgure online)
+660     D. Bauer et al.
+
+
+
+
+Fig. 8. Comparison of pose-error functions with a stack of objects. From top to bottom:
+The erroneous estimates Te , the closest plausible poses Tp and the pose error using
+MSSD, MSPD and VSD. Per pose-error function, the baseline (gray), the physical
+plausibility (green) and observable plausibility error (blue) are shown. (Color ﬁgure
+online)
+
+
+error (right) moves the marker along the surface of the banana. This results in
+physically plausible poses and is thus not penalized. The rotation error applied
+in Fig. 8 results in plausible poses as long as the tip of the clamp remains on the
+red box. This is represented by an unaﬀected pose error within approximately
+−10 to 10◦ Infeasibility is again penalized (right).
+    We conclude that, given a suﬃcient sampling of the set of physically plau-
+sible poses Tp , the proposed pose-error terms are able to detect and penalize
+implausibility as outlined in Sect. 4.
+
+
+7     Limitations and Future Work
+
+With too coarse sampling, an estimate might be falsely penalized. Sampling
+artefacts are observable as discontinuities when the matching moves to the next
+plausible pose. For a more eﬃcient and complete consideration of Tp , a repre-
+sentation analogous to support regions [4] could be investigated.
+    More generally, the main limitation to apply the proposed approach to exist-
+ing pose estimation datasets is the inconsistency of ground-truth annotations
+across frames. The samples determined in one frame might include invalid poses
+with respect to the ground-truth annotation in the following frame. Besides, the
+annotation considers the surface alignment but not the physical plausibility of
+the annotated scene itself. The ground-truth pose of an object might therefore
+be implausible itself. While this could be dealt with by increasing the contact
+tolerance  or the admissible implausibility φe , the aim should rather be to pro-
+vide physically plausible ground-truth annotations. Therefore, the use of the
+presented physical plausibility conditions in object pose annotation should be
+investigated. We speculate that a physically plausible annotation would exhibit
+ Physical Plausibility of 6D Pose Estimates in Scenes of Static Rigid Objects     661
+
+closer surface alignment as well, as it is less reliant on the inherently noisy obser-
+vation. This would also be beneﬁcial for multi-view or tracking-based approaches.
+Given a consistent, physically plausible annotation, we would only need to com-
+pute samples for each target object only once per scene.
+    To consider the SE of the whole scene, the presented approach needs to be
+extended to not only check the SE of the target object but also the objects
+(indirectly) depending on it for support. Consider the stack in Fig. 8 and let the
+target object be one of the boxes. Translating it in-plane would not violate SE
+of the box. The object resting on top, however, would no longer be in SE and
+thus the SE of the scene would be violated. A straight-forward approach to this
+would be to integrate this scene-level check into the sampling phase, rejecting
+poses of the target object that violate SE of the scene.
+
+
+8    Conclusion
+In this work, we propose the evaluation of 6D object pose estimates with regards
+to their physical plausibility. Our deﬁnition of physical plausibility is based on
+the notion of feasibility and stability. For a pose to be considered feasible, it may
+not result in ﬂoating or intersecting objects. Under a stable pose, the object is
+in static equilibrium. Based on this deﬁnition, we derive a measure for implau-
+sibility that quantiﬁes the distance to the closest plausible pose.
+    Moreover, we present two pose-error terms that allow to jointly consider phys-
+ical plausibility and surface alignment by extending existing pose-error functions.
+To enable computation of the proposed pose errors, we discuss sampling of the
+set of physically plausible poses of a target object in a given scene. Finally, we
+provide a comparison of our extensions to existing pose-error functions. Our
+results indicate that the added physical plausibility terms successfully detect
+and penalize ﬂoating, intersecting and unstable pose estimates, while leaving
+plausible estimates unaﬀected.
+
+Acknowledgements. This work was supported by the TU Wien Doctoral College
+TrustRobots and the Austrian Science Fund (FWF) under grant agreements No. I3968-
+N30 HEAP and No. I3969-N30 InDex.
+
+
+References
+ 1. Bauer, D., Patten, T., Vincze, M.: VeREFINE: integrating object pose veriﬁcation
+    with physics-guided iterative reﬁnement. IEEE Robot. Automat. Lett. 5(3), 4289–
+    4296 (2020)
+ 2. Brachmann, E., Michel, F., Krull, A., Ying Yang, M., Gumhold, S., et al.:
+    Uncertainty-driven 6d pose estimation of objects and scenes from a single rgb
+    image. In: Proceedings of the IEEE/CVF Conference on Computer Vision and
+    Pattern Recognition, pp. 3364–3372 (2016)
+ 3. Brégier, R., Devernay, F., Leyrit, L., Crowley, J.L.: Deﬁning the pose of any 3d
+    rigid object and an associated distance. Int. J. Comput. Vision 126(6), 571–596
+    (2018)
+662     D. Bauer et al.
+
+ 4. Bretl, T., Lall, S.: Testing static equilibrium for legged robots. IEEE Trans. Robot.
+    24(4), 794–807 (2008)
+ 5. Dawson-Haggerty et al.: Trimesh. https://trimsh.org/
+ 6. Del Prete, A., Tonneau, S., Mansard, N.: Fast algorithms to test robust static
+    equilibrium for legged robots. In: Proceedings of the IEEE International Conference
+    on Robotics and Automation, pp. 1601–1607 (2016)
+ 7. Drost, B., Ulrich, M., Bergmann, P., Hartinger, P., Steger, C.: Introducing mvtec
+    itodd: a dataset for 3d object recognition in industry. In: Proceedings of the IEEE
+    International Conference on Computer Vision Workshops, pp. 2200–2208 (2017)
+ 8. Goldberg, K., Mirtich, B.V., Zhuang, Y., Craig, J., Carlisle, B.R., Canny, J.: Part
+    pose statistics: estimators and experiments. IEEE Trans. Robot. Automat. 15(5),
+    849–857 (1999)
+ 9. Hauser, K.: Robust contact generation for robot simulation with unstructured
+    meshes. In: Robotics Research, pp. 357–373 (2016)
+10. Hauser, K., Wang, S., Cutkosky, M.R.: Eﬃcient equilibrium testing under adhesion
+    and anisotropy using empirical contact force models. IEEE Trans. Robot. 34(5),
+    1157–1169 (2018)
+11. Hinterstoisser, S., et al.: Model based training, detection and pose estimation of
+    texture-less 3d objects in heavily cluttered scenes. In: Proceedings of the Asian
+    Conference on Computer Vision, pp. 548–562 (2012)
+12. Hodaň, T., Matas, J., Obdržálek, Š.: On evaluation of 6d object pose estimation.
+    In: Proceedings of the European Conference on Computer Vision, pp. 606–619
+    (2016)
+13. Hodaň, T., et al.: BOP: Benchmark for 6D object pose estimation. In: Proceedings
+    of the European Conference on Computer Vision (2018)
+14. Hou, B., et al.: Computing cnn loss and gradients for pose estimation with rieman-
+    nian geometry. In: International Conference on Medical Image Computing and
+    Computer-Assisted Intervention, pp. 756–764 (2018)
+15. Kendall, A., Grimes, M., Cipolla, R.: Posenet: a convolutional network for real-time
+    6-dof camera relocalization. In: Proceedings of the IEEE International Conference
+    on Computer Vision, pp. 2938–2946 (2015)
+16. McGhee, R.B., Frank, A.A.: On the stability properties of quadruped creeping
+    gaits. Math. Biosci. 3, 331–351 (1968)
+17. Mitash, C., Boularias, A., Bekris, K.E.: Improving 6D pose estimation of objects
+    in clutter via physics-aware Monte Carlo tree search. In: Proceedings of IEEE
+    International Conference on Robotics and Automation, pp. 3331–3338 (2018)
+18. Or, Y., Rimon, E.: Analytic characterization of a class of three-contact fric-
+    tional equilibrium postures in three-dimensional gravitational environments. Int.
+    J. Robot. Res. 29(1), 3–22 (2010)
+19. Shotton, J., Glocker, B., Zach, C., Izadi, S., Criminisi, A., Fitzgibbon, A.: Scene
+    coordinate regression forests for camera relocalization in RGB-D images. In: Pro-
+    ceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recogni-
+    tion, pp. 2930–2937 (2013)
+20. Wada, K., Sucar, E., James, S., Lenton, D., Davison, A.J.: Morefusion: multi-
+    object reasoning for 6d pose estimation from volumetric fusion. In: Proceedings
+    of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, pp.
+    14540–14549 (2020)
+21. Xiang, Y., Schmidt, T., Narayanan, V., Fox, D.: PoseCNN: a convolutional neu-
+    ral network for 6D object pose estimation in cluttered scenes. In: Proceedings of
+    Robotics: Science and Systems (2017)
+

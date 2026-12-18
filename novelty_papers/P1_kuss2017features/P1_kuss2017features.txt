@@ -1,0 +1,566 @@
+                                             Available online at www.sciencedirect.com
+
+                                                          ScienceDirect
+                                                      Procedia CIRP 60 (2017) 122 – 127
+
+
+
+                                                                  27th CIRP Design 2017
+      Manufacturing task description for robotic welding and automatic feature
+                       recognition on product CAD models
+                       Alexander Kussa,* , Thomas Dietza , Konstantin Ksensowb , Alexander Verlc
+                        a Fraunhofer Institute for Manufacturing Engineering and Automation IPA, Nobelstrasse 12, 70569 Stuttgart, Germany
+                                              b University of Applied Sciences, Schellingstr. 24, 70174 Stuttgart, Germany
+        c Institute for Control Engineering of Machine Tools and Manufacturing Units ISW, University of Stuttgart, Seidenstrasse 36, 70174 Stuttgart, Germany
+
+   ∗ Corresponding author. Tel.: +49-711-979-1297 ; fax: +49-711-979-1008. E-mail address: alexander.kuss@ipa.fraunhofer.de
+
+
+
+
+   Abstract
+
+       In this paper, a novel approach for an ontological representation of continuous-path manufacturing tasks is presented on the example of robotic
+   ﬁllet welding. The representation speciﬁes manufacturing information and product related geometric constraints relevant for automatic program
+   planning in robotic arc welding. The geometric constraints are transformed into simple continuous curve primitives such as lines, circular
+   arcs and B-spline curves supporting the easy integration in robot program planning systems decoupled from a complex CAD environment. It
+   also represents information on welding gaps along the joint geometry. Moreover, a method for automatic feature recognition based on rule-
+   based pattern recognition is presented to automatically retrieve manufacturing information from the CAD model of the product and generate
+   the respective manufacturing task speciﬁcation. The method is evaluated in several test scenarios for welding product assemblies indicating the
+   usability and eﬀectiveness for automatic program planning in robotic welding.
+  ©c 2017
+       2017The
+             TheAuthors. Published
+                  Authors.         by Elsevier
+                            Published          B.V. This
+                                        by Elsevier  B.V.is an open access article under the CC BY-NC-ND license
+  (http://creativecommons.org/licenses/by-nc-nd/4.0/).
+   Peer-review under responsibility of the scientiﬁc committee of the 27th CIRP Design Conference.
+  Peer-review under responsibility of the scientific committee of the 27th CIRP Design Conference
+  Keywords: Robot; CAD model; Welding
+
+
+
+   1. Introduction                                                                     tion of manufacturing features for welding without implemen-
+                                                                                       tation details is given in the guideline VDI 2218 [6]. A task
+      Fast and intuitive programming of robotic manufacturing                          description for remote-laser-welding based on simple seam ele-
+  systems is a main challenge to enable cost-eﬀective automation                       ments consisting of two or more points is proposed by [7]. An-
+  of complex production processes in small and medium-sized                            other approach also describes weld features with discrete con-
+  enterprises (SMEs) with changing product variants and small                          tour points and additional vectors for seam direction and seam
+  lot sizes [1]. Research in this ﬁeld falls into the two categories                   normal as well as information about the welding process [8]. A
+  of online and oﬄine programming [2]. In online programming,                          weld seam description based on contour segments consisting of
+  the user typically moves the robot to desired positions using a                      discrete points including normal vectors for joint faces descrip-
+  teach pendant. Even though online programming is simple and                          tion is proposed by [9]. However, in all these approaches, there
+  widely used in industry, it can be time-consuming and leads                          is a loss of accuracy due to discretization of contour elements.
+  to downtimes of the robot cell. Moreover, the quality of the                         Moreover, gaps at the joint geometry are not considered. This is
+  robot process depends on the skills of the human operator. This                      important in robotic welding of manually prepared parts, where
+  knowledge is not modeled and cannot be reused for new prod-                          gaps at the joint geometry have to be considered in the process
+  uct variants.                                                                        planning [10,11]. A weld feature description based on contin-
+      To overcome these drawbacks, oﬄine programming (OLP)                             uous linear, circular or curved contour segments and additional
+  can be applied based on a 3D simulation of the robot cell. Here,                     geometric joint and weld parameters is proposed by [12]. How-
+  the 3D CAD model of the workpiece is used to plan the man-                           ever, there is also no possibility of representing gap informa-
+  ufacturing task and the required robot process. The planning                         tion.
+  of the manufacturing task is typically based on the determina-                           Besides the description of the manufacturing task through
+  tion of manufacturing features describing product related char-                      welding features, it is also important how to determine these
+  acteristics of the manufacturing process. Research in the ﬁeld                       features in the OLP system. There exist three main approaches:
+  of manufacturing features focusses mainly on machining [3–5]                         (1) Design-by-feature, (2) feature mapping and (3) feature
+  and there is only few research on welding. A general descrip-                        recognition. The Design-by-feature approach is based on in-
+
+
+
+
+2212-8271 © 2017 The Authors. Published by Elsevier B.V. This is an open access article under the CC BY-NC-ND license
+(http://creativecommons.org/licenses/by-nc-nd/4.0/).
+Peer-review under responsibility of the scientific committee of the 27th CIRP Design Conference
+doi:10.1016/j.procir.2017.01.045
+                                        Alexander Kuss et al. / Procedia CIRP 60 (2017) 122 – 127                                                                   123
+
+
+cluding manufacturing information in the design phase of the
+product. The application of this approach on programming of                                                                Fwall with
+                                                                                                                           wall_RefShapeNo
+robotic welding processes has been shown in [13]. However, it
+                                                                                                                           wall_DirSegment
+only shifts programming eﬀorts to the design process and lacks
+
+
+
+
+                                                                                                                                                      T_Joint
+standardized interfaces to the OLP system.                                                                                 gap_PosSegment
+    In the feature mapping approach, design features are au-                                                               joint_PosSegment
+tomatically converted to manufacturing features by mapping                                                                 Fbase with
+                                                                                                                           base_RefShapeNo
+techniques [8]. This however still requires a speciﬁc feature
+                                                                                                                           base_DirSegment
+modeling in the design process.
+
+
+
+
+                                                                                                                                                      Fillet_Weld
+    The feature recognition approach can be divided into inter-
+active and automated feature recognition. Interactive feature                                                              throatThickness
+                                                                                       hg
+recognition is based on user input to interactively select geo-
+metric entities on the CAD model to be grouped into a manufac-
+turing feature [14,15]. This approach is the basis of numerous               Fig. 1: Weld feature description for T-joint and ﬁllet weld seam.
+robot OLP environments. However, the procedure of manually
+deﬁning manufacturing features is time-consuming and error-
+prone. Therefore, automated feature recognition aims at auto-                                       ManufacturingTask
+matic detection of manufacturing features on the CAD model                                     weldTask[1..*] : WeldTask
+
+of the product. Here, one approach is to use rule-based pat-                                   id : int
+                                                                                                            WeldTask
+
+tern recognition with logic if-then rules, ﬁrst introduced by [16]                             isActive : bool
+                                                                                               weldFeature[1..*] : WeldFeature
+for machining features. This approach has also been applied to
+                                                                                                         WeldFeature
+robotic welding to automatically detect weld joints [17] on the                                         joint : Joint
+CAD model of a workpiece. Here, candidate weld joints are                                               weld : Weld
+
+identiﬁed as edge features on the workpiece geometry. How-                        Joint                                          Weld
+
+ever, no detailed weld feature speciﬁcation and no general ap-                         Lap_Joint
+                                                                                                                                        Fillet_Weld
+                                                                                                                                  throatThickness : double
+proach for describing the derived welding task are provided.                           Butt_Joint
+                                                                                                                                  SquareButt_Weld
+    In this paper, we introduce a general ontological manufac-                                   T_Joint
+                                                                                                                                   Edge_Weld
+                                                                                     joint_PosSegment : PosSegment
+turing task description based on continuous welding features.                        gap_PosSegment : PosSegment
+                                                                                     base_DirSegment : DirSegment
+It includes geometric constraints from the product joint geome-                      wall_DirSegment : DirSegment
+try as well as information on the seam geometry and especially                       base_RefShapeNo : int
+                                                                                     wall_RefShapeNo : int
+accounts for representing information on welding gaps. More-
+over, a method for automatic feature recognition based on rule-                   PosSegment                               DirSegment
+                                                                       curveSegment : CurveSegment              curveSegment : CurveSegment
+based pattern recognition is presented to automatically detect         GetPosition()                            GetDirection()
+weld features on CAD models of welding products and gener-                                             CurveSegment
+ate the respective manufacturing task description.
+    This paper is structured as follows: In Section 2, a manu-            Line_Segment                  Circle_Segment            B_Spline_Curve_Segment
+                                                                       startPoint : Vector3d      positionCentre : Vector3d      knotVector[1..*] : double
+facturing task description for automated welding is proposed.          endPoint : Vector3d        directionX : Vector3d          poleVector[1..*] : Vector3d
+Section 3 describes the approach for automatic detection of                                       directionZ : Vector3d
+                                                                                                                                               Vector3d
+                                                                                                  radius : double
+weld tasks on product CAD models based on rule-based pattern                                      angleStart : double                    x : double
+                                                                                                  angleEnd : double                      y : double
+recognition. In section 4, the proposed approach is validated                                                                            z : double
+for diﬀerent welding product geometries. Finally, conclusions
+are presented in Section 5.                                                       Fig. 2: Class diagram of manufacturing task description.
+
+
+
+2. Manufacturing task description for robotic welding                and the seam geometry . In the following, the welding feature is
+                                                                     exemplarily described for a T-joint geometry with a ﬁllet weld
+   The manufacturing task description is based on welding fea-       seam, like shown in Fig. 1. However, it can also be adapted to
+tures. Unlike in machining where a feature is composed of dif-       other joint and seam types. In the current framework, the STEP
+ferent elements of the CAD model, the geometric elements of a        Application Protocol AP203 is used. However, future imple-
+welding feature are typically not modeled in the 3D CAD model        mentations will also allow other STEP protocols to be used
+during the design phase. Instead, information about welds is         with the proposed framework. The T-joint can be derived by
+given in the 2D drawing of the product with references to the        the intersection of a shape of a base element base RefShape
+product geometry and is interpreted by the human process ex-         and a shape of the wall element wall RefShape of the B-Rep
+perts in the production process. Hence, a machine readable de-       CAD model. The intersection contour of these shapes is called
+scription of a weld feature represents additional information to     joint PosSegment. For a T-joint, the angle of the intersecting
+an incomplete CAD model. It has to deﬁne constraints for the         faces should be α ≈ 90 deg. Also, there might be a gap at
+robot motion along the workpiece. The transformation of the          the joint geometry. Therefore, the contour gap PosSegment is
+motion constraints to a tool frame position of the robot welding     derived from the wall RefShape. The gap height hg is conse-
+gun can be performed by a subsequent process planning with a         quently deﬁned as the distance between joint PosSegment and
+robot oﬄine planning system but is not focus of this work.           gap PosSegment. Moreover, the seam geometry for a ﬁllet
+   A weld feature includes information on the joint geometry         seam can be deﬁned by a throatThickness parameter.
+124                                                     Alexander Kuss et al. / Procedia CIRP 60 (2017) 122 – 127
+
+
+      The ontology of the manufacturing task is presented as an
+  UML class diagram, shown in Fig. 2. The manufacturing class                                     B-Rep CAD model
+                                                                                                     (STEP file)
+  consists of a list of WeldTask objects. The WeldTask class con-
+  sists of an identiﬁer object id, a task state object isActive and
+  a list of one or more weldFeature elements. The WeldFeature
+
+
+
+
+                                                                                        Step 1
+                                                                                                 Interpret CAD model
+  class is composed of a joint and a weld object. There exist sev-                                  (STEP reader)
+  eral joint types, like T-joint, lap joint or butt joint, according to
+
+
+
+
+                                                                                                                                                          Rule-based pattern
+                                                                                        Step 2
+  [12]. Therefore, inheritance of an abstract Joint class is used.                                 Detect/compute
+
+
+
+
+                                                                                                                                                             recognition
+                                                                                                   feature elements
+      The focus of this work is on T-joints as shown in
+                                                                                                                         Rules C1, ... , Cn
+  Fig. 1.      The T Joint class is composed of the objects
+
+
+
+
+                                                                                        Step 3
+  joint PosSegment and gap PosSegment of PosSegment type,                                          Derive weld tasks
+
+  base DirSegment and wall DirSegment of DirSegment type as
+
+
+
+
+                                                                                                                                              interaction
+  well as base RefShapeNo and wall RefShapeNo of Integer type.
+
+
+
+
+                                                                                        Step 4
+
+
+
+
+                                                                                                                                                 User
+                                                                                                    Edit weld tasks       Welding expert
+  The classes PosSegment and DirSegment both consist of a
+  curveSegment object. However, the PosSegment includes the
+
+
+
+
+                                                                                        Step 5
+  function GetPosition(t), t ∈ [t0 , tK ] which returns a vector to                              Export manufacturing
+                                                                                                   task description
+  a point on the respective curve segment at parameter t. The
+  DirSegment has the function GetDirection(t) returning a vector
+  of the derivative at t of its respective curve segment. The ab-                       Manufacturing task description
+                                                                                                 (XML file)
+  stract class CurveSegment represents the diﬀerent types of con-
+  tinuous curve segments and is the base class of Line Segment,
+                                                                                           Fig. 3: Detection of manufacturing tasks on CAD model
+  Circle Segment or B Spline Curve Segment. These segments
+  are similar to the continuous curve segments used in the STEP
+  format. This means, that the joint geometry can be modeled                       In addition, also tolerance information could be included in
+  with its mathematically exact contour and does not have to be                 the proposed framework. A possible example is information on
+  represented by discrete coordinate systems, as it is the case in              dimensional tolerances of the throat thickness of the ﬁllet weld
+  most robot OLP systems.                                                       seam that could be represented in the throatThickness object.
+      Moreover, there exist several weld seam types according                   This tolerance information could then be used i.e. as an input
+  to ISO 2553 standard [18]. The abstract Weld class is the                     for subsequent quality inspection processes of weld seams on a
+  base class of the several weld type classes, like FilletWeld,                 real workpiece geometry. However, the above mentioned rep-
+  SquareButt Weld, Edge Weld etc. In this paper, we focus                       resentation of tolerance information in the proposed framework
+  on ﬁllet weld seams. The Fillet Weld class consists of a                      is beyond the scope of this paper and will be subject to future
+  throatThickness object of type double describing the design                   work.
+  throat thickness of the ﬁllet weld seam.
+      The manufacturing task description can be represented in
+  Extensible Markup Language (XML) as shown in Listing 1.                       3. Detection of manufacturing tasks on product models
+  The XML document can then be used as an addition to the orig-
+  inal CAD ﬁle of the welding product.                                              The welding tasks have to be detected on the CAD model
+                                                                                of the workpiece. Therefore, an approach based on rule-based
+                                                                                pattern recognition is proposed, as shown in Fig. 3. Here, a
+                                                                                product geometry model is used based on a B-Rep CAD model
+                                                                                in the STEP format. In step 1, a STEP reader is used to load
+       1   <?xml version=”1.0” ?>                                               the CAD model and represent its information in an appropri-
+       2   <manufacturingTask>                                                  ate model structure for further geometric processing. In step 2,
+       3     <weldTask id = ”0” isActive = ”true”>
+                                                                                welding features elements are detected or computed based on
+       4         <weldFeature>
+       5           <t Joint>                                                    the workpiece geometry. Therefore, automatic feature recog-
+       6             <joint PosSegment> ... </joint PosSegment>                 nition based on logic rules is used. The detected features are
+       7             <gap PosSegment> ... </gap PosSegment>                     then used as a basis to derive diﬀerent welding tasks in step 3.
+       8             <base DirSegment> ... </base DirSegment>                   Here, again speciﬁc rules are used. In step 4, the welding tasks
+       9             <wall DirSegment> ... </wall DirSegment>
+                                                                                can be edited by user interaction. A welding expert can e.g.
+      10             <base RefShapeNo> ... </base RefShapeNo>
+      11             <wall RefShapeNo> ... </wall RefShapeNo>                   select which of the detected candidate weld tasks should be ac-
+      12           </t joint>                                                   tive or adapt the value of the throat thickness of the ﬁllet weld.
+      13           <ﬁllet Weld>                                                 Finally, in step 5, the weld tasks can be exported to a manufac-
+      14             <throatThickness> ... </throatThickness>                   turing task description in XML format. In the following, the
+      15           </ﬁllet Weld>
+                                                                                rule-based pattern recognition (step 2 and step 3) is described
+      16         </weldFeature>
+      17         <weldFeature> ... </weldFeature>                               in more detail.
+      18     </weldTask>
+      19     <weldTask id = ”1” isActive = ”false”> ... </weldTask>             3.1. Recognition of weld features
+      20     ...
+      21   </manufacturingTask>
+                                                                                   The recognition of weld features is based on logic rules, as
+           Listing 1: Manufacturing task description in XML format              proposed by [16]. If conditions C1, ..., Cn are met, then a weld
+                                                  Alexander Kuss et al. / Procedia CIRP 60 (2017) 122 – 127                                           125
+
+
+ feature is detected. Unlike in recognition of machining fea-                       90◦ − αmin < α(t) < 90◦ + αmax , (αmin , αmax ) ∈ R+ .
+ tures, where all geometric feature elements are already modeled                  • C8: Each t Joint object is assigned to a weldFeature
+ in the product CAD model, in welding typically not all feature                     object, including a ﬁllet Weld object with a default
+ elements are modeled in the design phase and have to be com-                       throatThickness value ade f ∈ R+ .
+ puted. Hence, the rules C1, ..., Cn describe a process how weld
+ feature elements are computed as well as conditions that have                     Especially rule C4 (and C5 accordingly) is discussed in more
+ to be met for geometric elements to be recognized as valid fea-                detail as it describes the process to generate a new geomet-
+ tures elements. The main rules for weld feature detection, also                ric element, as shown in Fig. 4 (b), that is not modeled in
+ illustrated in Fig. 4 (a), are:                                                the product CAD model. For a point p(t) that is part of the
+                                                                                surface F(u, v) = Fbase (u, v), (u, v) ∈ U ⊂ R2 and the curve seg-
+      • C1: A face Fi is extended tangentially on its outer curve               ment C(t) = joint PosSegment(t), t ∈ I ⊂ R, a vector b(t) has to
+         elements with an extension length of he ; if the extended              be found that is perpendicular to C(t) and tangential to F(u, v).
+         face Fi,e has an intersection with any other face F j , the            To deﬁne a curve on the surface, C(t) can be written as:
+         intersection curve is a joint PosSegment.
+      • C2: Fi,e is the FWall face and the intersected face the
+         F Base face; the respective hash tag numbers of Fi and                                        C(t) = F(u(t), v(t))                    (1)
+         F Base in the STEP ﬁle are stored in wall RefShapeNo and
+         base RefShapeNo.
+                                                                                    The base vector b(t) can then be calculated as the cross prod-
+      • C3: The curve segment on the extended curve of
+                                                                                 uct of the curve tangent t(t) = Ċ(t) and the surface normal
+         FWall is represented as a parametric curve in the
+                                                                                n(u(t), v(t)) as:
+         gap PosSegment(t), t ∈ [t0 , tK ].
+      • C4: The vector perpendicular to the the parametric
+         curve joint PosSegment(t) and tangential to F Base is a
+         base vector b(t); the integral curve of b(t) along the                 b(t) = t(t) × n(u(t), v(t))
+         joint PosSegment(t) is stored in base DirSegment(t).
+                                                                                        = Ċ(t) × Fu (u(t), v(t)) × Fv (u(t), v(t))
+      • C5: The vector perpendicular to the joint PosSegment(t)                                                                         (2)
+         and tangential to FWall is a wall vector w  (t); the integral                     d                    ∂                  ∂
+                                                                                        = F(u(t), v(t)) × F(u(t), v(t)) × F(u(t), v(t))
+         curve of w  (t) along the joint PosSegment(t) is stored in                       dt                    ∂u                 ∂v
+         wall DirSegment(t).
+      • C6: The length hg (t) of any vector perpendicu-
+         lar to joint PosSegment and between a point on the                        The diﬀerent base vectors b(t) along the joint PosSegment(t)
+         joint PosSegment and the corresponding gap PosSegment                  form a vector ﬁeld and can be represented by an
+         should be below a maximum gap height hg,max ∈ R+ .                     integral curve I(t) with the same parameterization of t
+      • C7: The angle α(t) between any corresponding vectors                    which is stored based on a continuous curve element in the
+        b(t) and w                                                             base DirSegment (see section 2). A speciﬁc base vector b(t s )
+                    (t) along the joint PosSegment(t) has to conform
+                                                                                can then be retrieved by the derivative of the base DirSegment
+                                                                                at t s ∈ R. The same procedure is applied accordingly for
+                                                                                computing the wall DirSegment.
+(a)                                           C2: Extended face Fwall              The application of the rule-based feature detection is ex-
+                                  he          to wall_RefShapeNo                empliﬁed on the welding assembly in Fig. 4 (a). Rule C1 re-
+                                              C5: wall_DirSegment               sults in the extension of all faces of the welding assembly tan-
+                                              C7: Angle α(t)                    gentially on their outer curve elements. In Fig. 4 (a) one ex-
+                                              C6: Gap height hg(t)              tended planar face is visualized with the extensions on the lin-
+                                              C3: Extended curve segment        ear outer curves. In this case, the intersection of the extended
+                                              is gap_PosSegment                 face with another B-spline face of the welding assembly re-
+                                              C2: Intersected face Fbase        sults in a B Spline Curve Segment that is stored in the indi-
+                                              to base_RefShapeNo
+                                                                                cated joint PosSegment. Using rule C2, the extended face is
+                                              C1: Intersection between
+                                              extended face and another         identiﬁed as FWall and the intersected face as F Base and their re-
+                                              face is joint_PosSegment          spective hash tag numbers of the STEP ﬁle are stored in the
+                                              C8: throatThickness               wall RefShapeNo and base RefShapeNo objects. After this,
+                                              C4: base_DirSegment               rule C3 is applied resulting in the indicated linear curve of FWall
+                                                                                that is stored as Line Segment in a gap PosSegment object. In
+(b)                                    t                                        accordance with rule C4, a B Spline Curve Segment is identi-
+               n(u(t),v(t)) t(t)                                                ﬁed as base DirSegment as shown in Fig. 4 (a). Rule C5 is ap-
+                                                         C(t)
+                                 b(t)                                           plied accordingly resulting in a Line Segment that is stored in
+                                                         F(u,v)
+                                                                                the wall DirSegment object. Thereafter, in rule C6, gap heights
+                  p(t)                        base_DirSegment =I(t)             along the joint PosSegment can be calculated to ensure that all
+                                 t
+                                                                                gap heights are below a maximum value hg,max . Accordingly,
+                                                                                in rule C7, angles are tested to not exceed speciﬁc limits αmin
+         Fig. 4: (a) Application of rules for weld feature recognition and      and αmax . If the detected feature elements satisfy rules C6 and
+                       (b) computation of base DirSegment                       C7, they are stored in a t Joint object. Finally, by application
+126                                                               Alexander Kuss et al. / Procedia CIRP 60 (2017) 122 – 127
+
+
+
+                                                     weldTaskm                                               (a)
+
+
+
+
+                                                                                       WeldFeaturel
+                                                     wall_DirSegmentl(t(l))
+                                                     joint_PosSegmentl(t(l))
+                                                                                                                                                        Fwall
+                                                     gap_PosSegmentl(t(l))
+                                                                                                                                                        wall_DirSegment
+                                                     base_DirSegmentl(t(l))
+                                                                                                                                                        gap_PosSegment
+                              tl                                                                                                                        joint_PosSegment
+
+
+
+
+                                                                                       WeldFeaturek
+                       tk                            wall_DirSegmentk(t(k))                                                                             Fbase
+                                                     gap_PosSegmentk(t(k))
+                                                                                                                                                        base_DirSegment
+                                                     joint_PosSegmentk(t(k))
+                                                     base_DirSegmentk(t(k))
+
+
+                             Fig. 5: Recognition of weld tasks
+                                                                                                             (b)
+
+  of rule C8, a weldFeature object is created that includes the
+  detected t Joint object and a FilletWeld object. The latter in-
+  cludes a throatThickness object representing a value for the de-
+  sign throat thickness of the weld seam to be produced.                                                                                                Fwall
+                                                                                                                                                        wall_DirSegment
+  3.2. Recognition of weld tasks                                                                                                                        gap_PosSegment
+                                                                                                                                                        joint_PosSegment
+     As described in section 2, a weld task is composed of an                                                                                           Fbase
+  identiﬁer id, a boolean state variable isActive and a list of one or                                                                                  base_DirSegment
+  more weldFeature elements. To decide how many weld features
+  are combined to one weld task further rules are applied. The
+  basis of these rules is the C 0 and C 1 continuity between curve
+  elements of the weld feature. Fig. 5 exemplarily shows the weld                                     Fig. 6: Weld feature recognition for a joint geometry based on the intersection
+  task recognition for n = 2 weldFeature elements on a CAD                                             between (a) a plane Fwall face and a B-Spline Fbase face and (b) a B-Spline
+                                                                                                                             Fwall face and a plane Fbase face
+  model. The main rules for weld task recognition are:
+
+      • C9: For every weldFeaturek , k ∈ I, I = 1, ..., n, n ∈
+                                                                                                      fore, the class diagram of the manufacturing task description
+        N, check if the joint PosS egmentk (t(k) ) has C 0 and C 1
+                                                                                                      (see Fig. 2) is implemented in a C++ test environment. More-
+        continuity with any other joint PosS egmenti (t(i) ) of a
+                                                                                                      over, a set of custom build functions based on the OCCT class
+        weldFeaturei , with i ∈ I, (i  k).
+                                                                                                      libray are used to realize the automatic recognition of weld fea-
+      • C10:           If C9 applies for a weldFeaturek and a
+                                                                                                      tures and weld tasks on product CAD models as already pre-
+        weldFeaturel , check if gap PosS egmentk (t(k) ) and
+                                                                                                      sented in Fig. 3.
+        gap PosS egmentl (t(l) ) have C 0 and C 1 continuity.
+                                                                                  (k)                     Fig. 6 shows the results of the weld feature recognition
+      • C11:             If C10 applies,               check if Ċbase                (tK(k) ),
+                                        (k)
+                                                                                                      process based on the rules presented in Section 3.1 for two
+        with                         Cbase (t ) = base DirS egmentk (t(k) ),
+                                              (k)
+                                                                                                      diﬀerent product geometries. In Fig. 6 (a), a plane surface
+                   (k) (k)                                       (l)
+        t ∈ [t0 , tK ] is parallel to Ċbase
+         (k)
+                                                                        (t0(l) ),      with           Fwall is intersected with a B-spline surface Fbase . Here, the
+          (l)                                                         (l) (l)
+        Cbase (t ) = base DirS egmentl (t ), t ∈ [t0 , tL ].
+                  (l)                              (l)    (l)                                         joint PosSegment, base DirSegment and wall DirSegment are
+      • C12:           If C11 applies, check if Ċwall               (k)
+                                                                          (tK(k) ), with              of the type B Spline Curve Segment. The gap PosSegment is
+          (k)
+        Cwall (t ) = wall DirS egmentk (t )
+                  (k)                              (k)
+                                                              is         parallel          to         represented as Line Segment. In Fig. 6 (b), a B-spline surface
+          (l)                                                                                         Fwall is intersected with a plane surface Fbase . In this case, the
+        Ċwall (t0(l) ), with Cwall
+                               (l)
+                                    (t(l) ) = wall DirS egmentl (t(l) ).
+                                                                                                      joint PosSegment, gap PosSegment and base DirSegment are
+      • C13: All weldFeature sequences that satisfy C9 until C12
+                                                                                                      of the B Spline Curve Segment type. The wall DirSegment is
+        are stored in a separate weldFeature list and form a sepa-
+                                                                                                      represented as Line Segment. These test cases show that the
+        rate weldT ask element.
+                                                                                                      curve types of the detected weld features depend on the geom-
+                                                                                                      etry of the intersected faces.
+     Note, that for C11 and C12 only the ﬁrst derivatives have to
+                                                                                                          Fig. 7 shows the weld task recognition for a work-
+  have the same direction, which does not represent C 1 continuity
+                                                                                                      piece with associated weld features with diﬀerent curve
+  as the respective curve segments for base and wall directions
+                                                                                                      segment types.        Here, the joint PosS egment j (t( j) ) is a
+  between the two weld features do not have to be C 0 continuous.
+                                                                                                      B Spline Curve Segment, the joint PosS egmentk (t(k) ) is a
+                                                                                                      Circle Segment and the joint PosS egmentl (t(l) ) is represented
+  4. Experimental validation                                                                          as Line Segment. In this case, weldFeature j and weldFeaturek
+                                                                                                      are combined to a weldT askm as joint PosS egment j (t( j) ) and
+     The usage of the manufacturing task description including                                         joint PosS egmentk (t(k) ) have C0 and C1 continuity and the
+  the automatic detection of weld tasks on product CAD mod-                                           weld features also satisfy all other rules for recognition of
+  els is tested for diﬀerent welding product geometries. There-                                       weld tasks (see Section 3.2). The joint PosS egmentl (t(l) ) of
+                                               Alexander Kuss et al. / Procedia CIRP 60 (2017) 122 – 127                                                                             127
+
+
+                                                                                                   gramming environments and the performance testing in real
+                                          weldTaskn                                                robotic welding processes. Furthermore, the task description
+
+
+
+
+                                                                      weldFeaturel
+                                                                                                   can be extended for other joint geometries and weld types as
+                                          • joint_PosSegmentl                                      well as for other continuous-path manufacturing processes, like
+                                           Æ Line_Segment
+                                          •…                                                       e.g. deburring or gluing. Moreover, future work will include the
+                                                                                                   representation of tolerance information in the proposed frame-
+                                                                                                   work.
+                                          weldTaskm
+
+
+
+
+                                                                      weldFeaturej weldFeaturek
+                                          • joint_PosSegmentk
+                                           Æ Circle_Segment                                        References
+                                          •…
+                                                                                                   [1] Kuss, A., Diaz P., J.R., Hollmann, R., Dietz, T., Haegele, M.. Man-
+                                                                                                       ufacturing knowledge for industrial robot systems: Review and synthesis
+                                          • joint_PosSegmentj                                          of model architecture. 12th IEEE Conference on Automation Science and
+                                           Æ B_Spline_Curve_S.                                         Engineering 2016;.
+                                          •…                                                       [2] Pan, Z., Polden, J., Larkin, N., Van Duin, S., Norrish, J.. Recent progress
+                                                                                                       on programming methods for industrial robots. Robotics and Computer-
+                                                                                                       Integrated Manufacturing 2012;28(2):87–94.
+                                                                                                   [3] Lee, J., Kim, K.. Generating alternative interpretations of machining fea-
+Fig. 7: Task recognition based on associated weld features with diﬀerent curve                         tures. The International Journal of Advanced Manufacturing Technology
+                                segment types                                                          1999;15(1):38–48.
+                                                                                                   [4] Han, J., Pratt, M., Regli, W.C.. Manufacturing feature recognition from
+                                                                                                       solid models: a status report. IEEE Transactions on Robotics and Automa-
+weldFeaturel also satisﬁes the C0 continuity condition with the                                        tion 2000;16(6):782–796.
+joint PosS egmentk (t(k) ) of weldFeaturek . However, both joint                                   [5] Gao, J., Zheng, D., Gindy, N.. Extraction of machining features for
+                                                                                                       cad/cam integration. The International Journal of Advanced Manufacturing
+segments are not C1 continuous, so that weldFeaturel is as-
+                                                                                                       Technology 2004;24(7-8):573–581.
+signed to a separate weldT askn .                                                                  [6] VDI 2218. Information technology in product development - feature tech-
+                                                                                                       nology. Guideline; Verein Deutscher Ingenieure; 2003.
+                                                                                                   [7] Reinhart, G., Munzert, U., Vogl, W.. A programming system for
+5. Conclusion and future work                                                                          robot-based remote-laser-welding with conventional optics. CIRP Annals-
+                                                                                                       Manufacturing Technology 2008;57(1):37–40.
+    In this paper, a novel ontological representation of                                           [8] Liu, Z., Bu, W., Tan, J.. Motion navigation for arc welding robots based
+continuous-path manufacturing tasks has been presented for                                             on feature mapping in a simulation environment. Robotics and Computer-
+                                                                                                       Integrated Manufacturing 2010;26(2):137–144.
+the example of robotic welding tasks. The description repre-                                       [9] Bickendorf, J.. Robotic welding of ship-subassemblies with fully auto-
+sents information on the joint geometry of the welding prod-                                           matic oﬄine-programming. In: ISR/Robotik 2014; 41st International Sym-
+uct as well as of the geometry of the weld seams to be pro-                                            posium on Robotics. VDE; 2014, p. 1–7.
+duced. This geometric information is based on simple con-                                         [10] Kuss, A., Schneider, U., Dietz, T., Verl, A.. Detection of assembly
+tinuous curve primitives, like lines, circular arcs or B-spline                                        variations for automatic program adaptation in robotic welding systems.
+                                                                                                       In: Proceedings of ISR 2016: 47st International Symposium on Robotics.
+curves allowing the usage in robot program planning systems                                            2016, p. 1–6.
+without the need for complex geometry engines. Moreover,                                          [11] Kuss, A., Dietz, T., Spenrath, F., Verl, A.. Automated planning of
+the manufacturing task description enables the representation                                          robotic mag welding based on adaptive gap model. 10th CIRP Conference
+of information on welding gaps along the joint geometry which                                          on Intelligent Computation in Manufacturing Engineering 2016;.
+is important in robot program planning for manually prepared                                      [12] Maropoulos, P., Yao, Z., Bradley, H., Paramor, K.. An integrated design
+                                                                                                       and planning environment for welding: Part 1: Product modelling. Journal
+workpieces. An XML representation of the manufacturing task                                            of Materials Processing Technology 2000;107(1):3–8.
+description has been presented that can be attached to the orig-                                  [13] Norberto Pires, J., Godinho, T., Ferreira, P.. Cad interface for automatic
+inal CAD ﬁle of a welding product supporting an easy integra-                                          robot welding programming. Industrial Robot: An International Journal
+tion in existing robot oﬄine-programming systems. Moreover,                                            2004;31(1):71–76.
+a method for automatic rule-based recognition of welding tasks                                    [14] Vosniakos, G., Chronopoulos, A.. Industrial robot path planning in a
+                                                                                                       constraint-based computer-aided design and kinematic analysis environ-
+on product CAD models has been presented. The method was                                               ment. Proceedings of the Institution of Mechanical Engineers, Part B:
+shown for the recognition of weld features on product CAD                                              Journal of Engineering Manufacture 2009;223(5):523–533.
+models and the subsequent recognition of weld tasks. Speciﬁc                                      [15] Polden, J., Pan, Z., Larkin, N., Van Duin, S., Norrish, J.. Oﬄine
+rules for detection of weld features based on T-joints and ﬁllet                                       programming for a complex welding system using delmia automation. In:
+welds have been presented. Especially, the process of mathe-                                           Robotic Welding, Intelligence and Automation. Springer; 2011, p. 341–
+                                                                                                       349.
+matically transforming shape-related information of the B-Rep                                     [16] Henderson, M.R., Anderson, D.C.. Computer recognition and extraction
+CAD model into the continuous curve primitives of the manu-                                            of form features: a cad/cam link. Computers in industry 1984;5(4):329–
+facturing task description has been discussed. Moreover, rules                                         339.
+for recognition of weld tasks were presented based on continu-                                    [17] Hillbrand, C., Frank, G.. Knowledge-based automated programming of
+ity conditions between associated weld feature elements. The                                           welding robots for lot-size one products. In: ASME 2012 11th Biennial
+                                                                                                       Conference on Engineering Systems Design and Analysis. American Soci-
+proposed method has been evaluated on several test scenarios                                           ety of Mechanical Engineers; 2012, p. 27–36.
+with diﬀerent geometries of the welding products showcasing                                       [18] DIN EN ISO 2553:2014(E). Welding and allied processes - Symbolic rep-
+its eﬃciency for weld task recognition on real workpiece ge-                                           resentation on drawings - Welded joints. Standard; International Organiza-
+ometries.                                                                                              tion for Standardization; 2014.
+    Future work will focus on the implementation of the pre-
+sented manufacturing task description in robotic oﬄine pro-
+

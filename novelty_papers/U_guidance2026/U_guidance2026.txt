@@ -1,0 +1,913 @@
+The International Journal of Advanced Manufacturing Technology (2026) 143:6491–6507
+https://doi.org/10.1007/s00170-026-17415-z
+
+    ORIGINAL ARTICLE
+
+
+
+A novel autonomous guidance method for welding robot based on
+point cloud registration and 3D vision
+Runquan Xiao1,2 · Yanling Xu1,4 · Lu Lu1 · Xinghua Wang3 · Xiaoyang Ma3 · Qiang Wang1 · Huajun Zhang1
+
+Received: 22 June 2024 / Accepted: 3 January 2026 / Published online: 18 March 2026
+© The Author(s), under exclusive licence to Springer-Verlag London Ltd., part of Springer Nature 2026
+
+
+Abstract
+Accurate weld seam localization and autonomous guidance remain challenging for robotic welding in complex and
+unstructured environments. This paper investigates a method for autonomous positioning of welding workpieces based on
+large-field-of-view (LFoV) 3D vision and point cloud registration, laying the foundation for adaptive planning of welding
+paths for complex components. Firstly, an LFoV 3D vision robot welding system is established, and a hand-eye calibration
+method for the LFoV camera is designed to ensure system accuracy meets welding requirements. Secondly, based on
+scene images, the YOLOv5 (You Only Look Once) network is trained to recognize welding workpieces automatically.
+Subsequently, a coarse-to-fine point cloud registration strategy combining Super 4PCS and Anderson-accelerated ICP
+is designed to achieve robust and precise model alignment. Experimental results demonstrate that the proposed method
+achieves an average positioning error of 0.62 mm and an angular error of 0.43°, confirming its effectiveness in enhancing
+the adaptability and precision of robotic welding in complex industrial scenarios. The proposed method provides a reliable
+foundation for autonomous weld seam guidance and future intelligent welding applications.
+
+Keywords Robotic autonomous welding · Welding guidance · LFoV 3D vision sensing · Object detection · Point cloud
+registration
+
+
+1 Introduction                                                                of human operators [1]. For instance, Wang et al. [2] utilized
+                                                                              virtual reality technology to construct a digital working
+In welding manufacturing, conventional teaching–playback                      environment, mapping the welder’s movements in the
+robots lack adaptability to complex and variable welding                      virtual scene to the robot for execution, thereby improving
+conditions, limiting their further application in automated                   the flexibility of robotic welding for complex structures.
+production. One promising approach is human–robot                             Similarly, Cao et al. [3] introduced a vision feedback system
+collaborative manufacturing (HRCM), which combines the                        in DE-GMAW, enabling real-time correction of process
+accuracy, repeatability, and physical strength of robots with                 parameters through human–robot collaboration. Although
+the adaptability, perception, and decision-making abilities                   HRCM enhances the intelligence and flexibility of robotic
+                                                                              welding, it still relies heavily on human intervention.
+                                                                                 Therefore, to achieve fully autonomous and intelligent
+                                                                              welding, vision-based intelligent welding technology have
+     Yanling Xu                                                               become a major research focus in recent years [4]. In such
+     ylxu@sjtu.edu.cn; xuyanling991@sina.com
+                                                                              systems, vision-guided robot programming is employed to
+1
+     Shanghai Key Laboratory of Materials laser Processing and                capture the spatial coordinates of key points on weld seams
+     Modification, School of Materials Science and Engineering,               or components prior to welding. This allows the automatic
+     Shanghai Jiao Tong University, Shanghai 200240, PR China                 generation of welding trajectories, significantly reducing
+2
+     ITG Institute of new quality productive forces, Xiamen                   the workload of manual robot teaching and serving as an
+     CCRE Group Co., Ltd, Xiamen 361004, PR China                             effective pathway toward intelligent welding.
+3
+     Luoyang Ship Material Research Institute, Luoyang                           Whether auxiliary light sources are used, sensors applied
+     471000, PR China                                                         to welding vision programming can be divided into two
+4
+     Inner Mongolia Research Institute, Shanghai Jiao Tong                    categories: active vision sensors and passive vision sensors
+     University, Shanghai 010051, PR China
+
+
+                                                                                                                                 13
+6492                                                    The International Journal of Advanced Manufacturing Technology (2026) 143:6491–6507
+
+
+[5]– [6]. Passive vision sensors capture welding environ-              structured light and obtained weld seam trajectories through
+ments with natural light, offering the advantages of simple            point cloud segmentation and fitting. Yang et al. [16] fitted
+structure and rich image information, but they lack depth              the workpiece plane based on the least squares method, took
+information. Based on multi-view geometry, the spatial                 points at a specific distance from the workpiece plane as
+coordinates of the starting points of weld seams are recon-            weld seam points, used a neural network optimized by an
+structed by using binocular or monocular multi-position                ant colony algorithm to fit the welding path, and achieved
+methods. Wei et al. [7] used the Harris algorithm for dock-            autonomous generation of V-shaped butt weld seam. Geng
+ing the starting points of weld seams and restoring the                et al. [17] spliced multiple point clouds based on the ICP
+three-dimensional coordinates of the starting points through           algorithm to reconstruct the shape of the workpiece, used
+monocular binocular methods. Fang et al. [8] reconstructed             the workpiece geometric model to extract intersecting line
+the three-dimensional coordinates of curved weld seams                 welding trajectories and combined with the welding process
+using edge detection and binocular vision. Hairol et al. [9]           to achieve autonomous planning of intersecting line weld-
+calculated the proportional relationship between image                 ing paths. Zhang et al. [18] proposed a weld seam extraction
+coordinates and robot coordinates with the sensor fixed,               method based on centroid positioning according to the geo-
+achieving the positioning of toothed joints with an error of           metric features of the workpiece, realizing adaptive plan-
+less than 6 mm. Passive vision image quality is sensitive to           ning of various welding trajectories. Due to the sparsity and
+changes in lighting conditions, which poses significant chal-          disorder of point clouds, processing point cloud data poses
+lenges for feature extraction. To address this issue, CHU              great difficulties. Wang et al. [19] integrated laser projec-
+et al. [10] designed a weld seam depth detection network               tion with stereo vision and adopted the YOLOv8 model to
+based on Tiny-YOLOv3, accurately extracting complex                    detect initial welding positions. The depth information was
+weld seam targets in complex welding scenes.                           obtained through laser projection, enabling fast and large-
+    Active vision sensors use line-structured light and other          scale localization of V-shaped weld seam starting points.
+methods as additional light sources, with the advantages of               In summary, previous studies have explored vision-based
+high measurement accuracy and strong anti-interference                 programming methods to enable adaptive welding path
+ability. The typical active vision sensor is a line laser sen-         generation. However, in practical scenarios such as ship-
+sor, which provides simple image information and makes                 building, medium and small group stand-up welds involve
+it difficult to see the full picture of the weld seam. There-          numerous seams, small batch sizes, and multiple component
+fore, when implementing welding guidance, it is necessary              types, making adaptive path generation highly challenging.
+to plan the robot’s scanning motion, detect the position of            To address these issues, this paper proposes a robot autono-
+the weld seam based on the reconstructed three-dimensional             mous welding system based on large-field-of-view (LFoV)
+point cloud of the workpiece, or determine the coordinates             3D vision and develops an adaptive positioning algorithm
+of the initial welding point based on the variation of detected        for welding workpieces using point cloud registration. The
+feature points during reciprocating motion.                            main contributions of this work are summarized as follows:
+    Ma et al. [11] obtained the position of the initial point based
+on the second-order difference of the coordinates of the weld          1. A complete LFoV 3D vision system is established,
+seam center point. Meng et al. [12] proposed a “rough first,              and a corresponding calibration method is developed
+accurate later” guidance approach to locate the start welding             to ensure that the visual guidance accuracy meets the
+point in multi-layer welding process of medium-thick plates.              requirements of real-world welding production.
+Andrej et al. [13] planned the scanning strategy of large inter-       2. A self-positioning algorithm combining YOLO-based
+secting line welds, achieving adaptive generation of complex              weld detection and point cloud registration is developed
+intersecting line welding trajectories. Zhou et al. [14] estab-           to realize adaptive positioning for various complex
+lished an ordered point cloud during the scanning process,                components, providing a foundation for autonomous
+thus achieving accurate extraction of weld seams. a “rough                welding trajectory generation.
+first, accurate later” guidance approach.
+    3D vision sensors are an emerging active vision sensing            The remainder of this paper is organized as follows: Sect. 2
+technology based on structured light encoding technology,              introduces a LFoV 3D vision-based robot welding system
+with the advantages of a large perception range and high               and its hand-eye calibration method. Section 3 will eluci-
+accuracy. By utilizing 3D vision to obtain point clouds of the         date the robot’s autonomous guidance algorithm. Then, in
+working space and extracting weld seam positions through               Sect. 4, the point cloud processing algorithm workflow will
+point cloud processing, the adaptive generation of robot               be presented in detail. Several experiments are conducted to
+welding trajectories can be achieved. Lu et al. [15] recon-            evaluate the performance of the proposed method in Sect. 5.
+structed the workpiece point cloud based on monocular                  Finally, the conclusions are summarized in Sect. 6.
+
+
+
+13
+The International Journal of Advanced Manufacturing Technology (2026) 143:6491–6507                                                   6493
+
+
+2 LFoV 3D vision-based robotic welding                                  Table 1 The parameters of welding robotic
+system                                                                  Number of joints   Rated load       Positioning          Work
+                                                                                                            accuracy             envelope
+                                                                        6                  5 Kg             ± 0.41 mm            1400 mm
+2.1 Hardware platform
+                                                                        Table 2 The parameters of welding robotic 3D camera
+The hardware platform architecture of the 3D vision-based
+                                                                        Dimensions            Scanning range Scanning area         Error
+robotic welding system is illustrated in Fig. 1, encompassing
+                                                                        280 × 179 × 62.5 mm 800–2200 mm         1640 × 1290 mm     < 0.1%
+the welding robot body, robotic electrical cabinet, industrial
+computer, 3D camera, and its mounting bracket. The robot
+employed is the KUKA KR5 ARC, with its fundamental                         To address these challenges, this paper introduces a novel
+specifications detailed in Table 1. The absolute positioning            solution: a T-pipe marker tailored specifically for LFoV 3D
+accuracy, calibrated by a laser tracker, is within ± 0.41 mm,           cameras. Attaching the T-pipe marker to the end of the robot
+meeting the stringent demands of welding operations.                    welding gun for calibration purposes, simplifies the extraction
+   The 3D camera, comprising two industrial infrared cam-               of point clouds from space and facilitates pose estimation.
+eras, one RGB camera, one MEMES infrared light projection               Eye-in-hand calibration establishes a transformation projec-
+galvanometer system, and one NVIDIA GPU computing unit,                 tion relationship from the 3D camera coordinate system to the
+captures the workpiece point cloud. This data is then trans-            robot base coordinate system. Guided by this transformation
+mitted to the initial positioning software via network commu-           relationship, point clouds and registration rigid transforma-
+nication with the host computer, as outlined in Table 2.                tion matrices can be effectively converted from the 3D cam-
+   The autonomous guidance system, operating on the                     era coordinate system to the robot base coordinate system.
+industrial personal computer (IPC), oversees the control                   As depicted in Fig. 2, the robot 3D vision system com-
+of the 3D camera for collecting the workpiece point cloud.              prises four coordinate systems: the robot base coordinate
+Subsequently, after processing the point cloud, the system              system ( S Base ), the robot end-effector coordinate system
+forwards the position coordinates to the robot for execution.           ( S tool ), the coordinate system of the T-pipe marker affixed
+                                                                        to the end-effector ( S obj ), and the 3D camera coordinate
+2.2 Hand-eye calibration                                                system ( S cam ). Among these four coordinate systems, the
+                                                                         S Base and the S cam are fixed. The S tool and the S cam
+LFoV 3D cameras often necessitate suspension mechanisms                 are rigidly attached and move together with the robot’s axis
+for mounting above objects requiring positioning, typically             of rotation, maintaining an invariant rigid transformation
+adopting an eye-in-hand configuration at a specific distance            matrix between them.
+from both the ground and the robot. However, conducting                    During the calibration process, it is imperative to
+hand-eye calibration in this setup poses challenges for accu-           continuously maneuver the robot to ensure that the three-
+rately capturing images of dot calibration boards or checker-           tube marker appears at various positions within the field of
+board patterns and extracting key points, thereby hindering             view of the 3D camera. At different positions, the following
+precision and automation.                                               relationship holds:
+
+Fig. 1 Hardware architecture of
+3D vision based robotic welding
+system
+
+
+
+
+                                                                                                                             13
+6494                                                                         The International Journal of Advanced Manufacturing Technology (2026) 143:6491–6507
+
+
+                                                                                                      For hand–eye calibration, the relative motions of the
+                                                                                                   robot end-effector and the camera can be represented as:
+
+                                                                                                   Ai = ai + ϵ ai (4)
+                                                                                                                 ′
+
+
+
+
+                                                                                                   Bi = bi + ϵ bi (5)
+                                                                                                                 ′
+
+
+
+
+                                                                                                   The hand–eye relationship satisfies:
+
+                                                                                                   Ai X = XBi (6)
+
+                                                                                                    Where X = x + ϵ x′ represents Base TCamera . Separating
+                                                                                                   the real and dual parts yields:
+
+                                                                                                   ai x = xbi , ai x + ai x = x bi + xbi (7)
+                                                                                                                     ′   ′      ′         ′
+
+
+
+
+                                                                                                   Equation 7 allows the rotation x to be solved independently,
+Fig. 2 Diagram of hand to eye calibration
+                                                                                                   followed by the translation x′ through a linear least-squares
+                                                                                                   approach. This formulation, as shown by Daniilidis [20],
+T ool                         −1
+        TObject = Base TT ool i    ∗ Base TCamera ∗ Camera TObject i (1)                          is independent of the relative position between the end-
+                                                                                                   effector and the marker, depending only on the rotation axes
+Where: Base TT ool represents the transformation from                                              generated between successive motions.
+the S Base to the S tool . Following TCP calibration, this                                            In 3D-based robotic welding guidance applications,
+matrix can be computed by integrating the six degrees of                                           the robot arm’s motion is typically continuous, indicating
+freedom coordinate parameters of the industrial robot with                                         that the translation and rotation between adjacent poses
+the forward kinematics model of the robot. Camera TObject                                          are similar, and the rotation axes do not vary significantly.
+represents the rigid transformation of the marker in the                                           Therefore, during calibration, it is essential to judiciously
+ S cam . The S cam is fixed to the 3D camera body. This                                            choose positions between the robotic arm and the camera
+part is obtained through point cloud registration algo-                                            to ensure a substantial change in rotation axes between
+rithms. Base TCamera represents the rigid transformation                                           poses. To enhance the selection of calibration poses in the
+from the camera to the robot, which is the matrix that needs                                       3D camera hand-eye calibration process, the scalar product
+to be solved for in the hand-eye calibration process. Given                                        of unit vectors representing rotation axes is employed as a
+that both the camera and the robot base are securely affixed                                       criterion for pose selection [21]. Let aij and akl denote
+relative to the ground, their positions remain constant. Con-                                      the normalized rotation axis vectors representing the
+sequently, Base TCamera remains unchanged throughout the                                           relative elements from the ith pose to the j th pose and
+movement of the robot arm.                                                                         from the k th pose to the lth pose, respectively. Then it is
+                                                                                                   expressed as:
+   Using two or more positions, the following equation can                                                   T      
+be obtained:                                                                                       Sij,kl = αij αkl  (8)
+
+ABase TCamera = Base TCamera B (2)                                                                When the rotation axes between poses are parallel, sij,kl =1,
+                                                                                                   and when they are orthogonal, sij,kl = 0, with the orthogo-
+                                                                                                   nal axis being the most suitable for hand-eye calibration.
+                                         −1                                               −1
+Where, A = Base TT oolj ∗ Base TT ooli        , B = Camera TObject j ∗ Camera TObject i        .
+
+                                                                                                   During calibration, it is advisable to pre-select potential
+Dual quaternions are utilized to concurrently compute the                                          translation positions in the space that may be reached during
+rotational and translational components of Base TCamera . A                                        calibration. After determining these translation positions,
+rigid-body motion can be expressed as a dual quaternion:                                           rotation angles should be selected, considering the acces-
+                                                                                                   sibility of the robot. This approach maximizes the variation
+Q = qr + ϵ qd , qd = 12 
+                        tqr (3)                                                                   in rotation axes and enhances the precision of the hand-eye
+                                                                                                   matrix computation.
+                                             t = [0, t] is the
+Where qr is the unit quaternion of rotation, 
+                                                       T
+                                                                                                      The detailed procedure for eye-in-hand calibration of a
+                                           2
+pure quaternion form of translation, and ϵ = 0.                                                    3D camera is delineated as follows:
+
+
+
+13
+The International Journal of Advanced Manufacturing Technology (2026) 143:6491–6507                                             6495
+
+
+1. Three-Tube Marker Installation: Affix the three-tube                 of welding workpiece. Based on the workpiece model,
+   marker securely onto the welding gun at the terminus                 a target point cloud is generated using the 3D camera.
+   of the robotic arm using a dedicated mounting fixture,               After point cloud processing and registration, the position
+   ensuring a stable and unchanging positional correlation              of the workpiece is determined. This enables workpiece
+   between the two components.                                          localization and laying the foundation for the autonomous
+2. Point Cloud Acquisition: Employ the 3D camera to                     generation of welding trajectories. This section will focus
+   capture the point cloud data of the scene. Implement                 on discussing the autonomous identification method for
+   preprocessing techniques to extract the point cloud                  welding workpieces based on the YOLO network, while
+   pertaining to the three-tube marker. Utilize point cloud             the point cloud processing algorithm will be elaborated on
+   registration algorithms to ascertain the spatial orienta-            in detail in the fourth section.
+   tion of the three-tube marker and concurrently record                   In response to the typical shapes of welding workpieces
+   the TCP (Tool Center Point) coordinates of the robot in              encountered in actual welding scenarios, specific models
+   this orientation.                                                    were designed for each: a ribbed plate, a tee fitting (with
+3. Hand-Eye Matrix Computation: Employ the dual qua-                    varying sizes of pipes), and a cross bracket. These models
+   ternion methodology to calculate the hand-eye matrix                 were fabricated using white resin 3D printing technology.
+   relating the 3D camera to the robot, thereby finalizing              The models and their physical counterparts are depicted
+   the camera parameter configuration.                                  in Fig. 4.
+
+This comprehensive procedure guarantees precise calibra-                3.1 YOLO-Based autonomous identification of
+tion between the 3D camera and the robotic system, facili-              welding workpieces
+tating accurate spatial mapping and robotic manipulation.
+                                                                        3.1.1 Brief overview of YOLO model
+
+3 The autonomous positioning algorithm                                  YOLO [22] (You Only Look Once) is an end-to-end one-
+for welding workpieces based on 3D vision                               stage object detection algorithm. It treats the object detec-
+                                                                        tion problem as a regression problem, dividing the input
+This paper addresses the challenge of visual programming                image into several grids. Each grid predicts three bounding
+techniques in handling complex weld seams by proposing                  boxes for detecting objects and their categories. YOLO is
+an autonomous positioning algorithm for welding work-                   advantageous for its fast inference speed and high detec-
+pieces based on 3D vision and point cloud registration.                 tion accuracy, making it highly suitable for the application
+The basic process is illustrated in Fig. 3. Firstly, the RGB            scenarios in this paper.
+lens of the 3D camera captures images of the workpiece,                    YOLOv5 is one of the improved versions of the YOLO
+and the YOLO network autonomously identifies the type                   series algorithms and is considered one of the state-of-the-
+                                                                        art object detection algorithms. Building upon previous ver-
+                                                                        sions, YOLOv5 introduces enhancements such as Mosaic
+                                                                        data augmentation and the Focus structure. These improve-
+                                                                        ments maintain detection speed and accuracy while signifi-
+                                                                        cantly reducing the model size, with the volume being only
+                                                                        10% of YOLOv4. Therefore, in this paper, the YOLOv5
+                                                                        network is employed for adaptive detection of the target
+                                                                        objects for welding.
+
+                                                                        3.1.2 Dataset preparation
+
+                                                                         (1) Data Collection The training dataset is compiled using
+                                                                        an RGB camera affixed to the 3D camera, capturing 1280
+                                                                        images in total. There is no constraint on the presence of a
+                                                                        single object type in each frame to maximizing the diver-
+                                                                        sity of targets. The RGB camera resolution is 2592×1944.
+                                                                        However, for compatibility with YOLOv5 networks, it is
+                                                                        essential to limit the training image dimensions to below
+Fig. 3 The flowchart of the autonomous positioning algorithm
+
+
+
+
+                                                                                                                          13
+6496                                                 The International Journal of Advanced Manufacturing Technology (2026) 143:6491–6507
+
+Fig. 4 Welding workpiece model
+and material object, (a) Diagram
+of welding workpiece models,
+(b) Photographs of the welding
+workpieces
+
+
+
+
+                                                                    by the model, thereby enhancing the accuracy of workpiece
+                                                                    recognition across various spatial configurations.
+
+                                                                    (3) Data Augmentation: To ensure the efficacy of model
+                                                                    training, data augmentation techniques are employed on the
+                                                                    experimentally collected image data. Data augmentation is
+                                                                    a prevalent approach in object detection, particularly when
+                                                                    augmenting the size of the training dataset is imperative.
+                                                                    Commonly employed data augmentation operations
+                                                                    encompass rotation, mirroring, grayscale conversion,
+                                                                    cropping, and noise addition. The data augmentation
+                                                                    methods implemented in this study encompass flipping,
+                                                                    mirroring, grayscale conversion, cropping, and noise
+                                                                    addition. Following data augmentation, the total number
+Fig. 5 Data annotation
+                                                                    of images is augmented to 2560. Examples of annotated
+                                                                    datasets are depicted in Fig. 6.
+640×640 pixels. Consequently, the captured images are
+resized to 640×480 pixels.                                          3.2 Experimental validation
+
+(2) Data Annotation Data annotation is conducted utiliz-            The YOLOv5 network model is trained on the aforemen-
+ing Roboflow, which facilitates the direct generation of .txt       tioned annotated dataset. The training were conducted on a
+annotations tailored for the YOLOv5 network. Moreover,              workstation equipped with an Intel Core i7-11800 K CPU
+distinct annotations are assigned for different orientations of     (3.6 GHz, 8 cores, 24 GB RAM) and an NVIDIA GeForce
+the welding workpiece model. For instance, as depicted in           RTX 3060 GPU (12 GB VRAM). The software environ-
+Fig. 5, if the model annotated within the purple box is hori-       ment included Ubuntu 20.04, Python 3.8, PyTorch 1.12, and
+zontally positioned with the cross bracket resting on the weld-     CUDA 11.3. The training regimen spans 100 epochs, with
+ing workstation, specific annotations are employed to denote        the dataset partitioned into training, testing, and validation
+both the object and its spatial orientation. This annotation        subsets, with proportions of 70%, 20%, and 10%, respec-
+methodology mitigates misclassifications of workpiece types         tively, the key training parameters are list in Table 3.
+
+
+
+
+13
+The International Journal of Advanced Manufacturing Technology (2026) 143:6491–6507                                              6497
+
+
+
+
+Fig. 6 Partially labeled dataset
+
+Table 3 Parameter settings                                              4 Workpiece localization based on point
+Parameters                                                 Value        cloud registration
+Batch size                                                 32
+Max epochs                                                 100          4.1 Preprocessing of point clouds for welding
+Dropout keep probability                                   0.85         workpieces
+The score threshold for NMS                                0.05
+The IoU threshold for NMS                                  0.75
+                                                                        4.1.1 Noise reduction of point clouds
+The initial learning rate                                  0.0001
+The momentum value                                         0.90
+                                                                        When capturing point clouds of welding workpiece surfaces
+                                                                        using LFoV 3D cameras, various lighting conditions and
+   Upon completion of model training, the precision con-                reflections from the workpieces, as well as irrelevant objects
+sistently registers at approximately 93.2%, while the recall            such as welding wires, may lead to noise and outliers in the
+remains stable at around 87.4%. The model demonstrates                  captured point cloud data. If the proportion of noise points
+high accuracy, meeting the practical usage requirements.                and outliers in the point cloud is too high, it can adversely
+For target objects positioned on the welding workstation                affect the results of point cloud registration, potentially
+and captured by the camera, models from the dataset are                 leading to erroneous registration outcomes.
+tested across varied locations and orientations for recogni-               To address this issue, conditional filtering and the
+tion. As depicted in Fig. 7, the recognition of all objects is          RANSAC (Random Sample Consensus) algorithm are
+accurately achieved within 100ms.                                       commonly employed to remove irrelevant background
+   The YOLOv5 network effectively distinguishes between                 point clouds. The irrelevant background captured by the
+the three types of workpieces in diverse placement scenar-              3D camera typically refers to areas distant from the robot
+ios, exhibiting high precision and swift recognition speeds,            welding zone or regions inaccessible to the robotic arm but
+rendering it suitable for proficient application in welding             whose point cloud information can still be captured by the
+workpiece recognition tasks.                                            LFoV 3D camera.
+
+
+
+
+                                                                                                                           13
+6498                                                  The International Journal of Advanced Manufacturing Technology (2026) 143:6491–6507
+
+Fig. 7 Model recognition results
+
+
+
+
+   The irrelevant point clouds beneath the welding worktable         on the welding worktable, and (b) shows the scene point
+can be removed by fitting a plane to the worktable surface           cloud captured by the 3D camera, which appears to be
+using the RANSAC algorithm. This involves capturing the              quite cluttered with numerous invalid points. This clut-
+point cloud of the welding worktable surface before welding          tered state of the point cloud would significantly affect the
+and fitting a three-dimensional plane to it using the RANSAC         accuracy and speed of point cloud registration. (c) displays
+algorithm. Once the fitting is complete, the spatial equation of     the welding workpiece surface point cloud obtained after
+the worktable plane (Ax + By + Cz + D = 0) is obtained. Sub-         removing the plane. At this stage, mostly the point cloud
+sequently, when capturing point clouds using the 3D camera           of the workpiece surface is retained, with irrelevant points
+again, the useless points located below the welding worktable        removed.
+plane can be directly filtered out based on this equation.              On the other hand, radius filtering and statistical filter-
+   The irrelevant point clouds surrounding the worktable             ing are employed to remove outliers from the point cloud.
+can be removed using conditional filtering. Specifically,            Radius filtering involves conducting spatial neighborhood
+pass-through filters are set along the X, Y, and Z axes of the       searches for all points based on K-D trees. If the number
+camera coordinate system to retain only points within the            of other points within a radius R sphere around a point is
+defined spatial region of interest (ROI). The range limits are       less than N, the point will be removed. Here, the radius
+determined based on the known physical dimensions of the             R and the number N are parameters set by the user, typi-
+welding table and camera installation height. For example,           cally set to R = 5 mm and N = 15–25 based on the camera’s
+points with coordinates outside [Xmin, Xmax], [Ymin, Ymax],          imaging precision. Statistical filtering analyzes the neigh-
+and [Zmin, Zmax] are excluded. This ensures that only the            borhood of each point statistically, estimating a Gaussian
+workpiece and nearby surface region remain in the pro-               distribution of distances from each point to its neighboring
+cessed point cloud, effectively reducing background inter-           points and filtering the point cloud based on this distribu-
+ference before registration.                                         tion. Statistical filtering primarily enhances the quality of
+   Taking the welding scene depicted in Fig. 8 as an exam-           the point cloud by removing outliers after initial removal
+ple, (a) represents the actual scene of workpiece placement          using radius filtering (Fig. 9 ).
+
+
+
+
+13
+The International Journal of Advanced Manufacturing Technology (2026) 143:6491–6507                                            6499
+
+Fig. 8 Remove unused point
+cloud result, (a) Image of actual
+welding scene, (b) Point cloud
+image of welding scene, (c) Plane
+fit and remove, (d) Obtained
+point cloud
+
+
+
+
+Fig. 9 The comparison of the
+workpiece surface point cloud,
+(a) Before the filtering, (b) After
+the filtering
+
+
+
+
+4.1.2 Downsampling of point clouds                                      accuracy in point cloud registration, thereby enhancing the
+                                                                        precision of welding workpiece positioning.
+The source point cloud for point cloud registration is obtained            In this paper, the workpiece surface point cloud obtained
+by random sampling from a model file (e.g.,.obj file). As               from the 3D camera is preprocessed using a K-D tree. The
+shown in Fig. 10, the model point cloud obtained through                preprocessing involves calculating the average distance
+random sampling is typically uneven, with an uncertain                  between each point and its nearest neighbor ( davg min ) in
+number of points within a unit volume. However, for the                 the filtered workpiece surface point cloud. Subsequently,
+process of accurate point cloud registration, the densities of          this average distance is used as the downsampling param-
+the source and target point clouds should be approximately              eter for voxel grid downsampling using the centroid voxel
+equal. Approximate point cloud density facilitates improved             grid algorithm to process the model point cloud.
+
+
+
+                                                                                                                         13
+6500                                               The International Journal of Advanced Manufacturing Technology (2026) 143:6491–6507
+
+Fig. 10 The comparison of the
+workpiece surface point cloud,
+(a) Uneven, (b) Even
+
+
+
+
+Fig. 11 The comparison of the
+workpiece surface point cloud,
+(a) Before downsampling, (b)
+After downsampling
+
+
+
+
+   As shown in Fig. 11, the left image displays the point         The translational component can be removed with the use of
+cloud extracted from the top surface of the calibration tar-      the centroids of the two point clouds:
+get, with a total of 38,892 points. The right image shows
+                                                                  y = Rx (10)
+                                                                    ′        ′
+the downsampled point cloud obtained after voxel downs-
+ampling, containing 672 points. After downsampling, the
+point cloud’s scale is reduced to approximately 1.7% of its                          −            −   −   1∑ n        −   1∑ n
+                                                                  Where, x′ = xi − P , y ′ = yi − Q, Q=          yi , P =        xi .
+original size. It is evident that the downsampled point cloud                                             n  i=1          n  i=1
+
+of the calibration target still retains the original geomet-
+ric shape information effectively, indicating the successful      Then, the computation of the variance σ and the covariance
+preservation of the target’s geometry with appropriate scal-      matrix H for the two point clouds is as follows:
+ing during downsampling.
+                                                                             ∑n           2
+                                                                  σ x = n1                    (11)
+                                                                                       ′
+                                                                                 i=1 ∥xi ∥
+4.2 Point cloud registration algorithm
+                                                                             ∑n           2
+                                                                  σ y = n1                    (12)
+                                                                                       ′
+
+In the presence of corresponding points between the source                       i=1 ∥yi ∥
+
+point cloud P and the target point cloud Q, obtained
+                                                                        1 ∑ ′ ′T
+                                                                             n
+through the rigid transformation matrix, the registration of      H=         x y (13)
+point clouds can be achieved by solving for the rigid trans-            n i=1 i i
+formation matrix between the source and target point clouds.
+   Let xi ∈ P denote corresponding points in the source           Finally, performing Singular Value Decomposition (SVD)
+point cloud, and yi ∈ Q denote corresponding points in            on H as H = U Σ V T , the optimal rotation matrix R∗ is
+the target point cloud. A rotation matrix R and a translation     given by:
+vector t are applied to P such that it aligns with Q, which
+can be formulated as:                                             R∗ = V U T (14)
+
+yi = Rxi + t (9)                                                 Then, the corresponding optimal translation vector is
+                                                                  given by:
+
+
+
+13
+The International Journal of Advanced Manufacturing Technology (2026) 143:6491–6507                                                6501
+
+      −           −
+t∗ = Q − s∗ R∗ P (15)                                                     Therefore, in the target point cloud Q, for each point, can-
+                                                                        didate points are searched within the shells of |∥a − b∥ ± e |
+As seen, when the corresponding point pairs of two point                and |∥c − d∥ ± e | by considering them as centers of
+clouds are known, the optimal rigid transformation matrix               spheres. The distances of all intersection points of candidate
+can be obtained through the algorithm described above.                  points are calculated and stored in a three-dimensional grid
+Therefore, the point cloud registration problem is trans-               G with a unit size of ϵ . Based on the angle θ between ab
+formed into the problem of searching for the best matching              and cd, nodes in the grid G are extracted approximately
+point pairs in unordered point clouds. This paper achieves              equal, and four points whose lines’ angles are close to θ
+point cloud registration through two steps: coarse registra-            are selected as candidate corresponding points of B in Q.
+tion and fine registration.                                                Finally, the set of all corresponding points is transformed
+                                                                        with B , and the transformation matrix with the highest
+4.2.1 Coarse registration of point clouds                               matching accuracy is determined as the registration result
+                                                                        by comparing the maximum common point set.
+The Super 4PCS [23] algorithm is employed for coarse reg-
+istration of point clouds, aiming to find a relatively suitable         4.2.2 Fine registration of point clouds
+initial position for the point clouds so that the source and
+target point clouds can have the largest possible overlap               The most commonly used algorithms for fine registration of
+area, preparing for subsequent fine registration.                       point clouds are the ICP (Iterative Closest Point) series algo-
+    Based on the 4PCS [24] algorithm, Super 4PCS utilizes               rithms [25]. These algorithms search for the nearest points in
+the affine invariance of four coplanar points to search for             the source point cloud P to the target point cloud Q as match-
+corresponding point pairs for registration. Super 4PCS                  ing points. They then utilize the constraints equation obtained
+employs a sphere shell and rasterization grid partitioning              from Eq. 18 to solve for the transformation matrix. After
+to extract corresponding point pairs and uses angle con-                obtaining the transformation matrix, the corresponding trans-
+straints to reduce the generation of invalid point pairs,               formation is applied to the source point cloud, and this process
+thereby reducing the number of erroneous matches and                    is repeated until the iterative termination condition is met.
+improving the overall efficiency and accuracy of point                                      ∑n                    2
+cloud registration. The specific workflow is as follows:                 R∗ , t∗ = argmin      i=1 ∥Rxi + t − yi ∥    (18)
+    In the source point cloud P , randomly select four
+coplanar points as the base, denoted as B = {a, b, c, d}.               The main issue with the ICP algorithm is that if the algo-
+Considering ab and cd relative to point e, there exist two              rithm lacks a good initial position, it can easily fall into a
+independent ratios for three collinear points:                          local optimum due to its use of Euclidean distance as the
+{                                                                       metric function, making it susceptible to noise and outliers.
+    r1 = ∥a − e∥/∥a − b∥                                                In this paper, the Welsch function is employed as the dis-
+    r2 = ∥c − e∥/∥c − d∥ (16)                                          tance metric function. In data without outliers, the Welsch
+                                                                        function approximates the Euclidean distance. Addition-
+r1 and r2 possess affine invariance, allowing the unique                ally, its non-convex, smooth, and bounded properties can
+definition of four points. Utilizing this, the corresponding            enhance the robustness of the ICP algorithm against outli-
+point pairs of B in the target point cloud can be searched.             ers. Therefore, the equation above is rewritten as:
+The following equation is used to compute the midpoint                                      ∑n
+between two points in Q:                                                 R∗ , t∗ = argmin      i=1 ψ v ∥Rxi + t − yi ∥   (19)
+{                                                                          Where   ψ v is ( the Welsch   function, defined as:
+    e1 = q1 + r1 (q2 − q1 )                                                                       )
+    e2 = q1 + r2 (q2 − q1 )       (17)                                                        x2
+                                                                         ψ v (x) = 1 − exp − 2v2 . Here, v is a tunable parameter
+                                                                        is used to control the upper bound of the function.
+Each line segment has two e1 or e2 . If any one of the e1
+from the first line segment coincides with any one of the e2               To improve the computational efficiency of the model,
+from the second line segment, or falls within a very small              the rigid transformation matrix is represented in the form
+distance range, then it can be assumed that the four end-               of Lie algebra, forming a vector space closed under addi-
+points corresponding to these two line segments may be the              tion. In this space, new iteration values are computed by
+corresponding points of B in Q.                                         minimizing the residual values of the previous m steps of
+
+
+
+
+                                                                                                                             13
+6502                                                    The International Journal of Advanced Manufacturing Technology (2026) 143:6491–6507
+
+
+iteration, using the Anderson algorithm to accelerate the
+solution.
+        ( ) ∑m       ( (      )   (     ))
+xk+1 = G xk − j=1 λ j G xk−j+1 − G xk−j    (20)
+                     ( )
+In the equation, G xk represents the position of point
+ x after k iterations. λ j is the optimal affine coefficient,
+obtained by minimizing the following equation:
+                       ∑k         (                      )
+λ j = argmin∥E (k) −    j=1 λ j       E (k−j+1) − E (k−j) ∥ (21)
+
+Where E (k−j) represents the error function, defined as
+               (     )
+ E (k−j) = G xk−j − xk−j . Since it is desired for the
+error to gradually approach zero during iterations, it is spec-
+                      ( )
+ified that E (k) = G xk .
+   Anderson acceleration is a quasi-Newton-type method                 Fig. 12 Calibration accuracy verification cuboid steel plate
+that improves the convergence speed of fixed-point itera-
+tions by linearly combining several previous iterates. In
+the context of ICP, it can accelerate convergence when the
+residual function is locally smooth and the Jacobian remains
+well-conditioned.
+   However, when large outliers or discontinuous residu-
+als occur, the acceleration term may lead to divergence. To
+avoid this, our implementation monitors the decrease of the
+objective function at each iteration and reverts to the previ-
+ous update if the function value increases, thereby maintain-
+ing stability.
+
+
+5 Experimental validation and analysis
+
+5.1 Calibration accuracy verification
+                                                                       Fig. 13 Camera hand-eye calibration accuracy results
+For the actual welding guidance process, the accuracy of
+hand-eye calibration significantly affects the final precision         at different heights of the workstation (experimenting with
+of workpiece positioning, subsequently impacting the pre-              heights of 0 mm, 100 mm, 200 mm, 300 mm and 400 mm
+cision of offline programming. Therefore, it is essential to           respectively), as depicted in Fig. 12. By altering the position
+validate the precision of the hand-eye calibration method              of the object five times and conducting the above experi-
+described above.                                                       ment each time, the error of hand-eye calibration on the
+   The specific validation method involves initially plac-             workstation range can be obtained.
+ing an object with distinct contours near the welding work-                The specific error results of the hand-eye calibration are
+station, such as a rectangular steel plate. By capturing the           presented in Fig. 13, indicating an average error of 2.81 mm
+scene point cloud with the camera, the coordinates of the              at the welding workstation, with a maximum error reaching
+four corners of the rectangular steel plate in the point cloud         3.12 mm. Upon analysis, it is determined that the primary
+can be computed. Subsequently, after transformation using              source of hand-eye calibration error stems from inaccura-
+the hand-eye matrix, the coordinates of the corners are                cies arising from the determination of marker coordinates
+obtained in the robot base coordinate system. Simultane-               due to registration precision. Nevertheless, owing to the
+ously, the robot TCP is utilized to tap the four corners of the        accuracy of the markers and the limited presence of specular
+rectangular steel plate to ascertain their precise coordinates         reflections, the integrity and precision of both the source and
+in the robot base coordinate system. By comparing the two              target point clouds remain high. Consequently, the registra-
+sets of coordinates, the deviation between the point coor-             tion error is relatively minor, and significant error reduction
+dinates can be determined. This experiment is conducted                can still be achieved through inverse deformation methods.
+
+
+
+13
+The International Journal of Advanced Manufacturing Technology (2026) 143:6491–6507                                                      6503
+
+
+Therefore, meticulous design of the calibration positions is
+crucial. Recording predefined calibration positions enables
+their direct utilization in subsequent calibrations, thereby
+mitigating systematic errors in the calibration process.
+   Experimental observations reveal that the accuracy of
+practical hand-eye calibration improves with an increase in
+the number of effective calibration poses, particularly evi-
+dent with the addition of the initial 10 robot poses. How-
+ever, as the number of poses exceeds 20, the incremental
+improvement in hand-eye calibration accuracy becomes less
+pronounced. Considering the necessity to keep the calibra-
+tion process within a reasonable timeframe, the final deci-
+sion is to settle on 20 calibration poses.                              Fig. 14 Calibration reference poses
+   Twenty calibration poses are provided as reference, as
+depicted in Fig. 14. The selection of these poses comprehen-
+sively considers both the minimization of normalized rotation
+axis vector dot products and the range of movement of the
+marker in space. They are primarily divided into four regions
+(①②③④), with each region rotating around two symmetrical
+axes. At these rotations, the normalized rotation axis vector dot
+product equals zero. Additionally, the four regions are evenly
+distributed across different areas in the 3D camera’s field of
+view, as illustrated in Fig. 15. Validation confirms that the use
+of these 20 calibration poses results in high accuracy in hand-
+eye calibration, meeting the requirements for practical use.
+                                                                        Fig. 15 Distribution of markers in camera field of view
+5.2 Validation of registration accuracy
+                                                                        of rotation between the actual point clouds in the welding
+The accuracy of registration directly determines the final              process. The distance between the actual welding model
+positioning precision. This study initially verifies the reg-           point cloud and the workpiece surface point cloud in the
+istration accuracy using partial point cloud data from the              Z-direction is approximately 1500 mm, while in the X and
+Stanford Point Cloud Dataset. The experimental dataset                  Y directions, it ranges from 0 to 500 mm. Therefore, within
+comprises four point cloud models: Bunny, Happy Buddha,                 the operational range, random offset distances were gener-
+Dragon, and Armadillo. These models were acquired using                 ated. Rotation angles were randomly generated within the
+a Cyberware 3030 line laser scanner from multiple angles.               range of 0 to 360 degrees without any limitations. Gauss-
+    To validate the registration accuracy, by applying rota-            ian noise with a magnitude of 0.1 mm was added to each
+tion and translation to the original point cloud, two point             point. The generated rotation angles and translation magni-
+clouds were generated. These two point clouds were then                 tudes were recorded as the standard transformation matrix
+respectively treated as the source and target point clouds              and compared with the registration results. The registration
+for registration calculation. The magnitude of rotation and             error metrics employed include angular error and relative
+translation was determined based on the distance and degree             position error, as depicted in Table 4.
+
+
+Table 4 Registration results of     Models                                 Times         angular error                relative position error
+Stanford 3D model                                                                        ([ α , β , γ ]/°)            ([x, y, z]/%)
+                                    Coarse            Bunny                3.2 s         [0.716, 0.838, 0.679]        [0.690, 0.675, 0.759]
+                                    Registration      Happy Buddha         5.5 s         [0.898, 0.686, 0.743]        [1.07, 0.864, 1.17]
+                                                      Dragon               6.7 s         [0.712, 0.626, 0.943]        [0.692, 1.254, 1.43]
+                                                      Armadillo            4.8 s         [0.706, 0.652, 0.638]        [0.747, 0.726, 0.823]
+                                    Fine              Bunny                1.75 s        [1.7, 2.1, 0.9] * 10−3       [0.9, 2.7, 0.8] * 10−4
+                                    Registration      Happy Buddha         25.61 s       [0.8, 1.6, 1.2] * 10 −3
+                                                                                                                      [0.8, 1.6, 1.2] * 10−4
+                                                      Dragon               17.49 s       [2. 2, 0.6, 1.9] * 10−3      [1.1, 1.3, 0.9] * 10−2
+                                                      Armadillo            10.94 s       [0.7, 1.5, 1.8] * 10 −3
+                                                                                                                      [1.7, 0.8, 2.1] * 10−4
+
+
+
+                                                                                                                                  13
+6504                                                 The International Journal of Advanced Manufacturing Technology (2026) 143:6491–6507
+
+
+Table 5 Registration results of welding workpiece models            5.3 Workpiece localization precision verification
+Models         Coarse Registration         Fine Registration
+               Time (s) RMSE (mm) Time(s) RMSE (mm)
+                                                                    The workpiece’s initial positioning accuracy can be evalu-
+Plate          3.5          2.12            9.29      0.741
+                                                                    ated by iteratively selecting surface points of the workpiece
+Tee pipe       2.8          1.84            5.78      0.542
+                                                                    and directing the robot to move to corresponding positions.
+Cross brace 5.7             2.03           11.45      0.871
+                                                                    By examining the distance between the robot’s TCP end
+                                                                    effector and the selected points, it becomes evident that the
+    From the aforementioned registration results, it is evident     deviation between the workpiece position obtained through
+that the precision of the point cloud registration algorithm        offline programming software and its actual spatial position
+meets the requirements for localization.                            is visually less than 5 mm for both 3D-printed and real metal
+    Further testing of registration accuracy was conducted          workpieces, as Fig. 17. For a more precise estimation of the
+using actual workpiece point clouds. As the spatial position        initial positioning error, the following methodology can be
+of the workpiece cannot be determined, it is not possible to        employed.
+calculate angular and positional errors. Hence, registration            Initially, within the offline programming software for
+time and root mean square error (RMSE) of corresponding             workpiece positioning, select three or more surface points
+points were utilized for assessment. The registration results       on the workpiece surface, recording the positions and coor-
+are presented in Table 5 and the visualization of results is        dinates of these points. Subsequently, utilize the robot’s
+depicted in Fig. 16.                                                TCP to maneuver and make contact with the corresponding
+    From the above results, it can be observed that the reg-        surface points of the actual workpiece, concurrently record-
+istration process is typically completed within 20 s, with a        ing the robot coordinates of these points. The coordinates
+fine registration error (RMSE) of less than 0.871 mm, thus          obtained by touching the surface with the robot’s TCP accu-
+meeting the requirements for general welding applications.          rately delineate the spatial position of the workpiece surface.
+
+
+Fig. 16 Welding workpiece point
+cloud robust ICP registration
+results
+
+
+
+
+Fig. 17 Localization preci-
+sion verification experiment
+on 3D-printed workpieces of
+different pose(a-c) and real metal
+workpieces(d-e)
+
+
+
+
+13
+The International Journal of Advanced Manufacturing Technology (2026) 143:6491–6507                                                        6505
+
+
+
+
+Fig. 18 The average angle error and distance error of the initial positioning
+
+
+   Next, utilize the recorded coordinates of the points                         5.4 Comparison and discussion
+from the offline programming software, and the coordi-
+nates are recorded by touching the surface with the robot                       In this section, comparative experiments were conducted to
+as the source point cloud and target point cloud for registra-                  demonstrate the advantages of the proposed algorithm more
+tion, respectively. Each point in the source point cloud is                     comprehensively. As shown in Table 7, compared with the
+matched one-to-one with a point in the target point cloud.                      methods reported in [15] and [16], the camera in this work
+Employ the Umeyama algorithm to compute the registration                        adopts an eye-to-hand (eye-out-of-hand) mounting configu-
+rigid transformation matrix, thus elucidating the disparities                   ration. Combined with the proposed processing and regis-
+in position and posture between the workpiece model in the                      tration framework, this configuration enables a significantly
+offline programming software and the actual spatial model.                      larger perception range and allows the system to capture
+   The workpiece is placed in five different positions on the                   the global geometry of the workpiece before welding. This
+workbench. Following the aforementioned method and to                           improves the adaptability of the method to various work-
+reduce errors, five surface points are used for touching. The                   ing conditions. In contrast to [19], which relies on binocular
+spatial pose accuracy of the workpiece model positioning                        stereo reconstruction, our system employs structured-light
+completed by the welding initial positioning system is veri-                    3D vision, which provides higher measurement accuracy,
+fied. The standard is the deviation in the X, Y, and Z direc-                   better robustness to surface texture, and greater flexibility in
+tions relative to the robot’s base coordinate system, and the                   large-scale industrial environments.
+angular deviation α , β , γ (°). The average initial position-                     Although [17] achieved good performance in extracting
+ing accuracy of the workpiece model obtained is shown in                        intersecting weld seams through a customized geometric
+Fig. 18, and Table 6.                                                           extraction algorithm, our approach determines the weld
+   An assessment of the accuracy in the workpiece’s ini-                        seam position implicitly by first estimating the pose of the
+tial positioning indicates that the average angular deviation                   workpiece via point cloud registration. This effectively sim-
+between the workpiece in the offline programming software                       plifies the weld detection pipeline and makes the method
+and its actual spatial orientation is approximately 1.28°, with                 more suitable for complex or irregular workpiece structures,
+an average positional deviation of approximately 3.57 mm.                       where explicit seam extraction may be unstable or difficult
+With these nominal discrepancies, the offline programming                       to generalize.
+software adeptly devises welding trajectories and conducts                         It should be noted that, since our method adopts an
+collision detection for the robot’s movement path, thereby                      eye-to-hand configuration with a large field-of-view cam-
+satisfying the practical demands for utilization.                               era installed at a working distance of approximately 2 m,
+
+Table 6 Average localization precision of workpiece models
+                                                                                Table 7 Comparison of the different methods
+Models              angular error             relative position error
+                                                                                Models                    Time                   position error
+                    ([ α , β , γ ]/°)         ([x, y, z]/mm)
+                                                                                In [13]                   10 ± 2s                1.2 ± 0.2 mm
+Plate               [1.47 1.21 1.07]          [3.87 3.71 2.60]
+                                                                                In [16]                   -                      9.3 mm
+Tee pipe            [0.75 0.67 0.81]          [2.75 2.91 2.84]
+                                                                                Proposed                  8 ± 3s                 4.25 ± 1.3 mm
+Cross brace         [1.42 1.27 1.38]          [3.75 3.41 3.65]
+
+
+
+                                                                                                                                     13
+6506                                              The International Journal of Advanced Manufacturing Technology (2026) 143:6491–6507
+
+
+the achievable positioning accuracy is inherently lower          In future work, the proposed method will be extended to
+than that of eye-in-hand systems operating at short ranges       real-time welding guidance and applied to more complex
+(typically < 300 mm), due to resolution limits. However, in      industrial scenarios. Further improvements in registration
+practical applications, the coarse weld path obtained from       accuracy and robustness through multi-sensor fusion and
+the proposed LFoV vision system is subsequently refined          deep learning-based approaches will also be explored.
+using an eye-in-hand laser sensor, which ensures final weld-
+ing accuracy. Our research team has previously conducted         Acknowledgements This work is partly supported by the National
+                                                                 Natural Science Foundation of China under the Grant No. 61973213,
+related studies on this hierarchical sensing strategy.           52505411, and Inner Mongolia-SJTU Science and Technology Coop-
+                                                                 eration Special Project (2023XYJG0001-01-01).
+
+6 Conclusion                                                     Declarations
+
+Adaptive planning of welding paths for complex compo-            Competing interests The authors declare that they have no known
+nents is crucial for achieving flexible robot welding. To        competing financial interests or personal relationships that could have
+                                                                 appeared to influence the work reported in this paper.
+improving the efficiency of robot welding, this paper estab-
+lishes a 3D vision-based autonomous robot welding system,
+focusing on the problem of adaptive planning of welding
+paths for complex components. The following conclusions
+                                                                 References
+are drawn:                                                       1.    Cao Y, Zhou Q, Yuan W, Ye Q, Popa D, Zhang Y (2024) Human-
+                                                                       robot collaborative assembly and welding: a review and analysis
+1. A hand-eye calibration method for LFoV cameras is                   of the state of the art. J Manuf Process 131:1388–1403
+   proposed. The selection of hand-eye calibration poses         2.    Wang Q, Jiao W, Yu R, Johnson MT, Zhang Y (2019) Virtual real-
+                                                                       ity robot-assisted welding based on human intention recognition.
+   is guided by minimizing the dot product of the normal-              IEEE Trans Autom Sci Eng 17(2):799–808
+   ized rotation axis vectors, balancing calibration accu-       3.    Cao Y, Zhang Y (2025) Control of DE-GMAW through human–
+   racy and time consumption. Twenty sets of calibration               robot collaboration. Weld World 69(5):1459–1468
+   poses are provided as references for pose selection. The      4.    Chen SB (2015) On intelligentized welding Manufacturing. The
+                                                                       advances in intelligent systems and computing, vol 363. Springer,
+   overall calibration accuracy of the 3D vision system is             pp 3–34
+   2.81 mm, which has been verified to meet the initial          5.    Fan XA, Gao X, Liu G, Ma N, Zhang Y (2021) Research and
+   positioning requirements for welding workpieces.                    prospect of welding monitoring technology based on machine
+2. By capturing scene images through the RGB camera of                 vision. Int J Adv Manuf Technol 115:3365–3391
+                                                                 6.    Guo Q, Yang Z, Xu J, Jiang Y, Wang W, Liu Z, Zhao W, Sun Y
+   the 3D camera and determining the objects to be located             (2024) Progress, challenges and trends on vision sensing tech-
+   via the YOLOv5 object detection module, the algorithm               nologies in automatic/intelligent robotic welding: state-of-the-
+   achieves a workpiece detection accuracy of 93.2%,                   art review. Robotics and Computer-Integrated Manufacturing
+   ensuring accurate recognition of welding workpieces.                89:102767
+                                                                 7.    Wei S, Ma H, Lin T, Chen S (2010) Autonomous guidance of
+3. A three-dimensional point cloud registration algorithm              initial welding position with single camera and double positions
+   is designed to achieve autonomous guidance of weld-                 method. Sens Rev 30(1):62–68
+   ing components: irrelevant point clouds are removed           8.    Fang W, Xu X, Tian X (2022) A vision-based method for nar-
+   through RANSAC, and filtering is performed to                       row weld trajectory recognition of arc welding robots. Int J Adv
+                                                                       Manuf Technol 121(11):8039–8050
+   improve point cloud quality; the point cloud obtained         9.    Shah HNM, Sulaiman M, Shukor AZ, Kamis Z (2018) An
+   from the workpiece surface by the 3D camera is used                 experiment of detection and localization in tooth saw shape for
+   as the registration target point cloud, and the sampled             butt joint using KUKA welding robot. Int J Adv Manuf Technol
+   point cloud of the workpiece model is used as the source            97:3153–3162
+                                                                 10.   Chu Y, Feng D, Liu Z, Zhang L, Zhao Z, Wang Z, Xia XG (2022)
+   point cloud. The Super 4PCS algorithm and Robust ICP                A fine-grained attention model for high accuracy operational
+   algorithm are respectively used for coarse registration             robot guidance. IEEE Internet Things J 10(2):1066–1081
+   and fine registration.                                        11.   Ma Y, Fan J, Deng S, Luo Y, Ma X, Jing F, Tan M (2021) Efficient
+4. Preliminary positioning experiments are conducted on                and accurate start point guiding and seam tracking method for
+                                                                       curve weld based on structure light. IEEE Trans Instrum Meas
+   typical welded joints in several welding scenarios. The             70:1–10
+   algorithm completes the preliminary positioning of the        12.   Meng K, Wang T, He J, Du L (2024) Robot welding process plan-
+   workpiece within an average of 15 s, with an average                ning and process parameter prediction of medium-thick plate
+   angular error of 1.28° and an average positional error              based on three-line laser. Measurement 233:114740
+                                                                 13.   Cibicik A, Njaastad EB, Tingelstad L, Egeland O (2022) Robotic
+   of 3.57 mm, meeting the requirements for welding pre-               weld groove scanning for large tubular T-joints using a line laser
+   liminary positioning accuracy.                                      sensor. Int J Adv Manuf Technol 120(7):4525–4538
+
+
+
+13
+The International Journal of Advanced Manufacturing Technology (2026) 143:6491–6507                                                         6507
+
+14. Zhou B, Liu Y, Xiao Y, Zhou R, Gan Y, Fang F (2021) Intelligent           Germany, September 10–12, 2003. Proceedings 25 (pp. 548–
+    guidance programming of welding robot for 3D curved welding               556). Springer Berlin Heidelberg
+    seam. IEEE Access 9:42345–42357                                     22.   Redmon J, Divvala S, Girshick R, Farhadi A (2016) You only
+15. Lu Z, Fan J, Hou Z, Deng S, Zhou C, Jing F (2021) Automatic 3D            look once: Unified, real-time object detection. In Proceedings of
+    seam extraction method for welding robot based on monocular               the IEEE conference on computer vision and pattern recognition
+    structured light. IEEE Sens J 21(14):16359–16370                          (pp. 779–788)
+16. Yang L, Liu Y, Peng J, Liang Z (2020) A novel system for off-       23.   Mellado N, Aiger D, Mitra NJ (2014) Super 4pcs fast global
+    line 3D seam extraction and path planning based on point cloud            pointcloud registration via smart indexing. Comput Graph Forum
+    segmentation for arc welding robot. Robot Comput Integr Manuf             33(5):205–215
+    64:101929                                                           24.   Aiger D, Mitra NJ, Cohen-Or D (2008) 4-points congruent sets
+17. Geng Y, Zhang Y, Tian X, Zhou L (2024) A novel 3D vision-based            for robust pairwise surface registration. In ACM SIGGRAPH
+    robotic welding path extraction method for complex intersection           2008 papers (pp. 1–10)
+    curves. Robot Comput Integr Manuf 87:102702                         25.   Besl PJ, McKay ND (1992) Method for registration of 3-D
+18. Yuankai Z, Yong J, Xincheng T, Xiaolong X, Yusen G, Min L                 shapes. In Sensor fusion IV: Control paradigms and data struc-
+    (2023) A point cloud-based welding trajectory planning method             tures, vol 1611. Spie, pp 586–606
+    for plane welds. Int J Adv Manuf Technol 125(3):1645–1659
+19. Wang T, Li Q, He J (2024) A precise guiding technology for          Publisher’s note Springer Nature remains neutral with regard to juris-
+    V-groove initial weld point based on binocular vision and struc-    dictional claims in published maps and institutional affiliations.
+    tured light vision. Int J Adv Manuf Technol 135(9):4511–4530
+20. Daniilidis K, Bayro-Corrochano E (1996) In Proceedings of 13th      Springer Nature or its licensor (e.g. a society or other partner) holds
+    International Conference on Pattern Recognition 1:318–322           exclusive rights to this article under a publishing agreement with the
+21. Schmidt J, Vogt F, Niemann H (2003) Robust hand–eye calibra-        author(s) or other rightsholder(s); author self-archiving of the accepted
+    tion of an endoscopic surgery robot using dual quaternions. In      manuscript version of this article is solely governed by the terms of
+    Pattern Recognition: 25th DAGM Symposium, Magdeburg,                such publishing agreement and applicable law.
+
+
+
+
+                                                                                                                                    13
+

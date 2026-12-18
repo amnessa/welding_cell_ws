@@ -1,0 +1,493 @@
+    Communicating Unknown Objects to Robots
+          through Pointing Gestures
+
+    Bjarne Großmann, Mikkel Rath Pedersen, Juris Klonovs, Dennis Herzog,
+                  Lazaros Nalpantidis, and Volker Krüger
+
+                   Robotics, Vision and Machine Intelligence Lab.,
+              Department of Mechanical and Manufacturing Engineering,
+               Aalborg University Copenhagen, Copenhagen, Denmark
+               {bjarne,mrp,juris,deh,lanalpa,vok}@m-tech.aau.dk
+
+
+
+       Abstract. Delegating tasks from a human to a robot needs an eﬃcient
+       and easy-to-use communication pipeline between them - especially when
+       inexperienced users are involved. This work presents a robotic system
+       that is able to bridge this communication gap by exploiting 3D sensing
+       for gesture recognition and real-time object segmentation. We visually
+       extract an unknown object indicated by a human through a pointing
+       gesture and thereby communicating the object of interest to the robot
+       which can be used to perform a certain task. The robot uses RGB-D
+       sensors to observe the human and ﬁnd the 3D point indicated by the
+       pointing gesture. This point is used to initialize a ﬁxation-based, fast
+       object segmentation algorithm, inferring thus the outline of the whole
+       object. A series of experiments with diﬀerent objects and pointing ges-
+       tures show that both the recognition of the gesture, the extraction of the
+       pointing direction in 3D, and the object segmentation perform robustly.
+       The discussed system can provide the ﬁrst step towards more complex
+       tasks, such as object recognition, grasping or learning by demonstration
+       with obvious value in both industrial and domestic settings.
+
+       Keywords: Human-Robot Interaction (HRI), Pointing Gestures, Ob-
+       ject Extraction, Autonomous Mobile Robots.
+
+
+1    Introduction
+
+Autonomous robotic systems are increasingly integrated into daily life, not only
+in industrial but gradually also in household environments. Therefore, more and
+more people ﬁnd themselves in situations where they have to interact with robots
+– giving them instructions or requesting their assistance. However, the transition
+from a user’s abstract task description in his mind to a list of concrete actions
+which can be executed by a robot is a big challenge; especially since the user is,
+in most cases, not a robot expert.
+   In this work we present a system that is able to bridge this gap by exploiting
+3D sensing for gesture recognition and real-time object segmentation. We have
+employed the modular concept of skills [9] to merge pointing gesture recognition
+
+M. Mistry et al. (Eds.): TAROS 2014, LNAI 8717, pp. 209–220, 2014.
+
+c Springer International Publishing Switzerland 2014
+210    B. Großmann et al.
+
+
+
+
+                (a)                                       (b)
+
+Fig. 1. Our scenario: communicating an unknown object to the robot by pointing (a)
+and steps for task delegation (b)
+
+and object extraction on a robot, which in turn has allowed us to establish a
+communication pipeline from an inexperienced user to a robotic system for task
+execution, as in the scenario depicted in Fig. 1(a).
+   Skills, as discussed in our previous work [9], provide a modular and easily
+expandable way to describe tasks in an object-centric manner; the parameter
+of the skill is the object or location the action is applied on. Furthermore, the
+pointing gesture provides a simple and natural way for users to communicate the
+point of interest to the robotic system. A ﬁxation-based visual segmentation step
+can then extract the actual object from that point of interest, by segmenting it
+from the environment, as shown in Fig. 2. Finally, we can use the derived ob-
+ject description to automatically ﬁll in the missing parameter, i.e. object shape,
+orientation or location, for a successful skill parametrization and execution.
+   The whole sequence of steps that allow the delegation of a task from a user to
+our considered robotic system is shown in Fig. 1(b). These steps are further dis-
+cussed in Sec. 3, while in Sec. 4 we experimentally evaluate the key components
+of this system in terms of robustness, accuracy and precision. The contribution
+of this work is twofold:
+ – First, we propose a system that can naturally bridge the communication gap
+   between a human and a robot when it comes to the delegation of a task that
+   involves previously unknown objects or locations.
+ – Then for achieving the ﬁrst, the skill provides the segmentation process with
+   the necessary aﬀordance and goal (e.g. pick, place) information while the seg-
+   mentation process provides in return the skill with the necessary aﬀordance
+   parameters.
+It is our belief that such a system can constitute the ﬁrst step towards enabling
+robots to perform even more complex tasks, such as object recognition, grasp-
+ing or learning by demonstration, applicable both in industrial and domestic
+scenarios.
+                          Communicating Objects through Pointing Gestures         211
+
+
+
+
+             Fig. 2. Extraction of indicated object by pointing gesture
+
+
+2    Background and Related Work
+
+One of the most intuitive ways of communication is the use of gestures, which
+has been widely adopted for Human-Robot Interaction (HRI) [4]. Amongst the
+most basic but also essential gestures is pointing which is naturally used by
+humans to identify a certain object or location in the environment. The use
+of pointing gestures to interface with computer systems or robots is not a new
+concept though [8, 13]. Deriving directions out of pointing gestures has been
+widely researched and various techniques have been proposed to enhance the
+precision and accuracy by e.g. extrapolating the line between the user’s eye and
+his ﬁngertips [3] instead of his elbow and wrist, or even by training a sophisticated
+model of pointing directions using Gaussian Process Regression [1].
+   However, the accurate interpretation of the pointing gesture is only a part
+of communicating the object of interest to a robot and the deduced pointing
+direction is just a means to an end for identifying it. It involves 3D perception of
+the environment and extracting the corresponding object out of the scene. The
+robust transition from one single point to the whole object around that point is
+still an open research topic. Recently, the work by Quintero et al. [11] proposed
+an interface for selecting objects in a 3D real world situation by computing the
+hit points of the pointing direction on the target object. Even though they use
+the hit point for tracking an object with the CAMSHIFT algorithm, information
+about the object is only given implicitly. But when performing an action on an
+object, an explicit description of it is needed to execute the skill eﬃciently. Hence,
+the next natural step is to extract the target object out of the scene.
+   Dividing an image of a scene into meaningful partitions is the classical problem
+of image segmentation [2]. However, generalized automatic image segmentation
+without prior knowledge is an ill-posed problem, as the correctness of the seg-
+mentation strongly depends on the goal or intention of the user [6].
+   On the other hand, by putting such a goal-oriented segmentation process into
+a skill-based context, we can turn the skill into an object-centric perceptive skill
+which uses the computed hit point as the object (or location) to perform the
+action on. The interest of the user (the hit point) and the skill itself are thereby
+212     B. Großmann et al.
+
+providing the necessary priors to the segmentation process such that only the
+region around the point has to be segmented. The beneﬁt is mutual: the skill
+essentially provides the segmentation process with the necessary aﬀordance and
+goal information, while the segmentation process provides in return the skill with
+the necessary aﬀordance parameters.
+   An approach for extracting the outline of an object using a given point of
+interest has been recently proposed by Mishra and Aloimonos [5,6] who apply the
+GraphCut algorithm on a polar-space-transformed image using a given ﬁxation
+point as the pole. This approach has been used and enhanced in our previous
+work [7] to create an algorithm for object extraction in near real-time and thereby
+making it a feasible approach to use in real world robotic scenarios. Instead of
+using only a few accurate, but complex and time-consuming stages during the
+algorithm, we implement a longer chain of less accurate but much faster modules.
+Thereby, the processing time of the whole system has been notably decreased
+and due to the additional stages, especially the GrabCut extension [12] applied
+in the end of the process, we are able to obtain results of the same or even higher
+quality.
+
+
+3     System Description
+
+We have developed and implemented our system on the mobile manipulator
+robot Little Helper. This robot is equipped with two RGB-D sensors, in par-
+ticular the Microsoft Kinect and the Asus Xtion PRO Live cameras, for HRI
+purposes. Our scenario involves a user pointing towards an object, which is pre-
+viously unknown to the robot (see Fig. 1(a)). The operation of our system can
+be coarsely divided into two phases. First, it continuously examines whether a
+pointing gesture is performed. When a pointing gesture is performed, it cap-
+tures both a depth and RGB image that contain the point, where the pointing
+direction intersects with the closest physical object. Then, this point is used to
+initialize a ﬁxation-based, fast object segmentation algorithm. The ﬁnal result
+is the outline of the identiﬁed object of interest in that image.
+
+
+3.1   Gesture Recognition and Fixation Point Generation
+
+Human tracking is based on the continuous data stream from the Asus Xtion
+RGB-D sensor using the free cross-platform driver OpenNI and the NiTE skeletal
+tracking library [10]. The Asus Xtion camera is mounted on top of a pole on the
+robot as illustrated in Fig. 1(a) for a broader view of a scene, enabling upper
+human body visibility. In our pointing scenario, only two joints were considered
+for estimating the 3D pointing direction of the user’s right forehand, namely
+his elbow and his wrist joints. A pointing gesture is only recognized when a) a
+signiﬁcant angle between a forehand vector and the vertical vector is detected,
+and b) the forearm is held somewhat steady for 1.5s. When a pointing gesture
+is registered, a pointing ray is deﬁned as a 3D vector with origin at the wrist,
+and direction from the elbow to the wrist joints.
+                         Communicating Objects through Pointing Gestures           213
+
+   For ﬁnding the ﬁxation point, we deﬁne a cylinder with a 1cm radius and the
+pointing vector being its center. We use this cylinder to search for intersection
+points of the pointing direction and the depth readings from the Xtion sensor.
+The point with minimal Euclidean distance from the intersection points to the
+location of the wrist is considered as a potential hit point with an object of
+interest. These hit points are iteratively retrieved and if no major deviations in
+3D occur within one second, the 3D coordinates of a potential ﬁxation point are
+calculated as a mean of the hit points from the last seconds frames.
+   Throughout this phase, visual feedback is provided to the user through a
+graphical user interface (GUI) to assist him. The main two windows of the GUI
+are shown in Fig. 3, where (a) is the tracking view, with real-time depth in-
+formation from the Xtion camera and (b) is the object view with the depth
+measurements overlaid with the RGB image from the Kinect sensor. The track-
+ing view shows the skeletal mapping of recognized main parts of the user’s upper
+body. Once the pointing gesture has been detected, the intersection of the point-
+ing direction and the depth readings from the Kinect is marked in the object
+view, shown in Fig. 3(b) as a red dot, indicating where the user is currently
+pointing. This information helps the user adjust the pointing direction and more
+accurately deﬁne ﬁxation points on objects of actual interest.
+
+
+
+
+            (a) Tracking view                        (b) Object view
+
+   Fig. 3. Visual feedback provided through the GUI on the robot’s front display
+
+
+
+   When a ﬁxation point is extracted, the Xtion camera is switched oﬀ and
+the Kinect camera is enabled. This camera is mounted on the front part of
+the mobile robot platform, for a closer view of objects placed in front of the
+robot. Both RGB-D cameras, which have overlapping views, are not operating
+simultaneously in order to avoid any interference in the depth readings, as both
+uses structured infra-red light. Both cameras are extrinsically calibrated in order
+to accurately register their output with respect to the robot’s coordinate system.
+The potential ﬁxation point from the Asus Xtion camera is then projected on
+the 3D reconstructed scene as generated by the Kinect sensor. The closest 3D
+214    B. Großmann et al.
+
+point from the point cloud of the Kinect sensor to the projected ﬁxation point is
+considered as a ﬁnal ﬁxation point, which can be used as an input for the object
+extraction algorithm.
+
+3.2   Object Extraction
+In this work, we implement the ﬁxation-based segmentation algorithm mainly
+based on our previous work [7]. Thereby, we solve the problem of inferring from
+a single point of interest given by the ﬁxation point generation module to the
+whole object of interest. This is done by rephrasing the general segmentation
+problem as a binary labelling problem in log-polar space for a single object. The
+algorithm is shown in Algorithm 1.
+   The initialization of the algorithm requires two inputs: the combined RGB-D
+image of the scene and the mentioned hit point. The ﬁrst step is the transfor-
+mation of the input image to the log-polar space with the hit point as a pole.
+We then detect the edges on the RGB and depth image using an approximated
+ﬁrst-order derivative of Gaussian kernel to create a probabilistic boundary map.
+Moreover, by computing the probabilistic boundary map in log-polar space, we
+imitate the blurred vision outside of the focus of a human visual system, as
+the transformation of a circular kernel to Cartesian coordinates results in an
+increasing kernel size proportional to the distance to the pole [7]. As this leads
+to higher boundary probabilities closer to the object, we implicitly incorporate
+a preference towards compact objects.
+
+
+Algorithm 1. Basic Algorithm for Object Extraction
+ 1: function ObjectExtraction(imageRGB, imageD, f ixation)
+ 2:    imageP olRGB ← toLogP olarSpace(imageRGB, f ixation)
+ 3:    imageP olD ← logP olarT ransf orm(imageD, f ixation)
+ 4:    edgeRGB ← edgeDetect(imageP olRGB)
+ 5:    edgeD ← edgeDetect(imageP olD)
+ 6:    boundaryM ap ← α ∗ edgeRGB + (1 − α) ∗ edgeD
+ 7:    mask ← emptyImage
+ 8:    for 1 to 3 do
+ 9:       mask ← applyGraphCut(boundaryM ap, mask)
+10:    for 1 to 5 do
+11:        mask ← applyGrabCut(boundaryM ap, imageP olRGB, mask)
+12:    maskCart ← toCartesianSpace(mask, f ixation)
+13:    object ← computeOutline(maskCart)
+14: return object
+
+
+   The probability boundary map is then used as a graph where each node
+represents a pixel and the weight of the links between those are initialized by
+the probabilities of the map. Then, a path through the probability boundary
+map is created by computing the minimum cut of the graph using the GraphCut
+algorithm. The path is the ‘optimal’ division of object and background pixels,
+                         Communicating Objects through Pointing Gestures       215
+
+i.e. the path itself deﬁnes the ‘optimal’ contour of the object in log-polar space
+in regard to the boundary map. The result of the graph cut algorithm is a binary
+mask with areas labelled as ‘inside’ or ‘outside’ the object.
+   Afterwards, an additional GrabCut algorithm is applied in order to compen-
+sate errors occurred during the edge detection and the graph cut. It uses the
+binary mask from the graph cut as an initialization and uses additional color
+information to reﬁne the results. After the transformation back to Cartesian
+space, the contour of the object can easily be extracted from this mask.
+
+
+4     Experimental Evaluation
+
+We have performed several experiments with our developed system to assess
+the operation and the results of its key components. More precisely, we have
+evaluated the precision and the accuracy of the pointing recognition and object
+extraction modules under a variety of situations.
+
+
+4.1   Pointing Recognition
+
+For the pointing recognition, we have compared the detected pointing vector to
+the position of a known object. In this case, we have used a QR code which 3D
+pose can be accurately detected by a RGB-D camera. We have then conducted
+a total of 7 experiments by pointing at the center of the QR code from diﬀerent
+angles and distances, and with diﬀerent users, 50 times each. Both the detection
+of the QR code and the recognition of pointing gestures have been captured
+with the same camera in the same position, in order to eliminate errors due
+to the extrinsic calibration between multiple cameras. We used the combined
+experiments to measure the general accuracy and precision of the recognized
+pointing gesture, as shown in Fig. 4.
+   Fig. 4(a) shows the precision of the pointing gestures given by the relative
+angular deviation from the mean pointing direction. The histogram shows that
+the reproducibility for the pointing recognition system is quite high – the average
+error is less than 3◦ with a maximum error of 10◦ . Therefore, when pointing at
+an object at a distance of 1m from the wrist, the distance error of the hit point
+in regard to the object center is about 5cm. In the general use-case, however,
+the distance between the user and the object is much smaller.
+   On the other hand, Fig. 4(b) shows the accuracy of the pointing gestures as
+the error with respect to the actually intended pointing direction (the center of
+the pointed object). It shows that the detected pointing directions are strongly
+biased – the mean error is shifted along the x-axis, suggesting a systematic an-
+gular error of 14◦ or about 24cm at a 1m distance. As the detection of the
+pointing direction is directly correlated to the used body tracking framework,
+it’s accuracy and precision of the tracked elbow and wrist will be propagated to
+the pointing direction recognition. The quality of the skeleton tracking system
+depends on various parameters, such as the silhouette of the user, his clothing
+or his pose in relation to the camera. The erroneous pointing directions were not
+216     B. Großmann et al.
+
+
+
+
+                   (a)                                        (b)
+
+Fig. 4. Relative angular deviation from mean pointing direction (a) and angular devi-
+ation from ground truth direction of QR code (b)
+
+
+
+centered at the same point relative to the ground truth for all of the 7 exper-
+iments, which suggests highly variant tracker performance. Additionally, there
+is the error introduced by the user himself, as the hand-eye-coordination plays
+an important role in pointing to the ‘correct’ spot. Hence, the user’s pointing
+ability has a large eﬀect on the mean angular deviation, as the comparison of
+diﬀerent experiments with diﬀerent users show.
+   However, as the accuracy of the pointing gestures indicates in Fig. 4(b), the
+‘blind’ pointing gesture is not accurate enough to indicate a target object in the
+scene. The user need therefore feedback from the robotic system to control and
+correct his pointing gesture. In this work, we address this problem by directly
+showing the scene and the hit point in the GUI mounted on the robot. This
+allows us to easily adjust the pointing direction to the correct position.
+
+4.2   Object Extraction
+We have gathered two datasets with segmentation results of some common do-
+mestic and industrial objects, which were placed on a shelf in front of the mobile
+robot platform, in order to test the proposed approach with a variety of objects.
+We have compared the extracted outline of the diﬀerent objects, using the hit
+points previously computed by the pointing recognition, to a manual segmenta-
+tion of the objects provided by us. Using this comparison, we can compute the
+precision and recall metrics for each object individually, as seen in Fig. 5(a).
+   Additionally, we evaluate the performance of the object extraction algorithm
+by adapting the procedure used in the Pascal VOC competition and computing
+the ratio of overlapping area to the total area:
+                                            tp
+                                 a=                                              (1)
+                                      tp + f p + f n
+                          Communicating Objects through Pointing Gestures          217
+
+
+
+
+               (a) Objects                                (b) Extraction
+
+Fig. 5. The precision and recall values for each object, where the green dot represents
+the mean PR-value (a), and the PR-curve for the algorithm in terms of successful
+extraction (b)
+
+
+
+where tp, f p and f n denoting the true positives, false positives and false nega-
+tives respectively. If a exceeds a certain threshold t is considered as a successful
+object extraction. By varying the threshold, we can derive a precision-recall-
+curve as shown in Fig. 5(b). With a threshold of t = 0.5 as used in Pascal VOC
+competition, we were able to extract all objects successfully.
+   Fig.6 shows an example of diﬀerent object extractions demonstrating the dif-
+ﬁculties and capabilities of the proposed algorithm:
+a) A potato chips can with an irregular texture pattern which creates additional
+   edges in the edge detection and makes it diﬃcult to establish a proper color
+   model for the Grab Cut algorithm. This leads to an oversegmentation of the
+   object and thereby to a low recall value.
+b) A transparent tape with a similar color as the board it is lying on. Due
+   to missing boundary edges between tape and board, the algorithm tends to
+   ﬂood into similar-colored background objects and thereby resulting in a low
+   precision value.
+c) A small box with a distinct color and compact shape, but diﬃcult depth map
+   is extracted with a high precision and recall value.
+d) A drill with a diﬃcult shape and diﬀerent colors which is successfully ex-
+   tracted by our algorithm. The extracted shape has almost the same quality
+   as the manually marked outline.
+   Further qualitative results, some of which are shown in Fig. 7, support that
+the integrated system is able to provide fairly accurate outlines of most of the
+objects. This output information is expected to be suﬃcient for more complex
+tasks like object recognition, tracking or manipulation tasks, such as grasping.
+218         B. Großmann et al.
+
+
+
+
+      (a)                   (b)                       (c)                 (d)
+
+Fig. 6. The ﬁgure shows the extraction of (a) a chips can with the lowest recall, (b)
+a transparent tape with the lowest precision, (c) a box with the highest F-measure
+and (d) a drill with a complex shape. The top row shows the original image with the
+ﬁxation point, the middle row shows the manually segmented ground truth and the
+bottom row shows the results of the extraction process
+
+
+
+
+Fig. 7. Pointing and segmentation results of various domestic and industrial objects
+                         Communicating Objects through Pointing Gestures         219
+
+5   Conclusion
+
+We introduced a robust robotic system capable of identifying unknown objects
+indicated by humans using pointing gestures. By merging the concepts of object-
+based actions, pointing gestures and object extraction, we are bridging the com-
+munication gap between a non-expert user and a robotic system which is used
+to execute certain tasks.
+   In this work, we evaluated the accuracy and precision of the implemented
+pointing recognition which shows that pointing gestures are a viable way to
+communicate points of interest to a robotic system. However, due to noise in
+the human body tracking module itself and the pointing style that diﬀers from
+person to person, the indicated point of interest is not accurate enough to work
+without a feedback from the robot. Therefore, we implemented a user interface
+which veriﬁes the current pointing direction by showing the detected hit point
+in real-time. Furthermore, we evaluated the object extraction on its own with
+a given ﬁxation point by the pointing recognition. The evaluation shows that
+the extraction algorithm provides accurate outlines for most objects in diﬀerent
+scenarios which are expected to be feasible for estimating basic dimensions, such
+as width or height, of ﬁxated objects and can be used to initialize more complex
+task, such as object recognition, grasping or learning by demonstration with
+obvious value in both industrial and domestic settings.
+   We intend to systematically and thoroughly evaluate the operation of the inte-
+grated system, in terms of overall robustness, accuracy and precision in realistic
+conditions, in the near future. Furthermore, we plan to include the extension of
+the presented system so as to be able to also recognize objects, rather than to
+just extract their contours. While our currently presented system can be used
+for delegation of simple tasks from humans to robots, we consider this further
+upgrade essential for making the system capable of dealing with much more
+complex tasks. Additionally, due to the modular, skill-based structure of the
+presented system, the pointing recognition and object extraction submodules
+could be easily replaced, e.g. by exchanging the pointing gesture recognition by
+an eye-tracking system applicable in a patient-at-home scenario where the user is
+potentially not capable of using pointing gestures. Using the presented algorithm
+as an intermediate step, it is also possible to integrate it into a fully skill-based
+system as a visual communication tool, thereby providing a smooth transition
+from the user’s intentions of a task to it’s ﬁnal execution by a robot.
+
+Acknowledgment. This work has been supported by the European Com-
+mission through the research project “Sustainable and Reliable Robotics for
+Part Handling in Manufacturing Automation (STAMINA)”, FP7-ICT-2013-10-
+610917, “Robotics-enabled logistics and assistive services for the transformable
+factory of the future (TAPAS )”, FP7-ICT-260026, and by the Danish Strategic
+Research Council through the project Patient@home.
+220     B. Großmann et al.
+
+References
+ 1. Droeschel, D., Stuckler, J., Behnke, S.: Learning to interpret pointing gestures with
+    a time-of-ﬂight camera. In: ACM/IEEE International Conference on Human-Robot
+    Interaction (HRI), pp. 481–488 (2011)
+ 2. Ilea, D.E., Whelan, P.F.: Image segmentation based on the integration of colour-
+    texture descriptors - A review. Pattern Recognition 44(10-11), 2479–2501 (2011)
+ 3. Kehl, R., Van Gool, L.: Real-time pointing gesture recognition for an immersive
+    environment. In: IEEE International Conference on Automatic Face and Gesture
+    Recognition, pp. 577–582 (2004)
+ 4. Krüger, V., Kragic, D., Ude, A., Geib, C.: The meaning of action: A review on
+    action recognition and mapping. Advanced Robotics 21(13), 1473–1501 (2007)
+ 5. Mishra, A., Aloimonos, Y.: Visual segmentation of simple objects for robots. In:
+    Robotics: Science and Systems, Los Angeles, CA, USA (June 2011)
+ 6. Mishra, A., Aloimonos, Y., Fah, C.L.: Active segmentation with ﬁxation. In: IEEE
+    International Conference on Computer Vision, pp. 468–475 (2009)
+ 7. Nalpantidis, L., Großmann, B., Krüger, V.: Fast and accurate unknown object
+    segmentation for robotic systems. In: Bebis, G., et al. (eds.) ISVC 2013, Part II.
+    LNCS, vol. 8034, pp. 318–327. Springer, Heidelberg (2013)
+ 8. Nickel, K., Stiefelhagen, R.: Visual recognition of pointing gestures for human-robot
+    interaction. Image and Vision Computing 25(12), 1875–1884 (2007)
+ 9. Pedersen, M.R., Nalpantidis, L., Bobick, A., Krüger, V.: On the integration of
+    hardware-abstracted robot skills for use in industrial scenarios. In: 2nd Interna-
+    tional Workshop on Cognitive Robotics Systems: Replicating Human Actions and
+    Activities (2013)
+10. PrimeSense Inc.: Prime Sensor NITE Algorithms 1.5 (2011),
+    http://www.primesense.com
+11. Quintero, C.P., Fomena, R.T., Shademan, A., Wolleb, N., Dick, T., Jagersand, M.:
+    SEPO: Selecting by pointing as an intuitive human-robot command interface. In:
+    2013 IEEE International Conference on Robotics and Automation (ICRA), pp.
+    1166–1171 (2013)
+12. Rother, C., Kolmogorov, V., Blake, A.: “GrabCut”: Interactive foreground extrac-
+    tion using iterated graph cuts. ACM Transactions on Graphics 23(3), 309–314
+    (2004)
+13. Rusu, R.B., Holzbach, A., Bradski, G., Beetz, M.: Detecting and segmenting ob-
+    jects for mobile manipulation. In: Proceedings of IEEE Workshop on Search in 3D
+    and Video (S3DV), held in conjunction with the 12th IEEE International Confer-
+    ence on Computer Vision (ICCV), Kyoto, Japan, September 27, pp. 47–54 (2009)
+

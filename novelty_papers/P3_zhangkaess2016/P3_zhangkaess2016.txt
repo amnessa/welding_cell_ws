@@ -1,0 +1,574 @@
+                                                                                            ߜ‫ݔ‬௖
+
+                                                                                                  ࢞଴
+2016 IEEE International Conference on Robotics and Automation (ICRA)                    ࢞଴
+Stockholm, Sweden, May 16-21, 2016                                                                       ߜ݀
+                                                                                                   ߜ݀
+
+                                                                                              ࢞௙                                                ࢞௙
+                                                                ࢜ଵ                    ࢞௙
+                                                                                                                                                       True state
+     On Degeneracy of Optimization-based࢜ଶ State࢞ᇱ௨ Estimation
+                                                          ࢞௣
+                                                             ࢜ Problems
+                                                               ࢞ᇱ
+                                                                    ࢞  True state                                                         ௙
+                                                                                        ࢞௨        ࢛࢞          ࢞௣        ଵ         ࢖
+                                                                            ࢜ଶ                                                                   Global minima
+                                                                                        ࢞ᇱ࢛                          ࢞ᇱ࢖
+                                                                                                                                           Global minima
+                                          Ji Zhang, Michael Kaess, and Sanjiv Singh
+
+
+   Abstract— Positioning and mapping can be conducted accu-
+rately by state-of-the-art state estimation methods. However,
+reliability of these methods is largely based on avoiding de-
+generacy that can arise from cases such as scarcity of texture
+features for vision sensors and lack of geometrical structures                        (a)                                   (b)
+for range sensors. Since the problems are inevitably solved
+                                                                            Fig. 1. Intuition of the proposed method in determining state estimation
+in uncontrived environments where sensors cannot function                   degeneracy. The black lines represent constraints in a state estimation
+with their highest quality, it is important for the estimation              problem. (a) illustrates a well-conditioned problem. The solution (green dot)
+methods to be robust to degeneracy. This paper proposes an                  is constrained in different directions. (b) gives an example of degeneracy.
+online method to mitigate for degeneracy in optimization-                   The constraints are mostly parallel such that the problem is degenerate along
+based problems, through analysis of geometric structure of                  the blue arrow. Our method evaluates the constraints online to determine
+the problem constraints. The method determines and separates                degeneracy. A simple technique called solution remapping automatically
+degenerate directions in the state space, and only partially solves         separates degenerate directions (blue arrow) from well-conditioned direc-
+the problem in well-conditioned directions. We demonstrate                  tions (orange arrow), and only solves the problem in the well-conditioned
+utility of this method with data from a camera and lidar sensor             directions. This prevents faulty solutions caused by degeneracy.
+pack to estimate 6-DOF ego-motion. Experimental results show
+that the system is able to improve estimation in environmentally            remapping linearly combines the solution with a best guess.
+degenerate cases, resulting in enhanced robustness for online
+positioning and mapping.                                                    The problem is only solved in well-conditioned directions,
+                                                                            and the best guess is used in degenerate directions.
+                      I. I NTRODUCTION                                         The proposed method online evaluates degeneracy for
+   Recent developments on state estimation methods have                     optimization-based methods, through analysis of geometric
+shown promising results in positioning and mapping. It                      structure of the problem constraints. In a linearized system,
+is now common to use vision and/or range sensing to                         intuitively, a constraint is a (hyper-)plane in the state space. A
+recover sensor motion with low drift over long distances.                   set of well-conditioned constraints should distribute toward
+However, the problem of degeneracy remains less studied                     different directions, constraining the solution from different
+and prevents navigation systems from reliable functioning,                  angles (an example is shown in Fig. 1(a)). On the other hand,
+e.g. a camera in a feature-poor scene or a lidar in a planar                the case that all planes are mostly parallel corresponds to
+environment, causing estimation failure. Common ways to                     degeneracy – the solution is poorly constrained in directions
+deal with degeneracy are 1) switching to a different method,                parallel to the planes (as shown in Fig. 1(b)). We mathemat-
+and 2) adding in artificial constraints such as from a constant             ically define a degeneracy factor as stiffness of the solution
+velocity model during the course of state estimation. Neither               w.r.t. disturbances to the constraints. By formulating and
+approach is satisfactory as the first approach requires a spare             solving an optimization problem, we derive a closed form
+method being available, and the second approach brings in                   expression of the degeneracy factor containing nothing but
+unnecessary errors even when the problem itself is well-                    eigenvalues and eigenvectors of the system – without rein-
+conditioned and solvable.                                                   venting the wheel, our findings enrich existing eigenvalues
+   Our approach is motivated by the observation that even                   and eigenvectors with new geometrical meanings.
+if a set of data used by an estimation method is locally                       Our method functions as a plug-in step and can be adapted
+degenerate, very often, some of the constraints provided can                to common linear and nonlinear solvers with negligible add-
+be used to solve in a subspace of the original problem. In                  in computational complexity. We evaluate the method with
+other words, additional constraints or assumptions do not                   a custom-built state estimation system combing both vision
+need to apply in well-conditioned directions, but degenerate                and lidar sensors. Experimental results show that the system
+directions only, to maximally reduce their negative effect.                 is able to improve estimation in environmentally degenerate
+The above discussion leads to two extreme cases, 1) the                     cases and robustly conduct online positioning and mapping.
+problem is well-conditioned entirely and can be solved as
+is, and 2) the problem is degenerate completely and needs                                               II. R ELATED W ORK
+help in all DOF. Our method automatically separates de-                        The topic of this paper is most relevant to sensitivity
+generate directions from well-conditioned directions. When                  and robustness analysis. Sensitivity has been extensively
+degeneracy is determined, a simple technique called solution                studied in the robotics community. Typically, a covariance
+                                                                            matrix is used as a representation of accuracy. For state
+   J. Zhang, M. Kaess, and S. Singh are with the Robotics In-
+stitute at Carnegie Mellon University, Pittsburgh, PA 15213. Email:         estimation problems, if a Kalman filter [1] is used, the filter
+zhangji@cmu.edu, kaess@cmu.edu, and ssingh@cmu.edu.                         itself maintains a covariance matrix of the state estimate.
+
+978-1-4673-8025-6/16/$31.00 ©2016 IEEE                                809
+Other work has been devoted to derive an upper bound of                 constraint into the system as a disturbance and studies change
+the covariance [2]. With a particle filter [1], distributions           of the solution w.r.t. the disturbance. The difference is that
+of the particles and the corresponding importance weights               the disturbance can be introduced in an arbitrary direction
+represent the uncertainty. A Jacobian matrix is commonly                but the perturbation is limited to the existing constraints.
+used to propagate errors from sensor noise to uncertainty of
+state estimates assuming local linearity. For instance, Eudes                            III. P ROBLEM S TATEMENT
+and Lhuillier [3] analyze accuracy of structure from motion                The goal of this study is to evaluate degeneracy of an
+by deriving a sequence of Jacobian matrices connecting                  optimization-based state estimation problem, by studying the
+errors in camera pixels and 3D reconstructed points, in a               structure of the constraints in the state space. Define x as a
+local bundle adjustment problem. Also, Censi uses the error             n × 1 state vector, where n is the dimension of the state
+model of ranger finders to derive a lower bound of the state            space. Our state estimation problem is to solve a function,
+estimation accuracy (known as achievable accuracy) in both
+pose tracking [4] and localization [5] problems. The bound                                      arg min f2 (x).                      (1)
+                                                                                                       x
+is derived through usage of Fisher information matrices.
+   Robustness is mostly studied in the control domain. Ro-                In the case that (1) is a linear function of x, we can directly
+bustness refers to the capability of a system to converge to            solve for x with the singular value decomposition or QR
+a planned state or a sequence of states under disturbances              decomposition method [17]. On the other hand, if (1) is a
+[6]. A well-known class of methods is robust control [7].               nonlinear function, methods such as Gauss-Newton, gradient
+The methods study convergence characteristics of a closed               descent, and Levenberg-Marquardt [15] can be used. Most
+loop system with variations of system parameters, based                 nonlinear optimization methods locally linearize the problem
+on the Lyapunov theory [8]. The methods are widely used                 by computation of the Jacobian matrix of f w.r.t. x,
+on ground [9] and aerial [10], [11] vehicles for controller                                     J = ∂f(x)/∂x.                        (2)
+design. Also, from linear control theory [12], one is able
+to determine controllable/observable subspaces. It is similar           Given an initial guess, the methods iteratively adjust x by
+to our method which finds degenerate directions. Using                  usage of J until convergence to find an optimum.
+controllability/observability gramian [13], one can analyze                Regardless of linearity, a linear problem is always in-
+directions of the controllable/observable subspaces through             volved, either as the problem itself or as a step when solving
+its eigenvalues and eigenvectors. In comparison, our method             a nonlinear problem. Hence we investigate the linear problem
+is designed for analysis of degeneracy. After separation of
+                                                                                                                  2
+degenerate directions from well-conditioned directions, the                                  arg min kAx − bk .                      (3)
+                                                                                                   x
+method linearly projects the solution and combines it with
+the best guess to prevent estimation failure.                           Our method considers each row in (3) as a (hyper-)plane
+   The study of robustness is rather sparse in positioning              in the space of x, and studies geometric distribution of the
+and mapping problems. The robustness of state estimates is              planes to determine degeneracy. We make two assumptions,
+mostly handled heuristically. For example, with an RGB-D                   • We assume that matrix A is appropriately weighted
+camera, Hu et al.’s [14] motion estimation method switches                   taking into account sensor noise. In other words, (3)
+between two estimation algorithms to handle failure of an                    is a linearized form of (1) that retains the weights of
+individual algorithm. Also, robustness can refer to capability               the original problem.
+of an optimization method in finding global optima instead of
+local optima. For instance, the Levenberg-Marquardt method                 • We assume that the problem is full rank, i.e. not under-
+is known to be more robust than the Gauss-Newton method                      constrained and the state estimate is dominated by the
+[15]. In comparison, our problem is essentially different.                   true sensor measurements in the case that the problem
+The global optimum itself can be a faulty solution. Our                      itself is not degenerate.
+method is devoted to determining degenerate directions and                With assumptions made, our problem can be stated as,
+preventing the optimization from finding the global optimum
+                                                                           Problem 1: Given a linearized system as (3), determine
+in those directions – the solution is only updated in well-
+                                                                        degeneracy and corresponding degenerate directions in the
+conditioned directions and a best guess is used in the
+                                                                        state space. In the case of degeneracy, prevent faulty solu-
+degenerate directions.
+                                                                        tions from occurring in the degenerate directions.
+   The contributions of this paper are, 1) defining and de-
+riving a closed form expression of a degeneracy factor for                            IV. D EGENERACY E VALUATION
+general optimization-based methods, and 2) introducing solu-
+tion remapping to prevent estimation failure online with little         A. Mathematical Derivation
+computational cost. Since the degeneracy is analyzed with a                This section describes the methodology to evaluate de-
+linearized system, the paper is also relevant to perturbation           generacy of a linearized system. We start with mathematical
+theory for linear systems [16]. However, perturbation theory            definition of the degeneracy factor. As shown in Fig. 2, the
+studies characteristics of the system with changes to existing          black lines represent the constraints in a system described
+constraints, while our proposed method inserts an additional            by (3), and the blue dot indicates the true solution, denoted
+
+                                                                  810
+                                    ࢉ
+                                                                                    and subtracting (6) from (7), we can compute δx,
+                                    ߜ‫ݔ‬௖
+                                                                                                      δx = (AT A + ccT )−1 cδd.                  (9)
+                                  ࢞଴                                                Recall that ||c|| = 1, the shift in the direction of c, δxc , can
+                                                                                    be calculated as the dot product of c and δx,
+                                            ߜ݀
+                                                                                               δxc = cT δx = cT (AT A + ccT )−1 cδd.            (10)
+Fig. 2. Definition of degeneracy factor. We insert an additional constraint
+(orange line) as a disturbance and inspect movement of the solution x0 .            Eq. (10) tells us that δxc is a function of A, c, and δd, but
+                                                                                    not a function of b. Hence, we complete the proof.
+as x0 . To measure degeneracy of the system, we insert an                              Lemma 1 indicates that the degeneracy is only determined
+additional constraint passing through x0 as the orange line,                        by directions of the constraints, represented by A, and
+                                                                                    irrelevant to positions of the constraints, b. This confirms our
+                    cT (x − x0 ) = 0, ||c|| = 1,                       (4)
+                                                                                    intuition in Fig. 1 that parallelism of the constraints intro-
+where c is a n × 1 vector indicating the normal of the                              duces degeneracy while different directions of the constraints
+constraint (the black arrow in Fig. 2). Since the constraint                        maintain a well-conditioned system. Further, the following
+intersects with x0 , insertion of the constraint does not change                    Lemma 2 will help us derive the expression of D.
+x0 . Then, we move the constraint toward its normal direction
+                                                                                      Lemma 2: For the linearized system (3), D = λmin + 1,
+c for a certain distance δd. Correspondingly, we measure the
+                                                                                    where λmin is the smallest eigenvalue of AT A.
+shift of x0 in the same direction. Let δxc be the amount of
+shift. For a given δd, the shift δxc varies as a function of the                         Proof: Since ||c|| = 1, the left and right pseudo-inverse
+direction of c. Let δx∗c be the maximum amount of shift,                            of c are c−1
+                                                                                              left = (c c)  c = cT and c−T
+                                                                                                       T −1 T                          T −1
+                                                                                                                            right = c(c c)    = c.
+                                                                                    Substituting these two equations into (10), we obtain
+                           δx∗c = max δxc .                            (5)
+                                        c
+                                                                                                 δxc = c−1     T      T −1 −T
+                                                                                                        left (A A + cc )  cright δd
+We now define the degeneracy factor as follows,
+ Definition 1: The degeneracy factor D of a system is                                                 = (cT (AT A + ccT )c)−1 δd
+mathematically defined as D = δd/δx∗c .                                                               = (cT AT Ac + 1)−1 δd.                    (11)
+   By such a definition, we evaluate stiffness of the solution                      In (11), the value of δd is given. To maximize δxc , we
+w.r.t. disturbances to the constraints. By maximizing δxc ,                         equally minimize cT AT Ac in the following problem,
+we find a direction in which the solution is the least stable.
+The corresponding stiffness in that direction is considered a                         Problem 2: Compute c∗ to minimize function
+measurement of degeneracy. In other words, the degeneracy                                      c∗ = arg min cT AT Ac, s.t. ||c|| = 1.           (12)
+is determined by the lower-bound of stiffness w.r.t. distur-                                               c
+bances in all possible directions. Here, note that Definition 1                       In (12), since ||c|| = 1, Problem 2 is equal to
+is not limited to linearized systems. However, a closed form
+expression of D is available if the system is linearized. Next,                                                         cT AT Ac
+                                                                                                       c∗ = arg min              .              (13)
+Lemma 1 and Lemma 2 help us derive D.                                                                               c      cT c
+  Lemma 1: For the linearized system (3), the degeneracy                            The term to be minimized in (13) is a Rayleigh quotient
+factor D is a function of A, but not b.                                             [18]. Since AT A is a symmetric matrix, the minimum of
+     Proof: Let us start with insertion of the additional                           the quotient is equal to the minimum eigenvalue of AT A,
+constraint passing through x0 . Eq. (3) can be viewed as                            namely λmin . This happens when c∗ is the corresponding
+solving Ax = b with the l2 norm. Stacking (3) with (4),                             eigenvector of λmin . Substituting c∗ into (11), we can derive
+
+                                                                                                                      δd
+                                   
+                     A            b                                                                        δx∗c =            .                  (14)
+                          x=            .             (6)
+                    cT          cT x0                                                                               λmin + 1
+It is trivial to see that the solution of (6) is still x0 . Now,                    Therefore, the degeneracy factor D = δd/δx∗c = λmin + 1.
+we introduce a disturbance by shifting the constraint toward
+this normal direction by δd. This gives                                                Lemma 2 indicates that the degeneracy is determined
+                                                                                    by λmin of AT A. The associated eigenvector, denoted as
+                                         
+                    A                 b
+                          x=                  .              (7)                    vmin , represents the first degenerate direction. Let λi and
+                    cT           cT x0 + δd
+                                                                                    vi be the i-th smallest eigenvalue and eigenvector of AT A,
+Let δx be the corresponding shift of x0 . With the disturbance
+                                                                                    i = 1, ..., n, where λ1 = λmin and v1 = vmin . Further
+introduced, the solution of (7) becomes x0 + δx. Applying
+                                                                                    expanding the above result for one more step using the theory
+left pseudo-inverse to the left sides of (6) and (7), where
+         −1                                                                     of Rayleigh quotient, we conclude that the degeneracy in
+       A                       A                                                   the perpendicular direction to v1 ,..., vi−1 is λi + 1, and the
+                                        )−1 AT c , (8)
+                   T                                
+               =( A        c
+       cT left                    cT                                                corresponding vi indicates the i-th degenerate direction.
+
+                                                                              811
+              ࢞଴࢞଴
+
+
+                       ߜ݀ߜ݀
+
+
+            ࢞௙࢞௙                                                ࢞௙ ࢞௙ True
+                                           ࢜ଵ ࢜ଵ                         True state
+                                                                           state
+               ࢞௨࢞௨             ࢞௣࢞௣
+࢜࢜
+ ଶଶ           ࢞ᇱ࢛࢞ᇱ࢛                      ࢞ᇱ࢖࢞ᇱ࢖
+                                                                Global minimum
+                                                                    Global  minima
+                         (a)                                         (b)
+Fig. 3. (a) Illustration of solution remapping in a linear problem. (b) An
+example of solution remapping applied to(b)
+                                          a nonlinear problem.
+                                                                                            Fig. 4. Determining threshold. From one sample dataset, we calculate the
+                                                                                            distribution of λmin in both well-conditioned scenes and degenerate scenes.
+B. Solution Remapping                                                                       The threshold is set at the mid-point of the margin between both groups.
+      (a)                                      (c)
+   In this section, we introduce a simple technique which we
+call solution remapping to handle degeneracy. We start with                                 the threshold determining degeneracy is calculated from one
+a linear problem and then discuss usage of the technique in                                 test containing both well-conditioned scenes and degenerate
+a nonlinear problem. We first find a number m, 0 ≤ m ≤ n,                                   scenes. Fig. 4 provides an example. The threshold λmin is
+of eigenvalues λ1 ,..., λm that are smaller than a threshold.                               generated by a scan matching method which encounters a
+Here, m = 0 indicates a well-conditioned system and m = n                                   planar environment. The threshold is set at the mid-point of
+indicates a completely degenerate system. Let us construct                                  the margin between both groups.
+three matrices as follows,                                                                     Now, let us adapt solution remapping to a nonlinear solver
+                                                                                            in Algorithm 1. The algorithm takes a nonlinear function f
+                       Vp = [v1 , ..., vm , 0, ..., 0]T ,                      (15)         and a prediction xp as input, and computes the final solution
+                                                            T
+                       Vu = [0, ..., 0, vm+1 , ..., vn ] ,                     (16)         xf . Solution remapping is done by lines 6, 7, and 10. On
+                       Vf = [v1 , ..., vm , vm+1 , ..., vn ] .   T
+                                                                               (17)         line 6, we compute the eigenvalues λi and eigenvectors vi ,
+                                                                                            i = 1, ..., n. On line 7, we construct the three matrices Vp ,
+   Following the convention of Kalman filters, let us define                                Vu , and Vf by comparing λi to a threshold. The solution
+xp as a prediction which is the best guess of the true state. Let                           is only updated in the well-conditioned directions on line
+xu be an update obtained from solving the system equation                                   10, leaving xp in the degenerate directions unchanged. From
+described in (3). Here, note that even though the problem                                   our experience it is not necessary to update the directions
+is degenerate, (3) is still solvable and yields a solution due                              for each nonlinear iteration but the first iteration only,
+to noise contained in the system. The key idea of solution                                  saving computation time. Here, we use O(∗) to denote the
+remapping is to use xp in the degenerate directions, v1 ,...,                               original complexity of the nonlinear solver. By introduction
+vm , and xu in the well-conditioned directions, vm+1 ,..., vn .                             of solution remapping, the additional add-in complexity is
+The final solution, xf , is a linear combination of xp and xu ,                             stated in the following theorem.
+                                                                                               Theorem 1: Algorithm 1 adds O(kn2 + n3 ) time to the
+                                  xf = x0p + x0u ,                             (18)         original nonlinear solver, where k is the number of iterations,
+where x0p = V−1                 0     −1                                                    and n is the dimension of the state space.
+                f Vp xp and xu = Vf Vu xu .
+   Fig. 3(a) explains the intuition behind solution remapping,                                 Here, note that when the dimension of the state space n is
+in a two dimensional example. The black axes represent                                      constant and relatively small, the add-in complexity becomes
+the eigenvectors of a system and the lengths of the axes                                    O(k). This is often the case, for example when tracking the
+indicate the eigenvalues. In this example, v1 is a degenerate                               state under 6-DOF motion. Finally, let us give an example
+direction and v2 is a well-conditioned direction. With (18),                                to explain the intuition behind Algorithm 1. As shown in
+we project xp onto v1 to obtain x0p , and xu onto v2 to                                     Fig. 3(b), the black curves represent elevation curves. In this
+obtain x0u . Finally, xf is the vector sum of x0p and x0u . Here,                           example, the global minimum (orange dot) is far away from
+                                                                                            the true state (blue dot) because of the degenerate constraint
+                                                                                            structure. In fact, the global minimum is determined by noise
+ Algorithm 1: Nonlinear Solver with Solution Remapping                                      along the degenerate direction (indicated by the blue arrow).
+1  input : f (nonlinear function), xp (predicted solution)
+                                                                                            To prevent the solution from moving toward the faulty global
+2  output : xf (final solution)                                                             minimum, we use xp in the degenerate direction. The solution
+ 3 begin                                                                                    is only updated along the orange arrow during optimization.
+ 4     xf ← xp ;                                            O(∗)                            The result is that we find a solution as the green dot, much
+ 5     Linearize f at xp to get A, b, and AT A;             O(∗)                            closer to the true state than the global minimum.
+ 6     Compute λi and vi of AT A, i = 1, ..., n;           O(n3 )
+ 7     Determine a number m of λi smaller than a threshold,                                   V. V ISION - LIDAR E GO - MOTION E STIMATION S YSTEM
+       construct Vp , Vu , and Vf based on (15)-(17);      O(n2 )
+ 8     while nonlinear iterations do                   O(kn2 + ∗)                           A. Sensor Hardware
+ 9         Compute update ∆xu ;                             O(∗)                               The study of this paper is validated on, but not limited
+10         xf ← xf + V−1  f Vp ∆xu ;                       O(n2 )                           to a custom built camera and lidar system. The camera is
+11     end
+                                                                                            a uEye monochrome camera configured at 60Hz frame rate
+12     Return xf ;
+13 end
+                                                                                            and 752 × 480 pixel resolution with 76◦ horizontal field of
+                                                                                            view. The lidar is a Hokuyo UTM-30LX laser scanner which
+
+                                                                                      812
+                                                                                 of the Hokuyo laser scanner (lasting for 1s). The drift of the
+                                                                                 visual odometry is modeled with constant velocity within
+                                                                                 a sweep. This module combines a linear motion model to
+                                                                                 remove distortion in the lidar clouds caused by drift of the
+                                                                                 visual odometry.
+                                                                                    The scan matching uses geometric features located on
+Fig. 5. Sensors involved in the study. The sensors are composed of an            local edges and planar surfaces, namely edge points and
+uEye camera and a custom built 3D lidar based on a Hokuyo laser scanner.
+                                                                                 planar points. It matches an edge point and a planar point
+                                                                                 from the current sweep to an edge line segment and a
+has 180◦ field of view and 0.25◦ resolution with 40 lines/sec                    planar surface patch from the previous sweep. The motion
+scanning rate. A motor rotates the laser scanner at 180◦ /s                      refinement minimizes overall distances from the edge points
+average angular speed back and forth between −90◦ and                            and planar points to their correspondences.
+90◦ to realize 3D scanning. An encoder measures the motor                           3) Sweep to Map Registration: The registration module
+rotation angle with 0.25◦ resolution.                                            matches lidar clouds from sweeps to the current map and
+                                                                                 registers the lidar clouds to incrementally expand the map. As
+B. Software System
+                                                                                 distortion caused by drift of the visual odometry is removed,
+   The vision and lidar integrated motion estimation system                      this module simply assumes rigid body transformation, simi-
+built in our previous work [19] takes visual images and                          lar to the standard iterative closest point method [23]. Again,
+lidar clouds from the sensors in Fig. 5 and estimates its                        both edge points and planar points are used in scan matching.
+ego-motion to build a map of the traversed environment.
+The system uses a visual odometry method running at a                                                 VI. E XPERIMENTS
+high frequency (60Hz) followed by scan matching at a low                            We conduct experiments with the vision-lidar motion
+frequency (1Hz) to refine motion estimates, hence is able to                     estimation system introduced in Section V. For each test,
+map in real-time on the move. We have chosen this system                         the sensor hardware in Fig. 5 is carried by a person who
+as it combines multiple components for evaluation of the                         walks at a speed of 0.5m/s. The proposed degeneracy factor
+proposed method. The system combines three modules as                            is compared with two other terms:
+shown in Fig. 6, each formulates and solves a nonlinear
+                                                                                     • Inverse Maximum Covariance Eigenvalue (IMCE):
+optimization problem with the Levenberg-Marquardt method
+                                                                                       From the least-square regression theory [17], one is
+[15], and is adapted with solution remapping.
+                                                                                       able to determine the covariance of a linear solution,
+   1) Frame to Frame Visual Odometry: The visual odom-
+etry estimates motion between two consecutive frames. We                                                  Σ = σ 2 (AT A)−1 ,               (19)
+track Harris corners [20] by the Kanade Lucas Tomasi (KLT)
+method [21]. The scale of translation is determined from lidar                         where σ 2 is a variance computed from the residuals,
+range measurements. We register lidar clouds on a depthmap                             σ 2 = ||Ax0 − b||2 /(n − m). Here, recall that n is
+in the camera field of view and associate depth to visual                              the number of constraints and m is the dimension of
+features from the depthmap. For a feature point, we find                               the linear problem. Since we propose in Section IV
+three points on the depthmap that form a planar patch with                             to use the eigenvalues of AT A to evaluate degeneracy,
+a KD-tree [22]. The depth is calculated by projecting a ray                            let us also use the eigenvalues of Σ. Here, IMCE is
+from the camera center to the planar patch.                                            defined as inverse of the maximum eigenvalue of Σ.
+   When solving for motion, the method first tries to associate                        Additionally, to inspect how each element contributes
+depth from the depthmap. However, if depth is unavailable                              to the covariance, let us define another term R as
+from the depthmap, it tries to reconstruct the depth by trian-                         squared sum of the residuals, R = ||Ax0 − b||2 .
+gulation using the estimated motion if the feature is tracked                       • Inverse Condition Number (ICN): The condition num-
+long enough. As the last choice, the method uses the feature                           ber [24] of a linear system is determined by the
+without depth by using a different type of constraint. The                             ratio between the minimum
+                                                                                                              p and maximum eigenvalues
+motion estimation solves an optimization problem including                             of AT A, defined as      λm /λ1 . The term evaluates
+constraints from features both with and without depth.                                 numerical condition of a linear system. A large con-
+   2) Sweep to Sweep Refinement: The refinement module                                 dition number indicates ill-conditioning. In this case,
+matches lidar clouds between consecutive sweeps to refine                              the resulting solution suffers from inaccuracy due to
+the motion estimates. Here, a sweep is the process that the                            numerical calculation errors. For comparison purposes,
+lidar completes for one full scan coverage, or a 180◦ rotation                         we take its inverse and denote it as ICN.
+                                                                                   The overall experiments consist of four tests. Test 1
+                                                                                 validates the proposed method for visual odometry (first
+                                                                                 module in Fig. 6), Test 2 concentrates on the two scan
+                                                                                 matching sections (second and third modules in Fig. 6), and
+                                                                                 Test 3 covers all three modules. We consider failure cases
+   Fig. 6.   Block diagram of the motion estimation software system.             of the visual odometry and classify them into motion blur,
+
+                                                                           813
+dynamic environment, and feature-poor scene. We think that                a piece of flat ground as in Fig. 8. Traveling on the flat
+motion blur can be handled by a fast camera and image frame               ground results in sliding of the scan matching on the red
+rate, and dynamic environments can be addressed by outlier
+rejection or distraction suppression technique [25]. A feature-
+poor scene is the most relevant to degeneracy. Typically, this
+occurs where the camera faces a texture-less environment,
+points to the sun, or is in a dark environment. Likely, few
+features are available or the features are extracted from a
+concentrated area within the images.
+   With such consideration, Test 1 is conducted in a corridor.
+                                                                                                (a) Map                          (b) Image features
+As shown in Fig. 7, the path goes through two feature-poor
+corners labeled with numbers 1 and 2. Fig. 7(a) presents
+the estimated trajectory and the map built when degeneracy
+is eliminated by solution remapping (Algorithm 1). Here,
+prediction is provided by a constant velocity model. Fig. 7(b)
+shows one sample image from each of the labeled cor-
+ners. In Fig. 7(c)-(d), we show the eigenvectors of matrix
+AT A corresponding to the two images in Fig. 7(c). Darker                           (c) Location 1             (d) Location 2           (e)
+blocks indicate larger values, and rows in top-down order
+correspond to small to large eigenvalues. The directions
+above the red lines are degenerate. Careful comparison finds
+that in location 1, the most degenerate direction is lateral
+translation (the darkest block on the first row is labeled with
+“L: left”). This makes sense as features in location 1 are                                  (f) IMCE at the first and last iterations
+vertically distributed, resulting in lateral translation to be
+poorly constrained. Correspondingly, the red trajectory jumps
+leftward. In location 2, Fig. 7(d) indicates degeneracy mostly
+in vertical translation (the darkest block on the first row is
+labeled with “U: up”). This is because the features span
+horizontally. Accordingly, the red trajectory jumps upward.
+   Next we examine IMCE. In Fig. 7(f), we show the values                                    (g) R at the first and last iterations
+for both the first and last iterations in the nonlinear optimiza-
+tion. We see that the values of IMCE are noisy mostly due
+to the noisy nature of the squared sum of the residuals R
+(Fig. 7(g)). Note that the value at the first iteration is more
+                                                                                                     (h) Number of constraints
+meaningful as ideally we want to detect degeneracy from
+the beginning of the optimization so that solution remapping
+can be introduced. However, we also see IMCE at the first
+iteration is much noisier than at the last iteration as R is
+not yet minimized. In Fig. 7(h), we show the number of
+constraints, which is also involved in the computation of the                                               (i) ICN, D
+covariance Σ and possibly brings in uncertainty.
+   Finally we compare ICN and degeneracy factor D in
+Fig. 7(i). Here, ICN is manually scaled to match with D.
+Further, we compare the ratio of the two terms D/ICN in
+Fig. 7(j). It is apparent that the value of the ratio reduces                                               (j) ICN, D
+in locations 1 and 2, indicating D is more effective. The
+reason is that ICN calculates the ratio between the minimum
+and maximum eigenvalues of AT A such that the maximum
+eigenvalue also has effect on the term. In Fig. 7(k), we show
+the maximum eigenvalue λ6 which decreases in locations                                        (k) Maximum eigenvalue of AT A
+1 and 2. The reduction of λ6 contributes to the increase
+of ICN. Here, the consideration is that degeneracy should
+not be determined by the well-conditioned directions but by
+the degenerate directions themselves. Finally, we show the
+number of degenerate DOF during Test 1 in Fig. 7(l).                                            (l) Number of degenerate DOF
+   Then, in Test 2, we choose an environment which contains               Fig. 7.   Test 1: Visual odometry degeneracy in feature-poor environment.
+
+                                                                    814
+curve in Fig. 8(a). Correspondingly, the top three rows of               unusable in the degenerate directions and simply take the
+Fig. 8(c)-(d) indicate that degeneracy occurs in the directions          prediction instead. Our second response is that solution
+of forward translation, lateral translation, and yaw rotation,
+meaning that translation parallel to the ground and rotation
+perpendicular to the ground are poorly constrained.
+   Looking into the rest of the figure, we find that the value
+of IMCE is either noisy or does not decrease obviously
+(for the sweep to sweep refinement section in Fig. 8(f)
+and the sweep to map registration section in Fig. 8(g)).
+Again, this is because IMCE is determined by multiple terms
+including squared sum of the residuals R and the number
+of constraints. Here, note that the values of IMCE do not                                      (a) Map                          (b) Lidar scan
+differ much between the first and last iterations because the
+scan matching only refines motion estimates generated by
+the visual odometry. The value of R reduces little during the
+course of optimization. Fig. 8(h)-(i) compare ICN and D.
+We can see an obvious drop of value between 35-70s when
+the degeneracy occurs. In Fig. 8(j), the ratio D/ICN also
+decreases slightly during this interval. In Fig. 8(k), we see                 (c) Sweep to sweep         (d) Sweep to map             (e)
+that the method detects three degenerate DOF corresponding
+to the top three rows in Fig. 8(c)-(d).
+   Finally, we conduct a larger scale test in Test 3 containing
+indoor and outdoor environments, as shown in Fig. 9. The
+path starts in front of a building, passes through the building
+and exits to the outside, climbs stairs, and follows a small
+trail to come back and finish at the exact starting position.                       (f) IMCE of sweep to sweep refinement section
+The overall traveling distance is 538m. The path contains two
+degenerate scenes for the visual odometry in locations 1 and
+3 due to undesirable lighting conditions, and two degenerate
+scenes for the scan matching in locations 2 and 4. In location
+2, the lidar sees the flat ground and one wall on its right side
+causing degeneracy in forward translation. In location 4, the
+                                                                                     (g) IMCE of sweep to map registration section
+lidar only sees the flat ground similar to Test 2. We observe
+that the value of D drops in locations 1 and 3 in Fig. 9(c)
+and in locations 2 and 4 in Fig. 9(d)-(e).
+   Fig. 10 further compares the estimated trajectories. The
+green curve is without solution remapping, hence jumps oc-
+cur along the path. The red curve is estimated with consistent
+                                                                                   (h) ICN, D of sweep to sweep refinement section
+motion prior added to the motion estimation problems. The
+visual odometry section takes motion prior from a constant
+velocity model, and each scan matching section takes output
+from the previous section. Here, the motion prior is given
+as little as possible to eliminate degeneracy. However, it still
+causes drift at the end to be about three times as large as
+                                                                                    (i) ICN, D of sweep to map registration section
+on the blue curve (proposed method). Thanks to solution
+remapping, the system is able to conquer all degeneracy
+resulting in a 0.71% relative position error at the end of
+the blue curve compared to the distance traveled.
+                      VII. D ISCUSSION
+   As the solution remapping linearly combines the predic-                                     (j) D/ICN for both sections
+tion and update, one can argue that this is a variant of the
+Kalman filter. Our response is that a filter handles accuracy,
+while the proposed method is devoted to degeneracy and
+robustness. The difference is that filters average multiple
+noisy measurements to gain better accuracy. When working                                     (k) Number of degenerate DOF
+with degeneracy, we consider the solution to be completely                     Fig. 8.   Test 2: Scan matching degeneracy on flat ground.
+
+                                                                   815
+                                                                              (a) Map                                                  (b) Image features and lidar scans
+
+
+
+
+(c) D of frame to frame visual odometry section                                    (d) D of sweep to sweep refinement section              (e) D of sweep to map registration section
+Fig. 9. Test 3: Complete test including indoor and outdoor environments. The overall path is 538m long, starting in front of a building, passing through
+the building with stairs and following a trail on hilly terrain to return to the start. The path encounters four degenerate scenes labeled with 1-4.
+
+
+                                                                        W/O Remapping                           [3] A. Eudes and M. Lhuillier, “Error propagations for local bundle
+                                             2	                        Const Motion Prior
+                                                                        W/ Remapping                                adjustment,” in IEEE Conference on Computer Vision and Pattern
+                     15                                                                                             Recognition (CVPR), 2009, pp. 2411–2418.
+                                   1	  
+          𝑍  (m)  
+
+
+
+
+                     10                                                                                         [4] A. Censi, “On achievable accuracy for pose tracking,” in IEEE Intl.
+                                                                                                  60                Conf. on Robotics and Automation, 2009, pp. 1–7.
+                                            Start	   End	     4	               3	  
+                                                                                                   )  
+
+                      5                                                                          30             [5] ——, “On achievable accuracy for range-finder localization,” in IEEE
+                                                                                                 𝑌  (m
+
+
+
+
+                      0                                                                      0                      Intl. Conf. on Robotics and Automation, 2007, pp. 4170–4175.
+                             -50   -25        0         25       50        75    100                            [6] A. Isidori, Nonlinear control systems. Springer, 1999, vol. 2.
+   	                 	                             𝑋  (m)                                                     [7] P. Ioannou and J. Sun, Robust adaptive control. Dover Pub., 2012.
+                                                                                                                [8] P. Parks, “A. M. Lyapunov’s stability theory–100 years on,” IMA
+Fig. 10. Trajectories of Test 3. The green curve is estimated without                                               Journal of Math. Control and Info., vol. 9, no. 4, pp. 275–303, 1992.
+solution remapping, and jumps occur along the path. The red curve uses                                          [9] Y. Kanayama, Y. Kimura, F. Miyazaki, and T. Noguchi, “A stable
+consistent motion prior to eliminate degeneracy. This results in more drift                                         tracking control method for an autonomous mobile robot,” in IEEE
+consequently. The blue curve uses the proposed solution remapping. The                                              Intl. Conf. on Robotics and Automation (ICRA), 1990, pp. 384–389.
+position error at the end is 0.71% of the 538m trajectory length.                                              [10] J. Fink, N. Michael, S. Kim, and V. Kumar, “Planning and control for
+                                                                                                                    cooperative manipulation and transportation with aerial robots,” The
+                                                                                                                    Intl. Journal of Robotics Research, vol. 30, no. 3, pp. 324–334, 2011.
+remapping can be adapted to individual iterations of non-                                                      [11] P. Sujit, S. Saripalli, and J. Sousa, “Unmanned aerial vehicle path
+linear optimization. A filter only takes the final solutions to                                                     following: A survey and analysis of algorithms for fixed-wing un-
+                                                                                                                    manned aerial vehicless,” IEEE Control Systems, vol. 34, no. 1, pp.
+seed steps. Finally, a filter can be the following step of the                                                      42–59, 2014.
+proposed method taking its output for further integration.                                                     [12] J. J. d’Azzo and C. D. Houpis, Linear control system analysis and
+                                                                                                                    design: conventional and modern. McGraw-Hill Higher Edu., 1995.
+                                           VIII. C ONCLUSION                                                   [13] B. Hinson and K. Morgansen, “Observability optimization for the
+                                                                                                                    nonholonomic integrator,” in American Control Conference (ACC),
+   Robustness of estimation is critical for state estimation                                                        June 2013.
+                                                                                                               [14] G. Hu, S. Huang, L. Zhao, A. Alempijevic, and G. Dissanayake, “A
+and especially for autonomous vehicles. This paper improves                                                         robust RGB-D SLAM algorithm,” in IEEE/RSJ Intl. Conf. on Intel.
+robustness by handling environmental degeneracy. A degen-                                                           Robots and Systems (IROS), Vilamoura, Portugal, Oct. 2012.
+eracy factor is mathematically defined and derived. Degen-                                                     [15] J. Nocedal and S. Wright, Numerical Optimization.          New York,
+                                                                                                                    Springer-Verlag, 2006.
+eracy is evaluated through computation of the associated                                                       [16] S. Chandrasekaran and I. Ipsen, “Perturbation theory for the solution
+eigenvalues and eigenvectors. When degeneracy occurs, the                                                           of systems of linear equations,” Yale University, Tech. Rep., 1991.
+proposed method automatically separates the state space                                                        [17] L. Trefethen and D. B. III, Numerical linear algebra. SIAM, 1997.
+                                                                                                               [18] R. A. Horn and C. R. Johnson, Matrix analysis. Cambridge university
+and partially solves the problem only in well-conditioned                                                           press, 2012.
+directions. In degenerate directions, a best guess is used                                                     [19] J. Zhang and S. Singh, “Visual-lidar odometry and mapping: Low-
+instead. The method is tested with a custom-built vision                                                            drift, robust, and fast,” in IEEE International Conference on Robotics
+                                                                                                                    and Automation (ICRA), May 2015.
+and lidar system in a number of challenging scenarios, for                                                     [20] R. Hartley and A. Zisserman, Multiple View Geometry in Computer
+online positioning and mapping. Experimental results show                                                           Vision. New York, Cambridge University Press, 2004.
+that the system is able to conquer environmentally degenerate                                                  [21] B. Lucas and T. Kanade, “An iterative image registration technique
+                                                                                                                    with an application to stereo vision,” in Proceedings of Imaging
+moments, to reliably estimate state, and to use the state to                                                        Understanding Workshop, 1981, pp. 121–130.
+build accurate 3D representations of the environment.                                                          [22] M. de Berg, M. van Kreveld, M. Overmars, and O. Schwarzkopf,
+                                                                                                                    Computation Geometry: Algorithms and Applications. Springer, 2008.
+                                                R EFERENCES                                                    [23] F. Pomerleau, F. Colas, R. Siegwart, and S. Magnenat, “Comparing
+                                                                                                                    ICP variants on real-world data sets,” Autonomous Robots, 2013.
+ [1] S. Thrun, W. Burgard, and D. Fox, Probabilistic Robotics. Cambridge,                                      [24] E. Cheney and D. Kincaid, Numerical mathematics and computing.
+     MA, The MIT Press, 2005.                                                                                       Cengage Learning (6th Edition), 2007.
+ [2] Z. Dong and Z. You, “Finite-horizon robust Kalman filtering for                                           [25] C. McManus, W. Churchill, A. Napier, B. Davis, and P. Newman,
+     uncertain discrete time-varying systems with uncertain-covariance                                              “Distraction suppression for vision-based pose estimation at city
+     white noises,” IEEE Signal Processing Letters, vol. 13, no. 8, pp.                                             scales,” in Robotics and Automation (ICRA), 2013 IEEE International
+     493–496, 2006.                                                                                                 Conference on, 2013, pp. 3762–3769.
+
+                                                                                                         816
+

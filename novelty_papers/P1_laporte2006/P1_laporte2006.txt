@@ -1,0 +1,1074 @@
+                                                                    International Journal of Computer Vision 68(3), 267–287, 2006
+                                               
+                                               c 2006 Springer Science + Business Media, LLC. Manufactured in The Netherlands.
+                                                                                                DOI: 10.1007/s11263-005-4436-9
+
+
+
+
+Efficient Discriminant Viewpoint Selection for Active Bayesian Recognition
+
+                                    CATHERINE LAPORTE AND TAL ARBEL
+                  Centre for Intelligent Machines, McGill University, Montreal, Quebec, Canada
+                                                   cathy@cim.mcgill.ca
+                                                   arbel@cim.mcgill.ca
+
+
+                    Received May 2, 2005; Revised August 18, 2005; Accepted August 19, 2005
+
+                                     First online version published in May, 2006
+
+
+Abstract. This paper presents a novel viewpoint selection criterion for active object recognition and pose estima-
+tion whose key advantage resides in its low computational cost with respect to current popular approaches in the
+literature. The proposed observation selection criterion associates high utility with observations that predictably
+facilitate distinction between pairs of competing hypotheses by a Bayesian classifier. Rigorous experimentation
+of the proposed approach was conducted on two case studies, involving synthetic and real data, respectively. The
+results show the proposed algorithm to perform better than a random navigation strategy in terms of the amount
+of data required for recognition while being much faster than a strategy based on mutual information, without
+compromising accuracy.
+
+Keywords: active vision, object recognition, pose estimation, Bayesian inference, efficient viewpoint selection
+
+
+1.   Introduction                                                (Seibert and Waxman, 1992; Chen and Chen, 2004;
+                                                                 Gremban and Ikeuchi, 1994; Herbin, 1996; Kovačič
+The problem of object recognition is generally de-               et al., 1998; Arbel and Ferrie, 2001b). By incremen-
+scribed as that of identifying an unknown object as one          tally performing inference on accumulated evidence,
+of a database of objects whose properties are known,             sequential recognition systems move the burden of
+based on observations of it made through a sensory               coping with uncertainty and ambiguity away from the
+device such as a camera. In this context, pose estima-           measurement and feature extraction steps which are
+tion refers to the additional problem of determining             inherently subject to varying amounts of noise. It has
+how the recognised object is positioned with respect             been shown that such strategies improve the perfor-
+to some global coordinate frame. The difficulties in-            mance of recognition systems (that is, with respect to
+volved in solving these problems stem from the fact              single measurement strategies) by making them more
+that more than one hypothesis can explain a particu-             robust with respect to ambiguities and less dependent
+lar observation. This is aggravated by the presence of           on the particular feature extraction and matching algo-
+uncertainty in the measurements and the influence of             rithms used. Provided reasonable models of the world
+nuisance variables such as illumination. As such, it is          are available, over time, the combination of multiple
+not always possible to identify the object and estimate          observations leads to an unambiguous assessment of
+its pose with confidence from a single observation.              the data. This follows from the well-known information
+   It was shown previously that these difficulties can be        theoretic principle that knowledge about one random
+overcome by sequential recognition strategies that ex-           variable can only, on average, reduce the uncertainty
+ploit measurements of the characteristics of the phys-           in another random variable if the two variables are not
+ical world as observed from multiple points of view              independent (Cover and Thomas, 1991).
+268     Laporte and Arbel
+
+
+    Acquiring data sequentially allows for an external      on traditional approaches. The proposed criterion as-
+control module to make decisions as to when to stop         sociates high utility with observations whose out-
+gathering data, or even how to acquire the next datum.      come predictably facilitates distinction between pairs
+In contexts where the acquisition of data is expensive,     of competing hypotheses. The resulting algorithm
+the number of measurements required to perform accu-        is shown to have low complexity and lends it-
+rate recognition can be reduced by actively controlling     self to various simplifications. As such, it repre-
+the observation parameters (e.g., camera position, scale    sents a low cost alternative to the popular solu-
+of a noise removal algorithm, etc.) such as to acquire      tions based on mutual information or average loss of
+measurements that are useful with respect to the task at    entropy.
+hand. This idea is the essence of active vision systems        The proposed method is applied to a difficult, high
+(Aloimonos et al., 1988; Bajcsy, 1988).                     dimensional problem, which poses a computational
+    In general, an active recognition system consists of    challenge to current active observation selection
+three major components that interact in a cyclical man-     strategies. Furthermore, in contrast to many active
+ner throughout the recognition process. This structure      object recognition approaches, this paper addresses
+is illustrated in Figure 1.                                 the additional problem of disambiguating object pose
+    The observation component is responsible for ac-        in addition to object class. The dimensionality of the
+quiring sensory measurements of the world and, if           problem is further increased by the introduction of
+needed, processing those measurements through some          a nuisance parameter. The high dimensionality of
+form of feature extraction. The observation process is      this problem emphasises the strength of the proposed
+tuned through a set of control parameters which can         observation selection approach by showing how it
+be adjusted by an external decision making agent. The       provides a computationally efficient solution to a
+inference component fuses the last observation with         difficult set of problems.
+previously acquired data in order to make an assess-           The experimental results and analysis presented in
+ment about the state of the world, taking into account      this paper show that given accurate modeling informa-
+the various sources of uncertainty. It summarises the       tion, the proposed approach reduces the number of ob-
+current state of knowledge of the system. Based on the      servations required to achieve recognition with respect
+task requirements and on the current output of the infer-   to a baseline random navigation approach, and that this
+ence component, the observation selection component         reduction is similar to that obtained by maximisation
+controls the data acquisition process by choosing new       of mutual information at a lower computational cost.
+parameter settings for the next observation to be made.     This analysis also raises potentially problematic issues
+    Despite its many benefits, the development of active    which appear when the models are of poor quality;
+recognition systems poses important challenges. First,      namely, the active vision approach is more sensitive
+it requires the integration of solutions to complex open    to modeling error than a random navigation approach.
+problems. These problems include measurement pa-            This mechanism is explored in depth, and a simple
+rameterisation, evidence fusion and decision making.        heuristic is proposed which largely alleviates the prob-
+Second, an enormous amount of time and resources            lem.
+must be allocated to experimentation and data acqui-           The remainder of the paper is structured as follows.
+sition in order to validate the different components of     Section 2 presents an overview of previous work in the
+active recognition strategies. Recent literature has fo-    field of active object recognition, emphasising the con-
+cused on active vision problems where the goal was          tribution made by this article. Section 3 then presents
+to minimise the amount of data needed to perform a          the sequential Bayesian evidence fusion framework
+recognition task; this goal was attained with some suc-     which will be used to demonstrate the proposed active
+cess with information theoretic criteria such as mutual     observation selection strategy, which is then described
+information or expected loss of entropy (Borotschnig        in Section 4. Finally, extensive experimental results
+et al., 2000; Paletta et al., 2000; Denzler and Brown,      based on synthetic and real data are discussed in Sec-
+2002). A major drawback of several existing methods         tion 5, where an in depth analysis of the strengths and
+is their high computational complexity, which limits        weaknesses of our approach is provided through com-
+the dimensionality of the problems they can tackle.         parisons with a baseline random navigation strategy
+    This paper introduces a novel computationally ef-       and a popular observation selection strategy based on
+ficient observation selection criterion that improves       mutual information.
+                                    Efficient Discriminant Viewpoint Selection for Active Bayesian Recognition        269
+
+
+
+
+Figure 1.   The structure of active recognition systems.
+
+
+2.   Previous Work                                               a unique solution to the recognition problem. An ele-
+                                                                 gant approach for this kind of global optimisation is to
+The active object recognition literature proposes var-           cast the problem within the framework of partially ob-
+ious methods for effectively selecting observations.             servable Markov decision processes (Kaelbling et al.,
+Several authors have argued in favour of off-line strate-        1998), and solve it through dynamic programming or
+gies that pre-compute a small set of characteristic views        reinforcement learning (Sutton and Barto, 1998). Such
+of the different objects of the database, chosen on the          approaches have been investigated by Darrell and Pent-
+basis of their informativeness, as measured by some              land (1995), Paletta and Pinz (2000), Ertin and Priddy
+quantitative criterion. Examples of this include work by         (2002) and Geman and Jedynak (2001). Generally,
+Dickinson et al. (1997), Schiele and Crowley (1998),             global optimisation strategies are entirely computed
+Arbel and Ferrie (2001a, 2002) and Sipe and Casasent             off-line. The result is a decision policy in the form of
+(2002). These strategies have the advantage of being             a lookup table or a simple continuous function that
+conceptually and computationally simple. The on-line             is used to make decisions on-line. Thus, global op-
+cost of decision making is negligible, and the cost of           timisation strategies for viewpoint selection theoreti-
+off-line training is usually quite low as well. How-             cally achieve optimality in a well defined sense and
+ever, these techniques typically rely on the assumption          are computationally efficient on-line. Unfortunately,
+that prior estimates of one or two of the most proba-            the amount of computations needed to estimate the
+ble hypotheses are sufficient to make a good decision            optimal decision policy during training is usually pro-
+as to the next observation, which is usually not the             hibitive in any non-trivial task, even if these computa-
+case in complex recognition problems. A strategy that            tions are performed off-line. Furthermore, as approx-
+attempts to distinguish the most probable hypothesis             imators must often be used in practice to represent
+from all the others may be wasteful by not taking into           continuous, high-dimensional belief spaces, dynamic
+account the fact that some of these have very low prob-          programming and reinforcement learning algorithms
+ability, thereby leading to the acquisition of redundant         may lead to solutions that are quite suboptimal (Sutton
+information. Another drawback of these methods is                and Barto, 1998).
+that they implicitly assume that the different hypothe-              For these reasons, many authors prefer a local, my-
+ses can be disambiguated on the basis of individual              opic approximation of optimal behavior based on a one
+features. However, it may be the case that structural            step lookahead measure of observation utility. The ob-
+information brought by particular sequences of obser-            servation selection method proposed in this paper be-
+vations is needed (see for example Figure 2).                    longs to this category. The main difficulty in designing
+   A more effective approach to the active recogni-              an observation selection strategy lies in the choice of a
+tion problem is to find the observation selection policy         utility function. The literature proposes several alterna-
+that minimises a measure of cost, such as the num-               tives, most of which involve maximising some measure
+ber of observations required to perform recognition              of information gain. These approaches were shown to
+with a particular level of confidence. The solution to           give good results in terms of the number of observa-
+this problem requires a global optimisation over all             tions required for recognition. However, the evaluation
+possible sequences of observations. The aspect graph             of these criteria tends to become intractable as the di-
+based approach of Gremban and Ikeuchi (1994) at-                 mensionality of the recognition problem grows.
+tempts to provide such a solution by the construction               Kovačič et al. (1998) present a strategy based on
+of a heuristic “resolution tree” which is used to deter-         cluster analysis. During training, observations that
+mine the shortest sensor displacement path leading to            yield similar measurements are clustered together
+270         Laporte and Arbel
+
+
+
+
+Figure 2.    A recognition task where information about spatial structure is necessary to disambiguate between competing hypotheses.
+
+
+using a method based on the minimal spanning                              scheme for object recognition. Their strategy is to se-
+tree. An active observation selection strategy is then                    lect the viewpoint that maximises the expected loss
+devised whereby observation parameters are selected                       of entropy of the posterior distribution over object
+such that they maximally separate measurements                            labels. Their strategy is computationally efficient be-
+which originally belonged to the same cluster. Con-                       cause of the strong independence assumptions involved
+ceptually, the work presented here is similar to their                    in their evidence fusion process. These assumptions
+approach, with the fundamental difference being that                      make it impossible to distinguish objects which dif-
+the approach presented in this paper is based on a                        fer only in the spatial arrangement of their features
+probabilistic model. In a certain sense, this allows for                  (e.g., Figure 2 ).
+elements of the same cluster to be weighted differently                      Paletta et al. (2000) use the same viewpoint selection
+in the calculations, according to the probability of the                  criterion as Borotschnig et al. (2000) with an inference
+corresponding hypotheses.                                                 model involving weaker independence assumptions,
+   Callari and Ferrie (2001) present a framework for                      thereby solving the problems (Borotschnig et al., 2000)
+active object recognition from range images. Shape                        could not. This modification unfortunately renders on-
+primitives are fitted to the raw measurements, the pa-                    line viewpoint selection a computationally expensive
+rameters of which are then used to infer an object la-                    process. In order to render the observation selection
+bel. The combination of those two inference processes                     strategy tractable, Paletta et al. approximate the utility
+yields a probability over object labels given a set of raw                function by constructing a lookup table off-line that
+measurements. Further views are chosen within a local                     maps a sequence of previously obtained measurements
+neighbourhood of the current viewpoint by minimis-                        to the optimal viewpoint according to the chosen strat-
+ing the entropy of this distribution as it evolves over                   egy. On-line, the obtained sequences of measurements
+time. They show that their criterion effectively selects                  are matched to their nearest neighbour in the lookup
+viewpoints that help distinguish the different objects by                 table and the corresponding observations are selected.
+reducing the uncertainty in directions orthogonal to the                  This moves the computational burden to an off-line
+decision boundaries. By making entropy calculations                       training phase. For large recognition problems, the
+over a local region of viewpoint space, however, their                    time required for training becomes problematic.
+strategy is prone to choosing suboptimal viewpoints                          Denzler and Brown (2002) emphasise the use of
+which are local minima of the cost function.                              mutual information as a criterion for active observa-
+   Borotschnig et al. (2000) base their observation se-                   tion selection. They develop a probabilistic formula-
+lection criterion on their probabilistic evidence fusion                  tion for evidence fusion and present mutual informa-
+                               Efficient Discriminant Viewpoint Selection for Active Bayesian Recognition          271
+
+
+tion as the optimal measure of observation utility in         for new data to be integrated with results inferred from
+the context of sequential decision making. Their pa-          prior data in an efficient way. Furthermore, the frame-
+per presents experiments on both discrete and continu-        work provides a natural framework for the develop-
+ous measurement domains, and thereby illustrates how          ment of information theoretic measures of observation
+mutual information can be computed either exactly             utility. Note that the sequential Bayesian recognition
+or using Monte-Carlo sampling. They claim that the            strategy described in this section is used in all exper-
+distribution of measurements given viewpoint can be           iments described in Section 5, including those using
+estimated off-line at low computational cost. However,        random viewpoint selection, and that the costs attached
+this yields an approximation of the true distribution,        to it are not particular to the choice of a particular ob-
+which actually changes over time, as the probabilities        servation selection method.
+of the possible states of the world fluctuate when more          Consider a database of objects oi , i ∈ {1, . . . No }
+evidence is gathered.                                         whose characteristics are known prior to experimen-
+   Zhou et al. (2003) introduce a group of approaches         tation and a mobile camera facing an unknown object
+to compute the immediate information gain that would          from this set whose class and pose are to be determined.
+result from measuring a particular feature in an active       The objects may be positioned in any of Nθ discrete
+recognition context, given previously acquired infor-         poses defined according to a global reference frame.
+mation. They refer to their methodology as “condi-            The observed scene may be illuminated by one of Nl
+tional feature sensitivity analysis” because of its ability   different light sources, l. Let the camera measurement
+to take into account the dependencies between various         be parameterised by a feature vector d, which depends
+types of measurements.                                        on the identity o of the object, its pose θ , the light
+   Previous research has focused on developing ob-            source l used to illuminate the scene and the viewing
+servation selection criteria that maximally reduce the        position v. Under uncertainty, this relationship can be
+number of observations needed for recognition. Par-           represented through a conditional probability density
+ticularly interesting and popular in this respect are in-     function p(d | o,θ ,l,v) whose parameters are assumed
+formation theoretic criteria such as mutual information       to be obtained from a physical model or estimated off-
+(Denzler and Brown, 2002) or average loss of entropy          line from training data.1 In the context of observation
+(Borotschnig et al., 2000; Paletta et al., 2000). These       selection (Section 4), this distribution obtained from
+have strong theoretical foundations, but are computa-         modeling is used as time context-independent informa-
+tionally expensive to evaluate.                               tion describing the appearance of any particular object.
+   In previous versions of this work (Laporte et al.,            Before describing the sequential Bayesian recogni-
+2004), a method inspired from linear discriminant             tion strategy in more detail, an important note should
+analysis was suggested that was shown to overcome             be made about the chosen representation of objects.
+this problem by reducing the cost of decision making.         In the development of this work, a key requirement
+This paper proposes a similar, but more general and           was to keep the evidence fusion and observation se-
+rigorous strategy based on information theory, which          lection approaches decoupled from object represen-
+has the same appealing computational properties. The          tation as much as possible, as the choice of such a
+method is applied to a more general recognition prob-         representation is typically a function of the nature of
+lem, where the light source is introduced as a nuisance       the objects in the database and available measurement
+variable.                                                     modalities. Therefore a generic object representation
+                                                              was sought, which led to the form of probability den-
+3.   Sequential Bayesian Recognition                          sity functions relating appearance to the problem vari-
+                                                              ables (object class, pose and illumination) and control
+The foundation of the active viewpoint selection ap-          parameters (viewpoint). This merely requires that ar-
+proach presented in this paper lies in a Bayesian formu-      bitrary features may be extracted in a repeatable man-
+lation of the recognition problem. The solution to the        ner from images of the object and as such, accounts
+recognition problem is represented as a probability dis-      for a broad range of object representations including
+tribution over the possible hypotheses. This Bayesian         appearance-based representations, interest-point meth-
+framework, closely inspired from previous work                ods, parametric shape primitives and aspect graphs.
+(Arbel and Ferrie, 2001b; Borotschnig et al., 2000;              The task of the inference engine is to recover the
+Denzler and Brown, 2002; Paletta et al., 2000), allows        class o and pose θ of the observed object from a set of
+272        Laporte and Arbel
+
+
+measurements. The light source l used to illuminate the               information provided by the appearance of the object
+scene, in this case, acts as a nuisance variable whose es-            and, more importantly, by its spatial structure (Paletta
+timation is not essential to the task, but still affects the          et al., 2000). Figure 2 illustrates a recognition task for
+observations in a tangible manner. Note that in a typical             which this structural information is necessary. This is
+computer vision setting, illumination is a continuous                 in contrast with fusion strategies that assume indepen-
+variable. In this paper, the choice of illumination as a              dence between measurements given only the observed
+discrete nuisance variable is simply an example which                 object (e.g. Arbel and Ferrie, 2001b; Borotschnig et al.,
+facilitated experimentation. The formulation presented                2000), which do not measure the temporal consistency
+here can just as well be applied to other computer vi-                between subsequent observations with respect to the
+sion problems where discrete nuisance variables occur                 database models (Paletta et al., 2000).
+naturally.                                                               Finally, although the evidence fusion process always
+   Given a measurement d, a known viewing position                    takes into account all variables, a probability distribu-
+v and a prior distribution P(o, θ , l) over object class,             tion over the variables of interest (i.e. object class and
+object pose and light source, the probability of each                 pose only) can be obtained at any point in time by
+class-pose-light source tuple is computed using Bayes’                marginalising Eq. (3) over the light source nuisance
+rule:                                                                 variable:
+  P(o, θ , l | d, v) ∝ p(d | o, θ, l, v) P(o, θ, l), (1)
+                                                                               P(o, θ | dt , vt , . . . , d1 , v1 )
+safely assuming that the viewpoint is independent of                                Nl
+
+the object, pose and light source under observation, i.e.,                       =      P(o, θ, li | dt , vt , . . . , d1 , v1 ).
+P(o, θ , l | v) = P(o, θ , l). This independence assump-                             i=1
+
+tion merely implies that given no data, the nature of
+                                                                      It is straightforward to generalise this process to a con-
+the scene usually does not constrain possible starting
+                                                                      tinuous illumination variable by replacing the sum with
+viewpoints.
+                                                                      an integral. The strength of an approach such as this one
+    Different measurements may then be obtained by
+                                                                      is that based on this result, decisions can be made as to
+varying the observation parameters (i.e. the viewing
+                                                                      the nature of the observed scene (based, for instance,
+position v). It is assumed that subsequent measure-
+                                                                      on the MAP object class and pose combination), or as
+ments are independent of each other given the state of
+                                                                      to whether more data should be acquired, and if so,
+the world (defined by the object class, its pose and the
+                                                                      where to seek it, as will be shown in the next section.
+light source) and the observation parameters (i.e. the
+viewing positions) that were used to make them; that
+is,                                                                   4.   Active Observation Selection
+
+  p(dt | o, θ, l, dt−1 , vt , vt−1 ) = p(dt | o, θ, l, vt ), (2)      The object recognition and pose estimation problem is
+                                                                      difficult, mainly because for certain choices of viewing
+                                                                      positions v, the observed data may be well explained
+where dt and vt are the measurement and viewpoint at                  by more than one hypothesis. As a result, the mea-
+step t. This assumption leads to the following recursive              surement distributions corresponding to the competing
+Bayesian update rule:                                                 hypotheses are said to be similar for these particular
+                                                                      choices of v. A natural way to alleviate this difficulty
+      P(o, θ, l | dt , vt , . . . , d1, v1 ) ∝ p(dt | o,θ, l, vt )    is to present the inference engine with measurements
+         P(o, θ, l | dt−1, vt−1 , . . . , d1 , v1 ).            (3)   that are inherently unambiguous with respect to the
+                                                                      evidence already acquired. This can be achieved by
+   The posterior distribution P(o, θ, l |dt , vt , . . . ,            choosing observation parameters such that, regardless
+d1 , v1 ) provides contextual information which can be                of the true object and pose under observation, the most
+used later for inference (see remainder of this section)              likely distributions of the resulting measurements are
+and/or observation selection (see Section 4). As the                  predictably dissimilar. That is, a shift in viewpoint must
+sensor is moved to new locations and more observa-                    be chosen such that competing hypotheses will appear
+tions of an object are taken, a sequential recognition en-            as different as possible such as to facilitate distinction.
+gine based on this evidence fusion scheme exploits the                Considering the recognition task as a series of pair-
+                                     Efficient Discriminant Viewpoint Selection for Active Bayesian Recognition             273
+
+
+wise discrimination subtasks, and given a measure of                  multivariate probability densities p and q, the K-L di-
+dissimilarity ( p || q) between two probability density              vergence is defined as
+functions p and q, the following general form is pro-                                         ∞
+posed as a criterion for the selection of a viewpoint v                                                     p(x)
+                                                                                D( p || q) =      p(x) log       dx.      (5)
+at step t + 1:                                                                                −∞            q(x)
+
+v∗t+1                                                                 In information theoretic terms, D( p || q) represents
+                                                                      the amount of information lost if samples from the
+              
+              No 
+                 Nθ 
+                    No 
+                       Nθ
+                                                                      distribution p are assumed to be samples from q. It
+  = argmax
+    vt+1                           P(oi , θ j |Dt )P(ok , θm |Dt )
+                                                                      measures how poorly q models the distribution of data
+              i=1 j=1 k=i m=m i jk
+                                                                      samples originating from a distribution p. This quantity
+( p(dt+1 |oi , θ j , vt+1 , Dt )  p(dt+1 |ok , θm , vt+1 , Dt )),
+                                                                      is not symmetric (D( p||q) = D(q|| p)) and as such, it is
+                                                                (4)   rather inconvenient to use as a dissimilarity measure.
+                                                                      A simple alternative is to use instead the Jeffrey diver-
+where Dt ≡ {dt , vt , . . . , d1 , v1 } and                           gence, which is a symmetric measure of dissimilarity
+                                                                     between two distributions defined as
+                            j +1 k =i
+            m i jk =
+                            1        k > i.                                     J ( p  q) = D( p  q) + D(q  p)
+                                                                                              ∞
+                                                                                                           p(x)
+An intuitive interpretation of this criterion is as follows:                               =      p(x) log      dx
+each term of the sum is achieving a pairwise compari-                                           ∞
+                                                                                              −∞           q(x)
+                                                                                                             q(x)            (6)
+son of two possible hypotheses (oi , θj ) and (ok , θm ). The                                +      q(x) log      dx.
+hypotheses which are most likely account for most of                                            −∞           p(x)
+the ambiguity in the state of knowledge of the system.
+                                                                      The Jeffrey divergence is a measure of the expected loss
+Therefore, more effort is made to disambiguate likely
+                                                                      of information incurred by type I and type II errors in
+hypotheses than unlikely hypotheses. The dissimilar-
+                                                                      processing data sampled from two different distribu-
+ity between the distribution of measurements as they
+                                                                      tions. This can be viewed as a measure of how difficult
+would be obtained from viewpoint vt+1 is measured
+                                                                      it is to generate samples from those distributions such
+by the operator , and this dissimilarity measure is
+                                                                      that they will be misinterpreted.
+weighted by the posterior probabilities associated with
+                                                                          A more intuitive explanation of what the Jeffrey di-
+the compared hypotheses, conditioned on the evidence
+                                                                      vergence measures is obtained by analysing the special
+accumulated so far, P(oi , θj | Dt ) and P(ok , θm | Dt ).
+                                                                      case of the comparison between two Gaussian distribu-
+The pairwise dissimilarity operator measures the ex-
+                                                                      tions p1 , p2 with mean vectors and covariance matrices
+tent to which an observation is useful in disambiguat-
+                                                                      µ1 , µ2 , C1 , C2 . In this case, the Jeffrey divergence is
+ing two hypotheses, and the weights measure the extent
+                                                                      given by
+to which these hypotheses need to be disambiguated,
+based on how probable they are.                                                       1                      
+                                                                       J ( p1  q 2 ) =  (µ1 − µ2 )T C−1    −1
+                                                                                                       1 + C2 (µ1 − µ2 )
+                                                                                      2                    
+4.1.    The Jeffrey Divergence as a Measure                                         + tr C−1        −1
+                                                                                          1 C2 + C2 C1 − 2I ,        (7)
+        of Dissimilarity
+                                                                      where tr(·) denotes the trace operator and I is the iden-
+The general form Eq. (4) does not make any assump-                    tity matrix of dimensions equal to those of C1 and C2 .
+tions about the nature of the dissimilarity measure                  A detailed derivation of this result is provided as an ap-
+between two probability density functions. The choice                 pendix in (Laporte, 2004). When Eq. (7) is used within
+of such a measure is therefore largely a design issue.                an observation selection criterion of the form given
+The approach chosen in this paper is based on notions                 in Eq. (4), each term in the summation is identical to
+from information theory. An well-known information-                   the measure of information gain proposed by MacKay
+theoretic measure of dissimilarity between two mul-                   (1992b) for selecting data points to perform optimal
+tivariate probability density functions p and q is the                distinction between two models. The first term of Eq.
+Kullback-Leibler (K-L) divergence, also known as the                  (7) measures the distance between the means of the
+relative entropy (Cover and Thomas, 1991). For two                    two distributions according to a scale defined by C1
+274      Laporte and Arbel
+
+
+and C2 . The larger this distance, the more difficult it is   a measure of dissimilarity, Eq. (4) becomes,
+to mistake a sample from one distribution for a sam-
+ple from the second distribution. The second term is a                            
+                                                                                  No 
+                                                                                     Nθ 
+                                                                                        No 
+                                                                                           Nθ
+function of the difference between the variances of the        v∗t+1 = argmax
+                                                                       vt+1
+two distributions and accounts for what MacKay refers                             i=1 j=1 k=i m=m i jk
+to as the “Occam factor” which penalises models with                       P(oi , θ j | Dt )P(ok , θm | Dt )
+high variance in the context of Bayesian classification
+(MacKay, 1992a). In other words, models with signif-
+                                                              J ( p(dt+1 |oi , θ j , vt+1 , Dt )  p(dt+1 |ok , θm , vt+1 , Dt )),
+icantly different variances are unlikely to be confused
+                                                                                                                              (9)
+with one another by a Bayesian classifier.
+                                                              where P(o, θ |Dt ) is obtained from Eq. (4) and
+   Note that if the two covariance matrices are equal,
+                                                              p(dt+1 |o, θ, vt+1 , Dt ) is obtained using the standard
+then the Jeffrey divergence is equal to the Mahalanobis
+                                                              rules of probability and the independence assumption
+distance between the two densities. In previous ver-
+                                                              Eq. (2):
+sions of this work (Laporte et al., 2004), a closely
+related quantity inspired from linear discriminant anal-
+ysis was suggested as a dissimilarity measure between            p(dt+1 | o, θ, vt+1 , Dt )
+probability density functions:                                       
+                                                                     Nl
+                                                                                                        P(o, θ, li | Dt )
+                                                                 =         p(dt+1 | o, θ, li , vt+1 )                     .   (10)
+                                                                     i=1
+                                                                                                         P(o, θ | Dt )
+ M( p1 , p2 ) = (µ1 − µ2 )T (C1 + C2 )−1 (µ1 − µ2 ). (8)
+                                                              The light source variable, which acts as a nuisance
+                                                              variable in the object recognition and pose estima-
+In that work, it was assumed that the two distributions       tion problem, was implicitly taken into account and
+being compared were well represented by their means           marginalised away.
+and covariance matrices, and the proposed dissimilar-
+ity measure was mainly an evaluation of the separabil-
+                                                              4.3.   Computational Considerations
+ity of the means of the appearance distributions. The
+use of the Jeffrey divergence as a dissimilarity measure
+                                                              The evaluation of the Jeffrey divergences involved in
+is a more general approach in that it allows for compari-
+                                                              Eq. (9) is a potential computational bottleneck. If the
+son of arbitrary distributions, while taking into account
+                                                              form of the statistical appearance model is defined by
+all their parameters.
+                                                              continuous probability density functions, computing
+                                                              the required integrals (see Eq. (6)) may be difficult in
+                                                              the presence of modeled nuisance variables, such as
+4.2.   Incorporating Prior and Contextual Knowledge           the light source l. In this case, Eq. (9) involves the
+                                                              computation of the Jeffrey divergence between mix-
+The observation selection criterion described by Eq.          ture densities of the form (Eq. (10)), whose weights
+(4) only attempts comparisons between different val-          are determined by the probabilities associated with the
+ues of the variables of interest, i.e. the object class and   possible values of l for each object class and pose pair.
+pose pairs, not including nuisance variables (such as         The K-L divergence (and, by extension, the Jeffrey di-
+illumination) in their description. However, the raw in-      vergence) between two mixture densities can generally
+formation that is available to the observation selection      not be expressed in closed form (Vasconcelos, 2001;
+component of the active recognition system is given in        Goldberger et al., 2003). The required integrals (see
+terms of relationships involving both variables of in-        Eq. (6)) can be computed using methods such as nu-
+terest (o and θ ) and the nuisance variable l. Some work      merical quadrature or Monte-Carlo sampling, but this
+must therefore be done to express the observation se-         is computationally expensive. Goldberger et al. (2003)
+lection criterion Eq. (4) in terms of the available proba-    used a quick and reasonably accurate upper-bound ap-
+bility distributions p(d | o, θ, l, v) (the prior informa-    proximation to the K-L divergence which they used
+tion obtained from modeling) and P(o, θ, l | Dt ) (the        sucessfully in the context of content-based image re-
+contextual information obtained by performing infer-          trieval. This work adopts this approximation to obtain
+ence from visual data). Using the Jeffrey divergence as       a reasonably tight upper bound on the desired Jeffey
+                                          Efficient Discriminant Viewpoint Selection for Active Bayesian Recognition              275
+
+
+divergence:                                                                  (12) is computed using Monte-Carlo methods to pre-
+                                                                             dict the outcome of the next evidence fusion step
+                                                                             and requires O(N S No2 Nθ2 Nl2 ) operations to evaluate
+                                                                             one viewpoint, where NS is the number Monte-Carlo
+ J ( p(dt+1 |oi , θ j , vt+1 , Dt )  p(dt+1 |ok , θm , vt+1 , Dt ))         samples.
+                                                                                The second criterion is based on the mutual infor-
+      
+      Nl                                 P(ln |oi , θ j , Dt )               mation between the new measurement dt+1 and the
+  ≤          P(ln |oi , θ j , Dt ) log
+      n=1                                P(ln |ok , θm , Dt )                joint object class and pose, (o, θ ) (Denzler and Brown,
+      Nl                                                                    2002):
+  +          P(lq |oi , θ j , Dt )D( p(dt+1 |oi , θ j , lq , vt+1 )
+      q=1
+   p(dt+1 |ok , θm , lq , vt+1 ))                                                              
+                                                                                                No 
+                                                                                                   Nθ
+                                                                             v∗t+1 = argmax                P(oi ,θ j |Dt )
+      
+      Nl                                 P(lr |ok , θm , Dt )                            vt+1
+  +          P(lr |ok , θm , Dt ) log                                                            i=1 j=1
+      r =1                               P(lr |oi , θ j , Dt )
+                                                                                   
+      Nl
+  +          P(ls |ok , θm , Dt )D( p(dt+1 |ok , θm , ls , vt+1 )              ×       p(dt+1 |oi , θ j , vt+1 , Dt )
+      s=1
+   p(dt+1 |oi , θ j , ls , vt+1 )).                                  (11)
+                                                                                   d
+
+
+                                                                                           p(dt+1 |oi , θ j , vt+1 , Dt )
+                                                                               × log  No  Nθ                                 ddt+1 .
+                                                                                       k=1   m=1 p(dt+1 |ok , θm , vt+1 , Dt )
+                                                                                                                                  (13)
+   Observe that the K-L divergences in the second term
+and the fourth term can be computed off-line as they
+only involve the statistical appearance model p(d |                          This is also usually computed using Monte-Carlo sam-
+o, θ, l, v). The remaining on-line computations are far                      pling and requires O(N S No Nθ Nl ) operations to evalu-
+less expensive than a perhaps more accurate Monte-                           ate one viewpoint, where NS is the number of samples
+Carlo sampling approach (Goldberger et al., 2003).                           used.2 As the dimensionality No Nθ Nl of the problem
+With a non-varying light source, the approximation                           increases, the number of samples required to obtain a
+(Eq. (11)) is exact and the Jeffrey divergences in Eq.                       good approximation of Eq. (13) also increases, and it
+(9) can be entirely computed off-line from the available                     is usually the case that N S > No Nθ Nl .
+statistical appearance model.                                                    Using Eq. (9) as an observation selection criterion
+   For the purpose of comparison, consider two popular                       with the approximation Eq. (11), the evaluation of one
+active observation selection criteria based on informa-                      viewpoint takes O(No2 Nθ2 Nl ) operations. The form of
+tion theory chosen because they have been shown to                           Eq. (9) lends itself to a further practical simplifica-
+yield good results in terms of reducing the number of                        tion: if the probability of a particular object class and
+observations needed for recognition. The first is based                      pose pair is extremely low, then the terms in which the
+on the expected loss of entropy of the joint posterior                       posterior probability for this pair appears contribute
+distribution over object class and pose (Paletta et al.,                     little to the sum and may be neglected. This causes the
+2000):                                                                       computation of Eq. (9) to get increasingly fast as the
+                                                                             Bayesian inference engine converges toward a single
+                                                                             winning hypothesis. This particular simplification is
+                                                                             a consequence of the form of the chosen observation
+              v∗t+1 = argmax E{H (o, θ | Dt )                                selection criterion. Indeed, expressing the utility of an
+                           vt+1
+                                                                             observation as a sum of terms that perform pairwise
+                        −H (o, θ | dt+1 , vt+1 , Dt )},               (12)   comparisons naturally allows for some terms to be ig-
+                                                                             nored when the probabilities they involve are below a
+                                                                             certain threshold pmin . This threshold can be adjusted
+                                                                             empirically according to some reasonable trade-off be-
+where H(·|·) denotes the conditional entropy of a                            tween the cost of data acquisition and the cost of deci-
+random variable (Cover et al., 1991). Typically, Eq.                         sion making.
+276        Laporte and Arbel
+
+
+5.    Experiments
+
+The active object recognition and pose estimation
+framework proposed in the previous sections is quite
+general and may be used in conjunction with a broad
+variety of feature extractors and appearance models.
+For the purpose of illustrating the proposed theory
+through experimentation, an appearance-based object
+representation based on the popular principal compo-
+                                                                     Figure 3.   Sample objects from the first case study.
+nent analysis (PCA) (Murase and Nayar, 1995) was
+used for object representation. Using PCA, a low-
+dimensional feature space can be obtained from a small               with only one possible light source. Through experi-
+training set that adequately spans the range of possi-               ments, it will be shown that in general, the proposed
+ble appearances of a database of objects as seen under               observation selection strategy requires fewer measure-
+various viewing conditions. Note that any other fea-                 ments to achieve recognition and pose estimation than
+ture extractor could have been used instead without                  a strategy based on a random walk. Also, the com-
+modifying the overall framework.                                     putational efficiency of the proposed strategy will be
+   A statistical appearance model can then be estimated              demonstrated by comparing it to a popular viewpoint
+from the projections of more training images (whose                  selection strategy based on mutual information. The
+corresponding object class, pose, light source and                   second case study explores the more difficult case of
+viewpoint tuples are known) onto this feature space.                 data acquired from a real imaging system with one
+The experiments presented in this paper make the com-                degree of freedom and introduces illumination direc-
+mon assumption (Arbel and Ferrie, 2001b; Borotschnig                 tion as a nuisance variable. This study emphasises
+et al., 2000; Paletta and Pinz, 2000; Denzler and Brown,             the benefits of the proposed active strategy with re-
+2002); that the measurements are normally distributed                spect to a passive, random strategy. The second case
+given object class, pose, light source and viewpoint,                study also shows how the quality of the modeling and
+i.e.                                                                 the experimental conditions can affect the accuracy
+                                                                     of the object recognition and pose estimation results.
+ p(d | o, θ, l, v)                                                   This leads to a simple heuristic that improves the ro-
+                              T         −1                           bustness of the proposed strategy to inaccuracies that
+         exp(− (d−µ(o,θ,l,v)) C(o,θ,l,v) (d−µ(o,θ,l,v))
+                                                        )
+     =            √               2
+                                                          ,   (14)   result from poor modeling and/or poor experimental
+                    (2π )n |C(o, θ, l, v)|                           conditions.
+where µ(o, θ, l, v) and C(o, θ, l, v) respectively denote
+the mean vector and covariance matrix associated with                5.1.   Case Study 1: Synthetic 3D Models
+object o in pose θ illuminated by light source l and
+seen from viewpoint v, and n is the dimension of the                 The first case study was conducted with a database of
+feature space. The main advantage of using Gaussian                  31 synthetic 3D models of aircraft.3 Figure 3 shows
+distributions is their computational simplicity, which               sample rendered images of these objects. The motiva-
+makes them useful in a broad variety of pattern recog-               tion for using this database is that large amounts of
+nition contexts. Should this assumption prove to be                  images can easily be generated under a broad variety
+invalid, it could easily be changed to better fit true data          of conditions using common rendering packages. Also,
+acquisition conditions in a real world context without               the models are similar enough to pose a challenge to
+modifying the high level algorithms which are of in-                 the recognition engine.
+terest in this work.                                                    The problem considered was that of identifying an
+   The remainder of this section focuses on active ob-               unknown object and estimating its pose under the illu-
+ject recognition and pose estimation results pertain-                mination of a single possible light source. Clearly, in
+ing to two case studies. The first case study examines               this context, no nuisance variables are modeled. The
+active object recognition and pose estimation based                  observer is a virtual camera with two degrees of free-
+on synthetic imagery obtained from 3D CAD mod-                       dom about a sphere, within which the object pose can
+els and a virtual camera with two degrees of freedom,                vary according to two degrees of freedom (pan and tilt).
+                              Efficient Discriminant Viewpoint Selection for Active Bayesian Recognition                 277
+
+
+An object positioned with pan θ 1 and tilt θ 2 viewed       Table 1.     Comparison of the accuracy of recognition and pose
+from longitude 0 and latitude 0 can be thought of as        estimation results for the aircraft database, using the random and
+                                                            proposed observation selection strategies.
+the same object positioned with pan 0 and tilt 0 seen
+from longitude θ 1 and latitude θ 2 . Clearly, pose and                             Recognition rate      Average pose error
+viewing position are defined on the same domain, i.e.,
+                                                            Random navigation             81%                1.84 degrees
+the sphere S2 , creating obvious equivalencies between
+different object pose and viewing position combina-         Proposed strategy             83%                2.19 degrees
+tions. In particular,
+
+                                                            terms of correct classification rate and average pose es-
+          p(d | o, θ, v) = p(d | o, θ ⊕ v, 0)       (15)    timation error, with no very significant differences. In
+                                                            terms of the number of measurements required to per-
+                                                            form recognition, however, the proposed observation
+where 0 denotes the origin of the global reference frame    selection strategy was shown to be superior to a ran-
+and θ ⊕ v denotes the result of moving point θ by a         dom navigation strategy. This is illustrated in Figure 4.
+geometric transformation equivalent to that required to     These results show that the number of views required
+move the origin of the reference frame to point v. An       for recognition and pose estimation is almost consis-
+appearance model is then adequately described by only       tently smaller for the proposed navigation strategy than
+the canonical conditional probability density function      for random navigation. The actual reduction in the
+p(d | o, θ, 0), denoted by p(d | o, θ ) for the remainder   number of observations required to achieve recogni-
+of this section.                                            tion (about 10%) is admittedly quite small for this case
+   During a training phase, each model was rendered         study, which is explained by the already small number
+from 1380 randomly selected points of view about the        of views required to solve the problem using random
+viewing sphere. 1426 of the resulting images were used      navigation. The next case study will demonstrate that
+to construct a compact 3-dimensional feature space us-      more substantial improvements are obtained with more
+ing PCA. Feature vectors were then computed for each        difficult recognition problems.
+of the training images by projection onto the result-          Similar experiments were then performed using an
+ing eigenspace. The set of possible object poses was        observation selection criterion based on mutual in-
+discretised and reduced to 46 canonical poses, roughly      formation (Denzler and Brown, 2002). The purpose
+uniformly spaced about the sphere. The space of pos-        of this was to compare the performance of the pro-
+sible viewing positions was discretised in the same         posed criterion to a popular measure of informative-
+fashion. A Gaussian distribution was then estimated         ness which is known to yield good decisions and
+for each class and pose pair (o, θ ), using the sam-        thus require fewer observations than a baseline ran-
+ple feature vectors corresponding to viewing positions      dom navigation strategy. Mutual information was eval-
+within 15 degrees of θ .                                    uated using a Monte-Carlo sampling approach based
+   In a first set of experiments, the proposed obser-       on 1000 samples from the current posterior distribution
+vation selection strategy was compared to a random          P(o, θ |dt , vt,..., d1 , v1 ). This number was suggested in
+navigation strategy where no active selection of ob-        Denzler et al. (2002). Considering that there are 1426
+servations was employed. In the computation of the          hypotheses in this case study, this is a small number of
+proposed observation selection criterion, all terms in-     samples. A better approximation of mutual informa-
+volving probabilities below the threshold pmin = 10−10      tion could have been obtained with more samples but
+were neglected, as described in section 4. This set of      this would have further increased the computational
+experiments involved 50 recognition trials for each of      burden of the approach. Because of the latter compu-
+the 31 synthetic models and each observation selec-         tational burden (see Section 4), it was not feasible to
+tion method. Convergence of the recognition process         conduct mutual information experiments on all 31 ob-
+was considered attained when the entropy of the pos-        jects of the database, as each observation selection step
+terior distribution over object class and pose reached      took on the order of several minutes using the current
+a confidence threshold of 0.1. The object recognition       implementation. Therefore, for the mutual information
+and pose estimation results are summarised in Table 1.      approach, experiments were only conducted on 14 of
+It was found that upon convergence of the recogni-          the 31 aircraft objects, with twenty trials per object
+tion process, both strategies achieved good accuracy in     instead of fifty, which nonetheless took several days.
+278      Laporte and Arbel
+
+
+
+
+Figure 4. Comparison of the average number of steps required for recognition and pose estimation of the different objects in the aircraft
+database using both the random and proposed observation selection strategies.
+
+
+
+   The proposed strategy achieved similar results to                      Table 2. Performance comparison of the recognition and pose
+mutual information, both in terms of accuracy and in                      estimation results for 14 objects of the aircraft database, using the
+                                                                          random, proposed and mutual information observation selection
+terms of the number of views required for recognition.                    strategies.
+These results are summarised in Table 2. However, the
+proposed observation selection strategy is much less                                               Recog.
+computationally expensive than mutual information.                                                  rate      Avg. pose error     Avg. views
+This is illustrated in Figure 5, where the progression                    Proposed strategy         82%         2.63 degrees       3.4 views
+of the amount of time required for decision making at                     Mutual information        81%         0.43 degrees       3.3 views
+each step is plotted for both strategies on a logarith-
+mic scale. Notice that the amount of time required for
+the first decision is one order of magnitude lower with
+the proposed strategy than for the strategy based on
+                                                                        sible light sources in Figure 7. As can be seen from
+mutual information. Furthermore, the time needed for
+                                                                        Figure 6, not only do several objects share particular
+decision making using the proposed strategy dramati-
+                                                                        features, but some of them differ only in the way those
+cally decreases as the recognition process progresses.
+                                                                        features are arranged spatially.
+To further reduce the time required for the first observa-
+                                                                           An automated system was used to acquire train-
+tion selection step, it remains possible to take a random
+                                                                        ing images of these objects. The setup consisted of
+step or use an off-line viewpoint selection method (e.g.,
+                                                                        a turntable with one degree of freedom in rotation and
+Arbel and Ferrie, 2001a; Sipe and Casasent, 2002) for
+                                                                        two degrees of freedom in translation, a camera placed
+this first step.
+                                                                        at a fixed distance from the turntable, as well as an
+                                                                        incandescent lamp on the right side of the turntable
+5.2.   Case Study 2: Real Imagery                                       and a halogen lamp on the left side of the turntable.
+                                                                        A black cloth was placed in the background to fa-
+The second case study considers the more general prob-                  cilitate segmentation. Of course, provided with one
+lem of object recognition and pose estimation under                     of several segmentation algorithms in the literature,
+varying lighting conditions. In this context, object iden-              the object could be separated from the background.
+tity o and pose θ must be inferred from real imagery                    Segmentation was not the focus of this work, and the
+and the identity of the light source l is introduced as                 common assumption of black background (e.g. Murase
+a nuisance variable. The study was conducted with a                     and Nayar, 1995) was adopted. A photograph of the
+set of 13 objects which were custom-built with the pur-                 data acquisition setup is presented in Figure 8. Images
+pose of rendering the recognition task difficult, and two               of each object illuminated by each light source were
+light sources. Images of sample objects as seen from                    automatically acquired for different object poses by
+different points of view are shown in Figure 6 and one                  rotating the turntable by 5 degree increments. This
+object is also shown as illuminated from the two pos-                   was repeated 18 times for each object and each light
+                                   Efficient Discriminant Viewpoint Selection for Active Bayesian Recognition                        279
+
+
+
+
+Figure 5. Comparison of the average time required for viewpoint selection as the recognition task progresses, using the mutual information
+and proposed observation selection strategies.
+
+
+
+source, using the translational degrees of freedom of                   5.2.1. Results Based on Measurements Sampled from
+the turntable to impose slight variations in the posi-                  the Appearance Distributions. For the sake of sim-
+tion of the object with respect to the camera. As in the                plicity, the experimental framework described in this
+previous case study, there is a direct correspondence                   section introduces strong assumptions about the mea-
+between viewpoint and object pose as viewing posi-                      surement process. An important step in validating the
+tion is changed by rotating the object with respect to                  proposed active recognition strategy was to conduct
+the camera about the same vertical axis. As before, this                an extensive series of fair experiments where these as-
+yields                                                                  sumptions actually held. This was achieved through
+                                                                        simulation of the data acquisition process by sampling
+p(d|o, θ, l, v) = p(d|o, θ ⊕ v, l, 0) ≡ p(d|o, θ ⊕ v, l).               feature vectors from the Gaussian distributions esti-
+                                                    (16)                mated during training. The observation selection strat-
+                                                                        egy proposed in Section 4 (with parameter pmin = 10−5 )
+   The space of possible object poses was reduced                       was compared to a random navigation strategy. Note
+to 24 canonical poses, separated by 15 degree inter-                    that comparison with a strategy based on mutual infor-
+vals. One image of each object in each canonical pose                   mation was infeasible in this or any experiment pertain-
+for each light source was removed from the training                     ing to the second case study due to the computational
+set, providing 624 test images for experimentation. Of                  intractability of this method.
+the remaining training images, 936 were used to con-                       In the first set of experiments, fifty active recogni-
+struct a 10-dimensional feature space through PCA.                      tion trials were performed for each object and each
+Feature vectors corresponding to the training images                    observation selection method. It was considered that
+were then obtained by projecting these onto the re-                     the system had converged when the entropy of the
+sulting eigenspace. Gaussian distributions were then                    joint posterior distribution over object class and pose
+estimated for each object, pose and light source tuple                  reached a confidence threshold of 0.1. For each trial,
+(o, θ , l), using all the training images of object o with              the pose of the object and the light source were selected
+light source l corresponding to poses within 10 degrees                 at random. After convergence, it was found that both
+of θ . In total, 89 images were used in the estimation                  strategies yielded correct object classification rates
+of each Gaussian distribution. Once again, note that                    very near 100%, with an average pose estimation
+the proposed active recognition approach is indepen-                    error of 0 degree. The more interesting result is
+dent of the particular statistical appearance model used                the number of observations required for conver-
+and that any preferred model could be estimated in a                    gence by each of the two methods, as presented in
+similar manner.                                                         Figure 9.
+280         Laporte and Arbel
+
+
+
+
+Figure 6.    The 13 objects used for the second case study as seen from eight different points of view.
+
+
+
+   On average, the proposed navigation strategy                             use of even a moderately expensive active observation
+achieved convergence in 5.29 data acquisition steps,                        selection strategy such as this one when the cost of
+whereas the random strategy took, on average, 7.73                          making the observations themselves is low. However, it
+steps. From these results, it is clear that, if the                         is conjectured that the benefits (in terms of the number
+statistical appearance model is representative of the                       of observations required) of an active vision strategy
+measurements, the observation selection strategy                            increase with the difficulty of the problem (i.e., the
+proposed in Section 4 significantly outperforms a                           degree of possible confusion inherent to the different
+random navigation strategy in terms of the number of                        hypotheses). Furthermore, there are cases when the
+views required to perform the task. A 30% reduction                         acquisition of new data is very expensive or risky. For
+in the number of necessary observations (such as was                        example, consider the case where the sensor is tied to
+obtained in this study) does not necessarily justify the                    an expensive robot evolving in an unknown and hostile
+                                    Efficient Discriminant Viewpoint Selection for Active Bayesian Recognition             281
+
+
+                                                                      0.1. The results are shown in Figure 10, where the
+                                                                      average correct classification rate, pose estimation
+                                                                      error and number of views required for convergence
+                                                                      are plotted for each object in the database.
+                                                                         Predictably, the use of real imagery (as opposed to
+                                                                      simulated measurements) introduced some error in the
+                                                                      sequential recognition process, thereby yielding sig-
+                                                                      nificantly lower recognition rates and higher pose es-
+                                                                      timation errors than in the simulated case, both for the
+                                                                      random and proposed observation selection strategies.
+                                                                      Despite these difficulties, Figure 10(c) shows that the
+                                                                      proposed strategy required significantly fewer views to
+                                                                      reach the desired level of confidence than the random
+                                                                      navigation strategy. These results are investigated in
+                                                                      more detail later in this section. Before this, the rea-
+                                                                      sons for these difficulties must be fully understood.
+                                                                         The loss of accuracy introduced through the use real
+                                                                      data is due to various violations of the assumptions that
+                                                                      were made about the measurement process. In partic-
+                                                                      ular, significant error is introduced for the following
+                                                                      reasons:
+
+                                                                      • Misfit of the statistical appearance model to the test
+                                                                        data. The data do not necessarily fit the Gaussian
+                                                                        model that was proposed for simplicity. Further-
+                                                                        more, the inference process is prone to over-fitting
+                                                                        problems as relatively few samples were used to esti-
+                                                                        mate the parameters of these Gaussian distributions
+                                                                        (89 samples for 65 parameters).
+Figure 7.   Sample views of object 1 illuminated from two different   • Violation of the independence assumption. The re-
+sources.                                                                cursive data fusion methodology presented in sec-
+                                                                        tion 3 relies on the assumption that subsequent mea-
+                                                                        surements are independent of one another given the
+environment, where every movement of the sensor                         state of the world under observation and the ob-
+requires the robot to expose itself to potential danger.                servation parameters, i.e., that the variations in the
+                                                                        measurements of a given object in a given canonical
+                                                                        pose under a given light source are entirely due to in-
+5.2.2. Results Based on Real Image Data. The next
+                                                                        dependently and identically distributed noise. How-
+step in validating the proposed observation selection
+                                                                        ever, real vision systems are also subject to noise that
+strategy was to test it in a more realistic setting. Further
+                                                                        is not independently and identically distributed, such
+experimentation was thus performed using the small
+                                                                        as variations in ambient lighting that occur gradually
+pool of test data removed from the training set. As
+                                                                        as the day goes by. Such latent sources of noise act
+before with the simulated measurements, the proposed
+                                                                        as unmodeled nuisance variables in the system, and
+observation selection strategy (with pmin = 10−5 ) was
+                                                                        cause the independence assumption to be violated.
+compared with a random navigation strategy based
+on fifty active recognition trials for each object in                    According to Figure 10, the proposed observation
+the database, with the light source and object pose                   selection strategy was affected by these problems to a
+selected at random. In a first series of experiments,                 much greater extent than the random navigation strat-
+convergence was considered to have been attained                      egy. In fact, the correct object classification rate after
+when the entropy of the joint posterior distribution                  convergence is extremely poor for some objects (in par-
+over object class and pose fell below a threshold of                  ticular, objects 4, 6 and 10), as well as some of the pose
+282         Laporte and Arbel
+
+
+
+
+Figure 8.    The image acquisition setup used to acquire data for training and experiments.
+
+
+
+
+Figure 9.    Average number of steps required for recognition and pose estimation of the different house objects, based on simulated measure-
+ments.
+
+
+
+estimates (for example, in the case of object 3). Under                    useful for discrimination. Repeating observations can
+the described experimental conditions, two important                       significantly aggravate the problems due to incorrect
+factors explain this. The first explanation results from                   modeling assumptions.
+the bootstrapping effect that is induced by the use of                        While there is little sign of this problem when the
+an active observation selection strategy through the use                   appearance model is good (see Section 5.2.1), the er-
+of the statistical appearance model for both inference                     ror inducing pattern caused by repeating observations
+and decision making, as opposed to only inference in                       under conditions where the chosen statistical appear-
+the random case. Misfit between the model and the test                     ance model was poor was easy to observe empirically.
+data may cause the observation selection algorithm to                      In particular, consider the case of object 10, which
+make bad decisions, based on erroneous information.                        was only classified correctly in 36% of cases, often
+The second explanation stems from the fact that, in con-                   being confused with object 12 in the same pose. This
+trast with a random navigation strategy, the proposed                      behaviour was investigated in more detail, and it was
+observation selection strategy is prone to repeatedly se-                  found that the proposed observation selection strategy
+lect the same viewpoint if it happens to be particularly                   consistently led the sensor to observe the 90 degree
+                                    Efficient Discriminant Viewpoint Selection for Active Bayesian Recognition                            283
+
+
+
+
+Figure 10.   Active recognition results after convergence of the sequential recognition process, based on real data from the house database.
+
+
+
+canonical view of object 10 (see Figure 6). From a                         ligent decisions (i.e. ones that will reduce the number
+human perspective, this appears to be a good choice                        of observations needed to perform recognition) with
+as this view of object 10 significantly differs from the                   respect to the information available to it. If this in-
+analogous view of object 12 from a qualitative point of                    formation happens to be erroneous, it will reflect in
+view. However, deeper analysis revealed a significant                      the accuracy of the recognition results after conver-
+flaw in the statistical appearance model for this case.                    gence, as the evaluation of the stopping criterion (i.e.
+Indeed, according to the model, the difference between                     entropy) is performed on distributions calculated from
+the means of the two classes for this particular pose (re-                 erroneous a priori information as though it were valid.
+gardless of the light source) is very small in comparison                     A second set of experiments was performed under
+to the difference in variance. Further investigation has                   the same conditions, this time stopping the data ac-
+shown that, in fact, the Gaussian is a poor model in                       quisition after ten observations were made in order to
+this case. The inaccurate results in these conditions are                  analyse the evolution of accuracy over time. The av-
+entirely due to poor modeling. Recall that, as shown in                    erage recognition rate and pose estimation error were
+the previous set of experiments (see Section 5.2.1), the                   recorded at each step for both the random and pro-
+proposed active observation selection strategy works                       posed observation selection strategies. The results are
+very well when the underlying appearance model fits                        presented in Figure 11. As shown in Figure 11(a), dur-
+the data.                                                                  ing the first few steps of the active recognition process,
+   Despite the accuracy problems due to poor mod-                          the average recognition rate obtained with the pro-
+eling, the proposed strategy required a significantly                      posed observation selection strategy grows at a much
+smaller number of views to reach the desired level of                      faster pace than that obtained with the random walk
+confidence than the random navigation strategy, as il-                     approach. However, after a few data acquisition steps,
+lustrated in Figure 10(c). This means that the proposed                    the average recognition rate of the proposed strat-
+observation selection strategy does indeed make intel-                     egy appears to reach a ceiling (around 75% correct
+284       Laporte and Arbel
+
+
+
+
+Figure 11. Evolution of the average recognition rates and pose estimation error over time for the random and proposed navigation strategies,
+based on real image data.
+
+
+
+classification), while the random strategy still makes                     Table 3.    Comparison of the results obtained with and with-
+progress over time. This result strongly suggests that                     out the non-repeating navigation constraint for the random and
+                                                                           proposed view-point selection approaches.
+the performance of the proposed active recognition
+strategy is indeed affected by an over-fitting prob-                                                      Recog.    Avg. pose      Avg.
+lem (due to bad modeling). At a very coarse level,                                                          rate       error       views
+it appears that the proposed model is sufficiently ac-
+                                                                           Random                          87%         0.69       10.06
+curate to ensure that the proposed observation se-                                                                     degrees
+lection strategy makes good decisions, which ex-                           Proposed strategy               76%         2.66        8.54
+plains its relatively good behaviour during the first                                                                  degrees
+few data acquisition steps. At finer levels of detail,                     Random non-repeating            93%         0.49        9.36
+however, the model is not accurate enough to en-                                                                       degrees
+sure that the active observation strategy will make de-                    Proposed strategy               94%         1.71        6.85
+cisions that will truly disambiguate inherently simi-                        non-repeating                             degrees
+lar, competing hypotheses. Rather, too much reliance
+on the poor model causes the observation selection
+strategy to expect useful information where this in-
+formation is not present. The results pertaining to                      may be usefully implemented in a real vision system.
+the evolution of the pose estimation error over time                     As discussed earlier, it appears that the baseline ran-
+support this hypothesis. The next section proposes a                     dom navigation strategy is less sensitive to the quality
+simple remedy to this problem.                                           of the modeling and experimental setup than the pro-
+                                                                         posed active vision strategy. This suggests a certain
+5.2.3. Increasing Robustness to Inaccuracies in Mod-                     trade-off between the number of observations needed
+eling Assumptions. Arguably, the obvious remedy                          for recognition and robustness to poor modeling. Con-
+to the inaccuracies due to poor modeling would be to                     ceivably, this could be achieved by judiciously alternat-
+make more accurate assumptions, possibly based on a                      ing the use of the two methods, depending on what is
+more substantial pool of training data. Although it is                   known about the quality of the modeling assumptions.
+true that the modeling process could be improved upon                    Instead, this section proposes a heuristic strategy which
+and the underlying assumptions modified, it is only                      attempts to exploit the non-repetitiveness characteris-
+fair to expect that any realistic experimental conditions                tic inherent to random navigation which contributes to
+will also violate the proposed assumptions to some (al-                  its robustness.
+though perhaps lesser) extent. Ideally, one would like                      As stated earlier, an important source of error in the
+the proposed solution to the active recognition problem                  context of the proposed active recognition strategy is
+to be somewhat robust to such inaccuracies, so that it                   repeating observations. These aggravate the problems
+                                   Efficient Discriminant Viewpoint Selection for Active Bayesian Recognition                       285
+
+
+
+
+Figure 12. Comparison of the average number of steps required for recognition and pose estimation of the house-like objects of the second
+case study using both the random and proposed observation selection strategies.
+
+
+
+caused by the violation of the assumptions underlying                   igation strategy. Nonetheless, the results pertaining to
+the recognition process. This effect was also reported                  pose estimation error show that, despite a major im-
+by Borotschnig et al. (2000) in the case of a differ-                   provement in accuracy with the introduction of the
+ent observation selection criterion. In the context of                  non-repeating navigation constraint, the proposed ob-
+viewpoint selection, the authors propose the use of a                   servation selection strategy is still slightly less accurate
+heuristic mask to avoid revisiting locations where mea-                 than its random counterpart. This is due to the remain-
+surements were recently acquired, a method akin to the                  ing effects of the combination of model misfit and
+well-known Tabu search techniques documented in the                     bootstrapping. Note, however, that the average pose
+operations research and artificial intelligence literature              estimation error of 1.71 degrees obtained with the pro-
+(Glover and Laguna, 1998; Russel and Nurvig, 1995).                     posed navigation strategy (compared to 0.49 degrees
+This enforces global exploration of the scene, thereby                  in the random case), is still quite low and sufficiently
+making active observation selection approaches more                     accurate for many applications where pose estimation
+robust to the combined effects of over-fitting, non-                    is regarded as a secondary goal or by-product of object
+markovianity and bootstrapping. In the following sets                   recognition.
+of experiments, a similar heuristic is employed; that is,                  The slight degradation in the accuracy of the pose
+the sensor is forbidden to visit a given viewing posi-                  estimates in the case of the proposed observation se-
+tion more than once. The proposed active observation                    lection strategy is largely compensated by the lower
+selection strategy was thus modified to select the best                 cost implied by the acquisition of measurements. As
+option among the ones that were not already explored.                   shown in Figure 12, the number of views required for
+For the sake of fairness, the modified strategy is com-                 recognition and pose estimation of the different objects
+pared to a non-repeating random navigation strategy                     is consistently and significantly lower in the case of the
+that uses the same heuristic.                                           proposed navigation strategy (on average, 6.85 views)
+   As before, fifty recognition trials were performed                   than in the random case (9.36 views on average). These
+for each object, with the light source and object pose                  results show that the difficulties encountered by the
+selected at random, and stopping the data acquisition                   proposed navigation strategy due to inaccurate model-
+when the entropy of the joint posterior distribution                    ing can largely be overcome by introducing a simple
+over object class and pose fell below 0.1. Table 3                      non-repeating navigation heuristic, thereby illustrating
+and Figure 12 summarise the results. From Table 3, it                   the feasibility and practicality of its implementation in
+is clear that introducing the non-repeating navigation                  a real world environment.
+constraint has improved the accuracy of the recog-                         Again, further experiments were performed where
+nition results, especially in the case of the proposed                  the data acquisition was stopped after 10 views while
+navigation strategy. The average rate of correct clas-                  the average recognition rates and pose estimation errors
+sification obtained with the non-repeating version of                   were recorded at every step for the non-repeating ver-
+the proposed observation selection strategy compares                    sions of the random and proposed observation selection
+with that obtained with the non-repeating random nav-                   strategies. The results are shown in Figure 13, where
+286      Laporte and Arbel
+
+
+
+
+Figure 13. A comparison between the repeating and non-repeating versions of the random and proposed navigation strategies based on the
+evolution of recognition accuracy over time, using real data.
+
+
+they are plotted against the analogous results obtained               entropy. The method was applied to two different and
+without the non-repeating navigation heuristic. The                   difficult object recognition and pose estimation prob-
+practical benefits of the heuristic are very apparent                 lems involving synthetic and real data, respectively.
+in these results, especially in the case of the proposed              Experiments showed that an object recognition and
+observation selection strategy. The non-repeating ver-                pose estimation system based on the inference and
+sion of the proposed strategy behaves very much like                  observation selection schemes presented in this pa-
+the original one for the first few steps, with a fast in-             per was effective. Furthermore, the proposed observa-
+crease in the rate of correct classification. However,                tion selection strategy was shown to be much quicker
+as time goes by, the non-repeating version of the pro-                than a strategy based on mutual information, and to
+posed strategy does not stop making progress as the                   require fewer measurements on average than a ran-
+original one did and outperforms all the other illus-                 dom navigation strategy. On its own, the proposed ob-
+trated strategies. The improvement can also be seen                   servation selection strategy does not compromise the
+in the evolution of the pose estimation error, where                  accuracy of the results provided the assumptions un-
+the non-repeating version of the proposed observation                 derlying the chosen appearance model fit the measure-
+selection strategy exhibits much better behaviour than                ments. Moreover, experimentation demonstrated that,
+its original counterpart. This shows that introducing a               should these assumptions be violated, loss of accuracy
+non-repeating navigation constraint largely overcomes                 is largely overcome by introducing a non-repeating
+the strong over-fitting problems that were observed                   navigation constraint to increase the robustness of the
+in previous experiments, thereby allowing an active                   proposed algorithm, thereby leading to an active vi-
+recognition system to benefit from the power of the                   sion system that is efficient without compromising the
+observation selection strategy proposed in Section 4                  accuracy of the recognition results. Conceivably, the
+without a significant loss of accuracy.                               new approach could be combined with instance-based
+                                                                      learning techniques to further accelerate the viewpoint
+6.    Conclusion                                                      selection process. That is, the system could select a
+                                                                      viewpoint by consulting a map from posterior distri-
+This paper presented a new observation selection strat-               butions or sequences of previous actions to optimal
+egy for active recognition problems that allows for                   viewpoints constructed off-line as in (Paletta et al.,
+competing hypotheses to be effectively disambiguated                  2000). The suggested strategy would then provide a
+and is an efficient alternative to popular techniques                 means of drastically reducing the cost of the training
+that maximise mutual information or average loss of                   phase.
+                                      Efficient Discriminant Viewpoint Selection for Active Bayesian Recognition                           287
+
+
+Notes                                                                     Glover, F. and Laguna, M. 1998. Tabu Search. Kluwer Academic
+                                                                             Publishers.
+1. Note that the computational cost of this modeling phase is, once       Goldberger, J., Gordon, S., and Greenspan, H. 2003. An effi-
+   again, not unique to the particular approach described in this            cient image similarity measure based on approximations of KL-
+   paper. In particular, many viewpoint selection methods based              divergence between two Gaussian mixtures. In Proceedings of the
+   on dynamic programming or reinforcement learning require this             9th International Conference on Computer Vision, Nice, France,
+   modeling stage in addition to the prohibitive computation of the          pp. 487–493.
+   viewpoint selection policy.                                            Gremban, K.D. and Ikeuchi, K. 1994. Planning multiple observations
+2. Note that in most cases, mutual information is impossible to              for object recognition. International Journal of Computer Vision,
+   compute analytically, which is why approximate methods such               12(2):137–172.
+   as Monte-Carlo sampling are used. An alternative would be some         Herbin, S. 1996. Recognizing 3D objects by generating random
+   form of numerical quadrature, which is also computationally ex-           actions. In Proceedings of the IEEE Conference on Computer
+   pensive as well as difficult to implement, explaining the popularity      Vision and Pattern Recognition, San Francisco, CA, pp. 35–40,
+   of the Monte-Carlo approach.                                           Kaelbling, L.P., Littman, M.L., and Cassandra, A.R. 1998. Planning
+3. Radio control—computer aided design gallery. http://www.                  and acting in partially observable stochastic domains. Artificial
+   rccad.com/Gallery–Classic8.htm.                                           Intelligence, 101:99–134.
+                                                                          Kovačič, S., Leonardis, A., and Pernuš, F. 1998. Planning sequences
+                                                                             of views for 3-D object recognition and pose determination. Pat-
+                                                                             tern Recognition, 31(10):1407–1417.
+References                                                                Laporte, C. 2004. A fast discriminant approach to active Bayesian
+                                                                             visual recognition and pose estimation. Master’s thesis, McGill
+Aloimonos, J., Weiss, I., and Bandyopadhyay, A. 1988. Active vi-             University, Montreal, Quebec, Canada.
+   sion. International Journal of Computer Vision, 1(4):333–356.          Laporte, C., Brooks, R., and Arbel, T. 2004. A fast discriminant ap-
+Arbel, T. and Ferrie, F.P. 2001. Entropy-based gaze planning. Image          proach to active object recognition and pose estimation. In Pro-
+   and Vision Computing, 19:779–786.                                         ceedings of the 17th International Conference on Pattern Recog-
+Arbel, T. and Ferrie, F.P. 2001. On the sequential accumulation of           nition, Cambridge, U.K, vol. 3, pp. 91–94,
+   evidence. International Journal of Computer Vision, 43(3):205–         MacKay, D.J.C. 1992. Bayesian interpolation. Neural Computation,
+   230.                                                                      4(3):415–447.
+Arbel, T. and Ferrie, F.P. 2002. Interactive visual dialog. Image and     MacKay, D.J.C. 1992. Information-based objective functions for
+   Vision Computing, 20:639–646.                                             active data selection. Neural Computation, 4(4):589–603.
+Bajcsy, R. 1988. Active perception. Proceedings of the IEEE,              Murase, H. and Nayar, S.K. 1995. Visual learning and recognition of
+   76(8):966–1005.                                                           3-D objects from appearance. International Journal of Computer
+Borotschnig, H., Paletta, L., Prantl, M., and Pinz, A. 2000.                 Vision, 14:5–24.
+   Appearance-based active object recognition. Image and Vision           Paletta, L. and Pinz, A. 2000. Active object recognition by view in-
+   Computing, 18:715–727.                                                    tegration and reinforcement learning. Robotics and Autonomous
+Callari, F.G. and Ferrie, F.P. 2001. Active object recognition: Look-        Systems, 31:71–86.
+   ing for differences. International Journal of Computer Vision,         Paletta, L., Prantl, M., and Pinz, A. 2000. Learning temporal context
+   43(3):189–204.                                                            in active object recognition using Bayesian analysis. In Proceed-
+Chen, J.-H. and Chen, C.-S. 2004. Object recognition based on im-            ings of the 15th International Conference on Pattern Recognition,
+   age sequences by using inter-feature-line consistencies. Pattern          Barcelona, Spain, pp. 695–699.
+   Recognition, 37:1913–1923.                                             Russel, S. and Norvig, P. 1995. Artificial Intelligence: A Modern
+Cover, T.M. and Thomas, J.A. 1991. Elements of Information Theory,           Approach, Prentice-Hall.
+   Wiley.                                                                 Schiele, B. and Crowley, J.L. 1998. Transinformation for active ob-
+Darrell, T. and Pentland, A. 1995. Active gesture recognition us-            ject recognition. In Proceedings of the International Conference
+   ing learned visual attention. In Neural Information Processing            on Computer Vision, Bombay, India, pp. 249–254.
+   Systems, vol. 8, pp. 858–864.                                          Seibert, M. and Waxman, A.M. 1992. Adaptive 3-D object recogni-
+Denzler, J. and Brown, C.M. 2002. Information theoretic sensor               tion from multiple views. IEEE Transactions on Pattern Analysis
+   data selection for active object recognition and state estimation.        and Machine Intelligence, 14(2):107–124.
+   IEEE Transactions on Pattern Analysis and Machine Intelligence,        Sipe, M.A. and Casasent, D. 2002. Feature space trajectory meth-
+   24(2):145–157.                                                            ods for active computer vision. IEEE Transactions on Pattern
+Dickinson, S.J., Christensen, H.I., Tsotsos, J.K., and Olofsson,             Analysis and Machine Intelligence, 24(12):1634–1643.
+   G. 1997. Active object recognition integrating attention and           Sutton, R.S. and Barto, A.G. 1998. Reinforcement Learning: An
+   viewpoint control. Computer Vision and Image Understanding,               Introduction. MIT Press: Cambridge, MA.
+   67(3):239–260.                                                         Vasconcelos, N. 2001. On the complexity of probabilistic image
+Ertin, E. and Priddy, K.L. 2002. Reinforcement learning and design           retrieval. In Proceedings of the 8th International Conference on
+   of nonparametric sequential decision networks. In Proceedings             Computer Vision. Vancouver, Canada.. pp. 400–407.
+   of the SPIE Conference on Applications and Science of Compu-           Zhou, X.S., Comaniciu, D., and Krishnan, A. 2003. Conditional fea-
+   tational Intelligence IV.                                                 ture sensitivity: A unifying view on active recognition and feature
+Geman, D. and Jedynak, B. 2001. Model-based classification trees.            selection. In Proceedings of the 9th International Conference on
+   IEEE Transactions on Information Theory, 47(3):1075–1082.                 Computer Vision, Nice, France, pp. 1502–1509.
+

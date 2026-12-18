@@ -1,0 +1,1751 @@
+                                                                                                                                               The International Journal of Robotics
+                                                                                                                                               Research
+                                         Active 6D Pose Estimation for                                                                         XX(X):1–24
+                                                                                                                                               ©The Author(s) 2025
+                                         Textureless Objects using Multi-View                                                                  Reprints and permission:
+                                                                                                                                               sagepub.co.uk/journalsPermissions.nav
+
+                                         RGB Frames                                                                                            DOI: 10.1177/ToBeAssigned
+                                                                                                                                               www.sagepub.com/
+
+                                                                                                                                                 SAGE
+                                                          1,2                       2             2                                        1
+                                         Jun Yang , Wenjie Xue , Sahar Ghavidel and Steven L. Waslander
+
+
+
+                                         Abstract
+                                         Estimating the 6D pose of textureless objects from RGB images is an important problem in robotics. Due to appearance
+                                         ambiguities, rotational symmetries, and severe occlusions, single-view based 6D pose estimators are still unable to
+                                         handle a wide range of objects, motivating research towards multi-view pose estimation and next-best-view prediction
+                                         that addresses these limitations. In this work, we propose a comprehensive active perception framework for estimating
+arXiv:2503.03726v2 [cs.CV] 15 Dec 2025
+
+
+
+
+                                         the 6D poses of textureless objects using only RGB images. Our approach is built upon a key idea: decoupling the 6D
+                                         pose estimation into a two-step sequential process can greatly improve both accuracy and efficiency. First, we estimate
+                                         the 3D translation of each object, resolving scale and depth ambiguities inherent to RGB images. These estimates
+                                         are then used to simplify the subsequent task of determining the 3D orientation, which we achieve through canonical
+                                         scale template matching. Building on this formulation, we then introduce an active perception strategy that predicts the
+                                         next best camera viewpoint to capture an RGB image, effectively reducing object pose uncertainty and enhancing pose
+                                         accuracy. We evaluate our method on the public ROBI and TOD datasets, as well as on our reconstructed transparent
+                                         object dataset, T-ROBI. Under the same camera viewpoints, our multi-view pose estimation significantly outperforms
+                                         state-of-the-art approaches. Furthermore, by leveraging our next-best-view strategy, our approach achieves high pose
+                                         accuracy with fewer viewpoints than heuristic-based policies across all evaluated datasets. The accompanying video
+                                         and T-ROBI dataset will be released on our project page: https://trailab.github.io/ActiveODPE.
+
+
+                                         Keywords
+                                         6D Object Pose, Multi-View Optimization, Active Vision, Deep Learning
+
+
+
+                                         1     Introduction                                                Yang et al. 2024a), as well as on translucent or transparent
+                                                                                                           objects (Sajjan et al. 2020; Liu et al. 2020; Xu et al. 2021).
+                                         Texture-less rigid objects occur frequently in industrial
+                                                                                                           These depth limitations can severely degrade object pose
+                                         environments and are of significant interest in many robotic
+                                                                                                           estimation performance. Therefore, RGB-based approaches
+                                         applications. The task of 6D pose estimation aims to
+                                                                                                           have received a lot of attention over the past decade as a
+                                         detect objects of known geometry and estimate their 6DoF
+                                                                                                           promising alternative (Hinterstoisser et al. 2011; Brachmann
+                                         (Degree of Freedom) poses, i.e., 3D translations and 3D
+                                                                                                           et al. 2016).
+                                         orientations, with respect to a global coordinate frame.
+                                                                                                              Due to the numerous advances in deep learning over the
+                                         In robotic manipulation tasks, accurate object poses are
+                                                                                                           last decade, some learning-based approaches have recently
+                                         required for path planning and grasp execution (Song et al.
+                                                                                                           been shown to significantly improve object pose estimation
+                                         2017; Tremblay et al. 2018; Wang et al. 2019; Deng et al.
+                                                                                                           performance using only RGB images (Kehl et al. 2017;
+                                         2020). For robotic navigation, 6D poses serve as valuable
+                                                                                                           Xiang et al. 2018; Sundermeyer et al. 2018; Li et al. 2018;
+                                         cues for localization and obstacle avoidance (Salas-Moreno
+                                                                                                           Peng et al. 2019; Hodan et al. 2020; Labbé et al. 2022;
+                                         et al. 2013; Fu et al. 2021; Merrill et al. 2022; Wang et al.
+                                                                                                           He et al. 2023; Xu et al. 2024; Sun et al. 2025). However,
+                                         2021b; Liao et al. 2024).
+                                                                                                           due to the inherent scale, depth, and perspective ambiguities
+                                            Due to the absence of appearance features, 6D pose
+                                                                                                           from a single viewpoint, RGB-based solutions often suffer
+                                         estimation for textureless objects has typically been
+                                                                                                           from low accuracy in the final 6D pose estimation. To this
+                                         addressed using depth data (Drost et al. 2010; Bui et al. 2018;
+                                                                                                           end, recent works leverage multiple RGB views to enhance
+                                         Gao et al. 2020, 2021; Yang et al. 2021b; Cai et al. 2022;
+                                                                                                           their pose estimation results (Labbé et al. 2020; Deng et al.
+                                         Li and Stamos 2023) or RGB-D images (Doumanoglou
+                                         et al. 2016; Wang et al. 2019; Wada et al. 2020; He et al.
+                                         2020; Tian et al. 2020; Wen et al. 2020; Saadi et al.             1 University of Toronto Institute for Aerospace Studies and Robotics
+                                         2021; Li and Schoellig 2023; Wen et al. 2024). These              Institute, ON, Canada
+                                         methods demonstrate strong pose estimation performance            2 Epson Canada Ltd, ON, Canada
+
+                                         when high-quality depth data is available. However, despite       This work was supported by Epson Canada Ltd.
+                                         advances in depth sensing technology, commodity-grade
+                                                                                                           Corresponding author:
+                                         depth cameras frequently produce inaccurate depth maps,
+                                                                                                           Jun Yang, University of Toronto Institute for Aerospace Studies,
+                                         with errors or missing data occurring on glossy or dark           M3H 5T6, ON, Canada.
+                                         surfaces (Chai et al. 2020; Yang and Waslander 2022;              Email: jun.yang@robotics.utias.utoronto.ca
+
+
+                                         Prepared using sagej.cls [Version: 2017/01/17 v1.20]
+2                                                                   The International Journal of Robotics Research XX(X)
+
+
+2021; Shugurov et al. 2021; Fu et al. 2021; Maninis et al.
+2022; Merrill et al. 2022; Labbé et al. 2022; Haugaard
+and Iversen 2023). Although fusing multi-view information
+can enhance overall performance, addressing challenges
+such as appearance ambiguities, rotational symmetries, and
+occlusions remains difficult. Additionally, even when multi-
+view fusion mitigates some of these issues, relying on a large
+number of viewpoints is often impractical for many real-
+                                                                                 (a) Input: Multi-View RGB Images.
+world applications, such as robotic manipulation.
+   To address these challenges, we present a comprehensive
+framework for both object pose estimation and next-best-
+view prediction using multi-view RGB images. First, we
+introduce a multi-view object pose estimation method that
+decouples the 6D pose estimation into a two-step sequential
+process: we first estimate the 3D translation, followed by the
+3D orientation of each object. This decoupled formulation
+first resolves scale and depth ambiguities from single RGB          (b) Results from CosyPose.         (c) Results from Ours.
+images, and then leverages the resulting translation estimates
+to simplify object orientation estimation in the second stage.   Figure 1. 6D object pose estimation using multi-view acquired
+                                                                 RGB images. (a) The input multi-view RGB images with known
+To address the multimodal nature of orientation space, we        camera poses. (b) The pose estimation results using CosyPose
+develop an optimization scheme that accounts for object          and PVNet. (c) The pose estimation results using our approach.
+symmetries and counteracts measurement uncertainties. The        The green and red colors represent correct and incorrect pose
+second part of our framework focuses on next-best-view           estimations, respectively.
+(NBV) prediction, which builds upon the proposed multi-
+view pose estimator. We introduce an information-theoretic
+approach to quantify object pose uncertainty. In each NBV            • To support network training, we create a large-scale
+iteration, we predict the expected object pose uncertainty             synthetic dataset that includes all parts from both the
+for each potential viewpoint and select the next camera                public ROBI and our T-ROBI dataset.
+viewpoint that minimizes this uncertainty, ensuring more
+informative RGB measurements are collected. Figure 1                It is important to note that this work substantially extends
+illustrates the effectiveness of our multi-view approach         our previous conference paper (Yang et al. 2023b), as
+on transparent objects, demonstrating accurate 6D pose           follows:
+estimations even under challenging conditions.
+                                                                     • Improved Orientation Estimation. To enhance
+   We conduct extensive experiments on the public                      object orientation estimation, we introduce a new head
+ROBI (Yang et al. 2021a) and TOD (Liu et al. 2020) datasets,           into the neural network architecture that extracts per-
+as well as on a challenging transparent object dataset, T-             frame object edge maps, serving as more accurate
+ROBI, that we present. To support network training, we                 and consistent shape inputs for the object orientation
+also propose a large-scale synthetic dataset based on both             estimator.
+ROBI and T-ROBI. Our approach significantly outperforms              • Active Vision. We extend our previous approach by
+state-of-the-art RGB-based methods. Compared to depth-                 integrating an active vision strategy that selects the
+based methods, it achieves comparable performance on                   next-best-view to improve the object pose accuracy.
+reflective objects and fully surpasses them on transparent           • Transparent Object Dataset. The dataset allows
+objects, despite relying solely on RGB images. Furthermore,            evaluation of our method under real-world, challeng-
+compared to baseline viewpoint selection strategies, our               ing scenarios, while also serving as a valuable bench-
+next-best-view strategy achieves high object pose accuracy             mark for researchers working on transparent object
+while requiring fewer viewpoints.                                      pose estimation.
+   Our work makes the following key contributions.                   • Synthetic Dataset. We generate a large-scale syn-
+                                                                       thetic dataset to provide a comprehensive benchmark
+     • We propose a novel 6D object pose estimation                    for training and fair comparison on ROBI and our
+       framework that decouples the problem into a two-step            transparent object dataset.
+       sequential process. This process resolves the depth           • Expanded Real-World Results. We include detailed
+       ambiguities from RGB frames and greatly improves                ablation analysis, three additional baselines, and more
+       the estimate of orientation parameters.                         extensive real-world results on the ROBI, TOD and our
+     • Building on our proposed pose estimator, we introduce           transparent object datasets.
+       an information-theoretic active vision strategy that
+       optimizes object pose accuracy by selecting the next-        The rest of the paper is organized as follows. Section 2
+       best camera viewpoint.                                    reviews the relevant literature. Section 3 formulates the
+     • We introduce a multi-view dataset of transparent          multi-view object pose estimation problem. Section 4
+       objects, specifically designed to evaluate 6D pose        describes the next-best-view prediction approach. Section 5
+       estimation for transparent parts in cluttered and         presents the experimental results, and Section 7 concludes
+       occluded bin scenarios.                                   the paper.
+
+
+Prepared using sagej.cls
+Yang et al.                                                                                                                  3
+
+
+2     Related Works                                              Traditional methods rely on local features (Eidenberger and
+                                                                 Scharinger 2010; Collet and Srinivasa 2010) but struggle
+2.1      Object Pose Estimation from a Single                    to handle textureless objects. More recently, multi-view
+         RGB Image                                               object pose estimation has been revisited with neural
+Traditional Methods. Due to the lack of appearance               networks. These approaches employ an offline, batch-based
+features, traditional methods usually tackle the problem         optimization framework, where all frames are processed
+via holistic template matching techniques (Hinterstoisser        simultaneously to produce a consistent interpretation of the
+et al. 2011; Imperoli and Pretto 2015), but are susceptible      scene (Kundu et al. 2018; Labbé et al. 2020; Liu et al. 2020;
+to failure due to scale change and occlusion. Later              Shugurov et al. 2021; Haugaard and Iversen 2023; Chen and
+advances (Brachmann et al. 2016) improved the efficiency of      Jiang 2024). The most notable work is CosyPose (Labbé
+template matching by jointly regressing object coordinates       et al. 2020), which integrates single-view pose estimates
+and labels via a learning-based framework, but its accuracy      into a globally consistent scene and is agnostic to the
+is far below modern deep learning methods.                       choice of pose estimator. Using a similar multi-view setup,
+   End-to-End Methods. With advances in deep learn-              a pose refiner further improves accuracy via differentiable
+ing, many works leverage convolution neural networks             rendering (Shugurov et al. 2021).
+(CNNs) (Kehl et al. 2017; Xiang et al. 2018; Li et al.              Other approaches address multi-view pose estimation
+2018; Wang et al. 2021a; Labbé et al. 2022) or vision           in an online manner. 6D object pose tracking (Deng
+transformers (ViTs) (Amini et al. 2021; Jantos et al. 2023)      et al. 2020, 2021; Labbé et al. 2022; Moon et al. 2024)
+to estimate object pose end-to-end. Among these, SSD-            focuses on estimating object poses relative to the camera,
+6D (Kehl et al. 2017) was the first to regress 6D object pose    whereas object-level SLAM simultaneously estimates both
+from a single RGB image with CNNs. To avoid complex              camera and object poses within a shared world coordinate
+rotation parametrization, it discretizes rotation as a classi-   frame (Yang and Scherer 2019; Fu et al. 2021; Wu
+fication problem. PoseCNN (Xiang et al. 2018) improved           et al. 2020; Merrill et al. 2022; Chen and Jiang 2024).
+this by decoupling translation and rotation with separate        PoseRBPF (Deng et al. 2021) represents an early effort in
+branches, leading to more accurate estimates. Building on        online 6D object pose tracking, combining particle filtering
+these, DeepIM (Li et al. 2018) iteratively refines object        with deep neural networks to achieve robust estimation under
+poses by matching rendered object image to the input image.      challenging conditions. In contrast, MegaPose (Labbé et al.
+To better facilitate end-to-end methods, a continuous 6D         2022) and GenFlow (Moon et al. 2024) uses an end-to-end
+rotation representation (Zhou et al. 2019) was introduced,       framework, enabling 6D tracking of novel, previously unseen
+offering advantages over other parametrizations for network      objects. While these methods handle single objects well, they
+training. This representation is subsequently adopted in end-    cannot track multiple objects simultaneously. Object-level
+to-end works (Wang et al. 2021a; Amini et al. 2021; Labbé       SLAM approaches (Yang and Scherer 2019; Fu et al. 2021;
+et al. 2022; Jantos et al. 2023), further improving 6D pose      Wu et al. 2020; Merrill et al. 2022), on the other hand, can
+estimation.                                                      recover the poses of multiple objects at once, offering a more
+   Learning-based Indirect Methods. While classical              comprehensive understanding of the scene.
+feature and geometric-fitting methods fail on texture-              While the above methods improve performance using
+less objects, deep learning overcomes this by learning           only RGB images, they still face challenges in handling
+discriminative features. Recent indirect methods use deep        object scales, rotational symmetries, and measurement
+networks to predict 2D object keypoints (Rad and Lepetit         uncertainties. Our approach follows the principles of online
+2017; Pavlakos et al. 2017; Peng et al. 2019; He et al.          object-level SLAM, but with the known camera poses. Using
+2023) or dense 2D–3D correspondences (Zakharov et al.            per-frame neural network predictions as measurements, our
+2019; Park et al. 2019; Hodan et al. 2020; Haugaard              approach resolves depth and scale ambiguities through a
+and Buch 2022; Su et al. 2022), then compute poses via           two-step sequential formulation. It also handles rotational
+RANSAC/PnP (Lepetit et al. 2009). More recently, the             symmetries and measurement uncertainties within an
+representation power of diffusion (Ho et al. 2020) and           incremental online framework.
+foundation models (Cherti et al. 2023; Oquab et al. 2023) has
+further improved indirect methods (Xu et al. 2024), enabling
+zero-shot 6D pose estimation (Ausserlechner et al. 2024; Fan     2.3   Pose Uncertainty and Visual Ambiguity
+et al. 2024; Deng et al. 2025; Sun et al. 2025).                 In practice, the estimated object pose may carry state
+   Although these methods perform well on 2D metrics,            uncertainty or be subject to visual ambiguity. Representing
+their 6D pose accuracy is limited by depth ambiguities and       these factors is crucial for many robotic applications, such
+occlusions from a single viewpoint. Consequently, depth data     as manipulation (Deng et al. 2020; Wang et al. 2019)
+is often needed to refine object poses (Deng et al. 2021;        or navigation (Salas-Moreno et al. 2013; Fu et al. 2021).
+Zhang and Cao 2019; Yang et al. 2024a).                          Object pose uncertainty reflects variability in translation
+                                                                 and orientation, potentially with different variances along
+                                                                 each axis (e.g., depth uncertainty along the optical axis
+2.2      Object Pose Estimation from Multi-View
+                                                                 from a single viewpoint). A straightforward strategy is to
+         RGB Images                                              assume a unimodal distribution and represent the pose with a
+Multi-view approaches address the scale and depth                single covariance matrix. To estimate this covariance, several
+ambiguities that commonly occur in single-viewpoint              works (Peng et al. 2019; Richter-Klug and Frese 2019;
+scenarios, improving the accuracy of estimated poses.            Merrill et al. 2022; Yang and Pavone 2023) adopt a structured
+
+
+Prepared using sagej.cls
+4                                                                       The International Journal of Robotics Research XX(X)
+
+
+strategy that first computes the uncertainty of 2D keypoint         Doumanoglou et al. 2016; Zhang and Scaramuzza 2018;
+detections and then propagates it to the 6D pose. Extending         Kiciroglu et al. 2020; Zhang and Scaramuzza 2019; Yang
+this idea to depth information, studies such as (Salas-Moreno       et al. 2024a). To estimate 6D object poses, Doumanoglou
+et al. 2013; He et al. 2020; Yang et al. 2024a; Liao et al. 2024)   et al. first present a single-shot object pose estimation
+predict depth or 3D keypoint uncertainty and propagate it           approach based on Hough Forests (Doumanoglou et al.
+to the pose as well. Under the unimodal assumption, the             2016). The next-best-view is predicted by exploiting the
+resulting covariance can be further reduced by incorporating        capability of Hough Forests to compute the entropy. To
+additional measurements.                                            eliminate reliance on the Hough Forests, recent studies show
+   Although the unimodal assumption is effective, it may            that the next-best-view can be achieved by maximizing the
+fail to capture complex uncertainties, particularly when            Fisher information of the robot state parameters (Forster
+objects appear similar under different poses due to shape           et al. 2014; Rebello et al. 2017; Zhang and Scaramuzza
+symmetries, occlusion, or repetitive textures, which is also        2018, 2019; Yang et al. 2023a, 2024a). For example, in
+known as visual ambiguities (Manhardt et al. 2019; Bui              robot localization, the authors in (Zhang and Scaramuzza
+et al. 2020; Okorn et al. 2020; Deng et al. 2022; Höfer            2018, 2019) use the Fisher information maximization to find
+et al. 2023; Hsiao et al. 2024). It is important to model           highly informative trajectories and achieve high localization
+such visual ambiguities using more expressive, multimodal           accuracy. Our approach lies in extending this principle to
+distributions. Furthermore, when distinctive object features        6D object pose estimation. We actively move the camera to
+are visible, the distribution should naturally converge to          maximize the Fisher information, selecting viewpoints that
+a more confident, unimodal estimate. For this purpose,              most effectively reduce object pose uncertainty.
+sampling-based methods (Shi et al. 2021; Kendall and
+Cipolla 2016; Haugaard et al. 2023) generate multiple
+                                                                    3     6D Pose Estimation using Multi-View
+pose hypotheses to estimate this uncertainty, but achieving
+high accuracy requires many samples, making these                         Optimization
+approaches computationally costly. Alternatively, Manhardt          3.1    Problem Formulation
+et al. (Manhardt et al. 2019) learn orientation distributions
+using a Winner-Takes-All (WTA) strategy (Rupprecht                  Given a 3D object model and multi-view images, the
+et al. 2017) over multiple hypotheses. To capture full              goal of 6D object pose estimation is to estimate the rigid
+orientation distributions, AAE (Sundermeyer et al. 2018)            transformation T wo that maps the object model frame O to a
+and PoseRBPF (Deng et al. 2021) adopt a discrete                    global (world) frame W , where
+representation, whereas Okorn et al. (Okorn et al. 2020) use                                         
+                                                                                           Rwo two
+a histogram-based approach. While effective, these methods                        T wo =                ∈ SE(3),            (1)
+                                                                                            0⊤      1
+are inherently limited by discretization. To address this
+limitation, some approaches employ mixture of Gaussian (Fu
+                                                                    with Rwo ∈ SO(3) and two ∈ R3 . For multi-view object
+et al. 2021) or Bingham mixture models (Gilitschenski et al.
+                                                                    pose estimation, we assume that the camera poses T wc ∈
+2019; Deng et al. 2022) to represent multimodal orientation
+                                                                    SE(3) relative to the world frame are known. These can
+distributions.
+                                                                    be determined through robot forward kinematics and eye-
+   In this work, we focus on modeling pose uncertainty rather
+                                                                    in-hand calibration (Tsai and Lenz 1989) when the camera
+than explicitly resolving visual ambiguities, enabling more
+                                                                    is mounted on the end-effector of a robotic arm, or through
+efficient representations for robotic tasks.
+                                                                    off-the-shelf SLAM methods (Klein and Murray 2007; Mur-
+                                                                    Artal et al. 2015) for hand-held cameras.
+2.4      Active Vision                                                 Given measurements Z1:k up to viewpoint k, we aim to
+Active vision (Aloimonos et al. 1988; Chen et al. 2011;             estimate the posterior distribution of the 6D object pose
+Bajcsy et al. 2018), or more specifically Next-Best-View            P (Rwo , two |Z1:k ). Direct computation of this distribution
+(NBV) prediction (Connolly 1985), refers to actively                is typically infeasible because object translation two and
+manipulating the camera viewpoint to obtain the maximum             orientation Rwo follow distinct distributions. In particular,
+information in the next frame for the required task. Active         the translation distribution P (two ) is generally unimodal
+vision has received a lot of attention from the robotics            in practice. Although a multimodal formulation could
+community and has been employed in many applications,               be used to address more challenging situations, such as
+such as robot manipulation (Morrison et al. 2019; Breyer            severe occlusions, we adopt a unimodal model to maintain
+et al. 2022; Fu et al. 2024), calibration (Rebello et al. 2017;     computational efficiency. In contrast, the distribution for
+Yang et al. 2023a; Choi et al. 2023; Xu et al. 2023), object        object orientation P (Rwo ) is more complex, influenced
+pose estimation (Eidenberger and Scharinger 2010; Wu et al.         by uncertainties related to object shape symmetries,
+2015; Doumanoglou et al. 2016; Sock et al. 2020; Yang et al.        appearance ambiguities, and potential occlusions. Inspired
+2024a), 3D reconstruction (Isler et al. 2016; Forster et al.        by (Deng et al. 2021), we decouple the pose posterior
+2014; Yang and Waslander 2022) and localization (Davison            P (Rwo , two |Z1:k ) into:
+and Murray 2002; Zhang and Scaramuzza 2018; Falanga
+et al. 2018; Zhang and Scaramuzza 2019; Hanlon et al.                 P (Rwo , two |Z1:k ) = P (Rwo |Z1:k , two ) P (two |Z1:k ) ,
+2024). The next-best-view selection is often achieved by                                                                        (2)
+finding the viewpoint that maximizes the information gain           where P (two |Z1:k ) can be formulated as a unimodal
+or minimizes the expected entropy (Rebello et al. 2017;             Gaussian distribution, N (two |µ, Σ) and P (Rwo |Z1:k , two )
+Yang et al. 2023a; Choi et al. 2023; Xu et al. 2023;                is the orientation distribution conditioned on the input
+
+
+Prepared using sagej.cls
+Yang et al.                                                                                                                                                          5
+
+
+
+                                                                                       MEC-Net
+
+
+
+
+                                                                                                                                               Previous K-1 Frames
+                                                                                                          Unit Vectors
+
+
+
+
+                                                                                                                                           ⋯
+                                                                                                          Object Mask
+                                                               Cropped Image                                             2D Center +
+                                                                                                                         Uncertainty
+                                            Input Image from
+    3D Scene with Multi-View Images           the Kth Frame                                               Object Edge
+
+
+        Orientation Optimization                               3D Orientation
+                                                                 Estimator                                                3D Translation
+                                                                                                                           Optimization
+
+
+
+
+                                                                                    Re-Cropped
+                                            3D Orientation                          Object Edge     Square ROI using
+                                            Measurement                                           known Center & Scale
+
+  Figure 2. An overview of the proposed multi-view object pose estimation pipeline with a two-step optimization formulation. We
+  decouple the 6D pose estimation into a sequential process: first estimating the 3D translation, then the 3D orientation of each
+  object. At each viewpoint, SEC-Net predicts the object’s 2D center, mask, and edge map. Using observations from K frames,
+  we estimate translation via multi-view optimization, which provides object scale and center for re-cropping the edge map.
+  Per-frame orientations are then obtained and fused via a max-mixture optimization.
+
+
+images Z1:k and the 3D translation tw,o . To represent                          estimator (Hinterstoisser et al. 2011) to obtain the per-
+the complex orientation uncertainties, we follow a similar                      frame 3D orientation measurement Rco,k . The final object
+approach to (Eidenberger and Scharinger 2010) and model                         orientation Rwo is determined through an optimization
+P (Rwo |Z1:k , two ) as a mixture of Gaussian distributions:                    approach that explicitly accounts for shape symmetries and
+                                                                                incorporates a max-mixture formulation (Olson and Agarwal
+                                                                                2013; Fu et al. 2021) to mitigate uncertainties arising from
+                                      N
+                                      X                                         per-frame orientation estimates.
+         P (Rwo |Z1:k , two ) =             wi N (Rwo |µi , Σi ) ,    (3)
+                                      i=1
+                                                                                3.2    3D Translation Estimation
+which consists of N Gaussian components, where wi is the                        As illustrated in Figure 3, the 3D translation two represents
+weight of the ith component, and µi and Σi are its mean and                     the coordinate of the object model origin in the world frame.
+covariance, respectively.                                                       Given that the camera pose Twc is known, this is equivalent
+   Our decoupling formulation implies a useful correlation                      to solving for the translation from the object model origin to
+                                                                                                                                T
+between the object’s translation and orientation in the image                   the camera optical center, tco = [tx , ty , tz ] . Given an RGB
+domain. The 3D translation estimation two is independent                        image from an arbitrary camera viewpoint, the translation tco
+of the object’s orientation and encodes its center and scale                    can be recovered by the following back-projection, assuming
+information. By applying the camera pose Twc,k at frame                         a pinhole camera model,
+k, the estimated 3D translation tco,k under the camera                                                     ux −cx 
+coordinate provides the scale and 2D center of the object                                                 tx          fx tz
+                                                                                                                   uy −c
+                                                                                                 tco = ty =  fy y tz  ,                    (4)
+                                                                                                                              
+in the image. Using these estimates, the per-frame object                                                   
+orientation measurement Rco,k can be estimated from its                                                   tz           tz
+visual appearance in the image. With this sequential process,
+our multi-view framework consists of two main steps, as                         where fx and fy denote the camera focal lengths, and
+                                                                                          T                                                T
+summarized in Figure 2.                                                         [cx , cy ] is the principal point. We define u = [ux , uy ] as
+   To implement this formulation, a key step in our                             the 2D projection of the object model origin O and refer to
+framework is estimating per-frame measurements using a                          it as the 2D center of the object in the rest of the paper. If
+neural network, which are then integrated into our two-                         the object center u is localized in the image and the depth
+step sequential process. The network outputs the object’s                       tz to the object center is estimated, then tco (or two ) can be
+2D edge map, segmentation mask, and the 2D projection of                        recovered. In our framework, we use MEC-Net to predict the
+its 3D center. We refer to our network as MEC-Net (Mask,                        2D object center u for each frame and estimate the depth tz
+Edge, Center Network) for the remainder of this paper. With                     through a multi-view optimization formulation.
+these estimates, we proceed to the first step (Section 3.2),                       Our MEC-Net architecture is shown in the upper part
+where we estimate the 3D translation two by minimizing the                      of Figure 2 and is based on PoseCNN (Xiang et al. 2018)
+2D re-projection error across camera viewpoints. Using the                      and PVNet (Peng et al. 2019). To handle multiple instances
+estimated 3D translation two , the second step (Section 3.3)                    within the scene, we first employ YOLOv8 (Sohan et al.
+involves re-cropping an orientation-independent Region of                       2024) to detect 2D bounding boxes of the objects. These
+Interest (RoI) from each object’s edge map, based on the                        detections are then cropped and resized to 128x128 before
+estimated scale. This RoI is then fed into an orientation                       being passed to the network. To estimate the object 2D
+
+
+Prepared using sagej.cls
+6                                                                      The International Journal of Robotics Research XX(X)
+
+
+                                                                    The row-blocks, Jtwo ,uk , and Σuk correspond to the
+                                                                    Jacobian matrix and measurement covariance matrix for
+                               𝑪𝟐              Camera
+                                                                    the k th viewpoint. The per-frame measurement uncertainty,
+        𝑪𝟐                                    Frame 𝑪𝒌              Σuk , is obtained from our MEC-Net (upper part of Figure 2).
+                                                                    The Jacobian matrix, Jtwo ,uk , is computed as:
+
+                                                                                              ∂uk     ∂uk ∂tco,k
+    𝑻𝒘𝒄,𝒌                                                                        Jtwo ,uk =        =             ,             (9)
+     𝒖𝒌                                                                                       ∂two   ∂tco,k ∂two
+     𝒕𝒘𝒐
+                                                           Object   where tco,k is the 3D translation from the object model origin
+                                                           Frame
+                            World                            𝑶      to the camera optical center at the k th viewpoint.
+                           Frame 𝑾
+
+
+    Figure 3. Object, world, and camera coordinate frames. The
+                                                                    3.3     3D Orientation Estimation
+    3D translation two is the object origin in world coordinates,   The procedure for estimating the object orientation Rwo is
+    estimated by localizing per-frame 2D centers uk and             shown in the lower part of Figure 2. Given the per-frame
+    minimizing re-projection errors with known camera poses         edge map from MEC-Net, we first adopt a template matching
+    Twc,k .
+                                                                    (TM)-based approach, LINE-2D (Hinterstoisser et al. 2011),
+                                                                    to obtain the per-frame orientation measurement Rco,k .
+center, the MEC-Net first predicts pixel-wise binary labels         Measurements from multiple viewpoints are then integrated
+and a 2D vector field towards the object center. A RANSAC-          into an optimization scheme. We handle the rotational
+based voting scheme is then applied to compute the mean             symmetries explicitly using the object CAD model.
+uk and covariance Σu,k of the object center at frame k. For         To counteract the measurement uncertainties (e.g., from
+more details on object center estimation, we refer the reader       appearance ambiguities), a max-mixture formulation (Olson
+to (Xiang et al. 2018; Peng et al. 2019).                           and Agarwal 2013; Fu et al. 2021) is employed to recover a
+   Given a sequence of measurements, we estimate the                globally consistent set of object orientation estimates. Note
+object’s 3D translation two using a maximum likelihood              that the acquisition of the orientation measurement Rco,k
+estimation (MLE) formulation. Assuming a unimodal                   is not limited to the LINE-2D (Hinterstoisser et al. 2011)
+Gaussian error model, we solve the problem via nonlinear            or TM-based approaches and can be superseded by other
+least squares (NLLS) optimization. The optimization is              holistic methods (Liu et al. 2012; Imperoli and Pretto 2015;
+formulated by creating measurement residuals that constrain         Kehl et al. 2017; Sundermeyer et al. 2018).
+the object translation two to the object center uk , its
+covariance Σu,k , and known camera pose Twc,k at                    3.3.1   Per-Frame Orientation Measurement
+viewpoint k,
+                                                                     The process of acquiring the per-frame object orientation
+              rk (two ) = π T−1                                     measurement, Rco,k , is illustrated in Figure 4. This process
+                                wc,k two − uk ,           (5)
+                                                                    is based on a template-matching (TM)-based approach,
+where π denotes the perspective projection function. The full       LINE-2D (Hinterstoisser et al. 2011). The original LINE-
+problem then becomes the minimization of the cost function          2D method estimates the object’s 3D orientation by matching
+L across all viewpoints,                                            templates derived from the object’s 3D model. In the offline
+                                                                    training stage, LINE-2D renders object templates from a
+                                                                    view sphere, with each template represented as a set of
+                         X
+                    L=       rTk Σ−1
+                                  u,k rk ,                (6)
+                                     k                              sampled edge points (shown in the upper part of Figure 4).
+                                                                    At run-time, it first extracts the edge pixels (e.g., using
+where Σu,k is the covariance matrix for the object center           a Sobel filter) from the input RGB image and utilizes
+uk . We initialize each object’s translation two from two           the gradient response to find the best matched template,
+camera viewpoints. For the k th camera viewpoint, Twc,k , we        determining the object orientation. A confidence score is
+perform object association based on epipolar geometry con-          computed based on the quality of the match. However, the
+straints and the previously estimated translation two,1:k−1 up      template matching-based approach suffers from scale change
+to viewpoint k − 1. Detections that are not associated with         and occlusion problems. Additionally, specular reflections on
+any existing objects are initialized as new objects.                shiny surfaces can introduce false edges, leading to incorrect
+   We solve the NLLS problem (Equation 5 and 6) using an            matches. To address these issues, we propose two major
+iterative Gauss-Newton procedure:                                   modifications to the LINE-2D algorithm.
+                                                                       Predicting object edge map. To bridge the gap between
+           JTtwo Σ−1                  T    −1
+                         
+                  u Jtwo δtwo = Jtwo Σu r (two ) ,         (7)
+                                                                    rendered templates and RoI images, and to reduce the impact
+where the stacked Jacobian matrix, Jtwo , and the stacked           of spurious edges, we leverage our MEC-Net to directly
+measurement covariance matrix, Σu , are represented by:             generate the object’s edge map. As illustrated in Figure 2,
+                                                                    we extend our previous approach (Yang et al. 2023b) by
+                                                                    adding an extra network head specifically for estimating the
+                                               
+             Jtwo ,u1           Σu1
+                ..                      ..                          object’s 2D edge map. To handle partial occlusion, which
+   Jtwo =             , Σu =                         (8)
+                                               
+                 .                         .      
+                                                                    is common in real-world scene, we incorporate occlusion
+                  Jtwo ,uK                          ΣuK             augmentation in our training data, similar to the approach
+
+
+Prepared using sagej.cls
+Yang et al.                                                                                                                           7
+
+
+ Offline
+
+                                          Generate
+                                          Templates
+
+                                                                                                                       Template
+                                                                                                                       Matching
+  Online
+
+
+
+
+                                                                           Re-crop
+                                                                                                                        𝑹𝒄𝒐,𝒌
+Figure 4. The process of acquiring the per-frame object orientation measurement, Rco,k . This process is based on a template
+matching (TM)-based approach, LINE-2D. To reduce the gap between rendered templates and RoI images, we introduce a new
+head into our neural network, MEC-Net (shown in the upper part of Figure 2), and directly generate the object edge map, which
+serve as the input for template matching.
+
+
+used in AAE (Sundermeyer et al. 2018). During training,            where X denotes the object 3D orientation, Rwo , to
+we treat the edge map as a binary classification task and          be estimated. The measurement zk refers to the object’s
+minimize the cross-entropy loss. At inference, we apply the        orientation with respect to the camera coordinate, Rco,k ,
+sigmoid function to map edge pixel values to the range of          obtained in Section 3.3.1. The measurement model is a
+[0, 1], with higher values indicating greater confidence that a    function of the camera pose (orientation part), Rwc,k , and
+pixel belongs to the object edge.                                  the object’s orientation, Rwo , in the world frame:
+   Handling object scale change. To address the scale
+change issue, the original LINE-2D generates object                                 h (Rwo , Rwc,k ) = R−1
+                                                                                                        wc,k Rwo .                 (13)
+templates at multiple distances and scales, which increases
+run-time complexity. In contrast, our approach fixes the 3D           We formulate the optimization problem by creating the
+translation to a canonical centroid distance,                      residual between the object orientation, Rwo , and the per-
+                                                                   frame measurement, Rco,k :
+                           tr = [0, 0, zr ] .              (10)
+                                                                                                               ∨
+                                                                                                             −1
+At run-time, given the 3D translation estimate, tco =                  rk (Rwo ) = log Rco,k h (Rwo , Rwc,k )      ,               (14)
+[xs , ys , zs ], from object origin to camera center (obtained
+from two and camera pose, Twc ), we re-crop the edge map           where rk (Rwo ) is expressed in Lie algebra so(3). To
+RoI from the image. The RoI size ls is determined by:              account for rotational symmetries, we explicitly consider
+                                    zr                             them alongside the measurement Rco,k in Equation 14.
+                             ls =      lr ,                (11)    Generally, when an object has symmetry, there exists a set
+                                    zs
+                                                                   of orientations that leave the object’s appearance unchanged:
+where lr and zr represent the RoI size and canonical distance                     n                                       o
+                                                                      S (Rco ) = R′co ∈ SO(3) s.t ∀ G Rco = G R′co ,
+                                                                                                                 
+during training, respectively. This process is illustrated in
+Figure 5a. When the translation estimate, tco , is accurate,
+                                                                                                                                   (15)
+the resized edge map ROI will have the same size with
+the rendered object template at the canonical distance. Note                     
+                                                                   where G Rco is the rendered image of the object under
+that the RoI is square here and independent of the object’s
+                                                                   orientation Rco (assuming the same object translation). We
+orientation. Finally, the per-frame measurement of the object
+                                                                   can update the measurement Rco,k in Equation 14 to R̄co,k :
+orientation, Rco,k , is obtained by feeding the resized RoI into
+the LINE-2D orientation estimator. As shown in Figure 5b                                                                              ∨
+                                                                                                                                    −1
+                                                                                                            R′co,k h (Rwo , Rwc,k )
+                                                                                                                  
+and 5c, compared to using the original edge map, this              R̄co,k =      argmin           log                                     ,
+                                                                              R′co,k ∈S(Rco,k )
+resizing step yields a correct orientation estimate.
+                                                                                                                                   (16)
+3.3.2      Optimization formulation
+                                                                   where ∥·∥ denotes the absolute angle of a 3D rotation vector
+   Given the multi-view orientation measurements, Rco,k ,          ϕ, and R̄co,k is the updated orientation measurement that has
+we aim to estimate the object’s 3D orientation in the              the minimal loss relative to Rwo .
+global world frame. Generally, estimating the object’s 3D
+orientation from a sequence of such measurements can also          3.3.3   Measurement ambiguities
+be formulated as an MLE problem:
+                              Y                                       Due to the complex uncertainties, such unimodal estimates
+                X̂ = argmax      p(zk |X),            (12)         are insufficient to fully capture the uncertainty associated
+                              X
+                                      k                            with the object orientation. To this end, we now consider the
+
+
+Prepared using sagej.cls
+8                                                                              The International Journal of Robotics Research XX(X)
+
+
+                                                 Image Plane                   For each Gaussian component, we optimize the object
+                                                                    𝒛𝒓      orientation Rwo by constructing the following residual
+                                                                𝒍𝒔 = 𝒍𝒓     r (Rwo ) at frame k:
+                                                                    𝒛𝒔
+                                                 𝒍𝒓        𝒍𝒔
+                                                                                                                      ∨
+                                                                                      rk (Rwo ) = log R̄−1    −1
+                                                                                                        co,k Rwc,k Rwo    .               (20)
+                                                   𝒛𝒓
+                                    𝒛𝒔
+                                                                              We perform the optimization in the tangent space so(3).
+                                   (a)
+                                                                            Following the standard Lie algebra derivation method, we
+                                                                            apply a left disturbance ∆ϕ to Rwo , and the residual error
+                                                                            becomes:
+                                                                                                                     ∨
+                                                                                                               ∧
+                                                                              r̂k = ln R̄−1     R−1
+                                                                                           co,k wc,k  exp (∆ϕ)   R wo                 (21)
+                                                                                                                       ∧  ∨
+                   (b)                                  (c)                       = ln R̄−1      −1               −1
+                                                                                           co,k Rwc,k Rwo exp Rwo ∆ϕ                  (22)
+Figure 5. (a). The inference of object size ls from its projective
+                                                                                                                       ∧   ∨
+ratio. (b) Incorrect object orientation estimates on the original
+                                                                                  ≈ ln R̄−1      −1
+                                                                                           co,k Rwc,k Rwo 1 + Rwo ∆ϕ
+                                                                                                                    −1
+                                                                                                                                      (23)
+edge map due to scale changes. (c) re-cropped object RoI                               
+                                                                                                  ∧                                 ∧ ∨
+                                                                                                                                     
+                                                                                  = ln exp (rk ) + R̄−1       −1          −1
+                                                                                                                                  
+using the object translation estimate, , resulting in correct                                           co,k Rwc,k Rwo Rwo ∆ϕ
+orientation estimation.                                                                                                                   (24)
+                                                                                                      ∧
+                                                                                                             R−1
+                                                                                                                       
+                                                                                 = rk + ln exp (rk ) exp      wo ∆ϕ                       (25)
+sum-mixture of Gaussians as the likelihood function:                                     ∂rk
+                                                                                 = rk +      ∆ϕ                                           (26)
+                                 N
+                                 X                                                      ∂∆ϕ
+                   p(z̄k |X) =         wi N (µi , Σi ) ,             (17)        = rk + Jϕwo,k ∆ϕ,                                        (27)
+                                 i=1
+
+where z̄k is the updated measurement (using Equation 16),                     where
+and each N (µi , Σi ) represents a distinct Gaussian
+                                                                                             Jϕwo,k = J−1         −1
+                                                                                                                       
+distribution, with wi being the weight for component                                                    r (rk ) Rwo                       (28)
+                                                                                                    ≈ I (rk ) R−1
+                                                                                                                  
+i. A challenge with the sum-mixture model is that the                                                          wo ,                       (29)
+MLE solution becomes more complex and falls outside
+the support of common NLLS optimization approaches.                         where Jr is the right Jacobian of SO(3), which can be
+To address this, we consider the max-marginal and solve                     approximated as the identity matrix when the errors are
+the optimization problem using the following max-mixture                    small. The final Jacobian, Jϕwo,k , for each orientation
+formulation (Olson and Agarwal 2013):                                       measurement is a 3 × 3 matrix.
+                                                                              Similar to the 3D translation approach (Equation 7),
+                  p(z̄k |X) = max wi N (µi , Σi ) .                  (18)   we optimize the object orientation, Rwo , using the Gauss-
+                             i=1:N
+                                                                            Newton solver:
+The max operator acts as a selector, reducing the problem                                      
+to a common NLLS optimization. It’s important to note                              JTϕwo Λϕ Jϕwo δϕwo = JTϕwo Λϕ r (Rwo ) ,       (30)
+that the max-mixture does not make a permanent selection.
+During each iteration of the optimization, only one of the                  where r (Rwo ) is the stacked rotation residual vector across
+Gaussian components is selected and optimized. Specifically,                multiple viewpoints. The stacked Jacobian matrix, Jϕwo , and
+given a new orientation measurement R̄co,k at frame k,                      the stacked measurement weight matrix, Λϕ , are given by:
+we actually evaluate each Gaussian component in Equation
+18 by computing the absolute orientation angle error, θ k,i ,                          
+                                                                                       Jϕwo,1
+                                                                                                   
+                                                                                                     Λϕ,1
+                                                                                                                                      
+between R̄co,k and h (Rwo,i , Rwc,k ),
+                                                                              Jϕwo =  ...  , Λϕ =                  ..                  (31)
+                                                                                                                                   
+                                                                                                                           .          
+                                            ∨
+                                          −1                                          Jϕwo,K                                   Λϕ,K
+       θ k,i = log R̄co,k h (Rwo , Rwc,k )      ,      (19)
+                                                                            The row-blocks, Jϕwo,k , and Λϕ,k correspond to the
+and select the component with the minimal angle error.
+                                                                            Jacobian matrix and the inverse of the measurement
+To reduce the impact of outliers, the selected Gaussian
+                                                                            covariance matrix for the k th viewpoint. The per-frame
+component will only accept an orientation measurement
+                                                                            Jacobian matrix is obtained from Equation 28. For the weight
+if the orientation angle error θ k,i is below a pre-defined
+                                                                            matrix Λϕ,k , we approximate it by placing the LINE-2D
+threshold (30◦ in our implementation). We initialize the
+                                                                            confidence score on its diagonal elements.
+Gaussian-mixture model with a single component using
+                                                                               To compute the weight, wi , for each Gaussian component,
+the first orientation measurement. As more measurements
+                                                                            we accumulate the LINE-2D confidence score, ci , from the
+arrive, each new measurement R̄co,k is evaluated against
+                                                                            orientation measurements within each component across the
+the existing components. If the measurement R̄co,k is not
+                                                                            viewpoints. The weight can be approximated as:
+accepted by any Gaussian component, it will be treated as a
+new component and added to the current Gaussian-mixture                                                   ci
+model.                                                                                              wi = P .                              (32)
+                                                                                                           i ci
+
+
+Prepared using sagej.cls
+Yang et al.                                                                                                                                     9
+
+
+
+
+                                                                     (a)
+    Density
+
+
+
+
+                                                 Density
+
+
+
+
+                                                                                              Density
+                   Rotation on X axis (degree)             Rotation on X axis (degree)                  Rotation on X axis (degree)
+                             (b)                                     (c)                                          (d)
+
+Figure 6. Max-mixtures for processing the object orientation measurements. Note that we show the distribution only on one axis
+for demonstration purposes. (a) Acquired orientation measurements from different viewpoints. (b) Mixture distribution after two
+viewpoints. (c) Mixture distribution after five viewpoints. (d) Mixture distribution after eight viewpoints.
+
+
+This processing is illustrated in Figure 6. Given the                      using the stacked Jacobian, Jtwo ,u1:K , and the stacked
+measurements from two viewpoints, the object orientation                   measurement uncertainties, Σu1:K :
+distribution P (Rwo ) is represented with two Gaussian
+                                                                                                                                        
+components (green and red) with similar weights. When                                      Jtwo ,u1          Σu1
+additional viewpoints are incorporated, a third component                   Jtwo ,u1:K =     ..      , Σ =                 ..             ,
+                                                                                                                                        
+                                                                                               .     u1:K                      .
+(yellow) is added. As more orientation measurements are
+received (i.e. after eight viewpoints), the weight of the                                  Jtwo ,uK                                  ΣuK
+correct component (green) increases, surpassing the other                                                                                  (33)
+hypotheses.
+                                                                           where u1:K denotes the object 2D center measurements
+                                                                           from K camera viewpoints. As illustrated in Figure 8a, we
+4             Active Pose Estimation using                                 compute the covariance of the object translation, Σtwo ,u1:K ,
+              Next-Best-View                                               through a first-order approximation of the Fisher information
+In Section 3.1, we solve the multi-view object pose esti-                  matrix (FIM):
+mation problem using a two-step optimization formulation.                                                                   −1
+However, the accuracy of the estimated object pose heav-                        Σtwo ,u1:K = JTtwo ,u1:K Σ−1
+                                                                                                          u1:K Jtwo ,u1:K            .     (34)
+ily depends on the collected RGB measurements from the
+selected camera viewpoints. Moreover, in many real-world                   To obtain the entropy from the translation covariance matrix,
+applications, capturing a large number of viewpoints is                    we employ the differential entropy, he (Σtwo ,u1:K ):
+impractical. To overcome this limitation, we introduce an
+active object pose estimation process. This approach not only                                             1        3
+                                                                                                                                  
+                                                                              htwo = he (Σtwo ,u1:K ) =     ln (2πe) |Σtwo ,u1:K | ,
+estimates the uncertainty of the object pose but also predicts                                            2
+the next-best-view to minimize that uncertainty.                                                                                   (35)
+
+4.1            Initialization and Uncertainty Estimation                   where htwo is expressed in nats. Note that the entropy
+                                                                           computation is not restricted to differential entropy and can
+We initialize our active object pose estimation process with               be replaced by alternative metrics, such as the trace (Costante
+a collection of measurement sets, Z1:K , from K camera                     et al. 2018) or the sum of the eigenvalues of the covariance
+viewpoints and perform iterative optimization to estimate the              matrix (Kiciroglu et al. 2020).
+object’s 6D pose. To bootstrap the system, at least K = 2
+viewpoints are required. As described in Section 3.1, we
+decompose the full 6D object pose into 3D translation, two ,               4.1.2   3D Orientation
+and 3D orientation, Rwo . As a result, we compute their
+uncertainties independently.                                                  In contrast, the uncertainty calculation for the object
+                                                                           orientationP
+                                                                                      is more complex due to the Gaussian mixture for-
+                                                                                        N
+                                                                           mulation, i=1 wi N (ϕwo |µi , Σi ), as shown in Equation 3.
+4.1.1           3D Translation
+                                                                           While many approaches estimate entropy using sampling
+   As discussed in Section 3.2, we assume that the object’s                methods (Shi et al. 2021), which can be computationally
+translation, two , follows a unimodal Gaussian distribution,               expensive, we instead follow the approach from (Eidenberger
+N (two |µ, Σ). The translation is estimated via Equation 7,                and Scharinger 2010) and estimate the orientation entropy
+
+Prepared using sagej.cls
+10                                                                       The International Journal of Robotics Research XX(X)
+
+
+                                                                        The covariance matrix, Σϕwo ,m1:K is finally computed
+                                                                      using the Fisher information approximation:
+                                                                                                                       −1
+                                                                         Σϕwo ,m1:K = JTϕwo ,m1:K Σ−1 m1:K J ϕwo ,m 1:K
+                                                                                                                            . (39)
+
+                                                                        To compute the total entropy over the Gaussian mixture,
+                                                                      we apply Equations 37-39 to each Gaussian component and
+                                                                      substitute the results into Equation 36:
+      (a) Accurate edge alignment (b) Inaccurate edge alignment.                N
+                                                                                X
+                                                                      huϕwo =
+                                                                                                                   
+                                                                                      wi − ln wi + he Σϕwo ,m1:K ,i             (40)
+Figure 7. (a) Low orientation uncertainty when edge alignment
+                                                                                i=1
+is accurate (hϕwo = 3.21 nats). (b) High orientation uncertainty
+                                                                                N
+when edge alignment is not accurate (hϕwo = 3.73 nats).
+                                                                                                                     
+                                                                                X             1       3
+                                                                            =     wi − ln wi + ln (2πe) Σϕwo ,m1:K ,i    ,
+                                                                              i=1
+                                                                                              2
+using an upper bound approximation for the Gaussian mix-                                                                        (41)
+ture distribution (Huber et al. 2008):
+                                                                      where huϕwo is expressed in nats. The final entropy of the 6D
+                          N
+                           X    1                                  object pose is given by:
+                                         3
+ hϕwo ≤ huϕwo =     wi − ln wi + ln (2πe) |Σi | ,
+                i=1
+                                2                                                        h6D = gt htwo + gϕ huϕwo ,             (42)
+                                                               (36)
+                                                                      where gt and gϕ are the weights assigned to the translation
+where hϕwo is the true entropy of the Gaussian mixture, and           and orientation entropies, respectively.
+hϕwo u is the upper bound approximation. To estimate the
+entropy for each individual Gaussian covariance, Σi , we re-          4.2    Next-Best-View Prediction
+project the 3D edge points (from model templates) into the            In our next-best-view setup, we operate with a predefined set
+image space and evaluate the alignment quality between the            of camera viewpoints, V. To improve object pose accuracy,
+projected points and the 2D edge maps from different camera           we aim to select the next-best viewpoint v∗ ∈ V that
+viewpoints. As shown in Figure 7, the orientation uncertainty         minimizes the entropy of the object pose. To deploy this
+is low when the re-projected edge points align well with the          setup on a real robot platform, we could first define the set
+2D edge map, and high when the alignment is poor.                     V, and then map each camera viewpoint to a corresponding
+   We begin by deriving the Jacobian of the projected edge            robot pose (joint configuration) using the robot’s kinematics.
+points and their associated measurement uncertainties, which             Suppose we have already collected object center
+will later be used to compute the orientation covariance. For         measurements, u1:K , and edge measurements, m1:K , from
+a set of N 3D model edge points, we denote their stacked              K different camera viewpoints. For a future camera
+coordinates as ok ∈ R3N . After transforming these points             viewpoint, vb , the stacked Jacobian, Jtwo ,u , and the stacked
+into the k th camera viewpoint, each point is reprojected             measurement uncertainties, Σtwo ,u , of the object translation
+onto the image plane, producing a corresponding 2D pixel              are expressed as follows:
+location. By stacking these N projected points, we obtain the                                              
+measurement vector mk ∈ R2N . The Jacobian, Jϕwo ,mk , is                                        J
+                                                                                     Jtwo ,u = two ,u1:K ,                       (43)
+then expressed as:                                                                                 Jtwo ,bu
+                                                                                                                      
+                           ∂mk    ∂mk ∂pc,k ∂pw                                                  Σtwo ,u1:K       0
+            Jϕwo ,mk =          =                ,             (37)                 Σtwo ,u =                            .       (44)
+                                                                                                      0       Σtwo ,bu
+                           ∂ϕwo   ∂pc,k ∂pw ∂ϕwo
+                                                                                   
+where pc,k ∈ R3N and pw ∈ R3N denote the object’s 3D                  where u = u1:K , u    b includes the set of acquired object
+edge points in the k th camera frame and the world frame,             center measurements u1:K from viewpoints v1:K and the
+respectively. Since the measurement vector mk ∈ R2N and               predicted measurement u   b for the future viewpoint, v
+                                                                                                                            b.
+the orientation vector ϕwo ∈ so(3), the Jacobian Jϕwo ,mk                For the orientation component, similarly, for each
+has dimensions 2N × 3. Note that the Jacobian, Jϕwo ,mk ,             Gaussian component, we define the stacked Jacobian,
+is distinct from the Jacobian, Jϕwo ,k , in Equation 28.              Jϕwo ,m , and the associated measurement uncertainties,
+For the associated measurement uncertainties, Σmk , we                Σϕwo ,m , for the future viewpoint as follows:
+approximate them with the inverse of the edge map intensity,
+                                                                                                   
+placing the values along the diagonal elements and its                                   Jϕwo ,m1:K
+dimension is 2N × 2N . The stacked Jacobian, Jϕwo ,m1:K ,                  J ϕ    ,m =                ,               (45)
+                                                                               wo
+                                                                                          Jϕwo ,mb
+and stacked measurement uncertainties, Σm1:K , are given                                                       
+                                                                                         Σϕwo ,m1:K        0
+by:                                                                        Σϕwo ,m =                              .   (46)
+                                                                                              0         Σϕwo ,m
+                                                                                                              b
+                                                       
+                 Jϕwo ,m1               Σm1                    Using the Fisher information, we can predict the covariance
+Jϕwo ,m1:K =        .
+                     ..                        ..
+                           , Σm1:K =                       .
+                                                       
+                                                  .           of the object translation and orientation as:
+                     Jϕwo ,mK                               ΣmK                                                   −1
+                                                             (38)               Σtwo ,u = JTtwo ,u Σ−1
+                                                                                                    two ,u Jtwo ,u     ,        (47)
+
+
+Prepared using sagej.cls
+Yang et al.                                                                                                                                    11
+
+
+                                                                                                   𝒕
+                                                                                                                             𝒕
+                 J𝑡,𝑢1 J𝑡,𝑢2 J𝑡,𝑢3                                               𝚺𝑢1                        J𝑥,𝑢1
+                                        J𝑡,𝑢𝐾
+                                                                                 𝚺𝑢2                        J𝑥,𝑢2
+                                                                                 𝚺𝑢3                        J𝑥,𝑢3
+         𝒕                                                                                                                               𝒕
+
+
+                                                                                 𝚺𝑢𝐾                        J𝑥,𝑢𝐾
+
+                                            (a) The covariance matrix construction from collected measurements.
+                                                                                                        𝒕
+                                                                                       𝚺𝑢1                        J𝑡,𝑢1
+                J𝑡,𝑢1 J𝑡,𝑢2 J𝑡,𝑢3     J𝑡,𝑢𝐾 J𝑡,ෝ𝑢                                                                             𝒕
+                                                                                       𝚺𝑢2                        J𝑡,𝑢2
+                                                                                       𝚺𝑢3                        J𝑡,𝑢3
+         𝒕
+                                                                                                                                         𝒕
+                                                                                       𝚺𝑢𝐾                        J𝑡,𝑢𝐾
+
+                                                                                        𝚺𝑢ෝ                       J𝑡,ෝ𝑢
+
+                                                (b) The covariance matrix construction when predicting the NBV.
+
+Figure 8. Visualization of the covariance matrix construction for object 3D translation. (a) The construction from collected
+measurements. (b) The construction when predicting NBV.
+
+                                          −1
+        Σϕwo ,m = JTϕwo ,m Σ−1                                                   predicted entropy falls below a user-defined threshold or
+                            ϕwo ,m Jϕwo ,m     .                        (48)
+                                                                                 until a maximum number of viewpoints has been selected.
+We illustrate this process for the translation component in
+Figure 8b. Note that, in Equations 43 to 46, we compute the
+Jacobians, Jtwo ,bu , J̌ϕwo ,m                                                   5     Experiments
+                             b , and measurement uncertainties,
+Σtwo ,bu , Σϕwo ,m
+                 b , prior to actually moving to the future                      5.1     Datasets
+camera viewpoint v    b . These Jacobians are computed based
+                                                                                 We evaluate our framework on three challenging real-world
+on the object pose estimate derived from the measurements
+                                                                                 datasets: the public ROBI (Yang et al. 2021a) and TOD (Liu
+u1:K and m1:K . For measurement uncertainties, we assume
+                                                                                 et al. 2020) datasets, and a new dataset of textureless
+that they remain constant across different future viewpoints.
+                                                                                 transparent objects, T-ROBI, which we created for this
+   We determine our NBV from the candidate viewpoint set,
+                                                                                 work. The ROBI dataset contains seven textureless reflective
+V, by minimizing the weighted sum of the translation and
+                                                                                 industrial parts placed in complex bin scenarios, recorded
+orientation entropy:
+                                                                                 from multiple viewpoints using two sensors: a high-end
+   v∗ = argmin gt he (Σtwo ,u )                                                  Ensenso camera and a commodity-level RealSense camera.
+                v
+                b                                                                The TOD dataset contains 15 transparent objects across six
+                           N
+                           X                                                     categories, each captured in isolated settings with diverse
+                                                         
+                + gϕ             wi − ln wi + he Σϕwo ,m,i , (49)                backgrounds and multiple RGB-D views per scene.
+                           i=1                                                      T-ROBI Dataset. To further validate the effectiveness
+where gt and gϕ are the entropy weights for the translation                      of our approach, we introduce the T-ROBI (Transparent
+and orientation components, respectively. For the orientation                    Reflective Objects in BIns) dataset. This dataset includes two
+term, this formulation refines accuracy by considering all                       representative components: a “Bottle” and a “Pipe Fitting”,
+modes in the orientation distribution, each weighted by                          as illustrated in Figure 9. Unlike other publicly available
+its corresponding Gaussian component weight wi . Such a                          transparent object datasets (Sajjan et al. 2020; Liu et al. 2020;
+formulation aims to improve the final pose accuracy under                        Xu et al. 2021), which typically focus on isolated objects, our
+the assumption that the initial object pose has no view                          dataset presents a more challenging scenario. It consists of
+ambiguity, reducing uncertainty only in such cases.                              images containing multiple identical parts randomly stacked
+   Once the next-best-view v∗ is determined, the camera is                       within a bin, thereby significantly increasing the difficulty
+moved, and new measurements, u∗ , m∗ , are collected from                        of object pose estimation. For each object, we captured 6
+the corresponding viewpoint. These new measurements are                          distinct scenes from 55 camera viewpoints using the high-
+then appended as follows:                                                        end Ensenso N35 camera (IDS 2025). For each viewpoint,
+                                                                                 both monochrome images and depth maps are provided.
+   u1:K ∪ u∗ → u1:K+1 , m1:K ∪ m∗ → m1:K+1 . (50)
+                                                                                 However, as illustrated in Figure 9b, the transparency of the
+The object translation and orientation are then recomputed,                      objects results in significant depth inaccuracies or missing
+and the NBV selection process is repeated using Equa-                            data, making it particularly challenging to label ground truth
+tions (43)–(49). This iterative process continues until the                      6D object poses. To address this, we adopted the ground truth
+
+
+Prepared using sagej.cls
+12                                                                     The International Journal of Robotics Research XX(X)
+
+
+
+
+     (a) Monochrome images.   (b) Raw depth maps.        (c) GT depth maps.         (d) Object CAD models.       (e) Object GT poses.
+
+Figure 9. T-ROBI dataset: (upper) the object “Bottle” and (lower) the object “Pipe Fitting”. (a) Monochrome images. (b) Raw depth
+maps. (c) Ground truth depth maps. (d) 3D CAD models of the objects. (e) Ground truth 6D object poses.
+
+
+
+
+            (a) RGB images.              (b) Object masks.                    (c) Depth maps.                (d) GT object 6D poses.
+
+Figure 10. Examples of our generated synthetic data using the Blender rendering software (Community 2018) with the Bullet
+physics engine (Coumans and Bai 2016). (a) The RGB images. (b) The object masks. (c) The depth maps. (d) The ground truth 6D
+object poses. From top to bottom: the object “D-Sub Connector”, “Zigzag” from ROBI dataset (Yang et al. 2021a) and “Bottle” from
+T-ROBI dataset.
+
+
+labeling method from the ROBI dataset (Yang et al. 2021a),         poses of the T-ROBI dataset are shown in Figures 9c, 9d,
+utilizing a scanning spray (AESUB 2025) to capture accurate        and 9e, respectively. Upon the publication of this work,
+ground truth depth maps of all bins. The example ground            we will release a public version of our T-ROBI dataset.
+truth depth map, object CAD model, and annotated 6D object         This dataset is designed to support 6D pose estimation (Liu
+
+
+
+Prepared using sagej.cls
+Yang et al.                                                                                                                           13
+
+
+
+
+  Figure 11. Qualitative results of YOLOv8 object detection on the ROBI and T-ROBI datasets. Detections with IoU > 0.8 are
+  considered correct (green), while others are false or inaccurate detections (red). From left to right: the object “Tube Fitting”,
+  “Chrome Screw”, “Zigzag” from ROBI dataset and “Bottle”, “Pipe Fitting” from T-ROBI dataset.
+
+
+                                                         IoU > 0.7                          IoU > 0.8
+                           Dataset
+                                                Detection (%)      False (%)      Detection (%)       False (%)
+                           ROBI (Ensenso)            91.4              13.9             85.4             20.4
+                           ROBI (RealSense)          90.9              11.1             86.1             16.6
+                           T-ROBI                    98.8              14.0             98.3             14.5
+Table 1. YOLOv8 object detection performance on the ROBI and T-ROBI datasets under different IoU thresholds. The table reports
+the detection rate and false detection rate for both thresholds.
+
+
+
+et al. 2020; Chen et al. 2023) as well as depth estimation           multiple instances of identical objects. YOLO’s detection
+tasks (Sajjan et al. 2020; Xu et al. 2021) for transparent           performance is assessed using the commonly adopted
+objects in challenging cluttered and occluded bin-picking            Intersection over Union (IoU) metric. Specifically, IoU
+scenes.                                                              thresholds of 0.7 and 0.8 are used for quantitative evaluation.
+   Synthetic Dataset. To facilitate network training,                Table 1 reports the detection rate and false detection rate
+we introduce a large-scale synthetic dataset comprising              under both thresholds. “Detection (%)” denotes the ratio of
+objects from both the ROBI and T-ROBI datasets, as                   correctly detected objects to the total number of ground-truth
+illustrated in Figure 10. For each scene, we provide the             instances, while “False (%)” represents the proportion of
+RGB images, depth maps, object masks, and 6D poses. Our              false detections relative to the total number of detected
+simulation environment is built using the Bullet physics             objects.
+engine (Coumans and Bai 2016) in conjunction with Blender               As shown in Table 1, YOLOv8 achieves a high detection
+software (Community 2018). The process begins with                   rate (above 90%) and a low false rate (below 15%) across
+importing each object’s CAD model into Blender, where                all datasets when evaluated with the 0.7 IoU threshold.
+we manually specify its color and material properties. After         Even under the stricter 0.8 IoU criterion, the detection
+preparing the object, we load it into the simulation and drop        performance remains consistently strong. Representative
+it from various positions and orientations within the bin            results in Figure 11 further confirm that YOLOv8 provides
+using the Bullet physics engine. This approach allows us             sufficiently accurate detections for the subsequent object
+to generate a wide variety of object poses, clutter levels,          pose estimation stages.
+and occlusions. Next, we adjust both the light source and
+camera pose to different viewpoints above the bin and                5.3      Baselines and Implementations for Pose
+render the scene using Blender, resulting in high-quality                     Estimation
+visual representations for our dataset. Finally, we utilize
+the Ensenso SDK (IDS 2025) to generate synthetic depth               We quantitatively evaluate our approach against three
+images, as shown in Figure 10c. For each object, we produce          prominent baselines: Multi-View 3D Keypoints (MV-
+approximately 6,000 to 13,000 images. We will also release           3D-KP) (Li and Schoellig 2023) and two variants of
+our synthetic dataset upon publication.                              CosyPose (Labbé et al. 2020). To ensure a fair comparison,
+                                                                     all methods are trained only on the synthetic dataset
+                                                                     (described in Section 5.1). During runtime, we utilize
+                                                                     identical object bounding box detections and provide ground
+5.2      YOLO Detection Performance                                  truth multi-view camera poses.
+As described in Section 3.2, we first employ
+YOLOv8 (Sohan et al. 2024) to detect bounding boxes                        • MV-3D-KP. Multi-View 3D Keypoints (MV-3D-
+of multiple identical objects. Since accurate detection                      KP) (Li and Schoellig 2023) builds upon the
+forms the foundation for reliable pose estimation, we                        single-view approach of PVN3D (He et al. 2020)
+first evaluate the 2D detection performance of YOLOv8                        and specializes in estimating 6D object poses
+before presenting the pose estimation evaluations. We train                  by leveraging both RGB and depth data. MV-
+YOLOv8 exclusively on our synthetic dataset and evaluate it                  3D-KP provides excellent scalability, allowing for
+on the real-world ROBI and T-ROBI datasets, which contain                    the incorporation of additional views that enhance
+
+
+Prepared using sagej.cls
+14                                                                     The International Journal of Robotics Research XX(X)
+
+
+        accuracy and reduce uncertainty in pose estimation.         For each symmetry operation Sk ∈ SO(3), we construct a
+        As shown in (Li and Schoellig 2023), this method            symmetry-equivalent ground truth pose Rkgt , tkgt as:
+        demonstrates exceptional performance on the ROBI
+        dataset, setting a high standard in the field.                              Rkgt = Rgt S(k) , tkgt = tgt .          (51)
+      • CosyPose+PVNet. CosyPose (Labbé et al. 2020) is a
+        multi-view pose fusion solution which takes the 6D          Given the estimated orientation R and translation t, the ADD
+        object pose estimates from individual viewpoints as         error with respect to symmetry operation Sk is:
+        the input and optimizes the overall scene consistency.
+                                                                                   1 X
+                                                                                       (Rx + t) − Rkgt x + tkgt , (52)
+                                                                                                               
+        Note that, CosyPose is an offline batch-based solution       ADD (k) =
+        that is agnostic to any particular pose estimator. In our                 |M|
+                                                                                       x∈M
+        implementation, we utilize a learning-based approach,
+        Pixel-Wise Voting Network (PVNet) (Peng et al.              where M is the set of 3D object model points. The final
+        2019), to acquire the single view pose estimates. The       symmetry-aware error is defined as the minimum over all
+        PVNet approach first detects 2D keypoints and then          symmetry-adjusted ground truth poses:
+        solves a Perspective-n-Point (PnP) problem for pose
+                                                                                  ADD∗ =        min        ADD (k) .        (53)
+        estimation. This approach naturally deals with object                                i∈{1,...,K}
+        occlusion and achieves remarkable performance.
+      • CosyPose+LINE2D. To provide single view pose                The ADD* metric enforces precise geometric correspon-
+        estimates for CosyPose, we additionally utilize the         dence while respecting object symmetry and reduces to
+        LINE-2D pose estimator. In our implementation, we           standard ADD metric for non-symmetric objects. An object
+        utilize the LINE-2D pose estimator with the same            pose is considered correct if its ADD* is smaller than 10%
+        object center, object edge, and segmentation mask           of the object diameter.
+        (from our MEC-Net). To feed the reliable single-               To further evaluate pose accuracy, we also use the
+        view estimates to CosyPose, we use two strategies           stricter 5-mm/10-degree (5 mm, 10◦ ) metric. we reuse the
+        to obtain scale information. For the first strategy, we     symmetry-equivalent ground truth poses defined for ADD*.
+        generate the templates at multiple distances during         The rotation and translation errors are evaluated against
+        training (9 distances in our experiments) and perform       each symmetry-adjusted pose Rkgt , tkgt , and the estimate is
+        standard template matching at inference time. This          considered correct if it satisfies both the 5-mm translation
+        strategy can significantly improve the single view pose     and 10-degree rotation thresholds for at least one pose.
+        estimation performance by sacrificing run-time speed
+        and is treated as the RGB version. For the second           5.5   Pose Estimation Results on ROBI
+        strategy, we directly use the depth images at inference     We conduct experiments on the ROBI dataset with a variable
+        time to acquire the object scale and refer to it as the     number of viewpoints (4 and 8), with the viewpoints
+        RGB-D version.                                              carefully chosen to provide broad coverage of the scene.
+                                                                    Figure 12a illustrates the qualitative superiority of our
+  We implement our MEC-Net using the PyTorch library,
+                                                                    approach. Quantitative results on the Ensenso and RealSense
+employing ResNet-18 (He et al. 2016) as the backbone
+                                                                    test sets are presented in Tables 2 and 3, respectively. The
+network. The MEC-Net is trained from scratch using the
+                                                                    results show our method outperforms the RGB baseline
+Adam optimizer (Kingma and Ba 2015), with a batch size of
+                                                                    by a wide margin, and is competitive with the RGB-D
+640 and a learning rate of 0.001 over 100 epochs on an RTX
+                                                                    approaches, without the need for depth measurements.
+A6000 GPU. To ensure a fair comparison between MV-3D-
+                                                                       In the Ensenso test set, it is noteworthy that “MV-3D-KP”
+KP and PVNet, we use the same ResNet-18 backbone and
+                                                                    demonstrates exceptional performance, achieving state-of-
+maintain consistent hyperparameters during training.
+                                                                    the-art results on the ROBI dataset. This success is largely
+                                                                    attributed to the high-quality depth maps produced by the
+                                                                    Ensenso 3D camera. Specifically, when utilizing RGB-D
+5.4      Evaluation Metrics for Pose Estimation                     data, the “MV-3D-KP” method achieves an overall detection
+In our evaluation, we consider a ground truth pose only if its      rate of 91.8% using four views and 94.6% using eight
+visibility score is larger than 75%. We adopt two metrics to        views, as measured by the ADD* metric. Additionally,
+evaluate pose estimation performance: the symmetry-aware            it achieves an overall detection rate of 88.2% with four
+average model distance (ADD*) and the 5-mm/10-degree                views and 92.0% with eight views using the (5 mm, 10◦ )
+(5 mm, 10◦ ) metric.                                                metric. In comparison, despite relying solely on RGB
+   For objects with known geometric symmetries, the                 data, our approach demonstrates competitive performance,
+standard ADD metric (Hinterstoisser et al. 2012) may                with detection rates only 5.4% and 3.7% lower than MV-
+incorrectly penalize poses that are visually indistinguishable      3D-KP for four-view and eight-view data, respectively,
+under the object’s symmetry group. A commonly used                  as measured by the ADD* metric. When utilizing only
+alternative, ADD-S, handles symmetry via nearest-neighbor           RGB images, our approach significantly outperforms both
+matching but can tolerate large pose errors. To address             “CosyPose+PVNet” and “CosyPose+LINE2D”, achieving
+this, we adopt a symmetry-aware variant of ADD, denoted             margins of at least 51.7% and 39.4% for the 4-view and 8-
+as ADD*, that leverages the object’s known symmetry                 view configurations, respectively, as measured by the ADD*
+group. Let S = {S1 , . . . , SK } denote the set of symmetry        metric. With the availability of depth data, the performance
+transformations that leave the object appearance unchanged.         of “CosyPose+LINE2D” shows substantial improvement,
+
+Prepared using sagej.cls
+Yang et al.                                                                                                                   15
+
+
+
+
+                                         (a) Object pose estimation results on ROBI dataset.
+
+
+
+
+                                        (b) Object pose estimation results on T-ROBI dataset.
+
+Figure 12. Qualitative results of our approach for the ROBI, T-ROBI datasets. Pose estimation performance is depicted using color
+coding: green indicates detections that satisfy the ADD* metric, while red indicates those that do not. The results are generated
+using 8 camera viewpoints. To enhance visualization, the estimated object poses are overlaid on the ground truth depth map.
+
+
+                                              4 Views                                               8 Views
+           Objects
+                           CosyPose        CosyPose          MV-                  CosyPose        CosyPose      MV-
+                                                                        Ours                                              Ours
+                           +PVNet         +LINE2D           3D-KP                 +PVNet          +LINE2D      3D-KP
+     Input Modality          RGB        RGB RGBD            RGBD        RGB         RGB         RGB RGBD       RGBD       RGB
+     Tube     ADD*           39.4       32.5    74.8         94.0       89.4        61.6        50.3   91.4     96.0      94.0
+    Fitting    (5,10)        47.7       45.7    76.2         95.4       88.1        64.9        71.5   94.7     96.0      92.0
+    Chrome    ADD*           17.4       55.7    73.0         90.8       86.7        24.4        70.1   88.5     91.9      93.7
+     Screw     (5,10)        18.6       63.2    78.2         88.5       85.1        30.8        78.7   90.2     90.8      90.2
+      Eye     ADD*           21.6       35.1    85.1         93.2       93.2        46.0        79.7   93.2     94.6      94.6
+      Bolt     (5,10)        12.2       27.0    78.4         87.8       67.6        31.1        64.9   83.8     85.1      75.8
+              ADD*           50.6       25.9    80.2         85.2       91.4        71.6        43.2   88.9     93.8      97.5
+     Gear*
+               (5,10)        34.6       29.6    79.0         85.2       85.2        49.4        45.7   92.6     91.4      93.8
+              ADD*           89.7       65.5    87.9         96.6       94.8        89.7        77.6   96.6     96.6      98.3
+    Zigzag
+               (5,10)        82.8       37.9    75.9         93.1       89.7        86.2        63.8   93.1     96.6      93.1
+      DIN     ADD*           13.3       15.6    57.8         90.6       69.5        28.1        24.2   64.1     93.8      73.4
+   Connector (5,10)          18.8       12.5    46.1         84.4       53.9        32.0        23.4   51.6     93.0      59.4
+    D-Sub     ADD*           11.2        9.9    55.3         92.5       79.5        18.0        15.5   63.3     95.7      84.5
+   Connector† (5,10)         11.2       11.2    39.1         83.2       47.2        16.8        11.2   41.6     91.3      55.9
+              ADD*           34.7       34.3    73.4         91.8       86.4        48.5        51.5   83.7     94.6      90.9
+     ALL
+               (5,10)        32.3       32.4    67.6         88.2       73.8        44.5        51.3   78.2     92.0      80.0
+*In our evaluation, we treat the object “Gear” as symmetric about the Z-axis with an order of 12.
+†In our evaluation, we treat the object “D-Sub Connector” as symmetric about the Z-axis with an order of 2.
+Table 2. Detection rates of 6D object pose estimation on Ensenso test set from ROBI dataset, evaluated with the metrics of ADD*
+and (5 mm, 10◦ ). There are a total of nine scenes for each object.
+
+
+
+representing its upper bound. In contrast, our method                 In the RealSense test set, the degraded quality of
+exceeds this upper bound by a clear margin, achieving               depth data presents challenges for both the “MV-3D-
+detection rates that are 13.0% and 7.2% higher on the 4-view        KP” and “CosyPose+LINE2D” (RGB-D version) methods.
+and 8-view test sets, respectively, with the ADD* metric.           In contrast and as expected, our approach maintains a
+A similar margin is observed when using the (5 mm, 10◦ )            comparable detection rate. Specifically, for the 4-view
+metric.                                                             configuration, our approach exhibits only a slight decrease
+                                                                    in performance compared to the “MV-3D-KP” by 3.8%
+                                                                    and 10.2% using the ADD* and the (5 mm, 10◦ ) metric.
+
+
+Prepared using sagej.cls
+16                                                                    The International Journal of Robotics Research XX(X)
+
+
+                                              4 Views                                              8 Views
+           Objects
+                             CosyPose       CosyPose        MV-                CosyPose       CosyPose          MV-
+                                                                      Ours                                               Ours
+                             +PVNet        +LINE2D         3D-KP               +PVNet        +LINE2D           3D-KP
+     Input Modality            RGB       RGB RGBD          RGBD       RGB        RGB       RGB RGBD            RGBD      RGB
+     Tube     ADD*             26.7      27.9    70.6       79.4      86.8       47.1      69.1    83.9         86.8     85.3
+    Fitting    (5,10)          36.8      48.5    72.1       76.5      79.4       44.2      82.3    85.3         83.8     91.2
+    Chrome    ADD*             10.0      58.6    68.5       87.1      92.9       30.0      77.1    80.0         92.9     92.9
+     Screw     (5,10)          10.0      64.3    82.9       84.3      77.1       42.9      85.7    94.3         91.4     87.1
+      Eye     ADD*             17.7      58.8    76.5       85.3      94.1       38.2      73.5    94.1         85.3     94.1
+      Bolt     (5,10)          17.7      41.2    67.6       82.3      55.9       29.4      61.8    91.2         85.3     76.5
+              ADD*             38.9      36.1    83.3       88.8      94.4       44.4      55.6    97.2         91.7     97.2
+     Gear*
+               (5,10)          27.8      38.9    77.8       61.1      86.1       30.6      58.3    94.4         63.9     88.9
+              ADD*             60.7      42.9    78.6       96.4      89.3       85.7      71.4    92.9         92.9     96.4
+    Zigzag
+               (5,10)          53.6      21.4    71.4       96.4      85.7       82.1      64.3    92.9         92.9     92.9
+      DIN     ADD*             11.5       3.8    36.5       82.7      51.9       15.4      15.4    51.9         84.6     82.7
+   Connector (5,10)            13.5       1.9    30.8       75.0      32.7       26.9       9.6    34.6         84.6     57.7
+    D-Sub     ADD*              8.3       6.9    40.3       88.9      70.8       20.8       9.7    45.8         90.3     81.9
+   Connector† (5,10)            9.7       6.9    18.1       44.4      31.9       18.1       8.3    33.3         55.6     43.1
+              ADD*             24.8      33.6    64.9       86.7      82.9       40.2      53.1    78.0         89.2     90.1
+     ALL
+               (5,10)          24.2      31.9    60.1       74.3      64.1       39.2      52.9    75.1         79.6     76.8
+Table 3. Detection rates of 6D object pose estimation on RealSense test set from ROBI dataset, evaluated with the metrics of
+ADD* and (5 mm, 10◦ ). There are a total of four scenes for each object.
+
+
+                                            4 Views                                                8 Views
+         Objects
+                           CosyPose       CosyPose         MV-               CosyPose       CosyPose           MV-
+                                                                    Ours                                                 Ours
+                           +PVNet         +LINE2D         3D-KP              +PVNet         +LINE2D           3D-KP
+   Input Modality            RGB        RGB RGBD          RGBD      RGB        RGB        RGB RGBD            RGBD      RGB
+           ADD*              32.7       38.5    1.9         3.8     90.4       48.1       53.8    3.8          1.9      90.4
+   Bottle
+           (5,10)            17.3       13.5    1.9         3.8     73.1       28.9       38.5    3.8          1.9      75.0
+    Pipe   ADD*              30.4       51.8   28.6        67.9     96.4       39.3       71.4   37.5          64.3     100.0
+   Fitting (5,10)            14.3       35.7   12.5        60.7     85.7       28.6       41.7   17.9          62.5     87.5
+           ADD*              31.0       45.2   15.3        35.9     93.4       45.6       62.6   20.7          33.1     95.2
+    ALL
+           (5,10)            15.8       24.6    7.2        32.3     79.4       26.8       40.1   10.9          32.2     81.3
+Table 4. Detection rates of 6D object pose estimation on T-ROBI dataset, evaluated with the metrics of ADD* and (5 mm, 10◦ ).
+There are a total of six scenes for each object.
+
+
+
+With the 8-view configuration, our approach achieves the          variants) and “MV-3D-KP” by a substantial margin. Using
+best performance of 90.1% using the ADD* metric and is            the ADD* metric, our method demonstrates an impressive
+only 2.8% lower than “MV-3D-KP” under the (5 mm, 10◦ )            overall detection rate of 93.4% for the 4-view configuration
+metric.                                                           and 95.2% for the 8-view configuration. When evaluated
+                                                                  with the (5 mm, 10◦ ) metric, it achieves detection rates of
+5.6      Pose Estimation Results on T-ROBI                        79.4% with 4 views and 81.3% with 8 views, highlighting
+                                                                  its robustness in handling transparent objects. Figure 12b
+Table 4 presents the object pose estimation results on our
+                                                                  further illustrates the strong performance of our approach on
+T-ROBI dataset, where our approach demonstrates clear
+                                                                  the T-ROBI dataset, with accurate pose estimation.
+superiority. It significantly outperforms “CosyPose” (all
+
+
+                                                                               Objects
+                  Metric          Method           Ball     Bottle0    Cup0      Mug4      Heart      Tree   ALL
+                            KeyPose+CosyPose       90.6       100       96.9      96.9      53.1      81.3    86.5
+                  ADD*
+                                  Ours             100        100       100       100       87.5      100     97.9
+                            KeyPose+CosyPose       90.6      87.5       62.5      28.1      34.4      34.4    56.3
+                  (5,10)
+                                  Ours             96.9      87.5       100       84.4      71.9      90.6    88.6
+Table 5. Comparison of our method with KeyPose+CosyPose on the TOD dataset (Liu et al. 2020). Evaluations use four stereo
+pairs (eight viewpoints per scene) with ADD* and (5 mm, 10◦ ) metrics. Bold marks the best result in each column.
+
+
+
+Prepared using sagej.cls
+Yang et al.                                                                                                                     17
+
+
+
+
+  Figure 13. Qualitative results of our approach on the testing and validation sets of the TOD. The results are generated using 4
+  stereo pairs (8 viewpoints). From left to right: Mug4 , Cup0 , Tree, and Heart.
+
+
+   In contrast, the “MV-3D-KP” and “CosyPose+LINE2D”               different TOD objects, demonstrating the consistency of our
+(RGB-D version) approaches show low detection rates,               pose estimation across diverse scenes.
+largely due to significant depth missing and inaccuracies.
+These results highlight the advantage of our RGB-only              5.8     Comparison with RGB-D Baselines
+approach for transparent objects that typically challenge          To evaluate the practical advantage of our RGB-only
+depth-based methods.                                               approach, we compare it against the MV-3D-KP baseline
+                                                                   on ROBI and T-ROBI dataset under different depth
+                                                                   configurations:
+5.7      Pose Estimation Results on TOD
+For evaluation on the TOD dataset (Liu et al. 2020), we                  • Ground-Truth (GT) Depth: Captured with scanning
+compare against KeyPose (Liu et al. 2020), the state-of-the-               spray and a high-end Ensenso sensor for optimal
+art method for 6D pose estimation of transparent objects.                  quality. This depth serves as an oracle reference and
+KeyPose is also the leading approach reported on the TOD                   is not available in practice.
+dataset. We follow the KeyPose experimental protocol,                    • Raw Depth: Directly captured from either a high-
+using the same training and testing data to ensure a fair                  end Ensenso sensor or a commodity-level RealSense
+comparison. In our experiments, we evaluate a total of                     camera.
+six objects, selecting one representative object from each               • DA + GT Scale: Depth is predicted from the
+category. For each object, one texture is held out for testing,            RGB image using Depth-Anything V2 (Yang et al.
+resulting in approximately 3,000 training samples and 320                  2024b). For each frame, the predicted relative depth
+test samples per object.                                                   is converted to metric depth by aligning it to the
+                                                                           corresponding ground-truth depth using scale and
+   For multi-view evaluation, we use four stereo pairs,
+                                                                           shift (Ganj et al. 2025). This represents the upper-
+corresponding to eight viewpoints. KeyPose estimates object
+                                                                           bound performance of Depth-Anything V2.
+poses from each stereo pair independently, and the resulting
+poses are fused using the CosyPose multi-view fusion               Results are summarized in Table 6. As expected, MV-
+procedure to produce globally consistent pose estimates.           3D-KP achieves near-perfect accuracy with GT depth,
+Table 5 reports the results on the TOD dataset. Our method         establishing an upper bound for RGB-D performance. With
+outperforms “KeyPose+CosyPose” on nearly all objects.              raw sensor depth on ROBI datasets (reflective objects),
+Although the improvement is modest under the ADD*                  MV-3D-KP slightly outperforms our multi-view RGB-only
+metric (11.4%), the gain under the stricter (5 mm, 10◦ )           method when using the high-end Ensenso sensor, while
+metric is substantial (32.3%), highlighting the precision of       with a commodity RealSense sensor, our method achieves
+our approach. Figure 13 provides qualitative examples on           comparable performance. On T-ROBI datasets (transparent
+
+
+                                                                     MV-3D-KP                                        Ours
+              Dataset          Metric      RGB+GT Depth*           RGB+Raw Depth            RGB+DA+GS            RGB Only
+                               ADD*                95.5                     94.6                  37.5               90.9
+         ROBI (Ensenso)
+                               (5,10)              93.8                     92.0                  28.1               80.0
+                               ADD*                95.3                     89.2                  34.9               90.1
+       ROBI (RealSense)
+                               (5,10)              93.2                     79.6                  31.6               76.8
+                               ADD*                100                      33.1                  60.1               95.2
+              T-ROBI
+                               (5,10)              100                      32.2                  34.1               81.3
+Table 6. Comparison of our RGB-only approach against MV-3D-KP with different depth sources on the ROBI and T-ROBI datasets.
+GT depth* is an oracle reference (not available in practice). Ensenso represents a high-end depth sensor, RealSense a
+commodity sensor, and DA+GS refers to Depth-Anything v2 with per-frame GT scale and shift alignment. All results are computed
+using eight viewpoints per scene. Bold indicates the best practical result, and underline indicates the second-best result.
+
+
+
+Prepared using sagej.cls
+18                                                                      The International Journal of Robotics Research XX(X)
+
+
+                                                              ADD*                   (5 mm, 10◦ )
+       Object Edge         Sequential Process                                                               Run-time (ms)
+                                                    4 Views       8 Views       4 Views           8 Views
+               ×                    ×                  70.3          78.4           48.3           55.4           157.2
+               ×                    ✓                  73.3          79.7           48.5           55.8            34.1
+               ✓                    ×                  85.4          90.1           71.9           78.6           197.7
+               ✓                    ✓                  86.5          91.2           72.1           79.3            48.5
+Table 7. Ablation studies on different configurations for 6D object pose estimation on the ROBI and T-ROBI datasets. Results
+report detection rate based on ADD* and 5-mm/10-degree metrics. Object Edge refers to utilizing the object’s 2D edge map from
+MEC-Net to obtain per-frame object orientation measurements. Sequential Process shows our method when 6D pose estimation
+is decomposed into a two-step sequential process. We report run-time for per-frame orientation estimation using LINE-2D in
+milliseconds per object, tested on a laptop with an Intel 2.60GHz CPU. Bold indicates the best practical result, underline the
+second-best.
+
+
+
+objects), where a large portion of depth data is missing, our      In cases where edge maps are unavailable, we take the
+RGB-only approach significantly outperforms MV-3D-KP               object mask from the MEC-Net and then feed the re-cropped
+by at least 49.1%.                                                 object RoI into the LINE-2D estimator. Table 7 clearly shows
+   When using Depth-Anything V2, MV-3D-KP perfor-                  a significant increase in the correct detection rate when
+mance improves slightly only for objects that are completely       utilizing the estimated edge map. This phenomenon is more
+invisible to the sensor, such as the transparent objects in        obvious when using the metric, (5 mm, 10◦ ), which imposes
+T-ROBI. Even in these cases, it still performs worse than          a stricter criterion for orientation error.
+our RGB-only method by at least 35.1%. In contrast, on                Sequential Process. As discussed in Section 3.1 and
+the ROBI dataset, where objects are reflective but depth can       3.3.1, the core idea of our method is the decoupling of
+be directly sensed, DA+GT provides minimal improvement             6D pose estimation into a two-step sequential process.
+and performs worse than on T-ROBI, mainly due to the high          This process first resolves the scale and depth ambiguities
+clutter in ROBI bins. For these ROBI objects, MV-3D-KP             in the RGB images and greatly improves the orientation
+with DA+GT remains far below both its performance with             estimation performance. To justify its effectiveness, we
+real depth and our RGB-only approach. Overall, these results       consider an alternative version of our approach, one which
+demonstrate that while predicted depth can help in extreme         simultaneously estimates the 3D translation and orientation.
+cases, it cannot replace real depth measurements or multi-         This version uses the same strategy to estimate the object
+view RGB cues for robust pose estimation.                          translation. However, instead of using the provided scale
+                                                                   from the translation estimates, it uses the multi-scale trained
+5.9      Ablation Studies on Pose Estimation                       templates (similar to the RGB version of CosyPose) to
+                                                                   acquire orientation measurements. Table 7 shows that, due to
+We conduct ablation studies to evaluate the effect of using        the large number of templates, the run-time for orientation
+the edge map and the decoupled formulation on the ROBI             estimation is generally slow for the simultaneous process
+and T-ROBI dataset. Table 7 summarizes the results of our          version. In comparison, our sequential process not only
+ablation studies.                                                  operates with a much faster run-time speed but also has
+   Edge Map. As presented in Section 3.3, for optimizing           slightly better overall performance.
+the object 3D orientation, we use a template matching-
+based orientation estimator, LINE-2D, to obtain the per-
+frame object orientation measurement. However, LINE-2D
+                                                                   5.10      Next-Best-View Evaluation
+is susceptible to issues related to occlusion and fake edges.
+Compared to our previous approach (Yang et al. 2023b),             In our setup, we operate with a predefined set of camera
+we address these problems by leveraging our MEC-Net to             viewpoints, and the evaluation consists of selecting the next-
+directly produce the object’s 2D edge map. To demonstrate          best viewpoint from this set. We compare our approach
+the advantage of this approach, we conduct a comparison            against two heuristic-based baselines, “Random” and “Max-
+of the final results with and without using the edge map.          Distance”. “Random” selects viewpoints randomly from the
+
+
+                                                    ADD*                         (5 mm, 10◦ )
+                             Dataset
+                                          Random       Max       NBV        Random         Max      NBV
+                             ROBI           85.5        88.3     89.6        70.2          74.1     76.1
+                             T-ROBI         95.3        96.3     97.2        79.4          85.1     84.1
+                             TOD            97.3        99.7     99.7        79.5          89.3     90.7
+Table 8. Next-Best-View evaluation. We show the object pose estimation results with different viewpoint selection strategies on
+ROBI, T-ROBI and TOD dataset. An object pose is considered correct if it lies within the ADD* or (5 mm, 10◦ ) metric. We initialize
+the pose estimation with two viewpoints. The maximum number of additional viewpoints is set to two (a total of four viewpoints).
+
+
+
+Prepared using sagej.cls
+Yang et al.                                                                                                                     19
+
+
+
+
+                 (a) ROBI: Tube Fitting               (b) ROBI: Chrome Screw                         (c) ROBI: Gear
+
+
+
+
+                   (d) ROBI: Zigzag                   (e) ROBI: DIN Connector                       (f) T-ROBI: Bottle
+
+
+
+
+                (g) T-ROBI: Pipe Fitting                   (h) TOD: Cup                               (i) TOD: Tree
+
+Figure 14. Evaluation of our next-best-view policy when comparing against heuristic-based baselines. We use our multi-view pose
+estimation approach for all the viewpoint selection strategies. The results are evaluated using the correct detection rate with the
+ADD* metric on the ROBI, T-ROBI, and TOD datasets. Our approach can achieve a high correct detection rate with fewer
+viewpoints.
+
+
+candidate set, while “Max-Distance” moves the camera to            further enhance pose estimation, improving ADD* by 1.3%
+the viewpoint farthest from previous observations.                 and (5, mm, 10◦ ) by 2% over the “Max-Distance” baseline.
+   The evaluation is performed on the ROBI, T-ROBI, and            Although these improvements are smaller on T-ROBI and
+TOD datasets. For all view selection strategies, we use our        TOD, where objects are less cluttered or isolated, NBV still
+object pose estimation method to ensure a fair comparison.         provides slight gains or maintains comparable performance,
+To obtain the results, we initialize the object pose with two      demonstrating its robustness across different environments.
+viewpoints and progressively refine it by incorporating RGB           Figure 14 illustrates the trend more clearly when
+measurements selected according to each view selection             extending to 4 additional viewpoints (6 viewpoints in
+strategy.                                                          total). Compared to the “Random” (red curve) and “Max-
+   Table 8 shows the NBV result when using 2 additional            Distance” baseline (green curve), our NBV policy (blue
+viewpoints (4 viewpoints in total). Our NBV approach               curve) consistently achieves higher or comparable ADD*
+outperforms the “Random” baseline by a significant margin          performance on ROBI, T-ROBI, and TOD datasets, showing
+on all three datasets, with the improvement being more             its reliability across different scene complexities.
+substantial under the stricter (5, mm, 10◦ ) metric, for
+example, 11.2% on TOD and 5.9% on ROBI. Compared
+to the “Max-Distance” baseline, NBV provides smaller
+                                                                   6      Limitations and Future Work
+yet meaningful improvements, demonstrating that it can
+select more informative viewpoints and further refine pose         Although we have demonstrated the effectiveness of our
+estimation beyond heuristic strategies. The benefit of NBV         approach in real-world scenes, there are several limitations
+is most evident in highly cluttered scenes such as ROBI,           that future work can address. First, in our problem
+where occlusions are frequent and careful view selection can       formulation (Section 3.1), we model the object translation
+
+Prepared using sagej.cls
+20                                                                    The International Journal of Robotics Research XX(X)
+
+
+distribution as a unimodal Gaussian. While this assumption        Amini A, Periyasamy AS and Behnke S (2021) T6d-direct:
+generally holds, it can fail in heavily occluded cases, such as       Transformers for multi-object 6d pose direct regression. In:
+a cylindrical object with both ends occluded, and adopting            DAGM German Conference on Pattern Recognition.
+a multimodal distribution (Bui et al. 2020) could allow the       Ausserlechner P, Haberger D, Thalhammer S, Weibel JB and Vincze
+model to capture multiple plausible translations.                     M (2024) Zs6d: Zero-shot 6d object pose estimation using
+   Second, in our next best view prediction, although the             vision transformers. In: IEEE International Conference on
+object’s orientation is modeled as a multimodal distribution,         Robotics and Automation (ICRA).
+the predicted viewpoints are intended to refine the final         Bajcsy R, Aloimonos Y and Tsotsos JK (2018) Revisiting active
+pose accuracy under the assumption that the initial pose              perception. Autonomous Robots 42(2): 177–196.
+is unambiguous (Section 4.2). Consequently, if the object         Brachmann E, Michel F, Krull A, Yang MY, Gumhold S and Rother
+exhibits inherent visual ambiguity (e.g., from occlusion),            C (2016) Uncertainty-driven 6d pose estimation of objects and
+this approach cannot resolve it, since it does not explicitly         scenes from a single rgb image. In: Proceedings of the IEEE
+account for disambiguating between multiple plausible                 Conference on Computer Vision and Pattern Recognition. pp.
+modes (Manhardt et al. 2019). Addressing these ambiguities            3364–3372.
+is an important direction for future work.                        Breyer M, Ott L, Siegwart R and Chung JJ (2022) Closed-loop next-
+   Third, in our NBV setup, we assume a predefined set                best-view planning for target-driven grasping. In: IEEE/RSJ
+of camera viewpoints, which can be directly mapped to                 International Conference on Intelligent Robots and Systems
+the robot’s poses for execution on a real robot platform              (IROS).
+but restricts the robot to discrete positions. Generating         Bui M, Birdal T, Deng H, Albarqouni S, Guibas L, Ilic S and Navab
+continuous motions via trajectory optimization (Falanga               N (2020) 6d camera relocalization in ambiguous scenes via
+et al. 2018; Wang et al. 2020) could enable more informative          continuous multimodal inference. In: European Conference on
+observations, particularly on platforms equipped with an              Computer Vision (ECCV).
+end-effector-mounted camera.                                      Bui M, Zakharov S, Albarqouni S, Ilic S and Navab N (2018) When
+   Finally, our current approach requires a 3D object                 regression meets manifold learning for object recognition
+CAD model and known camera poses, which limits its                    and pose estimation. In: IEEE International Conference on
+applicability. Future work will investigate joint estimation of       Robotics and Automation (ICRA).
+object and camera poses and explore extending the active          Cai D, Heikkilä J and Rahtu E (2022) Ove6d: Object viewpoint
+perception framework to CAD-less objects Wang et al.                  encoding for depth-based 6d object pose estimation. In:
+(2021b); Liao et al. (2024).                                          IEEE/CVF Conference on Computer Vision and Pattern
+                                                                      recognition (CVPR).
+                                                                  Chai CY, Wu YP and Tsao SL (2020) Deep depth fusion for
+7     Conclusion                                                      black, transparent, reflective and texture-less objects. In: IEEE
+                                                                      International Conference on Robotics and Automation (ICRA).
+In this work, we present a complete framework of multi-view       Chen C and Jiang X (2024) Multi-view metal parts pose estimation
+pose estimation and next-best-view prediction for textureless         based on a single camera. Sensors 24(11): 3408.
+objects. For our multi-view object pose estimation approach,      Chen K, James S, Sui C, Liu YH, Abbeel P and Dou Q
+the core idea of our method is to decouple the posterior              (2023) Stereopose: Category-level 6d transparent object pose
+distribution into a 3D translation and a 3D orientation               estimation from stereo images via back-view nocs. In: IEEE
+of an object and integrate the per-frame measurements                 International Conference on Robotics and Automation (ICRA).
+with a two-step sequential formulation. This process first        Chen S, Li Y and Kwok NM (2011) Active vision in robotic
+resolves the scale and depth ambiguities in the RGB                   systems: A survey of recent developments. International
+images and greatly simplifies the per-frame orientation               Journal of Robotics Research 30(11): 1343–1377.
+estimation problem. Moreover, our orientation optimization
+                                                                  Cherti M, Beaumont R, Wightman R, Wortsman M, Ilharco G,
+module explicitly handles the object symmetries and
+                                                                      Gordon C, Schuhmann C, Schmidt L and Jitsev J (2023)
+counteracts the measurement uncertainties with a max-
+                                                                      Reproducible scaling laws for contrastive language-image
+mixture-based formulation. To find the next-best-view, we
+                                                                      learning. In: IEEE/CVF Conference on Computer Vision and
+predict the object pose entropy via the Fisher information
+                                                                      Pattern recognition (CVPR).
+approximation. The new RGB measurements are collected
+                                                                  Choi CL, Xu B and Leutenegger S (2023) Accurate and interactive
+from the corresponding viewpoint to improve the object
+                                                                      visual-inertial sensor calibration with next-best-view and
+pose accuracy. Experiments on public datasets ROBI and
+                                                                      next-best-trajectory suggestion. In: IEEE/RSJ International
+TOD, along with our T-ROBI dataset, demonstrate the
+                                                                      Conference on Intelligent Robots and Systems (IROS).
+effectiveness and accuracy compared to the state-of-the-art
+baselines.                                                        Collet A and Srinivasa SS (2010) Efficient multi-view object
+                                                                      recognition and full pose estimation. In: IEEE International
+                                                                      Conference on Robotics and Automation (ICRA).
+                                                                  Community BO (2018) Blender-a 3D modelling and rendering
+References
+                                                                      package. Blender Foundation, Stichting Blender Foundation,
+AESUB (2025) Aesub blue: Vanishing 3d scanning spray. https:          Amsterdam. URL http://www.blender.org.
+    //aesub.com.                                                  Connolly C (1985) The determination of next best views. In: IEEE
+Aloimonos J, Weiss I and Bandyopadhyay A (1988) Active vision.        International Conference on Robotics and Automation (ICRA).
+    International Journal of Computer Vision 1(4): 333–356.
+
+
+Prepared using sagej.cls
+Yang et al.                                                                                                                             21
+
+
+Costante G, Delmerico J, Werlberger M, Valigi P and Scaramuzza D     Gao G, Lauri M, Hu X, Zhang J and Frintrop S (2021) Cloudaae:
+    (2018) Exploiting photometric information for planning under          Learning 6d object pose regression with on-line data synthesis
+    uncertainty. In: Robotics research. Springer, pp. 107–124.            on point clouds. In: IEEE International Conference on
+Coumans E and Bai Y (2016) Pybullet, a python module for physics          Robotics and Automation (ICRA).
+    simulation for games, robotics and machine learning .            Gao G, Lauri M, Wang Y, Hu X, Zhang J and Frintrop S (2020)
+Davison AJ and Murray DW (2002) Simultaneous localization                 6d object pose regression via supervised learning on point
+    and map-building using active vision. IEEE Transactions on            clouds. In: IEEE International Conference on Robotics and
+    Pattern Analysis and Machine Intelligence 24(7): 865–880.             Automation (ICRA).
+Deng H, Bui M, Navab N, Guibas L, Ilic S and Birdal T (2022) Deep    Gilitschenski I, Sahoo R, Schwarting W, Amini A, Karaman S and
+    bingham networks: Dealing with uncertainty and ambiguity in           Rus D (2019) Deep orientation uncertainty learning based on
+    pose estimation. International Journal of Computer Vision             a bingham loss. In: International Conference on Learning
+    130(7): 1627–1654.                                                    Representations (ICLR).
+Deng W, Campbell D, Sun C, Zhang J, Kanitkar S, Shaffer ME and       Hanlon M, Sun B, Pollefeys M and Blum H (2024) Active
+    Gould S (2025) Pos3r: 6d pose estimation for unseen objects           visual localization for multi-agent collaboration: A data-driven
+    made easy. In: IEEE/CVF Conference on Computer Vision and             approach. In: 2024 IEEE International Conference on Robotics
+    Pattern recognition (CVPR).                                           and Automation (ICRA). IEEE, pp. 18034–18040.
+Deng X, Mousavian A, Xiang Y, Xia F, Bretl T and Fox D (2021)        Haugaard RL and Buch AG (2022) Surfemb: Dense and continuous
+    Poserbpf: A rao–blackwellized particle filter for 6-d object          correspondence distributions for object pose estimation with
+    pose tracking. IEEE Transactions on Robotics 37(5): 1328–             learnt surface embeddings. In: IEEE/CVF Conference on
+    1342.                                                                 Computer Vision and Pattern recognition (CVPR).
+Deng X, Xiang Y, Mousavian A, Eppner C, Bretl T and Fox D            Haugaard RL, Hagelskjær F and Iversen TM (2023) Spyropose:
+    (2020) Self-supervised 6d object pose estimation for robot            Se (3) pyramids for object pose distribution estimation.
+    manipulation. In: IEEE International Conference on Robotics           In: IEEE/CVF International Conference on Computer Vision
+    and Automation (ICRA).                                                (ICCV).
+Doumanoglou A, Kouskouridas R, Malassiotis S and Kim TK              Haugaard RL and Iversen TM (2023) Multi-view object pose
+    (2016) Recovering 6d object pose and predicting next-best-            estimation from correspondence distributions and epipolar
+    view in the crowd. In: IEEE/CVF Conference on Computer                geometry. In: IEEE International Conference on Robotics and
+    Vision and Pattern recognition (CVPR).                                Automation (ICRA).
+Drost B, Ulrich M, Navab N and Ilic S (2010) Model globally,         He K, Zhang X, Ren S and Sun J (2016) Deep residual learning
+    match locally: Efficient and robust 3d object recognition. In:        for image recognition. In: IEEE/CVF Conference on Computer
+    IEEE Computer Society Conference on Computer Vision and               Vision and Pattern recognition (CVPR).
+    Pattern Recognition.                                             He Y, Sun W, Huang H, Liu J, Fan H and Sun J (2020) Pvn3d:
+Eidenberger R and Scharinger J (2010) Active perception and scene         A deep point-wise 3d keypoints voting network for 6dof pose
+    modeling by planning with probabilistic 6d object poses. In:          estimation. In: IEEE/CVF Conference on Computer Vision and
+    IEEE/RSJ International Conference on Intelligent Robots and           Pattern recognition (CVPR).
+    Systems (IROS).                                                  He Z, Li Q, Zhao X, Wang J, Shen H, Zhang S and Tan J
+Falanga D, Foehn P, Lu P and Scaramuzza D (2018) Pampc:                   (2023) Contourpose: Monocular 6-d pose estimation method
+    Perception-aware model predictive control for quadrotors. In:         for reflective textureless metal parts. IEEE Transactions on
+    IEEE/RSJ International Conference on Intelligent Robots and           Robotics 39(5): 4037–4050.
+    Systems (IROS).                                                  Hinterstoisser S, Cagniart C, Ilic S, Sturm P, Navab N, Fua P
+Fan Z, Pan P, Wang P, Jiang Y, Xu D and Wang Z (2024) Pope: 6-            and Lepetit V (2011) Gradient response maps for real-time
+    dof promptable pose estimation of any object in any scene with        detection of textureless objects. IEEE Transactions on Pattern
+    one reference. In: IEEE/CVF Conference on Computer Vision             Analysis and Machine Intelligence 34(5): 876–888.
+    and Pattern recognition (CVPR).                                  Hinterstoisser S, Lepetit V, Ilic S, Holzer S, Bradski G, Konolige K
+Forster C, Pizzoli M and Scaramuzza D (2014) Appearance-                  and Navab N (2012) Model based training, detection and pose
+    based active, monocular, dense reconstruction for micro aerial        estimation of texture-less 3d objects in heavily cluttered scenes.
+    vehicles. In: Robotics: Science and Systems (RSS).                    In: Asian Conference on Computer Vision (ACCV).
+Fu J, Huang Q, Doherty K, Wang Y and Leonard JJ (2021) A multi-      Ho J, Jain A and Abbeel P (2020) Denoising diffusion probabilistic
+    hypothesis approach to pose ambiguity in object-based slam.           models. Advances in Neural Information Processing Systems
+    In: IEEE/RSJ International Conference on Intelligent Robots           33: 6840–6851.
+    and Systems (IROS).                                              Hodan T, Barath D and Matas J (2020) Epos: Estimating 6d pose
+Fu X, Miao L, Ohnishi Y, Hasegawa Y and Suwa M (2024)                     of objects with symmetries. In: IEEE/CVF Conference on
+    A low-cost, high-speed, and robust bin picking system for             Computer Vision and Pattern recognition (CVPR).
+    factory automation enabled by a non-stop, multi-view, and        Höfer T, Kiefer B, Messmer M and Zell A (2023) Hyperposepdf-
+    active vision scheme. In: IEEE/RSJ International Conference           hypernetworks predicting the probability distribution on so
+    on Intelligent Robots and Systems (IROS).                             (3). In: IEEE Winter Conference on Applications of Computer
+Ganj A, Su H and Guo T (2025) Hybriddepth: Robust metric depth            Vision (WACV).
+    fusion by leveraging depth from focus and single-image priors.   Hsiao TC, Chen HW, Yang HK and Lee CY (2024) Confronting
+    In: IEEE Winter Conference on Applications of Computer                ambiguity in 6d object pose estimation via score-based
+    Vision (WACV).                                                        diffusion on se (3). In: IEEE/CVF Conference on Computer
+
+
+Prepared using sagej.cls
+22                                                                          The International Journal of Robotics Research XX(X)
+
+
+     Vision and Pattern recognition (CVPR).                              Liao Z, Yang J, Qian J, Schoellig AP and Waslander SL (2024)
+Huber MF, Bailey T, Durrant-Whyte H and Hanebeck UD (2008)                   Uncertainty-aware 3d object-level mapping with deep shape
+     On entropy approximation for gaussian mixture random                    priors. In: IEEE International Conference on Robotics and
+     vectors. In: IEEE International Conference on Multisensor               Automation (ICRA).
+     Fusion and Integration for Intelligent Systems.                     Liu MY, Tuzel O, Veeraraghavan A, Taguchi Y, Marks TK
+IDS (2025) Ensenso 3d camera. https://www.ensenso.                           and Chellappa R (2012) Fast object localization and
+     com/.                                                                   pose estimation in heavy clutter for robotic bin picking.
+Imperoli M and Pretto A (2015) D2co: Fast and robust registration            International Journal of Robotics Research 31(8): 951–973.
+     of 3d textureless objects using the directional chamfer distance.   Liu X, Jonschkowski R, Angelova A and Konolige K (2020)
+     In: International Conference on Computer Vision Systems                 Keypose: Multi-view 3d labeling and keypoint estimation for
+     (ICVS).                                                                 transparent objects. In: IEEE/CVF Conference on Computer
+Isler S, Sabzevari R, Delmerico J and Scaramuzza D (2016)                    Vision and Pattern recognition (CVPR).
+     An information gain formulation for active volumetric 3d            Manhardt F, Arroyo DM, Rupprecht C, Busam B, Birdal T, Navab
+     reconstruction. In: IEEE International Conference on Robotics           N and Tombari F (2019) Explaining the ambiguity of object
+     and Automation (ICRA).                                                  detection and 6d pose from visual data. In: IEEE/CVF
+Jantos TG, Hamdad MA, Granig W, Weiss S and Steinbrener                      Conference on Computer Vision and Pattern recognition
+     J (2023) Poet: Pose estimation transformer for single-view,             (CVPR).
+     multi-object 6d pose estimation. In: Conference on Robot            Maninis KK, Popov S, Nießner M and Ferrari V (2022) Vid2cad:
+     Learning (CoRL).                                                        Cad model alignment using multi-view constraints from
+Kehl W, Manhardt F, Tombari F, Ilic S and Navab N (2017) Ssd-6d:             videos. IEEE Transactions on Pattern Analysis and Machine
+     Making rgb-based 3d detection and 6d pose estimation great              Intelligence 45(1): 1320–1327.
+     again. In: IEEE/CVF International Conference on Computer            Merrill N, Guo Y, Zuo X, Huang X, Leutenegger S, Peng X,
+     Vision (ICCV).                                                          Ren L and Huang G (2022) Symmetry and uncertainty-aware
+Kendall A and Cipolla R (2016) Modelling uncertainty in deep                 object slam for 6dof object pose estimation. In: IEEE/CVF
+     learning for camera relocalization. In: IEEE International              Conference on Computer Vision and Pattern recognition
+     Conference on Robotics and Automation (ICRA).                           (CVPR).
+Kiciroglu S, Rhodin H, Sinha SN, Salzmann M and Fua P (2020)             Moon S, Son H, Hur D and Kim S (2024) Genflow: Generalizable
+     Activemocap: Optimized viewpoint selection for active human             recurrent flow for 6d pose refinement of novel objects.
+     motion capture. In: IEEE/CVF Conference on Computer Vision              In: IEEE/CVF Conference on Computer Vision and Pattern
+     and Pattern recognition (CVPR).                                         recognition (CVPR).
+Kingma D and Ba J (2015) Adam: A method for stochastic                   Morrison D, Corke P and Leitner J (2019) Multi-view picking:
+     optimization.     In: International Conference on Learning              Next-best-view reaching for improved grasping in clutter. In:
+     Representations (ICLR). San Diega, CA, USA.                             IEEE International Conference on Robotics and Automation
+Klein G and Murray D (2007) Parallel tracking and mapping for                (ICRA).
+     small ar workspaces. In: IEEE/ACM International Symposium           Mur-Artal R, Montiel JMM and Tardos JD (2015) Orb-slam:
+     on Mixed and Augmented Reality.                                         a versatile and accurate monocular slam system. IEEE
+Kundu JN, Rahul M, Ganeshan A and Babu RV (2018) Object pose                 Transactions on Robotics 31(5): 1147–1163.
+     estimation from monocular image using multi-view keypoint           Okorn B, Xu M, Hebert M and Held D (2020) Learning orientation
+     correspondence. In: European Conference on Computer Vision              distributions for object pose estimation.      In: IEEE/RSJ
+     (ECCV).                                                                 International Conference on Intelligent Robots and Systems
+Labbé Y, Carpentier J, Aubry M and Sivic J (2020) Cosypose:                 (IROS).
+     Consistent multi-view multi-object 6d pose estimation. In:          Olson E and Agarwal P (2013) Inference on networks of mixtures
+     European Conference on Computer Vision (ECCV).                          for robust robot mapping. International Journal of Robotics
+Labbé Y, Manuelli L, Mousavian A, Tyree S, Birchfield S, Tremblay           Research 32(7): 826–840.
+     J, Carpentier J, Aubry M, Fox D and Sivic J (2022) Megapose:        Oquab M, Darcet T, Moutakanni T, Vo HV, Szafraniec M, Khalidov
+     6d pose estimation of novel objects via render & compare. In:           V, Fernandez P, Haziza D, Massa F, El-Nouby A, Assran M,
+     Conference on Robot Learning (CoRL).                                    Ballas N, Galuba W, Howes R, Huang PY, Li SW, Misra I,
+Lepetit V, Moreno-Noguer F and Fua P (2009) Epnp: An accurate                Rabbat M, Sharma V, Synnaeve G, Xu H, Jegou H, Mairal J,
+     o(n) solution to the pnp problem. International Journal of              Labatut P, Joulin A and Bojanowski P (2023) Dinov2: Learning
+     Computer Vision 81(2): 155–166.                                         robust visual features without supervision. arXiv preprint
+Li A and Schoellig AP (2023) Multi-view keypoints for reliable 6d            arXiv:2304.07193 .
+     object pose estimation. In: IEEE International Conference on        Park K, Patten T and Vincze M (2019) Pix2pose: Pixel-wise
+     Robotics and Automation (ICRA).                                         coordinate regression of objects for 6d pose estimation.
+Li Y, Wang G, Ji X, Xiang Y and Fox D (2018) Deepim: Deep                    In: IEEE/CVF International Conference on Computer Vision
+     iterative matching for 6d pose estimation. In: European                 (ICCV).
+     Conference on Computer Vision (ECCV).                               Pavlakos G, Zhou X, Chan A, Derpanis KG and Daniilidis K
+Li Z and Stamos I (2023) Depth-based 6dof object pose estimation             (2017) 6-dof object pose from semantic keypoints. In: IEEE
+     using swin transformer. In: IEEE/RSJ International Conference           International Conference on Robotics and Automation (ICRA).
+     on Intelligent Robots and Systems (IROS).                           Peng S, Liu Y, Huang Q, Zhou X and Bao H (2019) Pvnet: Pixel-
+                                                                             wise voting network for 6dof pose estimation. In: IEEE/CVF
+
+
+Prepared using sagej.cls
+Yang et al.                                                                                                                           23
+
+
+    Conference on Computer Vision and Pattern recognition                 Conference on Robotics and Automation (ICRA).
+    (CVPR).                                                           Tremblay J, To T, Sundaralingam B, Xiang Y, Fox D and Birchfield
+Rad M and Lepetit V (2017) Bb8: A scalable, accurate, robust              S (2018) Deep object pose estimation for semantic robotic
+    to partial occlusion method for predicting the 3d poses of            grasping of household objects. In: Conference on Robot
+    challenging objects without using depth. In: IEEE/CVF                 Learning (CoRL).
+    International Conference on Computer Vision (ICCV).               Tsai RY and Lenz RK (1989) A new technique for fully
+Rebello J, Das A and Waslander S (2017) Autonomous active                 autonomous and efficient 3d robotics hand/eye calibration.
+    calibration of a dynamic camera cluster using next-best-view.         IEEE Transactions on Robotics and Automation 5(3): 345–358.
+    In: IEEE/RSJ International Conference on Intelligent Robots       Wada K, Sucar E, James S, Lenton D and Davison AJ (2020)
+    and Systems (IROS).                                                   Morefusion: Multi-object reasoning for 6d pose estimation
+Richter-Klug J and Frese U (2019) Towards meaningful uncertainty          from volumetric fusion.        In: IEEE/CVF Conference on
+    information for cnn based 6d pose estimates. In: International        Computer Vision and Pattern recognition (CVPR).
+    Conference on Computer Vision Systems (ICVS).                     Wang C, Xu D, Zhu Y, Martı́n-Martı́n R, Lu C, Fei-Fei L and
+Rupprecht C, Laina I, DiPietro R, Baust M, Tombari F, Navab N and         Savarese S (2019) Densefusion: 6d object pose estimation by
+    Hager GD (2017) Learning in an uncertain world: Representing          iterative dense fusion. In: IEEE/CVF Conference on Computer
+    ambiguity through multiple hypotheses.          In: IEEE/CVF          Vision and Pattern recognition (CVPR).
+    International Conference on Computer Vision (ICCV).               Wang G, Manhardt F, Tombari F and Ji X (2021a) Gdr-net:
+Saadi L, Besbes B, Kramm S and Bensrhair A (2021) Optimizing              Geometry-guided direct regression network for monocular
+    rgb-d fusion for accurate 6dof pose estimation. IEEE Robotics         6d object pose estimation. In: IEEE/CVF Conference on
+    and Automation Letters 6(2): 2413–2420.                               Computer Vision and Pattern recognition (CVPR).
+Sajjan S, Moore M, Pan M, Nagaraja G, Lee J, Zeng A and               Wang J, Rünz M and Agapito L (2021b) Dsp-slam: Object oriented
+    Song S (2020) Cleargrasp: 3d shape estimation of transparent          slam with deep shape priors. In: International Conference on
+    objects for manipulation. In: IEEE International Conference           3D Vision (3DV).
+    on Robotics and Automation (ICRA).                                Wang L, Xiang Y and Fox D (2020) Manipulation trajectory
+Salas-Moreno RF, Newcombe RA, Strasdat H, Kelly PH and                    optimization with online grasp synthesis and selection. In:
+    Davison AJ (2013) Slam++: Simultaneous localisation and               Robotics: Science and Systems (RSS).
+    mapping at the level of objects. In: IEEE/CVF Conference on       Wen B, Mitash C, Ren B and Bekris KE (2020) se (3)-tracknet:
+    Computer Vision and Pattern recognition (CVPR).                       Data-driven 6d pose tracking by calibrating image residuals in
+Shi G, Zhu Y, Tremblay J, Birchfield S, Ramos F, Anandkumar               synthetic domains. In: IEEE/RSJ International Conference on
+    A and Zhu Y (2021) Fast uncertainty quantification for deep           Intelligent Robots and Systems (IROS).
+    object pose estimation. In: IEEE International Conference on      Wen B, Yang W, Kautz J and Birchfield S (2024) Foundationpose:
+    Robotics and Automation (ICRA).                                       Unified 6d pose estimation and tracking of novel objects.
+Shugurov I, Pavlov I, Zakharov S and Ilic S (2021) Multi-view             In: IEEE/CVF Conference on Computer Vision and Pattern
+    object pose refinement with differentiable renderer. IEEE             recognition (CVPR).
+    Robotics and Automation Letters 6(2): 2579–2586.                  Wu K, Ranasinghe R and Dissanayake G (2015) Active recognition
+Sock J, Garcia-Hernando G and Kim TK (2020) Active 6d                     and pose estimation of household objects in clutter. In: IEEE
+    multi-object pose estimation in cluttered scenarios with              International Conference on Robotics and Automation (ICRA).
+    deep reinforcement learning. In: IEEE/RSJ International           Wu Y, Zhang Y, Zhu D, Feng Y, Coleman S and Kerr D (2020) Eao-
+    Conference on Intelligent Robots and Systems (IROS).                  slam: Monocular semi-dense object slam based on ensemble
+Sohan M, Sai Ram T and Rami Reddy CV (2024) A review on                   data association. In: IEEE/RSJ International Conference on
+    yolov8 and its advancements. In: International Conference on          Intelligent Robots and Systems (IROS).
+    Data Intelligence and Cognitive Informatics.                      Xiang Y, Schmidt T, Narayanan V and Fox D (2018) Posecnn: A
+Song KT, Wu CH and Jiang SY (2017) Cad-based pose estimation              convolutional neural network for 6d object pose estimation in
+    design for random bin picking using a rgb-d camera. Journal           cluttered scenes. In: Robotics: Science and Systems (RSS).
+    of Intelligent & Robotic Systems 87: 455–470.                     Xu H, Wang YR, Eppel S, Aspuru-Guzik A, Shkurti F and Garg A
+Su Y, Saleh M, Fetzer T, Rambach J, Navab N, Busam B, Stricker            (2021) Seeing glass: Joint point cloud and depth completion for
+    D and Tombari F (2022) Zebrapose: Coarse to fine surface              transparent objects. In: Conference on Robot Learning (CoRL).
+    encoding for 6dof object pose estimation. In: IEEE/CVF            Xu L, Qu H, Cai Y and Liu J (2024) 6d-diff: A keypoint diffusion
+    Conference on Computer Vision and Pattern recognition                 framework for 6d object pose estimation. In: IEEE/CVF
+    (CVPR).                                                               Conference on Computer Vision and Pattern recognition
+Sun H, Wang Y, Zhou Z, Li M, Liu N, Odekhe RO and Cao Q (2025)            (CVPR).
+    Metal parts’ zero-shot 6d pose estimation via foundation model    Xu S, Willners JS, Hong Z, Zhang K, Petillot YR and Wang
+    and template update for industrial scenario. IEEE Transactions        S (2023) Observability-aware active extrinsic calibration of
+    on Instrumentation and Measurement .                                  multiple sensors. In: IEEE International Conference on
+Sundermeyer M, Marton ZC, Durner M, Brucker M and Triebel R               Robotics and Automation (ICRA).
+    (2018) Implicit 3d orientation learning for 6d object detection   Yang H and Pavone M (2023) Object pose estimation with statistical
+    from rgb images. In: European Conference on Computer Vision           guarantees: Conformal keypoint detection and geometric
+    (ECCV).                                                               uncertainty propagation.       In: IEEE/CVF Conference on
+Tian M, Pan L, Ang MH and Lee GH (2020) Robust 6d object pose             Computer Vision and Pattern recognition (CVPR).
+    estimation by learning rgb-d features. In: IEEE International
+
+
+Prepared using sagej.cls
+24                                                                    The International Journal of Robotics Research XX(X)
+
+
+Yang J, Gao Y, Li D and Waslander SL (2021a) Robi: A multi-
+   view dataset for reflective objects in robotic bin-picking. In:
+   IEEE/RSJ International Conference on Intelligent Robots and
+   Systems (IROS).
+Yang J, Li D and Waslander SL (2021b) Probabilistic multi-view
+   fusion of active stereo depth maps for robotic bin-picking.
+   IEEE Robotics and Automation Letters 6(3): 4472–4479.
+Yang J, Rebello J and Waslander SL (2023a) Next-best-view
+   selection for robot eye-in-hand calibration. In: Conference on
+   Robots and Vision (CRV).
+Yang J and Waslander SL (2022) Next-best-view prediction for
+   active stereo cameras and highly reflective objects. In: IEEE
+   International Conference on Robotics and Automation (ICRA).
+Yang J, Xue W, Ghavidel S and Waslander SL (2023b) 6d pose
+   estimation for textureless objects on rgb frames using multi-
+   view optimization. In: IEEE International Conference on
+   Robotics and Automation (ICRA).
+Yang J, Yao J and Waslander SL (2024a) Active pose refinement for
+   textureless shiny objects using the structured light camera. In:
+   IEEE/RSJ International Conference on Intelligent Robots and
+   Systems (IROS).
+Yang L, Kang B, Huang Z, Zhao Z, Xu X, Feng J and Zhao H
+   (2024b) Depth anything v2. Advances in Neural Information
+   Processing Systems 37: 21875–21911.
+Yang S and Scherer S (2019) Cubeslam: Monocular 3d object slam.
+   IEEE Transactions on Robotics 35(4): 925–938.
+Zakharov S, Shugurov I and Ilic S (2019) Dpod: 6d pose object
+   detector and refiner. In: IEEE/CVF International Conference
+   on Computer Vision (ICCV).
+Zhang H and Cao Q (2019) Fast 6d object pose refinement in depth
+   images. Applied Intelligence 49: 2287–2300.
+Zhang Z and Scaramuzza D (2018) Perception-aware receding
+   horizon navigation for mavs.           In: IEEE International
+   Conference on Robotics and Automation (ICRA).
+Zhang Z and Scaramuzza D (2019) Beyond point clouds: Fisher
+   information field for active visual localization. In: IEEE
+   International Conference on Robotics and Automation (ICRA).
+Zhou Y, Barnes C, Lu J, Yang J and Li H (2019) On the
+   continuity of rotation representations in neural networks.
+   In: IEEE/CVF Conference on Computer Vision and Pattern
+   recognition (CVPR).
+
+
+
+
+Prepared using sagej.cls
+

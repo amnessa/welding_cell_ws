@@ -1,0 +1,525 @@
+2016 IEEE-RAS 16th International Conference on
+Humanoid Robots (Humanoids)
+Cancun, Mexico, Nov 15-17, 2016
+
+
+
+      Physically Plausible Scene Estimation for Manipulation in Clutter
+               Karthik Desingh1              Odest Chadwicke Jenkins1                  Lionel Reveret2             Zhiqiang Sui1
+
+
+   Abstract— Perceiving object poses in a cluttered scene is a
+challenging problem because of the partial observations avail-
+able to an embodied robot, where cluttered scenes are especially
+problematic. In addition to occlusions, cluttered scenes have
+various cases of uncertainty due to physical object interactions,
+such as touching, stacking and partial support. In this paper,
+we discuss these cases of physics-based uncertainty one by one
+and propose methods for physically-viable scene estimation.
+Speciﬁcally, we use Newtonian physical simulation to validate
+the plausibility of hypotheses within a generative probabilistic
+inference framework for: particle ﬁltering, MCMC and an
+MCMC variant on particle ﬁltering. Assuming that object
+geometries are known, we estimate the scene as a collection
+of object poses, and infer a distribution over the state space of
+scenes as well as the maximum likelihood estimate. We compare
+with ICP based approaches and present our results for scene
+estimation in isolated cases of physical object interaction as
+well as multi-object scenes such that manipulation of graspable
+objects can be performed with a PR2 robot.
+
+                      I. INTRODUCTION
+   In order to perform purposeful manipulation, robots must                 Fig. 1: A physically plausible scene estimate of a cluttered environment
+have estimates of the pose and geometry of the objects in                   (a) viewed by a PR2 robot for manipulation. Using a Bayesian particle ﬁlter,
+                                                                            hypotheses of possible states are generated through sampling, projected into
+their environment, which collectively describes the robot’s                 physical plausible states and evaluated against robot’s observation (b) to
+scene. This level of scene understanding is crucial for robots              infer the most likely scene state (c) for manipulation.
+to perform the basic aspects of manipulation, including
+grasping of objects and planning collision-free movement.
+However, the perception of a robot’s scene is dependent on                  accuracy in the presence of uncertainty and efﬁciency in
+what can be inferred from sensory information observable to                 disregarding implausible scene conﬁgurations. For example,
+the robot. Such inference is fraught with challenges, such as               consider a case of a robot looking down at a large object
+occlusions and physical contacts, which prevent acceptable                  stacked on top of a (completely occluded) small object.
+levels of scene perception and, consequently, manipulation.                 Current methods often misinterpret this scene as a single
+Even when object geometries are known, the estimation of                    large box ﬂoating above the support surface. In addition
+even a single object is a challenge, addressed by recent                    to ﬂoating objects, physically implausible scene estimates
+research [5]. The challenge for scene perception becomes                    can also occur due to inter-penetrating objects, unsupported
+much greater as the scene becomes more cluttered with                       objects, and unstable structures.
+an increasing number of objects. A common approach for                         In this paper, we propose a means for incorporating
+tabletop scenes is to assume objects are physically separated               physical plausibility into generative probabilistic scene es-
+[3], essentially removing the challenge of clutter.                         timation using Newtonian physical simulation. Assuming
+   Addressing this challenge for cluttered environments, we                 geometry (dimensions), friction, and mass properties of N
+posit that physical plausibility is a necessary component in                unique objects in 3D as known parameters, we explore
+the estimation of scenes for robot manipulation. The chal-                  three approaches to inference as a form of physics-informed
+lenges of perception in cluttered scenes is caused directly by              scene estimation for static environments. In each of these
+the physical conﬁguration and interactions between objects,                 methods, we use a physical simulation engine to constrain
+as well as partial observability from the robot’s viewpoint. As             inference to the set of physically plausible scene states,
+with similar analogous approaches to human tracking [22],                   which we treat as a physical plausibility projection. In terms
+[23], respecting physical viability often provides improved                 of Bayesian ﬁltering, we describe a physics-informed particle
+                                                                            ﬁlter (PI-PF) that uses physical plausibility projection to
+  1 K. Desingh, C. Jenkins and Z. Sui are with the Department of Computer
+                                                                            correct implausibility that can occur due to additive diffusion.
+Science and Engineering, University of Michigan, Ann Arbor, MI, USA,        Based on the idea of [12], we bring PI-PF and MCMC
+48109-2121 [kdesingh|ocj|zsui]@umich.edu
+  2 L. Reveret is with INRIA Rhône-Alpes, Saint Ismier, France, 38334      sampling technique together as a physics-informed Markov
+lionel.reveret@inria.fr                                                     Chain Particle Filter (PI-MCPF), where MCMC is performed
+
+978-1-5090-4718-5/16/$31.00 ©2016 IEEE                                  1073
+within the resampling stage of particle ﬁlter.
+   We provide ICP based approaches as the baseline, to
+discuss the limitations of data driven approaches and the
+advantage of the proposed methods. We present results for                                     (a) Touchingg case
+inference with the three physics-informed state estimators
+in primitive cases of cluttered scenes with two objects and
+more complex scenes with three and four object cases. While
+our results suggest that the PI-PF and PI-MCPF produce                                        (b) Stackingg case
+comparable estimation results, we observed the PI-MCPF
+converges in fewer iterations, albeit with more computational
+cost per iteration. Using our physics-informed estimators,
+we demonstrate manipulation of cluttered scenes with a PR2
+robot.                                                                                          (c) Slant case
+
+                  II. RELATED WORK
+   The problem addressed by our physics-informed particle
+ﬁlter is to infer object-level manipulation semantics from                                   (d) Occlusion case
+3D point clouds, or 3D maps more generally. Based on             Fig. 2: Motivational cases for the primitive object interactions, commonly
+the semantic mapping work of Rusu et al. [18], the PR2           seen in cluttered scenes: Left to right, Real world scene, depth observation,
+Interactive Manipulation pipeline [6] is able to perform         point cloud view and estimated scene (using our approach) in blender view
+relatively reliable pick-and-place manipulation for tabletop
+settings without object occlusions. This approach to localize    uncertain low level measurements. Joho et al. [11] used
+objects relies upon estimation of the largest ﬂat surface,       Dirichlet process to reason about object constellations in a
+where any contiguous mass extruding from this surface is         scene, helping unsupervised scene segmentation and comple-
+considered a single object.                                      tion of a partial scene. Zhang et al. [25] formulated a physics-
+   A number of discriminative methods have been proposed         informed particle ﬁlter, G-SLAM, for grasp acquisition in
+for estimating objects in point clouds and/or grasping in        occluded planar scenes. Sui et al. [19] proposed a similar
+clutter scenes using depth images as their sensory input. ten    model for estimating the entire relational scene graph and
+Pas et al. [20] have shown impressive results for grasping       object pose demonstrated relatively small scenes with simple
+in clutter scenes through matching graspable end-effector        geometries. Narayanan et al. [14] have similar assumptions
+volumes against observable point clouds, as a complement to      as ours and formulated the object localization task under
+distinguishing individual objects. Rosman and Ramamoorthy        occlusions as a multi-hueristic search problem to search over
+[16] are able to estimate a relational scene graph for objects   the space of hypothesized scenes. Collet et al. [7] proposed
+in contact as a collection of axioms. Papazov et al. [15]        MOPED framework that uses iterative feature clustering for
+perform rigid registration of known object geometries to         object recognition and pose estimation, and heavily relies
+point cloud data, using methods based on the Iterative Closest   on visual features. The methods above are often restricted
+Point (ICP) algorithm. The approaches mentioned above            to quite simplistic scenes and do not consider physical
+are quite useful for manipulation, but require discriminable     interaction between objects like we do.
+features that can be directly observed. In terms of utilizing       In this work, we address these challenges by focusing on
+physics, Dogar et al. [8] have incorporated quasi-physical       speciﬁc cases of inter-object interaction for estimating the
+prediction for grasping heavily-occluded non-touching ob-        object pose across all six degrees-of-freedom for each object.
+jects cluttered on ﬂat surfaces.                                 Distinguishing our work from above methods, we substanti-
+   In terms of generative inference, there has been con-         ate the accuracy of the object pose estimation by performing
+siderable work in using physics within Bayesian ﬁltering         robotic manipulation task on the estimated scenes.
+models for tracking of people [4], [23] often for locomotion-
+related activities. Such physics-informed tracking applied to                             III. MOTIVATION
+manipulation scenes presents new challenges as the complex-         A cluttered scene can be deﬁned as a scene where objects
+ity of several interacting objects introduces more complex       are not segregated from each other and, as a result, not
+contact and occlusion dynamics. Outside of robotics and          optimally visible to a sensor. Because robotic applications
+manipulation, recent work by Wu et al. [24] estimated the        demand reasonable precision in perception to perform even a
+physical properties of an object using physics engine with       simple pickup task, the complexity multiplies as the number
+deep learning techniques over an input video. Work by Jia        of objects grow, leading to an increasingly cluttered scene.
+et al. [10] used physics stability to improve the RGBD-          There are a vast number of object interactions that can cause
+segmentation of objects in clutter that could eventually be      a scene to be cluttered with this growth in objects. For now,
+used to estimate 3D geometry for manipulation. Liu et al.        we consider the form of the uncertainty caused by object
+[13] used knowledge-supervised MCMC to generate abstract         interactions, and not issues of clutter that might arise with
+scene graphs of the scene from 6D pose estimates from            number of objects. As such, we review here the primitive
+
+                                                             1074
+                                     Most likely particle estimate                                                  Depth image
+                                     (Pose estimates of objects)                                                    observation
+                                                                             PR2 - Robot Platform with
+                                                                              Microsoft Kinect sensor
+
+
+                                                                                  Importance
+                                             Diffusion                                                             Measurement
+                                                                                   sampling
+
+                                                                                 Particle Filter
+
+
+
+
+                                                  Physics                                                      Depth Image
+                                                 Simulation                                                     Renderer
+
+
+
+                                                                     Physics based particle generation (Blender)
+
+
+Fig. 3: System architecture for physics-informed particle ﬁlter (PI-PF)) for viable pose estimation of objects: Robot observes the scene as a depth image
+and infers the state by a particle ﬁlter approach, where each particle is a hypothesized scene rendered by a graphics engine followed by a physics projection
+to ensure its plausibility in the real world. After iterating for a set of particles with measurement update and diffusion, the most likely particle is estimated
+to be the state of the scene.
+
+
+cases of cluttered from physical object interaction: a) objects                            environment. Therefore, we claim that integrating physics as
+touching each other, b) objects stacked on top of each other,                              a part of the estimation process is essential to reject such
+c) slant objects supported by either their edge or face and,                               implausible hypotheses and converge to the ground truth
+d) objects completely occluded from view by other objects.                                 scene as shown in the Fig. 2(b).
+General clutter scenes are some combination of these four
+cases.                                                                                     C. Object slant
+                                                                                              Cluttered scenes may also include piles of objects, which
+A. Object touching                                                                         produces cases where objects are not just supported by one
+   Consider a case where two objects touch, as shown in                                    of their faces, but by their edges and corners. Consider two
+Fig. 2 (a), with similar texture and appearance. From the                                  objects slant case as shown in Fig. 2(c), where one object is
+depth sensing, these objects could be segmented as a single                                oriented such that its mass is supported both by the table and
+cluster of objects from the tabletop. However, there is                                    the other object. With the sparse depth data as shown in the
+no discriminable depth discontinuity between the objects.                                  Fig. 2(c), pose estimation of the slant objects is challenging.
+Under-constrained and discriminative methods that depend                                   In addition, a wrong estimation of the pose of the slant
+on features, such as corners or pre-segmentation, often fail                               object might lead to objects inter-penetrating. Our proposed
+to estimate the touching cases reliably. Our proposal to use a                             method is able to handle the slant object cases which requires
+generative approach can be advantageous in these scenarios                                 consideration of an object‘s possible inter-penetration and its
+as shown in Fig. 2 (a).                                                                    physically plausible constraints.
+B. Object stacking                                                                         D. Object occlusion
+   Another frequent interaction between objects is stacking.                                  Object occlusion is another common problem in cluttered
+Consider a two object stacking case as shown in Fig. 2(b),                                 scenes; it ranges from partial occlusion to complete occlusion
+where the top object is close to the edge of the bottom object.                            of objects. Consider two objects as shown in Fig. 2(d), where
+The depth data as seen in the point cloud view of Fig. 2(b) is                             one object is on top of a second object that is not visible
+very sparse. RGBD feature extraction and/or discrimination                                 to the sensor. This conﬁguration results in the data driven
+might be able to detect the objects in the scene but precise                               approaches being unaware of the bottom object, unless a
+pose estimation would still be a problem as it will depend                                 prior informs of the bottom object being at a known location.
+on the sparse depth data observed. Further, an ambiguous                                   A generative approach, such as ours, hypothesizes object
+pose estimation might lead to states that are not physically                               poses that produce scenes matching to the observation shown
+plausible. For example, an estimate could have poses with                                  in Fig. 2(d). Occluded objects will have multiple pose hy-
+the center of the mass of the top object away from the edge                                potheses that generate scenes to best match the observation.
+of the bottom object, towards unsupported space. This results                              Our Bayesian ﬁlter approach maintains a distribution over
+in a state estimate that is not plausible with the physics of the                          these possible poses and estimates the likely pose of the
+
+                                                                                     1075
+occluded object in the next time frame when the scene is                       expressed as:
+acted upon by a robot.                                                                                                      ( j)        ( j)
+                                                                                       p(Xt |Z1:t ) ∝ p(Zt |Xt ) ∑ wt−1 p(Xt |Xt−1 ,Ut−1 )     (2)
+                                                                                                                     j
+    IV. PHYSICS-INFORMED PARTICLE FILTER
+                                                                               From this approximation, we will still resample as in stan-
+   We denote our physics-informed particle ﬁlter as PI-PF.                     dard particle ﬁltering by drawing N updated samples:
+We model this problem of pose estimation as a recursive                                             ( j)                  ( j)
+Bayesian ﬁlter, a common model used for state estimation                                          Xt       ∼ π(Xt |Xt−1 ,Ut−1 ).               (3)
+in robotics [21]. The Bayesian ﬁlter is described by the                                  ( j)
+                                                                               Because Xt are potentially physically implausible, we will
+following equation, with Xt being the state of the scene X at
+                                                                               apply a function f to each of these drawn samples to produce
+time t, sensory observations Zt , control actions Ut taken by
+                                                                               a new set of physically-plausible particle hypotheses:
+the robot:
+                                                                                                       ( j)          ( j)        ( j)
+                                                                                                   X̃t        = f (Xt ,Vt , h).                (4)
+   p(Xt |Z1:t ) ∝                                                                           ( j) ( j)
+                                                                              where   f (Xt ,Vt , h)   is the function integrating a model
+            p(Zt |Xt )       p(Xt |Xt−1 ,Ut )p(Xt−1 |Z1:t−1 )dXt−1 .    (1)    of Newtonian physics forward in time by h seconds from
+                                                                                               ( j)                  ( j)
+                                                                               the positions Xt and velocities Vt of objects in a scene.
+Scene state Xt is a set of object poses in the scene, repre-                   Because we are considering static scenes, it should be noted
+sented as Xt = {p1 , p2 , p3 , ...pm }. Pose of an ith object in                                                   ( j)
+                                                                               that both the object velocities Vt and control forces Ut
+a scene state is pi = {xi , yi , zi , ϕi , θi , ψi } where xi , yi , zi are    are assumed to be zero in magnitude. The resulting set of
+the 3D position of the center of mass and ϕi , θi , ψi are                     physically-viable particles are used to form an approximation
+three Euler anglesparameterizing the rotation in space. St =
+                                                                              of the posterior at time t by computing the new weights w̃t
+                                                                                                                                          ( j)
+  Xt1 , Xt2 , Xt3 , ...XtN represents a set of scenes or particles be-       through evaluating their likelihood:
+fore physics plausibility projection. S̃t = X̃t1 , X̃t2 , X̃t3 , ...X̃tN                                   ( j)                  ( j)
+represents a set of scenes or particles after physics plausi-                                            w̃t = p(Zt |X̃t ),                    (5)
+bility projection. Ut is the sum of the user forces applied to                 and normalizing to sum to one:
+the set of objects, which will be zero for this current work.                                                               ( j)
+     Our proposed framework consists of two major compo-                                                      ( j)       w̃t
+                                                                                                           wt =      ( j)
+                                                                                                                          .                 (6)
+nents: a particle ﬁlter and the physics based particle generator                                               ∑k w̃t
+(Fig. 3). Initially, a set of n particles is generated randomly                Although we are considering static scenes, it should also
+(uninformed by the observation) to form St states. Each                        be noted that the particle ﬁlter is able to perform tracking
+particle Xt j is physically projected to a state X̃t j and thus                over time for moving objects as well with non-null object
+forms S̃t set of states. The particle ﬁlter consists of mea-                   velocities and control forces.
+surement, importance sampling and diffusion submodules.                           With regard to function f , given the geometry of a
+The measurement module takes in the observation Zt in                          rigid object and its physical properties (mass, inertia and
+the form of depth image given by the robot’s depth sensor                      friction), a stable position and orientation of this object can
+and physically viable particles S̃t generated by the physics                   be computed with gravitational and contact forces using a
+based particle generator (a set of depth images rendered by                    physics simulator. We cast physical plausibility projection, as
+a 3D z-buffer renderer). The measurement module compares                       the process of submitting a state Xt j of the scene, which might
+each of the particle X̃t j represented as depth image with                     not be physically plausible or stable, as an initial condition
+the observation Zt using sum squared distance function                         of the physics simulator in order to generate a guaranteed
+over every pixel. This comparison gives the likelihood of                      physically plausible and stable state X̃t j at the end of the
+each particle being close to the observation. The importance                   simulation.
+sampling module takes the likelihood of all the particles to                      An example of physics projection is shown in the Fig. 3.
+perform resampling of states, based on their likelihood. This                  The scene state from the diffusion module is not guaranteed
+process generates more particles created with the states that                  to be physically stable. As shown in Fig. 3, the green object
+were plausible. These states are diffused by the diffusion                     is stable on the surface, whereas the other two objects are
+submodule to provide the states for the next iteration St .                    ﬂoating in the air. When a scene goes through the physical
+     It should be noted here that the states St generated by the               simulation, it is projected to a state that is physically stable
+diffusion module are not guaranteed to be physically viable.                   as shown in the Fig. 3. This projection could lead to stacking
+Therefore, physics based particle generator takes the states                   and slant cases as in this example where the blue object is
+produced after the diffusion from the ﬁlter and projects it to                 stacked on top of green and the red object rests in a slant
+S̃t . These projected states are then rendered out as depth                    position supported by the green object. There are many other
+images and the process continues till the convergence is                       physically implausible cases such as object inter-penetrations
+reached.                                                                       and center of mass not fully supported by other objects in the
+     As alluded to above, the sequential Bayesian ﬁlter in Eq. 1               scene, that can be projected to a stable scene with this physics
+is commonly approximated by a collection of N weighted                         projection. These examples show how physics brings realism
+                    ( j) ( j)                       ( j)                ( j)
+particles, {Xt , wt }Nj=1 , with weight wt for particle Xt ,                   to the estimation process, making it a plausible perception.
+
+                                                                           1076
+Fig. 4: Objects touching experiment results: From left Original Scene,          Fig. 5: Objects stacking experiment results: From left Original Scene,
+Observed depth image, Estimated most likely scene as a depth image,             Observed depth image, Estimated most likely scene, Blender camera view
+Blender camera view of the estimated scene                                      of the estimated scene
+
+                                                                                                                                     ( j)   ∗( j)
+A. Physics-informed Markov Chain Particle Filter                                is used to reject the new sample if α > A(X̃t−1 , X̃t ) and
+                                                                                                               ( j)  ( j)
+   We explored Markov Chain Monte Carlo (MCMC) [9], a                           retain the previous sample (X̃t = X̃t−1 ). Now, the particles
+popular method employed for inference in scene estimation                       S̃t goes through the importance sampling module and then
+problems. To integrate physically stable sampling strategy                      diffusion module to follow the particle ﬁlter approach. We
+into the single-site Metropolis Hastings algorithm [9], ev-                     denote this method as PI-MCPF for the rest of the paper.
+ery new sample X ∗ generated from proposal distribution
+q(Xt∗ |X̃t−1 ) has to be physically projected, where X̃t−1 is                       V. EXPERIMENTAL DETAILS AND RESULTS
+the previous sample. The proposal distribution q(Xt∗ |X̃t−1 )
+                                                                                    In this section, we give details about our implementation.
+is deﬁned as a N (X̃t−1 , Σ), where Σ is the same as used in
+                                                                                We compare the proposed methods (PI-PF and PI-MCPF)
+the diffusion of PI-PF. It should be noted that the generated
+                                                                                with a baseline ICP based method on the primitive object
+sample Xt∗ is not guaranteed to be a physically plausible
+                                                                                interaction cases. We report our observations and demon-
+state. Hence, we project the Xt∗ to X̃ ∗ using function f as
+                                                                                strate the methods on complex scenes. We use Blender
+shown in Eq 4.
+                                                                                v2.74 [1] binaries, along with its Python support and built-
+   The physics projection of the new sample makes the
+                                                                                in implementation of Bullet [2] physics simulator. Prior to
+random walk in the neighborhood no more a useful sampling
+                                                                                the experiment, a template scene is created in Blender with
+technique. Hence, we discarded the direct application of
+                                                                                a camera, 3D object meshes and a supporting surface that
+MCMC method with physics plausibility check and instead
+                                                                                acts as the table. We used real world objects with cuboid
+integrate MCMC in our PI-PF method to improve the
+                                                                                geometry for our experiments, whose object meshes are
+posterior distribution represented by the collection of the
+                                                                                trivial to create in Blender using their real dimensions. For
+particles. This method of inference is inspired by Khan
+                                                                                every experiment, the system is provided with the number
+et al. [12] for MCMC in particle ﬁlter for tracking. Once
+                                                                                of objects in the scene and their geometries in the form of
+we have S̃t , a set of physically viable particles in PI-PF
+                                                                                meshes. We assume that an ideal recognition system provides
+at iteration t, we sample a different
+                                          particle as proposed
+                  ( j)                                                          this information without localizing the geometries in the
+by q(X ∗( j) |X̃t ) to get St∗ = Xt∗1 , X
+                                        t
+                                          ∗2 , X ∗3 , ...X ∗N . S∗ is
+                                                t          t           t       scene. We used the default density value (1.0) in Blender
+then physically projected to get S̃t∗ = X̃t∗1 , X̃t∗2 , X̃t∗3 , ...X̃t∗N .      for our experiments, which makes the object mass equal to
+Now, an acceptance probability check is performed on each                       its volume. All the object meshes in the scene are set as
+             ∗( j)
+particle X̃t , to either accept or reject each of these new                     active rigid bodies, which means they react to collision and
+samples to get a new set S̃t for the iteration t. The acceptance                are subjected to gravitational forces. The supporting surface
+probability check is deﬁned as below.                                           created is set to behave as a passive rigid body, which means
+                                             L(X̃ ∗( j) )                     it reacts to collisions but is not subjected to gravity (i.e. it in-
+                     ( j)    ∗( j)                  t
+               A(X̃t−1 , X̃t         ) = min 1,       ( j)
+                                                             .            (7)   teracts with objects but stays ﬁxed in the scene). A Microsoft
+                                                L(X̃t−1 )                       Kinect depth sensor mounted on top of the PR2 is externally
+where L(Xt ) is the likelihood of a state Xt given by the below                 calibrated with respect to the table using AR Marker package
+equation.                                                                       ar track alvar from ROS providing extrinsic parameters.
+                        L(Xt ) = p(Zt |Xt )                  (8)                This calibration helps in creating a virtual supporting surface
+                                                                                in Blender. After the template scene’s blend ﬁle is created,
+              ( j)   ∗( j)                                        ∗( j)
+When A(X̃t−1 , X̃t ) is 1, then the new sample X̃t       is                     at every iteration of the particle ﬁlter, the St set of scenes are
+accepted to be X̃t j , else a random number α from U (0, 1)                     loaded in parallel on multiple instances of Blender. In each
+
+                                                                            1077
+                                                                         Fig. 7: Objects occluded experiment results: From left Original Scene,
+                                                                         Observed depth image, Estimated most likely scene, Blender camera view
+                                                                         of the estimated scene with an additional view to show how the occluded
+                                                                         object‘s pose is estimated by our method
+
+
+                                                                         this advantage to ICP based method, the 3D point cloud
+Fig. 6: Objects slanted experiment results: From left Original Scene,    of each scene in the base clutter cases is processed in two
+Observed depth image, Estimated most likely scene, Blender camera view   stages: 1) the table background is subtracted by removing
+of the estimated scene                                                   the largest plane in the scene using plane segmentation from
+                                                                         PCL (Point Cloud Library) [17] resulting in a foreground
+instance, a particle Xt j is loaded to set the pose of the object        point cloud of interest 2) each of the two objects are manually
+meshes and then physics rigid body simulation is triggered               segmented from the foreground cloud resulting in two object
+to project each of the states from Xt j to X̃t j . Blender rigid         point clouds (as the base clutter scene experiments contain
+body simulation requires few critical parameters: we set up              only two objects). Point cloud of each object geometry
+the friction coefﬁcient to 0.75, rigid body sim frame end at             is synthetically generated based on their dimensions and
+500 (threshold to end the simulation), solver iterations at              considered as source clouds for ICP matching. Each of these
+60 and steps per second at 750. We found these parameters                source clouds are matched with their respective target clouds
+to be optimal for realistic physics simulation of the cuboid             segmented from the the scene. ICP matching is prone to
+geometries considering its computation time. Depth images                be sensitive to the initialization of the source point cloud.
+are rendered in HDR format to extract the exact metric                   Initial position (x, y, z) of the source clouds are generated
+information from the OpenGL renderer of Blender. We used                 randomly above the table level. The orientation (ϕ, θ , ψ) of
+1444 particles for all our experiments. For primitive cases,             these source clouds are set to the 3 principle components of
+PI-PF method was run for 150 iterations and PI-MCPF                      their respective target clouds. For each scene, 50 randomly
+method was run for 70 iterations. For complex scenes, PI-PF              initialized source clouds of the objects are used to perform
+method was run for 250 iterations and PI-MCPF method was                 the ICP matching.
+run for 150 iterations.
+                                                                         B. Base Clutter Scene Results
+   In the below subsections, we discuss the implementa-
+tion of baseline ICP method and compare its results with                    In the touching cases, two objects are placed in different
+our proposed methods on the primitive cases considered                   orientations on the table, touching each other as shown in
+in Section III. For the base clutter scenes, we created                  Fig. 4. We show the cases where objects are in contact on
+scenes which are difﬁcult with insufﬁcient depth data for                their edges or their faces. It is observed that the estimates of
+traditional discriminative methods of object segmentation,               these cases using PI-PF and PI-MCPF methods are close to
+object detection or pose estimation to perform robustly. The             the ground truth with average errors in position and angles
+base clutter experiments involves two objects in touching,               as shown in Table I. ICP on the object segments fail with
+stacking and slant positions and also in complete occlusion.             large pose errors as they are not physically informed about
+We experiment on 7 touching scenes, 7 stacking scenes, 7                 their object boundaries leading to inter-penetrations.
+slant cases and 7 complete occlusion scenes.                                In the stacking cases, two objects are placed in different
+                                                                         orientations on table, with one object placed on top of the
+A. Iterative Closest Point method                                        other object. This other object is supported by the table as
+   To the best of our knowledge, we have not come across                 shown in Fig. 5. Note, that we used only small objects
+a state-of-the-art method that works on the depth data                   to be on top of the larger object, because the converse
+(with no visual features) and deal with occlusions due to                structure creates complete occlusion, which is discussed in
+physical object interactions. Hence, we created a baseline               the following set of experiments. It is observed that, in order
+with Iterative Closest Point (ICP) to estimate object poses in           to generate stacking scenes using physics projection, the
+a scene. ICP takes in two point clouds namely the source                 diffusion of the resampled S̃t states should accommodate
+cloud and the target cloud, and ﬁnds the transformation                  elevation of objects randomly. This diffusion creates St . We
+between them by iteratively by minimizing their point-to-                observed that the estimated scenes using PI-PF and PI-MCPF
+point distance. This procedure requires the source and target            methods are close to the ground truth with average errors in
+to contain the same object to perform optimally. To provide              position and angles as shown in Table I. ICP based approach
+
+                                                                     1078
+                                         ICP on Object Segments                       PI-PF                               PI-MCPF
+       Category         Error          Large Obj        Small Obj           Large Obj       Small Obj             Large Obj      Small Obj
+                                     (mean) (var) (mean)        (var)     (mean) (var) (mean)      (var)        (mean) (var) (mean) (var)
+                    Position (cm)     9.58     4.99      10.7     3.68      1.83        0.18    1.75     0.11     2.10    0.15     2.10     0.50
+                     Roll (deg)       25.9     4.51      62.0     0.14      0.19        0.05    0.30     0.20     0.17    0.05     0.23     0.19
+       Touching
+                     Pitch (deg)      34.0     2.71      38.8     2.61      0.05        0.00    0.05     0.01     0.03    0.00     0.05     0.00
+                     Yaw (deg)        28.8     2.03      33.1     8.45      1.86        3.06    1.10     0.58     2.30    3.23     8.70     3.06
+                    Position (cm)     11.3     1.83      13.0     0.94      2.19        0.60    2.23     0.20     1.84    0.99     2.67     0.85
+                     Roll (deg)       32.2     0.13      37.6     0.54      0.53        0.37    0.77     1.13     0.48    0.57     0.79     1.77
+       Stacked
+                     Pitch (deg)      37.1     0.63      26.2     2.20      1.09        3.81    1.54     2.59     1.35    5.45     1.18     3.19
+                     Yaw (deg)        57.5     3.04      38.4     2.59      4.71        6.74    6.05     5.86     5.50    8.43     6.63     8.32
+                    Position (cm)     10.4     5.23      14.3     0.72      3.09        5.51    4.38     11.4     4.42    5.90     4.33     6.82
+                     Roll (deg)       36.9     8.97      39.3     2.50      14.5        86.5    0.38     0.10     0.54    1.02     0.33     0.10
+         Slant
+                     Pitch (deg)      38.8     0.29      33.4     2.94      1.58        2.97    31.5     23.3     5.96    69.3     19.4     74.3
+                     Yaw (deg)        19.9     2.78      27.6     1.93      10.5        84.3    30.7     42.4     10.3    19.9     36.5     31.6
+                    Position (cm)     26.7     2.33      NA        NA       2.83        1.47    4.23     5.65     3.23    2.38     4.28     5.63
+                     Roll (deg)       13.8     3.37      NA        NA       20.0        71.1    29.9     43.6     20.0    72.8     44.9     44.8
+       Occluded
+                     Pitch (deg)      8.47     1.10      NA        NA       0.05        0.00    30.0     85.3     0.05    0.00     30.0     87.5
+                     Yaw (deg)        27.5     3.40      NA        NA       15.0        53.6    40.0     40.0     16.1    18.1     33.9     49.8
+
+TABLE I: Object pose estimation errors are reported here with respect to the ground truth poses. Ground truth is generated by manually matching the
+object geometries to the observed point cloud using the Blender user interface.
+
+
+fails to perform as the objects are not enforced to stack based                   scene from a different viewpoint, to see the estimated pose
+on their poses and hence could result in ﬂoating objects.                         of the occluded small object. In complete occlusion, we also
+   In the slant cases, two objects are placed in different                        had cases where the larger object was slanted on the small
+orientations on table such that one object is on the table,                       object, occluding the small object. Hence there is a high
+supporting the other object, which is in a slant pose as                          error in the Roll of the larger object similar to that of the
+shown in Fig. 6. To generate slant scenarios, the rigid                           slant cases in both PI-PF and PI-MCPF methods. ICP based
+body simulation in Blender requires care in setting up the                        method does not have the target cloud for the small object,
+parameters as mentioned above. If physics projection cannot                       and, thus there is no way to estimate the pose of that object.
+produce these slant cases, the experiments will not converge                         The ICP based method purely relies on 3D data associa-
+to the observed scene. As it can be seen in Fig. 6, even in                       tion. It is observed to fail consistently on all categories. It
+the cases where the bottom object is occluded by the top                          should also be noted that ICP will perform much worse if
+slant object, its pose in the estimated depth image matches                       the 3D scene is not preprocessed. Overall the PI-PF and PI-
+the observation. More importantly, we ﬁnd that estimated                          MCPF methods perform comprehensively on these difﬁcult
+state is physically plausible. We observed that slant cases                       primitive setups and help us develop an understanding of
+are difﬁcult, and estimates from both PI-PF and PI-MCPF                           using physical plausibility in the estimation process of more
+methods are not as close to the ground truth as in touching                       complex scenes discussed in next section.
+and stacked cases. The average angular error is high for the
+small object, which is occluded in most of the cases and                          C. Cluttered Scene Results
+very hard to be estimated. On the other hand, the larger                             We have performed experiments on three and four objects
+object which, even on having an advantage of being highly                         cases, that combined the base cases discussed earlier. With
+visible requires a trade off in matching the observation and                      inclusion of additional objects, the state space for search
+also maintaining physical plausibility. ICP fails in slant cases                  explodes and it takes lot of iterations to converge to the
+too as it is not informed about both the object boundaries as                     ground truth. For experimental purpose the time complexity
+well as gravitational force to support itself in a slant position.                is avoided with constrains on the object poses. Poses of the
+   In the occlusion cases, as shown in Fig. 7, the small                          objects are limited to {xi , yi , zi , ϕi } (i.e. ϕi is the yaw angle
+object is completely occluded by the larger object in the                         of an object to determine its rotation on the surface plane
+observation. Our proposed methods PI-PF and PI-MCPF                               which is aligned to XY plane) dimensions in the initialization
+robustly handles these cases and estimates the pose of the                        and updates. However physics projections at each iteration
+larger object with average position errors shown in Table I.                      results in real valued numbers on all the 6xN dimensions of
+However these methods have higher position errors for the                         the scene.
+smaller object that is not visible to the sensor. It should                          In Fig. 8 we show experiments with four objects in the
+be noted that the ground truth for all these scenes were                          scene with results from PI-PF. It can be seen that the exper-
+generated using visual inspection and matching of the object                      imental set up has the combinations of the primitive cases
+geometries to the observed point cloud. Because the small                         discussed earlier. These scenes have a lot of occlusions with
+object was not seen in the point cloud, the ground truth was                      respect to the sensor viewpoint. The scenes are estimated
+generated to just make sure physical plausibility of the scene.                   using PI-PF and PI-MCPF, and are close to the ground truth
+The last column in Fig. 7 shows the view of the estimated                         poses, except for the objects that are occluded. However if
+
+                                                                          1079
+                                                                                by its computational demands in estimating cluttered scenes
+                                                                                with large number of objects. As a next step, we would like
+                                                                                to scale it to different object geometries as well as work
+                                                                                on GPU implementation for real time robotic manipulation
+                                                                                tasks.
+                                                                                                 VII. ACKNOWLEDGMENTS
+                                                                                  This work was supported in part by grants from the Ofﬁce
+                                                                                of Naval Research (award N00014-08-1-0910) and NASA
+                                                                                (award NNX13AN07A).
+                                                                                                             R EFERENCES
+                                                                                 [1] Blender, an open-source 3d computer graphics software. www.
+                                                                                     blender.org.
+                                                                                 [2] Bullet physics library. www.bulletphysics.org.
+                                                                                 [3] PR2 interactive manipulation. http://wiki.ros.org/pr2_
+Fig. 8: Complex experiment results with 4 objects: From left to right,               interactive_manipulation.
+Original Scene, Observed depth image, Estimated most likely scene, Blender       [4] M. A. Brubaker, D. J. Fleet, and A. Hertzmann. Physics-based person
+camera view of the estimated scene                                                   tracking using the anthropomorphic walker. International Journal of
+                                                                                     Computer Vision, 2010.
+                                                                                 [5] C. Choi and H. I. Christensen. Rgb-d object tracking: A particle ﬁlter
+                   Maximum          PI-PF      Maximum       PI-MCPF                 approach on gpu. In IROS, 2013.
+     Conditions
+                   iterations     converges    iterations    converges           [6] M. Ciocarlie, K. Hsiao, E. G. Jones, S. Chitta, R. B. Rusu, and
+     Touching          150          85.26          70           30.42                I. A. Şucan. Towards reliable grasping and manipulation in household
+     Stacking          150          90.84          70           53.55                environments. In Experimental Robotics. 2014.
+       Slant           150          143.7          70           70.00            [7] A. Collet, M. Martinez, and S. S. Srinivasa. The MOPED framework:
+     Occlusion         150          70.50          70           46.98                Object recognition and pose estimation for manipulation. IJRR, 2011.
+     3 Objects         250          188.2          150          113.4            [8] M. Dogar, K. Hsiao, M. Ciocarlie, and S. Srinivasa. Physics-based
+     4 Objects         250          224.6          150          142.1                grasp planning through clutter. In RSS, 2012.
+                                                                                 [9] W. K. Hastings. Monte carlo sampling methods using markov chains
+TABLE II: Shows the average number of iterations each of methods,                    and their applications. Biometrika, 57(1):97–109, 1970.
+took to converge. Maximum iterations are the number of iterations each          [10] Z. Jia, A. C. Gallagher, A. Saxena, and T. Chen. 3D reasoning from
+method is allowed to run. We consider the experiment to have converged               blocks to stability. PAMI, 2015.
+if the change in the pose estimate of the most likely particle is less than 1   [11] D. Joho, G. D. Tipaldi, N. Engelhard, C. Stachniss, and W. Burgard.
+cm in position and less than 3 degrees in the angles.                                Nonparametric bayesian models for unsupervised scene analysis and
+                                                                                     reconstruction. Robotics, page 161, 2013.
+                                                                                [12] Z. Khan, T. Balch, and F. Dellaert. An MCMC-based particle ﬁlter
+a continuous perception is performed, our estimation along                           for tracking multiple interacting targets. In ECCV 2004.
+                                                                                [13] Z. Liu, D. Chen, K. M. Wurm, and G. von Wichert. Table-top
+with the distribution over the state space will act as a prior                       scene analysis using knowledge-supervised MCMC. Robotics and
+knowledge over time. We performed sequence of object                                 Computer-Integrated Manufacturing, 33:110–123, 2015.
+manipulations on the estimated scenes using PR2 robot,                          [14] V. Narayanan and M. Likhachev. Perch: Perception via search for
+                                                                                     multi-object recognition and localization. ICRA, 2016.
+whose gripper has a small tolerance to the error in estimation.                 [15] C. Papazov, S. Haddadin, S. Parusel, K. Krieger, and D. Burschka.
+Precision to which the pose estimation is performed in PI-                           Rigid 3D geometry matching for grasping of known objects in
+PF and PI-MCPF methods are good enough to let the robot                              cluttered scenes. The International Journal of Robotics Research,
+                                                                                     2012.
+perform successful manipulation. A couple of scenes are                         [16] B. Rosman and S. Ramamoorthy. Learning spatial relationships
+shown in the video submission with robotic manipulation                              between objects. Int. J. Rob. Res., 30(11):1328–1342, Sept. 2011.
+on the estimated poses. We observed that the accuracy of                        [17] R. B. Rusu and S. Cousins. 3D is here: Point Cloud Library (PCL).
+                                                                                     In ICRA, 2011.
+the PI-PF and PI-MCPF are close to each other in all the                        [18] R. B. Rusu, Z. C. Marton, N. Blodow, M. Dolha, and M. Beetz. To-
+experiments performed, but the number of iterations taken by                         wards 3D point cloud based object maps for household environments.
+PI-PF is higher compared to PI-MCPF as shown in Table II.                            Robotics and Autonomous Systems, 2008.
+                                                                                [19] Z. Sui, O. C. Jenkins, and K. Desingh. Axiomatic particle ﬁltering
+       VI. CONCLUSION AND FUTURE WORK                                                for goal-directed robotic manipulation. In IROS, 2015.
+                                                                                [20] A. ten Pas and R. Platt. Localizing handle-like grasp affordances in 3d
+   In this paper, we propose a generative, probabilistic scene                       point clouds. In International Symposium on Experimental Robotics.
+estimation using Newtonian physical simulation for physi-                            Citeseer, 2014.
+                                                                                [21] S. Thrun, W. Burgard, and D. Fox. Probabilistic robotics. MIT press,
+cally plausible scene estimation to enable robotic manipula-                         2005.
+tion in clutter. Our method estimates cluttered scenes as a                     [22] M. Vondrak, L. Sigal, and O. Jenkins. Physical simulation for
+collection of object poses to generate and match observation.                        probabilistic motion tracking. In CVPR, 2008.
+                                                                                [23] M. Vondrak, L. Sigal, and O. C. Jenkins. Dynamical simulation priors
+We discuss primitive cases causing observation uncertainty                           for human motion tracking. PAMI, 2013.
+due to object interactions like touching, stacking and slant                    [24] J. Wu, I. Yildirim, J. J. Lim, B. Freeman, and J. Tenenbaum. Galileo:
+support poses. We present cases where physical plausibility is                       Perceiving physical object properties by integrating a physics engine
+                                                                                     with deep learning. In NIPS, 2015.
+at most essential in robotic perception and show results using                  [25] L. E. Zhang and J. C. Trinkle. The application of particle ﬁltering
+our framework on some difﬁcult cases of clutter settings. We                         to grasping acquisition with visual occlusion and tactile sensing. In
+explored variants of our approach and report the results with                        ICRA, 2012.
+observations on each case. The current framework is limited
+
+                                                                            1080
+

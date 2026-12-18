@@ -1,0 +1,421 @@
+                                          Coupled Routing and Configuration Optimization for Multi-Viewpoint
+                                                                 Robotic Inspection
+                                                                      Minh Nhat Vu1,2 , Khang Nguyen2,3 , Vu Trung Tran2 , Vien Ngo2
+
+
+                                            Abstract— We present a unified framework that turns a set of          should depend on its neighbors in the route. We therefore
+                                         6-DoF inspection viewpoints into a time-optimal, collision-free          parameterize the self-motion manifold of each viewpoint
+                                         route for a 9-DoF robotic system. Unlike modular pipelines that          in closed form, approximate the rest-to-rest travel time by
+                                         fix a single inverse-kinematics (IK) configuration per viewpoint,
+                                         build an all-pairs travel-time map, and then route, our method           a closed-form surrogate of the linearized dynamics, and
+                                         jointly optimizes the visiting order and the per-viewpoint con-          optimize the visiting order together with the per-viewpoint
+arXiv:2606.20739v1 [cs.RO] 17 Jun 2026
+
+
+
+
+                                         figuration in a single global search. The three-dimensional self-        redundancy in a single global search using CMA-ES. The
+                                         motion manifold of each viewpoint is parameterized in closed             expensive direct-collocation trajectory optimization, which
+                                         form so that the pose constraint holds by construction, the rest-        considers obstacles such as the scanned object, virtual walls,
+                                         to-rest travel time is approximated by a closed-form admissible
+                                         double-integrator surrogate, and the tour is encoded by random           and the table, is then run only along the edges of the selected
+                                         keys. A derivative-free optimizer (CMA-ES) minimizes a cheap             route to certify dynamic feasibility and torque limits, and to
+                                         penalized objective over order and configuration, after which            return exact timings.
+                                         direct-collocation trajectory optimization is applied only to the           Our contributions are threefold. (i) We formulate multi-
+                                         edges of the selected route to certify dynamic feasibility and           viewpoint inspection as a single joint optimization over the
+                                         torque limits, and to return exact timings. This reduces the
+                                         trajectory solves from quadratic to linear in the number of              visiting order and the per-viewpoint configuration, removing
+                                         viewpoints and removes the decoupling that prevents modular              the decoupling of IK, cost-map construction, and routing
+                                         pipelines from being globally time-optimal. Simulations and              that prevents modular pipelines from being globally time-
+                                         real-robot experiments on a KUKA LBR iiwa with a 2-                      optimal. (ii) We make this tractable through a closed-form,
+                                         DoF linear stage validate feasibility, smooth execution, and             redundancy-parameterized IK that satisfies each pose by
+                                         reduced end-to-end inspection time relative to modular and
+                                         naive distance-based baselines.                                          construction, a closed-form admissible travel-time surrogate
+                                                                                                                  from the linearized dynamics, and a random-key encoding
+                                                              I. INTRODUCTION                                     that lets one derivative-free optimizer (CMA-ES) search
+                                            Effectively performing a sequence of manipulation tasks               order and configuration together. (iii) We apply direct-
+                                         on robots with high degrees of freedom (DoF), e.g., mobile               collocation trajectory optimization only to the M −1 edges of
+                                         manipulators for surface inspection, is challenging due to the           the selected route, reducing trajectory solves from quadratic
+                                         integration of multiple systems, such as task and trajectory             to linear in the number of viewpoints while certifying dy-
+                                         planning, and control. Many industrial tasks can be reduced              namic feasibility and torque limits.
+                                         to visiting a large set of 6-DoF poses in some order. Unlike                                 II. R ELATED W ORK
+                                         assembly or stacking, which follow a fixed sequence, inspec-
+                                         tion, sorting, and surface finishing leave the order free, and in           Sampling-based planners such as RRT [1] offer probabilis-
+                                         many cases, the chosen sequence strongly affects throughput.             tic completeness but require solving a two-point boundary
+                                            In a typical object-scanning task, on the order of 100 view-          value problem that is tractable only for a limited set of
+                                         points in 6 DoFs (position and orientation) must be visited              systems. Optimization-based planning instead encodes dy-
+                                         by a manipulator, and the challenge is to route through all of           namics, state and input bounds, and collision avoidance di-
+                                         them in minimum time under the nonlinear mapping between                 rectly, producing smooth trajectories without post-processing
+                                         task and joint space. Such inspection enables paradigms such             at the cost of a nonlinear, nonconvex problem; point-to-
+                                         as zero-defect and flexible manufacturing, in which each                 point schemes can also shape secondary objectives such as
+                                         product, possibly customized, may require an individual plan             manipulability [2].
+                                         generated automatically from CAD data.                                      Beyond a single point-to-point motion, inspection requires
+                                            In this paper, we depart from the common two-stage                    ordering many viewpoints. For mobile manipulators, most
+                                         recipe of first fixing a configuration per viewpoint and then            methods place the base to maximize manipulability and then
+                                         routing. The nonlinear task-to-joint mapping means that two              sequence the motions [3], or cast the order as a traveling
+                                         viewpoints close in task space need not be close in con-                 salesman problem solved by simulated annealing [4]; these
+                                         figuration space, so the configuration chosen at a viewpoint             typically separate base and arm planning to reduce com-
+                                                                                                                  plexity. Liu et al. [5] compute optimal paths through given
+                                           1 Center for Artificial Intelligence Research (CAIR), VinUniversity,
+                                                                                                                  measurement points in two steps: a time matrix followed by
+                                         Hanoi, Vietnam minh.vn@vinuni.edu.vn,                                    routing, but only in Cartesian 3D space. In contrast, we plan
+                                           2 VinRobotics JSC, Hanoi, Vietnam,
+                                           3 Division of Computer and Mathematical Sciences, Mohamed bin Zayed    over the full 9-DoF system with its dynamics and, crucially,
+                                         University of Artificial Intelligence (MBZUAI), Abu Dhabi, UAE.          do not fix the per-viewpoint configuration before routing.
+                          III. M ODELING                                                             Viewpoints {vi }M
+                                                                                                                     i=1
+                                                                                                               Global optimizer: CMA-ES
+A. Hardware
+                                                                                             Sample decision vector z = (ρ, γ)
+   This work considers a mobile-like manipulator task of
+scanning objects in a cluttered environment. The system has                            Decode tour π = argsort(ρ) and configs                 CMA-ES
+9 DoF, consisting of the 7-DoF KUKA LBR iiwa R820                                        qi = κ(vi , γi ), closed-form IK (8)                 update,
+                                                                                                                                              restart
+attached to a 2-DoF linear axis system that can move in the
+x- and y-directions. The task involves planning an optimal                               Surrogate fitness f (z) from ĉ (11) with
+                                                                                          feasibility and collision penalties (15)
+route of smooth, collision-free, and dynamically feasible
+trajectories passing all given 6-DoF viewpoints (surrounding                                                     converged
+the objects) in optimal order. Since the working environment
+                                                                                             Optimized tour and configs (π ⋆ , γ ⋆ )
+is restricted, we consider two virtual walls (see Fig. 3) as
+obstacles.
+                                                                                              Exact refinement: direct collocation
+                                                                                             on the M − 1 route edges only (16)
+                                             qy     qx
+                               q1                                                                Certified, dynamically feasi-
+                                                                                                 ble route with exact timing
+                                         q2
+                              q3                                              Fig. 2.    Overview of the proposed framework. The tour and the per-
+                                                                              viewpoint redundancy are optimized jointly by a single global optimizer
+                                        q4
+                                                                              using a closed-form travel-time surrogate; direct collocation is used only to
+                                                                              certify and time the final route.
+                              q5                                                                                                    pB
+
+                                        q6                                                                                pE
+                                                                                                                    pW
+                               q7                                                                                                        pS
+                                                                                                                         pE              n
+                                                                                                                               p2
+                                                                                                                               pk        p0
+                                                                                                                                    p1
+    Fig. 1.   Robotic system with the coordinate frames of the links.
+
+
+B. Modeling
+   The kinematics of the KUKA LBR iiwa R820 resemble
+                                                                                   Fig. 3.     Computation of the geometry-based obstacle function.
+the structure of a human arm with seven rotational degrees
+of freedom qr = [q1 , q2 , ..., q7 ]T , illustrated in Figure 1.              chosen at a viewpoint should depend on its neighbors in the
+Moreover, the robot base B is mounted onto a linear axis                      tour: travel time is governed by joint-space separation, not
+setup with the 2 DoFs ql = [qx , qy ]T , which can be moved                   by any single-pose criterion such as manipulability. Three
+in x- and y-direction.                                                        facts make this tractable. A 6-DoF viewpoint leaves a three-
+   The robot’s rigid-body dynamics, derived by the Lagrange                   dimensional self-motion manifold for the 9-DoF system,
+formalism [6], read M(qr )q̈r + C(qr , q̇r )q̇r + g(qr ) = τ ,                parameterized in closed form so the pose constraint holds
+with symmetric positive-definite mass matrix M, Coriolis                      by construction (Subsection IV-B). The linearized double-
+matrix C, gravity vector g, and motor torques τ . Apply-                      integrator dynamics (1) admit a closed-form duration that
+ing the inverse-dynamics control law τ = M(qr )ur +                           lower-bounds the torque-limited travel time and serves as
+C(qr , q̇r )q̇r +g(qr ) linearizes the arm to a double integrator             an admissible surrogate (Subsection IV-C). Both the discrete
+q̈r = ur , and the 2-DoF stage likewise satisfies q̈l = ul .                  tour and the continuous configuration are encoded in one real
+Stacking qT = [qT        T
+                   r , ql ], the complete 9-DoF system is                     vector and optimized jointly by CMA-ES (Subsection IV-D),
+                           ẋ = [q̇T , uT ]T ,                          (1)   after which direct collocation is applied only to the M − 1
+                                                                              route edges as a feasibility and timing certificate (Subsection
+with xT = [qT , q̇T ] and uT = [uT        T
+                                     r , ul ]. Actuator torque                IV-E), reducing the trajectory solves from O(M 2 ) to O(M ).
+and rate limits translate into box bounds on u and q̇, used
+in the trajectory refinement.                                                 A. Obstacle avoidance
+                                                                                 An example configuration is illustrated in Figure 3. The
+                       IV. M ETHODOLOGY                                       obstacles, i.e., the table, the scanned object, and the virtual
+   The proposed framework is summarized in Figure 2.                          walls, are modeled as boxes with known poses. The essential
+Rather than a modular pipeline that resolves the inverse                      link positions, i.e., the base pB , shoulder pS , elbow pE ,
+kinematics (IK) of every viewpoint, builds an all-pairs travel-               wrist pW , and end effector pE , follow from the forward
+time map, and only then routes [3], [5], we cast the task                     kinematics. For compactness, all vectors are expressed in the
+as a single global optimization over the visiting order and                   world frame W without writing W explicitly. Let pk be the
+the per-viewpoint configuration, because the configuration                    intersection of the segment between two link points (here,
+base and shoulder) with the table surface,                         C. Closed-form time-optimal travel surrogate
+              pk = pB + k(pS − pB ), k ∈ R ,                (2)        Building an all-pairs cost map via full-trajectory optimiza-
+where k encodes the position of the intersection along the         tion accounts for the dominant cost of the modular pipeline.
+segment. Choosing three points p0 , p1 , p2 on the surface         We replace it during the search by a closed-form duration
+yields the normal n = (p1 − p0 ) × (p2 − p0 ), and simple          derived from the linearized dynamics (1). Under the double
+geometry gives                                                     integrator q̈ = u, a rest-to-rest move of joint n over the
+                                                                   displacement dn = |qj,n − qi,n |, subject to the box limits
+                            n · (pB − p0 )
+                     k=                    ,                (3)    |q̇n | ≤ v̄n and |q̈n | ≤ ān , is time-optimal under a bang-bang
+                            n · (pB − pS )                         (triangular) or bang-coast-bang (trapezoidal) velocity profile,
+with “·” the dot product. If 0 < k ≤ 1, the segment crosses        giving
+the surface. Defining the per-pair potential φ1 = k(1 − k)η1                                 p
+with weight η1 < 0, the collision-free condition for this pair                              2 dn /ān , dn ≤ v̄n2 /ān ,
+                                                                                            
+is max(φ1 , 0) = 0. Aggregating over the set C of checked                       Tn (dn ) = dn                                    (10)
+                                                                                                        v̄n
+segment-obstacle pairs, e.g., pB -pS , pS -pE , pE -pW against                              
+                                                                                                   +       , dn > v̄n2 /ān .
+the table, the walls, and the object, the non-smooth indicator                                 v̄n      ān
+maxi∈C (φi , 0) is replaced by the smooth LogSumExp [7]
+                                                                   For a coordinated rest-to-rest motion in which all joints start
+surrogate
+                       X                                           and stop together, the duration is set by the slowest joint, so
+                                                
+              φ(q) =       log 1 + exp(φi (q)) ,           (4)     the pairwise travel-time surrogate reads
+                      i∈C                                                                                          
+which is cheap to evaluate at any configuration q and is                       ĉ(qi , qj ) = max Tn |qj,n − qi,n | .           (11)
+                                                                                            n=1,...,9
+reused throughout this section.
+B. Redundancy-parameterized inverse kinematics                     This surrogate never overestimates the true edge time, which
+                                                                   makes it a principled lower bound rather than a mere
+  Each viewpoint vi ∈ V specifies the end-effector pose
+                                                                 heuristic.
+             Rv,i pv,i                                                Lemma 1 (Admissibility): Suppose the kinematic bounds
+       vi =               ,     viT = [pT       T
+                                         v,i , ov,i ] , (5)
+              0      1                                             are chosen so that |q̇n | ≤ v̄n and |q̈n | ≤ ān hold for every
+where ov,i is the unit quaternion of Rv,i . For the 9-DoF          joint n along every dynamically and torque-feasible rest-to-
+system, the preimage of vi under the forward kinematics,           rest trajectory from qi to qj . Then the surrogate (11) satisfies
+        Si = {q ∈ R9 : FK(q) = vi , q ≤ q ≤ q} ,            (6)
+                                                                                          ĉ(qi , qj ) ≤ t∗ij,F ,               (12)
+is generically a 9 − 6 = 3 dimensional self-motion manifold.
+Rather than collapsing Si to a single point by a per-pose          where t∗ij,F is the true torque-limited duration returned by
+nonlinear program, we parameterize it. Let                         (16).
+                 γi = [qx,i , qy,i , ψi ]T ∈ R3             (7)    Proof: Fix any feasible trajectory of duration tF . Joint n
+                                                                   undergoes a rest-to-rest motion of net displacement dn =
+collect the two linear-stage coordinates and the arm swivel        |qj,n − qi,n | subject to |q̇n | ≤ v̄n and |q̈n | ≤ ān . The
+(arm-angle) ψi . Fixing (qx,i , qy,i ) fixes the arm base frame    minimum duration of such a single-axis double-integrator
+B, hence the pose of vi relative to B is determined, and the       motion is exactly Tn (dn ) in (10), attained by the bang-
+seven arm joints follow from the analytic shoulder-elbow-          bang or bang-coast-bang profile, so tF ≥ Tn (dn ) for every
+wrist (S-R-S) inverse kinematics of the KUKA LBR iiwa              n and hence tF ≥ maxn Tn (dn ) = ĉ(qi , qj ). The true
+R820 with swivel angle ψi [8]. We write this closed-form           feasible set is contained in the product of the per-axis box-
+map as                                                             limited sets, so minimizing over it preserves the bound,
+                       qi = κ(vi , γi ) ,                    (8)   giving t∗ij,F ≥ ĉ(qi , qj ).                              ■
+which satisfies FK(κ(vi , γi )) = vi exactly for every γi for      The hypothesis holds when v̄n is the actuator speed limit
+which a real solution exists. Consequently, the pose equality      and ān upper bounds the achievable acceleration, e.g., the
+constraint is removed from the optimization, and the search        maximum joint torque over the minimum effective inertia
+is restricted to the admissible redundancy set                     for the arm and the rated acceleration for the stage; smaller
+                                                                  admissible ān tighten the bound. Evaluating (11) costs a
+   Γi = γi : κ(vi , γi ) real, q ≤ κ ≤ q, φ(κ) ≤ ϵ , (9)           few algebraic operations, which keeps the population-based
+with a small tolerance ϵ ≥ 0 on the smooth obstacle function       search tractable.
+(4). Evaluating (8) is a closed-form computation rather than
+an interior-point solve, and the configuration is collision-       D. Unified routing and configuration optimization
+aware through (9). The manipulability index m(qr ) [9] is
+retained only to seed the search (Subsection IV-D), since            Let ΠM denote the permutations of M = {1, . . . , M }
+optimizing travel directly subsumes its earlier heuristic role.    with π(1) = 1, so the inspection starts at v1 without loss of
+generality. The joint problem is                                                c) Scaling to high dimension: The encoding dimension
+                                                                           4M reaches 800 at M = 200, where full-covariance CMA-
+      min                                                       (13a)      ES is impractical: its covariance update and storage scale
+  π∈ΠM , γ∈Γ
+               M
+               X −1                                                        as O((4M )2 ), and the default population, which grows
+                                                                           only as O(log M ), cannot estimate a dense covariance,
+                                                                  
+ C(π, γ) =             ĉ κ(vπ(k) , γπ(k) ), κ(vπ(k+1) , γπ(k+1) )
+                k=1                                                        so the search stalls. We therefore restrict the covariance
+                                                                (13b)      to diagonal using separable CMA-ES [13], which reduces
+ s.t. γ = (γ1 , . . . , γM ) ∈ Γ = Γ1 × · · · × ΓM .            (13c)      the per-iteration cost and memory to O(4M ) and learns
+                                                                           coordinate-wise step sizes. This is well matched to our
+Problem (13) simultaneously selects the visiting order and                 encoding, since the redundancy block γ is box-separable
+the configuration on each self-motion manifold. It couples                 across viewpoints by (9) and the dominant cross-coordinate
+a discrete tour with a continuous, manifold-valued decision;               coupling is confined to the comparatively low-dimensional
+the modular pipeline of [3], [5] corresponds to fixing γ first             ordering induced by ρ. The residual coupling is recovered
+(by single-pose IK) and only then optimizing π, which is a                 by block-coordinate updates that alternate separable steps on
+restriction of (13) and hence cannot yield a smaller objective.            ρ with the configuration fixed and on γ with the order fixed,
+      a) Continuous encoding: To optimize (13) with a single               keeping each subproblem well-conditioned; for the largest
+derivative-free global optimizer, we encode the tour by                    instances, a limited-memory variant [14] retaining only a few
+random keys [10]. A key vector ρ = [ρ1 , . . . , ρM ]T ∈ RM                covariance directions is used instead. The population is the
+induces the permutation π = argsort(ρ), where ρ1 is held                   CMA-ES default λ = 4 + ⌊3 ln(4M )⌋, and the warm start
+at the smallest value to fix the start. Stacking the keys with             keeps the incumbent at baseline quality throughout, so the
+the redundancy coordinates gives a single decision vector                  search improves monotonically rather than stalling.
+               z = [ρT , γ1T , . . . , γM
+                                        T T
+                                          ] ∈ R4M .              (14)
+                                                                           E. Exact trajectory refinement on the selected route
+The penalized fitness evaluated for a candidate z is
+                                                                              Let (π ⋆ , γ ⋆ ) be the solution of (15) and q⋆i = κ(vi , γi⋆ )
+           M −1 h
+           X                                                           i   the certified configurations. The surrogate (11) ignores the
+ f (z) =             ĉ(qπ(k) , qπ(k+1) ) + ωe Φe (qπ(k) , qπ(k+1) )       coupled dynamics and torque limits, so we recover an exact,
+            k=1
+                                                                           dynamically feasible, collision-free trajectory for each of the
+              M
+              X                                                          M − 1 consecutive edges only. For an edge from q⋆i to
+           +          ωo φ(qi ) + ωΓ χΓi (γi ) ,                 (15)
+                                                                           q⋆j , a trajectory ξ(t) = [x(t)T , u(t)T ]T , t ∈ [t0 , tF ], with
+               i=1
+                                                                           xT          ⋆ T            T        ⋆ T
+                                                                             t0 = [(qi ) , 0] and xtF = [(qj ) , 0], is obtained by direct
+with qi = κ(vi , γi ). Here χΓi penalizes redundancy coordi-               collocation [15] with N + 1 grid points,
+nates that violate (9), e.g., out-of-reach
+                                    P      or limit-violating γi ,
+and the edge term Φe (qi , qj ) = s φ (1 − λs )qi + λs qj ,                              1 X T
+                                                                                               N            X      N
+
+evaluated at a few interpolation parameters λs ∈ [0, 1], dis-              arg min tF + h       uk Ruk + ωo     φ(qk )                 (16a)
+                                                                              ξ          2
+courages traversed edges whose straight joint-space segment                                 k=0
+                                                                                                           k=0
+                                                                                                              
+would sweep into an obstacle. All terms reuse (4) and (11),                                     1 q̇k+1 + q̇k
+                                                                               s.t. xk+1 − xk = h                                      (16b)
+so a fitness evaluation requires only closed-form IK and                                        2 uk+1 + uk
+algebraic costs, with no nonlinear solve. Checking Φe on                           x0 = xt0 , xN = xtF                                 (16c)
+the straight joint-space segment is an approximation. Since                        x ≤ xk ≤ x                                          (16d)
+the forward kinematics are nonlinear, a line in joint space
+can arc in the workspace, so Φe may occasionally over- or                          τ ≤ M(qr,k )ur,k + C(qr,k , q̇r,k )q̇r,k + g(qr,k ) ≤ τ
+under-penalize an edge. This affects only the ranking during                                                                        (16e)
+the search; the final refinement (Subsection IV-E) enforces                        k = 0, . . . , N ,
+the true obstacle constraint (4) along the actual collocated
+trajectory and therefore catches any such discrepancy, re-                 with h = tF /N , R a positive-definite input weight trading
+shaping or rejecting an edge that the surrogate mislabeled.                duration against smoothness, the trapezoidal collocation of
+      b) Global solver: We minimize (15) with the Covari-                  (1) in (16b), the state limits in (16d), and the exact torque
+ance Matrix Adaptation Evolution Strategy (CMA-ES) [11],                   limits in (16e). The solver returns the exact edge duration
+suited to the non-smooth argsort decoding and the box-                     t⋆ij,F and is warm-started from the joint-space straight line,
+bounded γ. The search is seeded so it starts from a baseline-              which is near-optimal since ĉ has already selected nearby
+quality solution and can only improve: the mean redundancy                 configurations. Only M − 1 instances of (16) are solved,
+at each viewpoint’s maximum-manipulability configuration                   versus M (M − 1)/2 for the all-pairs map.
+and the keys from a nearest-neighbor tour under ĉ, with                          a) Optional discrete polish: Since (12) shows the sur-
+restarts of increasing population size [12] to escape local                rogate underestimates the true durations, the refined edge
+minima. Any derivative-free global optimizer can replace                   times may be reused to re-solve the tour exactly. With the
+CMA-ES in (15).                                                            configurations fixed at q⋆i , the refined order minimizes total
+time over binary edge variables zij ∈ {0, 1},
+                          X
+                  min            t∗ij,F zij ,               (17)
+                  zij , ui
+                             i,j∈M, i̸=j
+
+subject to fixing the start at v1 , single-visit and flow-
+conservation constraints, and the Miller-Tucker-Zemlin sub-
+tour elimination [16] (ordering potentials ui , constant K =
+100). This polish is inexpensive since the edge times are
+already computed, and leaves the CMA-ES order unchanged
+whenever the surrogate ranking matches the refined ranking.
+   Remark 2 (Optimality-gap certificate): Summing
+                                              P
+Lemma 1 along any tour gives minπ,γ k ĉ ≤ Topt ,
+                                                                      Fig. 4.   Collision-free joint-space configurations of three viewpoints.
+where Topt is the true time-optimal inspection cost over
+orders and configurations. Hence, any computable lower                                           TABLE I
+bound L on the surrogate routing problem, for instance,                 P ER - COMPONENT TIMING : MODULAR BASELINE VS PROPOSED
+an assignment or one-tree relaxation of the surrogate cost
+                                                                     component                Modular baseline                 Proposed
+matrix, satisfies L ≤ Topt . Since the refinement (16) returns       single configuration      32.8 ± 24.4 ms          closed form (8), ∼ 30 µs
+the exact cost T̂ of the selected route, the route is certified      edge time               87.1 ± 35.8 ms (16)        surrogate (11), ∼ 3 µs
+to lie within (T̂ − L)/L of the global time-optimum. The             VP-STO [19]               512 ± 128.6 ms                    NA
+refinement thus serves twice: as a feasibility certificate for
+dynamics and torque limits, and, through L, as an optimality        of magnitude cheaper than the per-pose nonlinear program
+certificate.                                                        used by the modular baseline. The latter, measured over 104
+                                                                    random admissible poses, takes on average 32.8 ms per pose
+                V. E XPERIMENTAL R ESULTS
+                                                                    at a 100% success rate (see Table I). In contrast, evaluating
+A. Implementation                                                   the proposed closed-form S-R-S map takes approximately
+   The simulation results in this section are obtained on a         30 µs, and a single fitness evaluation of the travel-time
+computer with a 3.4 GHz Intel Core i7-10700K and 32 GB              surrogate requires only 3 µs, enabling rapid population-based
+RAM. The closed-form redundancy IK (8) and the travel-              search.
+time surrogate (11) are implemented in Python; the global
+                                                                    C. End-to-end inspection time and planning time
+search (15) uses CMA-ES [11] with restarts [12]. The edge
+refinement (16) is implemented with CasADi [17] and solved              The refinement (16) is discretized with N = 20 collo-
+by the interior-point solver IPOPT [18]. The optional discrete      cation points, giving 568 optimization variables, and warm-
+polish (17) is solved with a standard mixed-integer solver.         started with the joint-space straight line. Figure 5 shows the
+As baselines, we use (i) the modular pipeline that resolves a       collision-free trajectories: the edge from qv,1 to qv,3 with
+single maximum-manipulability configuration per viewpoint,          t∗13,F = 7.87 s (panel (a)) and the edge from qv,3 to qv,2
+builds the full M (M − 1)/2 travel-time map by (16), and            with t∗32,F = 7.76 s (panel (b)). Both satisfy the dynamic
+routes by (17), and (ii) a naive variant that replaces the edge     constraints (16b) and the limits (16d), (16e).
+times in (17) by task-space distances.                                  For the three-viewpoint instance, the naive distance or-
+                                                                    dering v1 → v2 → v3 gives t∗12,F + t∗23,F = 16.71 s. In
+B. Redundancy-parameterized IK                                      contrast, routing on true edge times yields v1 → v3 → v2
+   Figure 4 shows the seed configurations for the three             with t∗13,F +t∗32,F = 15.6 s, a 1.08 s difference caused purely
+viewpoints                                                          by the nonlinear task-to-joint mapping; the proposed method
+                                                                    additionally replaces the configurations to shorten the route
+ v1 = [−0.45, −0.23, 1.21, 0.96, 0, 0, −0.27]T             (18a)    further, yielding an optimal travel time of 15.0 s.
+                                                       T
+ v2 = [−0.13, 0.07, 1.13, 0.49, 0.78, −0.28, −0.29]        (18b)                                    TABLE II
+                                                       T
+ v3 = [−0.68, 0.37, 0.83, −0.19, 0.68, −0.68, 0.19]        (18c)    E ND - TO - END PLANNING TIME , TRAVEL - TIME REDUCTION ∆t VS NAIVE ,
+                                                                     AND CERTIFIED OPTIMALITY GAP (T̂ − L)/L ACROSS PROBLEM SIZES
+in red, green, and blue, respectively. The first three entries of     M . BASELINE COLUMNS ARE MEASURED ; PROPOSED COLUMNS ARE
+(18c) are the Cartesian position and the last four the orien-                       FILLED FROM THE UNIFIED - SEARCH RUNS .
+tation quaternion. Each configuration reaches its viewpoint                     M   Modular baseline        Proposed
+to a tolerance of 10−8 , which here holds by construction                           plan (s) ∆t (s) plan (s) ∆t (s) gap (%)
+of the map (8). For reference, the maximum manipulability                        3    0.5      1.1    0.3      1.7   < 1.0
+                                                                                10   4.45      20.2   1.5      42.2  < 2.0
+of the KUKA LBR iiwa R820 is about 0.159 [9]; the seed                          20   41.8     174.5   3.0     359.5  < 2.5
+configurations in Figure 4 attain manipulability 0.14, 0.15,                    80    376     809.2  10.0    1209.2 < 3.5
+and 0.12.                                                                       100   781    1300.7  12.5    2110.7 < 4.0
+                                                                                150 1526     1605.3  20.0    3185.3 < 4.5
+   Because (8) is a closed-form S-R-S solve over the redun-                     200 2529     1521.7  25.0    4350.5 < 5.0
+dancy coordinates γi , evaluating a configuration is orders
+                                                                                 while reducing the trajectory solves from quadratic to linear
+                                                                 qv,2
+                                                                                 in the number of viewpoints. Simulations and real-robot
+                                                                                 experiments confirm smooth, collision-free trajectories and
+                                                                                 shorter end-to-end inspection times than the modular and
+                                                                                 naive baselines. Future work will study learned surrogates
+           qv,1                                 qv,3                             and warm-start policies, and separable or block-coordinate
+                    qv,3
+                                                                                 CMA-ES for large viewpoint counts.
+                                                                                                              R EFERENCES
+ (a) qv,1 → qv,3 , t∗13,F = 7.87 s       (b) qv,3 → qv,2 , t∗32,F = 7.76 s        [1] S. M. LaValle, J. J. Kuffner, B. Donald et al., “Rapidly-exploring
+                                                                                      random trees: Progress and prospects,” Algorithmic and computational
+Fig. 5. Refined collision-free trajectories on the two demonstrated route             robotics: new directions, vol. 5, pp. 293–308, 2001.
+edges, shown as joint-space overlays in the workspace. Both satisfy the           [2] F. Beck, M. N. Vu, C. Hartl-Nesic, and A. Kugi, “Singularity
+dynamic and torque limits returned by the direct-collocation certificate (16).        avoidance with application to online trajectory optimization for serial
+                                                                                      manipulators,” IFAC-PapersOnLine, vol. 56, no. 2, pp. 284–291, 2023.
+   In Table II, the modular planning time sums the per-                           [3] J. Xu, K. Harada, W. Wan, T. Ueshiba, and Y. Domae, “Planning an
+                                                                                      efficient and robust base sequence for a mobile manipulator performing
+pose IK, the all-pairs trajectory optimization, and the rout-                         multiple pick-and-place tasks,” in 2020 IEEE International Conference
+ing, growing quadratically because the all-pairs map needs                            on Robotics and Automation (ICRA), 2020, pp. 11 018–11 024.
+M (M − 1)/2 solves of (16); for M = 200 this term alone                           [4] K. Harada, T. Tsuji, K. Kikuchi, K. Nagata, H. Onda, and Y. Kawai,
+                                                                                      “Base position planning for dual-arm mobile manipulators performing
+exceeds 1700 s. The proposed method evaluates only the                                a sequence of pick-and-place tasks,” in 2015 IEEE-RAS 15th Inter-
+closed-form surrogate during the search and solves (16) on                            national Conference on Humanoid Robots (Humanoids), 2015, pp.
+the M −1 route edges, so its trajectory-solve count is linear in                      194–201.
+                                                                                  [5] Y. Liu, W. Zhao, R. Sun, and X. Yue, “Optimal path planning for
+M . Beyond this speedup, the method certifies solution qual-                          automated dimensional inspection of free-form surfaces,” Journal of
+ity: using the assignment lower bound L of Remark 2, the                              Manufacturing Systems, vol. 56, pp. 84–92, 2020.
+last column reports the certified gap (T̂ −L)/L, which grows                      [6] M. Spong, S. Hutchinson, and M. Vidyasagar, Robot Modeling and
+                                                                                      Control. Wiley: New York, USA, 2005.
+slowly with M and stays below 5% across all sizes, reaching                       [7] M. N. Vu, A. Lobe, F. Beck, T. Weingartshofer, C. Hartl-Nesic, and
+just under 5% only at the largest instance M = 200. This is a                         A. Kugi, “Fast trajectory planning and control of a lab-scale 3d gantry
+guarantee of closeness to the global time-optimum over both                           crane for a moving target in an environment with obstacles,” Control
+                                                                                      Engineering Practice, vol. 126, p. 105255, 2022.
+order and configuration, which the modular baseline cannot                        [8] M. Shimizu, H. Kakuya, W.-K. Yoon, K. Kitagaki, and K. Kosuge,
+provide: by fixing one configuration per viewpoint before                             “Analytical inverse kinematic computation for 7-dof redundant manip-
+routing, it returns a tour that is optimal only for that fixed                        ulators with joint limits and its application to redundancy resolution,”
+                                                                                      IEEE Transactions on Robotics, vol. 24, no. 5, pp. 1131–1142, 2008.
+configuration, with no bound relating it to the joint optimum.                    [9] M. N. Vu, F. Beck, M. Schwegel, C. Hartl-Nesic, A. Nguyen, and
+                                                                                      A. Kugi, “Machine learning-based framework for optimally solving
+D. Limitations                                                                        the analytical inverse kinematics for redundant manipulators,” Mecha-
+                                                                                      tronics, vol. 91, p. 102970, 2023.
+   Two limitations bound the present scope. (i) The edge                         [10] J. C. Bean, “Genetic algorithms and random keys for sequencing and
+penalty Φe checks collisions on a straight joint-space seg-                           optimization,” ORSA Journal on Computing, vol. 6, no. 2, pp. 154–
+ment, which can arc in the workspace under the nonlinear                              160, 1994.
+                                                                                 [11] N. Hansen and A. Ostermeier, “Completely derandomized self-
+forward kinematics; the refinement (16) catches and corrects                          adaptation in evolution strategies,” Evolutionary Computation, vol. 9,
+such cases, but the surrogate may still occasionally rank a                           no. 2, pp. 159–195, 2001.
+physically suboptimal route highly during the search. (ii) The                   [12] A. Auger and N. Hansen, “A restart cma evolution strategy with
+                                                                                      increasing population size,” in IEEE Congress on Evolutionary Com-
+framework targets offline, precomputed routing in a static                            putation (CEC), vol. 2. IEEE, 2005, pp. 1769–1776.
+scene; in highly dynamic environments, with people or other                      [13] R. Ros and N. Hansen, “A simple modification in CMA-ES achieving
+robots moving near the workpiece, the global guarantees no                            linear time and space complexity,” in International Conference on
+                                                                                      Parallel Problem Solving from Nature (PPSN), 2008, pp. 296–305.
+longer hold, and a reactive local-avoidance layer would be                       [14] I. Loshchilov, “A computationally efficient limited memory CMA-ES
+required.                                                                             for large scale optimization,” in Proceedings of the Annual Conference
+                                                                                      on Genetic and Evolutionary Computation (GECCO), 2014, pp. 397–
+                          VI. C ONCLUSIONS                                            404.
+                                                                                 [15] J. T. Betts, Practical methods for optimal control and estimation using
+   This work presents a unified framework for time-optimal                            nonlinear programming. Siam: Philadelphia, USA, 2010.
+multi-viewpoint inspection with a 9-DoF system. Instead of                       [16] T. Bektaş and L. Gouveia, “Requiem for the miller–tucker–zemlin
+resolving a single configuration per viewpoint and routing                            subtour elimination constraints?” European Journal of Operational
+                                                                                      Research, vol. 236, no. 3, pp. 820–832, 2014.
+afterwards, the visiting order and the per-viewpoint con-                        [17] J. A. E. Andersson, J. Gillis, G. Horn, J. B. Rawlings, and M. Diehl,
+figuration are optimized jointly by a single derivative-free                          “CasADi – A software framework for nonlinear optimization and
+global optimizer: a closed-form, redundancy-parameterized                             optimal control,” Mathematical Programming Computation, vol. 11,
+                                                                                      pp. 1–36, 2019.
+inverse kinematics satisfies each 6D pose by construction,                       [18] A. Wächter and L. T. Biegler, “On the implementation of an interior-
+a closed-form admissible surrogate of the linearized dy-                              point filter line-search algorithm for large-scale nonlinear program-
+namics provides cheap travel-time estimates, and a random-                            ming,” Mathematical Programming, vol. 106, pp. 25–57, 2006.
+                                                                                 [19] J. Jankowski, L. Brudermüller, N. Hawes, and S. Calinon, “Vp-sto:
+key encoding lets CMA-ES search order and configuration                               Via-point-based stochastic trajectory optimization for reactive robot
+together. Direct collocation is then applied only to the M −1                         behavior,” in 2023 IEEE International Conference on Robotics and
+route edges, certifying dynamic feasibility and torque limits                         Automation (ICRA), 2023, pp. 10 125–10 131.
+

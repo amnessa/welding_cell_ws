@@ -1,0 +1,835 @@
+Distinctive Regions of 3D Surfaces
+PHILIP SHILANE and THOMAS FUNKHOUSER
+Princeton University
+
+
+Selecting the most important regions of a surface is useful for shape matching and a variety of applications in computer graphics and geometric modeling.
+While previous research has analyzed geometric properties of meshes in isolation, we select regions that distinguish a shape from objects of a different type.
+Our approach to analyzing distinctive regions is based on performing a shape-based search using each region as a query into a database. Distinctive regions
+of a surface have shape consistent with objects of the same type and different from objects of other types. We demonstrate the utility of detecting distinctive
+surface regions for shape matching and other graphics applications including mesh visualization, icon generation, and mesh simplification.
+Categories and Subject Descriptors: I.3.5 [Computer Graphics]: Computational Geometry and Object Modeling
+General Terms: Algorithms
+Additional Key Words and Phrases: Distinct features, partial matching, shape distinction, similarity, visualization
+ACM Reference Format:
+Shilane, P. and Funkhouser, T. 2007. Distinctive regions of 3D surfaces. ACM Trans. Graph. 26, 2, Article 7 (June 2007), 15 pages. DOI = 10.1145/
+1243980.1243981 http://doi.acm.org/10.1145/1243980.1243981
+
+
+
+
+1.    INTRODUCTION                                                                    alizing this idea, we define the distinction of a surface region as
+                                                                                      how useful it is for distinguishing the object from others of different
+Many problems in computer graphics, computer vision, and geo-                         types.
+metric modeling require reasoning about which regions of a surface                       This definition has an interesting implication: in order to deter-
+are most important. For example, in an object classification system,                  mine how distinctive a surface region is, we must not only consider
+a query might be compared only against the most important regions                     its properties, but we must also consider how consistent those prop-
+of a target object to provide more discriminating matches. Also in                    erties are within other instances of the same object type and how
+a mesh simplification algorithm, the importance of vertices might                     unique those properties are with respect to other object types under
+be used to determine the order in which they are decimated. In an                     consideration. For example, if we consider the biplane among other
+icon generation system, the viewpoint might be chosen so that the                     types of airplanes, we find that the wings are the most distinctive
+important regions of an object are maximally visible.                                 features. However, if we consider it as a biplane among other types
+   Although there has been significant progress in algorithms for de-                 of objects (tables, animals, cars, etc.) many of which have large flat
+termining important regions of polygonal meshes, most prior work                      regions, we find that the tail is most distinctive (Figure 1). In gen-
+has focused on geometric properties of every mesh in isolation. For                   eral, the distinctive regions of a surface will be different depending
+example, Lee et al. [2005] defined a measure of mesh saliency using                   on the granularity and range of object types under consideration.
+a center-surround operator on Gaussian-weighted mean curvatures.                         In this article, we describe methods for defining, computing, and
+Related measures of mesh importance have been defined by Gal                          utilizing surface distinction. Our approach is motivated by shape-
+et al. [2006], Li et al. [2005], Novotni et al. [2005], Gelfand et al.                based retrieval measures. We define the distinction of a surface re-
+[2005], and others. However, almost all of these methods simply                       gion based on a measure of how well a shape-based search of a
+select regions where the curvature of a surface patch is different                    database with that region as the query produces a ranked retrieval
+than in its immediate neighborhood.                                                   list with objects of the same type near the front of the list. To
+   Intuitively, the important regions of an object for recognition are                compute this measure of importance, we generate a random set
+not the ones with specific curvature profiles, but rather the ones that               of points on the surface of a mesh. Then, for each point, we com-
+distinguish it from objects of other types, i.e., the distinctive regions.            pute Harmonic Shape Descriptors (HSD) [Kazhdan 2004] at four
+For example, consider the biplane shown in Figure 1. Any five-year-                   different scales and match them to all others of the same scale in a
+old will tell you that the important features of the biplane are the                  database of meshes partitioned into object classes. The distinction
+wings and tail (Figure 1). Those features are unique to biplanes and                  of every point at every scale is computed as the discounted cumu-
+thus distinguish the biplane from other types of vehicles. Gener-                     lative gain (DCG) [Jarvelin and Kekalainen 2000] of the retrieval
+
+
+The authors would also like to thank several funding agencies that provided partial funding for this work: National Science Foundation Grants IIS-0612231,
+CCR-0093343, CNS-0406415, and IIS-0121446; Air Force Research Laboratory Grant FA8650-04-1-1718; and the Google Research Grants Program.
+Author’s address: Computer Science Department, 35 Olden Street, Princeton, NJ, 08540; email: {pshilane,funk}@cs.princeton.edu.
+Permission to make digital or hard copies of part or all of this work for personal or classroom use is granted without fee provided that copies are not made or
+distributed for profit or direct commercial advantage and that copies show this notice on the first page or initial screen of a display along with the full citation.
+Copyrights for components of this work owned by others than ACM must be honored. Abstracting with credit is permitted. To copy otherwise, to republish, to
+post on servers, to redistribute to lists, or to use any component of this work in other works requires prior specific permission and/or a fee. Permissions may be
+requested from Publications Dept., ACM, Inc., 2 Penn Plaza, Suite 701, New York, NY 10121-0701 USA, fax +1 (212) 869-0481, or permissions@acm.org.
+c 2007 ACM 0730-0301/2007/06-ART7 $5.00 DOI 10.1145/1243980.1243981 http://doi.acm.org/10.1145/1243980.1243981
+
+                                                                                     ACM Transactions on Graphics, Vol. 26, No. 2, Article 7, Publication date: June 2007.
+2      •       P. Shilane and T. Funkhouser
+
+
+
+
+                                                  Mesh                                                    Mesh Distinction
+
+Fig. 1. Distictive regions of the plane correspond to the important regions that define the object type and distinguish the plane from other types of objects.
+Regions shown in red are the most distinctive, blue are least distinctive, and green are in the middle. This result corresponds to our intuition that the wings and
+tail are important features of a plane.
+
+
+
+list generated by ranking the best matches from every object in the                     cus scene recognition algorithms [Frintrop et al. 2004]. More re-
+database and measuring how often objects from the same class ap-                        cently, they have also been applied to define measures of saliency
+pear near the front of the list [Shilane and Funkhouser 2006]. The                      for mesh processing applications. For example, Lee et al. [2005]
+distinction values are then optionally mapped onto the vertices of                      used a center-surround filter of curvature across multiple scales to
+the mesh and used for a variety of visualization and processing                         select salient regions for mesh simplification and viewpoint selec-
+applications.                                                                           tion. Similarly, Gal and Cohen-Or [2006] computed the saliency
+   The contributions of this article and its associated conference pa-                  of a region based on its size relative to the whole object, its cur-
+pers [Funkhouser and Shilane 2006; Shilane and Funkhouser 2006]                         vature, the variance of curvature, and the number of curvature
+are threefold. First, we provide a definition of surface distinction                    changes within the region, and they used this measure to guide
+that captures how distinguishing every region of a surface is with re-                  partial shape matching, self-similarity detection, and shape align-
+spect to object classes in a database. Second, we describe a practical                  ment. Li and Guskov [2005] computed surface signatures describ-
+method for computing surface distinction using shape matching al-                       ing the curvature and other properties for local regions and only
+gorithms and evaluation methods derived from information retrieval.                     keep the ones with significantly nonzero magnitude. Novotni et
+Third, we demonstrate the utility of our surface distinction measure                    al. [2005] selected points found as local extrema of the differ-
+for shape matching and several graphics applications including mesh                     ences of Gaussian filters applied to the characteristic function of the
+visualization, icon generation, and mesh simplification.                                surface.
+                                                                                           While these approaches are able to select regions that may be
+2.    RELATED WORK                                                                      visually noticable, they focus on curvature and other measures ap-
+                                                                                        propriate for manifold surfaces. Thus, they cannot be used effec-
+There has been a long history of related work in cognitive psy-
+                                                                                        tively for the majority of 3D computer graphics models which often
+chology, computer vision, computer graphics, geometric modeling,
+                                                                                        contain disjoint and intersecting polygons. More importantly, they
+statistics, and pattern recognition. In this section, we focus on tech-
+                                                                                        measure how much a region sticks out from the rest of the ob-
+niques for selecting important local regions of 3D surfaces for shape
+                                                                                        ject rather than how important the region is for defining the object
+matching and their applications for computer graphics.
+                                                                                        type.
+    Perceptual Criteria. There have been several attempts to select                        Statistical Criteria. Numerous techniques have been developed
+regions of 3D shapes that humans find visually important in object                      for selecting important features in the realm of statistical analy-
+recognition, perceptual psychology, and computer vision. For ex-                        sis and pattern recognition, which are covered in several classical
+ample, Howlett et al. [2004] used an eye-tracker to record where                        books [Duda et al. 2001; Hastie et al. 2001; McLachlan 1992]. The
+a person looks at a 3D model and then used that information to                          classical problem is, given a set of feature vectors and labeled train-
+assign importance to vertices in a mesh simplification algorithm.                       ing data, to select a subset of features that is most useful for classifi-
+While this method captures a useful notion of surface importance,                       cation. Many techniques from this field can also produce real-valued
+it is viewpoint-dependent and requires human analysis of every 3D                       importance scores for each feature. Discriminant analysis [Lachen-
+mesh, which is impractical for the large databases of 3D meshes                         bruch and Goldstein 1979] or analysis of variance (ANOVA) [Miller
+targeted by our system.                                                                 1997] selects feature vectors that are consistent within a class and
+    Several psychophysical experiments have found that the human                        have a large separation from other classes of objects. Using regres-
+visual system quickly processes regions of high curvature (e.g.,                        sion analysis, a subset of features can be selected with stepwise
+Hoffman and Singh [1997]). These findings have been applied ex-                         selection that either grows or shrinks a subset of features to op-
+tensively for object recognition in computer vision [Lowe 1999;                         timize a function [Copas 1983; Frank and Friedman 1993]. The
+2004]. For example, combinations of filters measuring edges and                         problem we address differs from classical statistical analysis be-
+local maxima of curvature in 2D images have been used to fo-                            cause these approaches assume a correspondence between features,
+ACM Transactions on Graphics, Vol. 26, No. 2, Article 7, Publication date: June 2007.
+                                                                                                        Distinctive Regions of 3D Surfaces                      •      3
+
+
+                                      Random                                                Shape                        Distinct                 Vertex
+               Mesh                   Points                     Regions                    Descriptors                  Regions                  Distinction
+
+
+
+
+     Fig. 2. Partitioning a surface into regions and computing how distinctive the regions are with respect to a set of object classes provided in a database.
+
+
+and they select dimensions of a feature vector rather than positions                 is perfectly distinctive (i.e., that region is found in only one object
+on a surface.                                                                        class), and values in between representing the degree to which the
+    In the shape matching literature, the relative rarity of local sur-              region distinguishes the object class (Figure 1).
+face patches has been used as a measure of importance to guide                          Computation of surface distinction proceeds in our system as
+several shape matching systems without requiring correspondences                     shown in Figure 2. Given a database of meshes partitioned into ob-
+between patches. Typically, representations of local shape (shape de-                ject classes, we first generate for each mesh a set of random points
+scriptors) are computed for many regions of a surface, and then they                 that are the centers of spherical regions covering its surface at mul-
+are weighted according to a measure of uniqueness when point sets                    tiple scales. Then, for every region, we compute a shape descriptor
+are aligned and/or matched. For example, Chua and Jarvis [1996]                      representing the distribution of surface area within that region. Next,
+found selective points on a surface by comparing their descriptors                   we compare the difference between all pairs of shape descriptors to
+to others in a local neighborhood and used the descriptor that was                   produce a ranked list of matches for each descriptor ordered from
+most unique for shape matching [Chua and Jarvis 1996]. Johnson                       best to worst. The ranked lists are then analyzed to produce measures
+[2000] computed the likelihood of each shape descriptor based on                     of how distinctive different local regions are, that is, how many de-
+a Gaussian distribution of the descriptors for each mesh and then                    scriptors from the same class of objects appear near the front of their
+selected only the least likely ones to speed up surface matching.                    ranked lists. These measures can be directly used to improve shape
+However, these methods only find descriptors that are rare—they                      matching applications and can also be mapped from the regions back
+do not specifically find ones that are distinctive of an object class.               onto the vertices of the mesh and used to guide mesh visualization,
+    Shan et al. [2004] used shape descriptor matching to define the                  processing, and analysis. The following sections describe each of
+importance of points on a mesh after calculating correspondences in                  these steps in detail.
+a database. This method selects points based on how well they match
+multiple points on one object (e.g., a spherical region will be selected
+if there is an object with many spherical regions in the database),                  3.1     Constructing Regions
+and thus it provides a measure of stability for shape matching rather                The first step of our process is to define a set of local regions covering
+than a measure of importance for object classification as is provided                the surface of the object. In theory, the regions could be volumetric
+by our method.                                                                       or surface patches; they could be disjoint or overlap; and, they could
+    This article provides an extended discussion of the methods first                be defined at any scale.
+proposed in Shilane et al. [2006] and Funkhouser et al. [2006].                         In our system, we construct overlapping regions defined by spher-
+In Shilane and Funkhouser [2006], the idea of using retrieval per-                   ical volumes centered on points sampled from the surface of an ob-
+formance metrics to measure shape distinction was first proposed.                    ject (Figure 3). This choice supports robust processing of arbitrary
+That paper focused on predicting the distinction of regions on a                     surface meshes with degenerate topology, and it naturally supports
+query shape, while this article focuses on the analysis of shapes                    overlapping regions at multiple scales. Formally, the database con-
+in a classified database. In Funkhouser and Shilane [2006], the                      sists of a set of meshes {M1 , . . . , Mm }, each mesh M j has a set of
+method described in this article was used to improve multipoint                      points { p1, j , . . . , pn, j } where p ∈ R 3 , and each point has a set of
+shape matching. This article provides further analysis of the bene-                  scales {s1 , . . . , sr }, where a spherical region ri, j,k has center pi, j and
+fit of using distinctive points for matching as well as visualization                radius sk . We have experimented with two different point sampling
+and mesh processing applications that utilize a measure of surface                   methods, one that selects points randomly with uniform distribution
+importance.                                                                          with respect to surface area and another that selects points at vertices
+                                                                                     of the mesh with probability equal to the surface area of the vertices’
+3.     METHODS                                                                       adjacent faces. However, they do not give significantly different per-
+                                                                                     formance, and so we consider only random sampling with respect
+In this article, we describe methods for defining, computing, and                    to surface area in the remainder of this article. Of course, other
+utilizing surface distinction, a measure of how precisely a local sur-               sampling methods that sample according to curvature, saliency, or
+face region indicates a particular class of objects. Intuitively, regions            other surface properties are possible as well. In most of our exper-
+that are common among many object classes are not distinctive (e.g.,                 iments, we consider four different scales for every point where the
+planar regions, spherical regions, etc.), while others that are found in             smallest scale has radius 0.25 times the radius of the entire object,
+only one object class are very distinctive (e.g., the ears of a bunny,               and the other scales are 0.5, 1.0, and 2.0 times, respectively. Note
+the wheels of a motorcycle, the handle of a guitar, the head of a                    that the biggest scale is just large enough to cover the entire object
+wrench, etc.). In our system, we assign a continuous value of dis-                   for the most extreme position on the surface, and the smallest scale
+tinction to every surface region at multiple scales, with 0 indicating               is large enough to contain easily recognizable shape features.
+that the region is not distinctive at all (i.e., that region could be                   Our implementation for selecting random points on a surface as
+found equally well in any object class), 1 indicating that the region                centers for these spherical regions follows the ideas of Osada et al.
+                                                                                    ACM Transactions on Graphics, Vol. 26, No. 2, Article 7, Publication date: June 2007.
+4      •       P. Shilane and T. Funkhouser
+
+
+           0.25                                   0.5                                   1.0                                 2.0
+
+
+
+
+Fig. 3. Four regions are shown with the same center point but different scales. At the 0.25 scale, the tail is included, and at larger scales, progressively more
+of the plane is included. At the 2.0 scale, the entire plane is included, even when the region is centered on the end of the plane.
+
+
+[2002]. We have modified their algorithm slightly to make sampling                       bytes), and thus it is concise enough to store in memory for hundreds
+more efficient and to stratify samples in meshes with large triangles.                   of points at several scales for thousands of meshes in a database.
+Specifically, in the first stage, we allocate a number of points to                      Second, it is rotation invariant, and thus two HSDs can be com-
+every triangle in proportion to its surface area. Then, in the second                    pared quickly without a priori alignment or searching all possible
+stage, we sample the allocated number of points from every triangle                      rotations. Third, it is fairly discriminating, according to tests by Shi-
+uniformly with respect to its surface area. This method is faster than                   lane et al. [2004]. Finally, the L 2 (Euclidean) difference between any
+Osada’s method, taking O(n) rather than O(n log n) for a mesh with                       two HSDs provides a lower bound on the L 2 difference between their
+n triangles.                                                                             corresponding shapes, and thus HSDs can be combined with other
+                                                                                         shape descriptors as a conservative prefilter in a later version of this
+3.2     Describing Shapes                                                                system.
+                                                                                            Our method for computing the HSD for all regions of a single sur-
+In the second step of our process, for each spherical region ri, j,k ,                   face starts by computing a 3D grid containing a Gaussian function
+we generate and store a shape descriptor xi, j,k which has dimension                     of the surface’s Euclidian Distance Transform (GEDT) [Kazhdan
+d. There will be many such regions for every surface, so the shape                       2004]. This function, which is one at the surface and falls off grad-
+descriptors must be quick to compute and concise to store. Since we                      ually with Euclidean distance, provides a soft penalty function for
+will be matching all pairs of the shape representations, they must be                    matching surfaces by comparison of volumes. The GEDT grid res-
+indexable and quick to compare. Also, our methods should work for                        olution is chosen to match the finest sampling rate required by the
+any input object representation, they must be independent of shape                       HSD for regions at the smallest scale; the triangles of the surface
+description, insensitive to topology, and robust to common input                         are rasterized into the grid, and the squared distance transform is
+file degeneracies. Finally, since we aim to model how distinctive                        computed and stored. Then, for every spherical region centered on
+the shape of each surface region is, they must be discriminating of                      a point sampled from the surface, a spherical grid is constructed
+similar versus dissimilar shapes.                                                        by computing the GEDT at regular intervals of radius and polar
+   There are many shape descriptors that meet some or all of these                       angles; the Spharmonickit software [SpharmonicKit 2.5 1998] is
+goals (see surveys in Bustos et al. [2005]; Iyer et al. [2005]; Tan-                     used to compute the spherical harmonic decomposition for each ra-
+gelder and Veltkamp [2004]). For example, Belongie et al. [2002]                         dius, and the amplitudes of the harmonic coefficients within each
+have used shape contexts for describing local regions of 2D im-                          frequency are stored as a shape descriptor.
+ages, and Kortgen et al. [2003] have extended their method to 3D.                           Computing 128 shape descriptors at four scales (0.25, 0.5, 1.0, and
+However, shape contexts are dependent on a particular orientation,                       2.0) for a single mesh takes approximately three minutes overall.
+and thus require alignment within a global coordinate system [Kort-                      One minute is spent rasterizing the triangles and computing the
+gen et al. 2003] or searching possible rotations as they are matched                     squared distance transform at resolution sufficient for the smallest
+[Frome et al. 2004]. Johnson and Hebert [1999] have used spin                            scale descriptors, and two minutes are spent computing the spherical
+images to represent the shapes of local regions with orientation de-                     grids and constructing the 512 harmonic shape descriptors.
+pendence on just the normal to the surface at a sample point, and
+Vranic et al. [2003] have described Fourier descriptors that can be
+used to provide invariance to all rotations except those around the                      3.3    Measuring Distinction
+surface normal. However, those methods are sensitive to normal
+orientation, which is highly variable in sparsely sampled point sets                     In the third step of our process, we compute how distinctive every
+considered in this article. Finally, Kazhdan et al. [2003] have de-                      shape descriptor is with respect to a database containing multiple
+scribed a Harmonic Shape Descriptor (HSD) that is invariant to all                       classes of objects. Our goal is to compute a continuous measure that
+rotations. The main idea is to decompose a spherical region into                         reflects how well the shape descriptor for a local region of a sur-
+concentric spherical shells of different radii, compute the spherical                    face matches others within the same class of objects relative to how
+harmonic decomposition for a function describing the shape in each                       well it matches descriptors in other classes. Descriptors whose best
+of those shells, and then store the amplitudes of the harmonic coef-                     matches are all from its own class are distinctive, while ones that
+ficients within every frequency (order) to form a feature vector for                     match descriptors in a wide variety of classes equally well are not.
+indexing and matching (see Funkhouser et al. [2003] for details).                        While we would ideally like to calculate the distinction value for all
+   In our system, we describe the shape of every spherical region                        combinations of local descriptors and at all scales, this is computa-
+by a Harmonic Shape Descriptor with 32 spherical shells and 16                           tionally infeasible. Instead, we make an independence assumption
+harmonic frequencies. We chose this shape representation for sev-                        and calculate distinction for each descriptor independently, model-
+eral reasons. First, it requires only 512 floating point values (2048                    ing distinction with an information retrieval metric.
+ACM Transactions on Graphics, Vol. 26, No. 2, Article 7, Publication date: June 2007.
+                                                                                                Distinctive Regions of 3D Surfaces                      •      5
+
+   Given the distance from the ith feature of M j to the closest de-        3.4      Mapping to Vertices
+scriptor of every other mesh in the database,
+                                                                            The final step of the process is to map the computed measure of class
+                dist(xi, j,k , Mt ) = min |xi, j,k − xb,t,k |,              distinction back onto the vertices of the mesh. While this step is not
+                                       b
+                                                                            required of all applications (e.g., shape matching), it is useful for
+we sort the distances from smallest-to-largest to create the retrieval      several mesh processing tasks (e.g., mesh simplification) that need
+list for xi, j,k . We then compute the distinction of the descriptor by     to have a measure of importance associated directly with every ver-
+evaluating a retrieval performance metric that measures how well            tex. An alternative to mapping distinction scores from samples on
+meshes in the query’s class appear near the front of the list. There are    the surface is to calculate shape descriptors at each vertex and cal-
+numerous evaluation metrics that could be used to convert a retrieval       culate distinction directly, but we have typically been working with
+list into a numeric score including the nearest neighbor, precision         a vastly smaller number of descriptors than the number of vertices
+for a fixed-length retrieval list, first or second tier, e-measure, f-      per-mesh.
+measure, discounted cumulative gain (DCG), etc. that are described             Our approach to this problem is quite straightforward. We simply
+more thoroughly by Leifman et al. [2003] and Shilane et al. [2004].         model distinction as a mixture of Gaussians. For every vertex, we
+Each of these measures has trade-offs in terms of how much of the           estimate how distinctive it is by computing a weighted average of the
+retrieval list is included in the calculation (nearest neighbor uses the    DCG values that have been computed for nearby shape descriptors
+first retrieval result, while DCG requires the full list) versus the time   for a given scale where the weights are determined by the value of a
+necessary to calculate the results (nearest neighbor could be quickest      Gaussian function of the distance between the vertex and the middle
+using an indexing structure to find the closest result and DCG the          of the surface region.
+slowest). We have selected the DCG [Jarvelin and Kekalainen 2000]              Consider mesh X consisting of a set of shape descriptors each
+retrieval measure because it has been shown to provide the most             with a center position p ∈ R 3 and distinction score defined for each
+stable retrieval measure in previous studies [Leifman et al. 2003;          scale, where D( p, s) is calculated as described in Section 3.3. For
+Shilane et al. 2004].                                                       every vertex v on the mesh of X , distinction is defined as follows.
+   Intuitively, the DCG measure of retrieval performance gives credit
+to matches within the same class at every position in the rank list                                                                 − p−v2
+
+                                                                                                                   p∈X D( p, s)e
+                                                                                                                                       2σ 2
+but weights matches near the front of the list more than ones near                               D(v, s) =                                      .
+the end of the list. More formally, to calculate the DCG for a query                                                           − p−v2
+
+                                                                                                                        p∈X e
+                                                                                                                                  2σ 2
+descriptor, a ranked list L of the best matches from each object
+is converted to a binary list G, where element G i has value 1 if              While using the Euclidean distance instead of geodesic dis-
+element L i is in the same class as the query descriptor, and value         tance ignores connectivity information, it is robust to disconnected
+0 otherwise. Discounted cumulative gain is then computed with the           meshes. Also, since the regions selected on each shape are generally
+following recursion:                                                        overlapping and nearby descriptors tend to be similar, it is reason-
+                                                                          able to assume that distinction scores change smoothly across a
+                            G1,                i =1
+               DCGi = DCG + G i , otherwise .                               mesh, and we have found that our technique for computing distinc-
+                                i−1     log2 (i)                            tion per-vertex works well in practice. In all of the following results,
+The result is then divided by the maximum possible DCG, which is            we set σ = 0.1 times the mesh radius.
+achieved if the first C elements are in the correct class, where C is
+the size of the class:                                                      4.     RESULTS
+                                        DCG N
+                      DCG =           |C|                 ,                The methods described in the previous section have been tested on
+                                 1+               1
+                                           j=2 log2 ( j)                    several databases of 3D meshes. In this section, we present images
+                                                                            depicting mesh distinction for several examples and investigate (1)
+where N is the number of shapes in the database. Thus, the DCG for a        which regions of meshes are found to be most distinctive, (2) how
+descriptor is between zero and one with better retrieval performance        mesh distinction compares to previous measures of importance (i.e.,
+corresponding to DCG values closer to one. The distinction score            saliency), and (3) how sensitive our results are to different parameter
+for a descriptor xi, j,k associated with position pi, j and scale sk is     settings.
+the DCG score calculated for the retrieval list when using xi, j,k as a
+query.                                                                      4.1      Mesh Distinction Examples
+                                                                            To help the reader understand which regions are found distinctive
+                   D(xi, j,k ) = D( pi, j , sk ) ≡ DCG.
+                                                                            by the proposed methods, we show a sampling of images depicting
+   In our system, we compute and store this measure of distinction          which regions are found to be distinctive for a variety of object
+for every shape descriptor of every object during an offline process-       classes in a variety of databases. In all images, regions shown in red
+ing phase. Comparing two descriptors takes 2.5E-6 seconds on a              are the most distinctive, blue regions are least distinctive, and green
+2.2GHz computer running Linux, and in general takes O(Sn 2 m 2 )            regions are in the middle. For example, in Figure 4, the ears of the
+time to make all pairs of comparisons, where S is the number of             Stanford Bunny are unique to rabbits (red) and thus distinguish the
+scales, n is the number of descriptors per-mesh, and m is the num-          bunny from other classes of animals, while the shape of the body
+ber of meshes in the database. This process takes 37 hours for              is not very distinctive (blue). Similarly, the head of the wrench,
+128 points at four scales for 907 meshes in the Princeton Shape             wheels of the vehicles, vase with the plant, and struts of the guitar
+Benchmark [Shilane et al. 2004]. However, it must be done only              are important parts for distinguishing each class of objects within
+once per-database during a batch processing phase, and thus we              the Princeton Shape Benchmark.
+have not found computing time to be an issue—we computing the                  Our next example shows the distinctive regions found for three
+distinction for each descriptor once, and then stored it in a file for      helicopters (all except the right-most image of Figure 5). In this case,
+use multiple times in various applications.                                 shape descriptors were computed at the 0.25 scale at 1,024 points
+                                                                            ACM Transactions on Graphics, Vol. 26, No. 2, Article 7, Publication date: June 2007.
+6      •       P. Shilane and T. Funkhouser
+
+
+
+
+Fig. 4. Distinctive regions of meshes correspond to the important regions that define their class of objects. In all images, regions shown in red are the most
+distinctive, blue are least distinctive, and green are in the middle.
+
+
+on each surface, and distinction was measured with respect to a                         all classes in the test database of the Princeton Shape Benchmark
+database of flying vehicles dominated by airplanes. The propellers                      (PSB). For thirteen of the fifteen examples, the arms are found to be
+are red (the most distinctive region) in every case, which matches                      the most distinctive region. For the other two, the top of the head is
+our intuition that the part that distinguishes a helicopter from other                  most distinctive (those two people have wider arms and a slightly
+flying vehicles is its propeller. For comparison sake, we show the                      different pose than the others). This result is interesting because the
+mesh saliency values computed by Lee et al. [2005] for the heli-                        region found to be most distinctive is not obviously what a human
+copter third from the left. The areas predicted to be salient by their                  might choose as the distinguishing feature of this class at first glance.
+approach highlight portions of the cockpit and tail due to variations                   However, the PSB test database has 92 different classes, including
+of curvature there and do not detect the importance of the propellers.                  “humans in a standing pose,” “humans in a walking pose,” “faces,”
+   A second example shows the regions that distinguish cars from                        “heads,” “skulls,” “hands,” etc., and thus it is indeed the pose of the
+other classes of vehicles (Figure 6). In this case, shape descriptors                   arms that best differentiates this class from the others. This example
+were computed at the 0.25 scale at 1,024 points, and distinction was                    points out both an advantage and disadvantage of our approach:
+measured with respect to a database containing cars, planes, and                        our method can automatically determine the differences between
+jeeps. The wheels are most distinctive (red) in all cases, although                     classes in a database, but the distinctive regions may not correspond
+for the top-left car, the front and rear of the car are equally distinctive             to semantic parts.
+probably because of the different aspect ratio of this car relative to
+other cars. Again, for comparison sake, we show the mesh saliency
+values computed by Lee et al. [2005] for the top-right car—the                          4.2    Effect of Database
+regions predicted to be salient by their approach do not correspond
+as well to distinguishing parts.                                                        A key feature of our formulation for mesh distinction is that the
+   A third example shows the regions found to be distinctive for a                      results depend on the database under consideration and how it is
+set of humans standing in a spread-eagle pose (Figure 7). In this                       partitioned into object classes. In this section, we investigate how
+case, only 256 shape descriptors were computed for each mesh at                         the distinctive regions of a surface might be affected by changes in
+the 0.25 scale, and their distinction was measured with respect to                      the database.
+ACM Transactions on Graphics, Vol. 26, No. 2, Article 7, Publication date: June 2007.
+                                                                                                     Distinctive Regions of 3D Surfaces                      •      7
+
+
+
+
+                                                                                                                                       Mesh Saliency
+
+
+Fig. 5. Visualizations of distinctive regions (red) on three helicopters with respect to a database of flying vehicles. The two right-most images show a
+comparison of distinction to mesh saliency as computed by Lee et al. [2005] for the same helicopter model.
+
+
+
+
+                                                                                                                      Mesh Saliency
+
+Fig. 6. Visualizations of mesh distinction for five cars as computed with our method at the 0.25 scale. The right-most column shows a comparison between
+distinction and saliency for the same car model. Note that the tires are consistently distinctive, but not particularly salient.
+
+
+
+
+Fig. 7. Visualizations of mesh distinction for fifteen humans. Note that the distinctive regions for humans in this pose are typically around the elbow area.
+This region best differentiates this class of objects from other classes of human models in the Princeton Shape Benchmark.
+
+
+   Figure 8 shows four images of the same biplane, the first three of             respect to a database containing different classes of planes (com-
+which are colored by mesh distinction as computed with our method                 mercial jets, fighter planes, etc.).
+at 1024 positions at the 0.25 scale, while the fourth image (bottom                  In short, the distinctive area of the biplane changes depending on
+right) shows the mesh colored by mesh saliency. The difference be-                the database under consideration. This is a very useful feature of
+tween the first three images is only that different databases were                our method, as it allows the measure to adapt to finer differences in
+used to evaluate the DCG measure during the computation of mesh                   databases with more similar object classes.
+distinction. The left-most image shows that the wings and tail are
+most distinctive with respect to the other 91 classes in the Princeton            4.3     Effect of Scale
+Shape Benchmark. The second image shows that the tail is most dis-
+tinctive with respect to a smaller database containing other classes              Another factor affecting the distinction of surfaces is the scale (size
+of vehicles (cars, jeeps). The third image from the left shows that               of the region) covered by each spherical shape descriptor. Figure 9
+the struts between the wings and cockpit are most distinctive with                compares the mesh distinction computed for a model of a dog with
+                                                                                 ACM Transactions on Graphics, Vol. 26, No. 2, Article 7, Publication date: June 2007.
+8      •       P. Shilane and T. Funkhouser
+
+
+
+
+             Princeton Shape                             Vehicle DB                          Plane DB                            Mesh Saliency
+             Benchmark
+
+                                    Fig. 8. The distinctive surfaces of the biplane depends on the database under consideration.
+
+
+
+
+                          0.25                                     0.5                               1.0                                  2.0
+
+                                    Fig. 9. As the scale of the shape descriptor increases, different surfaces become distinctive.
+
+
+respect to other quadrupeds with shape descriptors covering 0.25,                          Surface Area. The amount of surface area enclosed within each
+0.5, 1.0, and 2.0 of the mesh radius. Please note that as the scale                     region varies across the shape depending on the curvature of the
+of the shape descriptors vary, the distinctive regions vary. At the                     shape and scale of the descriptor. We might expect that regions that
+smallest scale, the head is the most distinctive region, while at the                   include a large amount of surface area are more distinctive, while
+largest scale, the most distinctive region is centered on the front feet.               regions that mostly enclose empty space are less distinctive.
+Compared to other quadrupeds in this database, at a small scale, the                       Likelihood. Previous projects [Chua and Jarvis 1996; Johnson
+head is the most distinguishing local feature. At larger scales, the                    2000] have treated shape descriptors as high dimensional feature
+aspect ratio of dogs versus taller animals such as horses causes an                     vectors and selected the least likely descriptors for matching, and
+extremity to be the center of the most distinguishing region. This                      thus we have considered shape descriptor likelihood as a good in-
+result is typical, smaller scales usually choose a region with a small                  dicator of distinction. We assumed a Gaussian distribution of shape
+part having a distinctive shape, while larger scales usually choose                     descriptors to calculate the likelihood in a manner similar to [Shilane
+an extremity that provides a distinctive center point for describing                    and Funkhouser 2006].
+the global shape of the mesh.                                                              Saliency. Shape saliency finds the regions of shapes that stick out
+   These images highlight that distinction is dependent on the scale                    and are important for visual representation [Lee et al. 2005], so we
+selected, and we have specifically preserved these differences as                       considered saliency as a property similar to distinction. Saliency
+compared to combining distinction in a multiscale method as was                         scores were calculated by the saliency.exe program (provided by
+calculated for saliency [Lee et al. 2005]. For shape matching pur-                      Chang Lee [2005]) on the vertices of a mesh, and saliency scores
+poses, descriptors can be calculated at multiple scales, so it is natural               were interpolated to the centers of the regions.
+to focus a matching technique on distinctive regions at the appro-                         We compared each of these techniques to distinction for the 907
+priate scale. We previously explored shape matching by selecting                        test models of the Princeton Shape Benchmark across all descriptor
+descriptors using multiscale distinction [Funkhouser and Shilane                        scales. We created 256 regions on each shape, created shape de-
+2006] and found better results when selecting descriptors at each                       scriptors at multiple scales, and calculated distinction for each de-
+scale independently.                                                                    scriptor. We also calculated for each position the distance from the
+                                                                                        center of mass of the shape, the amount of surface area (for regions
+                                                                                        of each scale), the likelihood based on a Gaussian distribution, and
+4.4     Comparing Distinction to Alternative Heuristics                                 the saliency score. We then calculated the correlation score [Pitman
+We next investigate how well distinction scores correspond to al-                       1993] comparing distinction values to each alternative technique at
+ternative heuristics across an entire database of shapes. Instead of                    each scale independently:
+using shape distinction, there are other possible techniques for se-                                   1               n
+lecting important regions on a shape by focusing on properties that                       r=                               (xi − x)(D( pi, j , sk ) − D(M j , sk )),
+are intrinsic to the shape.                                                                    (n − 1)σx σ D(M j ,sk ) i=1
+
+   Distance. Surfaces of a shape near the center of mass or near an                     where xi is one of the alternative techniques calculated at position
+extremity may represent important regions. We have noticed exam-                        pi, j of mesh M j , and D(M j , sk ) is the average distinction score
+ples such as Figure 1 where positions on the extremity have high                        over the n regions of M j at scale sk . We found that, in all cases,
+distinction which motivates this investigation.                                         the correlation score was between −0.04 and 0.07 where scores
+ACM Transactions on Graphics, Vol. 26, No. 2, Article 7, Publication date: June 2007.
+                                                                                                          Distinctive Regions of 3D Surfaces                      •      9
+
+
+
+
+                              Distinction                                                                Likelihood
+
+
+
+
+                               Saliency                                                                      Random
+
+
+
+
+Fig. 10. Descriptors are selected based on distinction, likelihood, saliency, or are random selection. The coloring of the sphere is based on distinction scores,
+indicating that descriptors with poor distinction scores are selected with the other techniques. A similar number of descriptors are selected for all four techniques,
+although some appear on the backside of the mesh.
+
+
+closer to either −1 or 1 indicate a linear relationship (negative                     the descriptors on the query with descriptors from target shapes.
+or positive, respectively), and values close to zero indicate little                  The error metric incorporates not only the L 2 difference between
+or no association. These correlation scores for the 1.0 scale indi-                   corresponding descriptors across all scales, but also the differences
+cate that neither distance (r = −0.04), surface area (r = 0.07),                      between interfeature distances and surface normals. Only partial
+likelihood (r = 0.04), nor saliency (r = 0.03) correlates well to                     matches that can lead to the best possible matches are popped from
+distinction.                                                                          the queue and extended to create a full correspondence of size K , and
+   While this study only considers a linear relationship between                      thus the system is able to find the optimal matches while focusing
+distinction and other properties, it is clear that each property is                   on only a small percentage of all possibilities.
+unable to consistently predict which shape surfaces match within a                       Within this matching framework, we investigate methods for se-
+class and to distinguish shapes from different classes.                               lecting a small subset of important descriptors to represent each
+                                                                                      target shape. The focus of our study is to compare distinction to
+5.    SHAPE MATCHING APPLICATION                                                      alternative techniques for selecting important descriptors. Several
+                                                                                      previous projects [Frome et al. 2004; Mori et al. 2001] randomly
+The motivating application for shape distinction is shape-based re-                   selected descriptors on the mesh surface. The least likely shape de-
+trieval of 3D meshes, an important problem for many applications in                   scriptors have been used for matching by Chua and Jarvis [1996]
+computer graphics, mechanical CAD, molecular biology, medicine,                       and Johnson [2000] under the assumption that rare descriptors
+and other fields. For this application, it is common to compute shape                 correspond to important shape features. Other projects [Gal and
+descriptors for many points on a surface, find correspondences be-                    Cohen-Or 2006; Novotni et al. 2005] have focused on salient re-
+tween them, and model shape similarity based on the distances be-                     gions where the shape sticks out or has variable curvature. By an-
+tween corresponding shape descriptors (possibly with geometric                        alyzing the distinction of the target shapes’ descriptors during an
+deformation terms based on the alignment of correspondences) [Be-                     offline phase, we hope to improve the selection step.
+longie et al. 2002; Berg et al. 2005; Chua and Jarvis 1996; Frome                        We have implemented a simple feature selection algorithm that
+et al. 2004; Gelfand et al. 2005; Johnson and Hebert 1999; Novotni                    greedily chooses the most distinctive features on a mesh with the
+et al. 2005; Shan et al. 2004; Funkhouser and Shilane 2006]. In                       constraint that no two features are too close to one another. Our al-
+this section, we investigate whether it might be possible to improve                  gorithm iteratively selects the most distinctive remaining descriptor
+the performance of local shape matching by focusing the match on                      whose position is not closer than a Euclidean distance threshold,
+distinctive surfaces of the meshes.                                                   D, to the center of any previously selected descriptor. This process
+   Our general strategy is to represent every target mesh in the                      avoids selecting many descriptors near each other on the mesh and
+database only by its most distinctive shape descriptors [Shilane and                  provides an easy way to reduce the subset size by increasing the dis-
+Funkhouser 2006]. By focusing on distinctive shape descriptors,                       tance threshold D. While this algorithm is rather simple and could
+there can still be thousands of descriptor correspondences to con-                    be improved, it provides a basis for comparing feature distinction
+sider even though many shapes in the database are poor matches                        with other measures of importance (e.g. saliency) in shape-based
+to the query. We use a priority-driven search algorithm to focus the                  retrieval. We compare our technique of using the most distinctive
+search efforts on the most promising matches, which is more fully                     descriptors against the alternatives of selecting descriptors randomly
+described in Funkhouser et al. [2006]. To briefly review, the system                  or based on the likelihood or saliency. Figure 10 shows regions se-
+maintains a priority queue of partial matches between a subset of                     lected on the same helicopter model using the four techniques. The
+                                                                                      ACM Transactions on Graphics, Vol. 26, No. 2, Article 7, Publication date: June 2007.
+10                  •    P. Shilane and T. Funkhouser
+
+               1                                                                        with the training and test sets of the Princeton Shape Benchmark
+                                                                      Distinction       (PSB). Retrieval statistics are also shown in Table I. Column 1 lists
+              0.9                                                     Likelihood        the method used for selecting descriptors for retrieval and Column 2
+              0.8                                                     Random            lists the number of descriptors K selected during matching. Columns
+                                                                      Saliency          3–6 and 7–10 show several measures of retrieval performance, in-
+              0.7
+                                                                                        cluding the nearest neighbor classification rate (NN), the average
+ Precision
+
+
+
+
+              0.6                                                                       percentage of correct matches with the first- and second- tiers of
+                                                                                        matches (1-Tier and 2-Tier, respectively), and the average DCG for
+              0.5
+                                                                                        each query (in all cases, higher scores are better, see Shilane et al.
+              0.4                                                                       [2004] for details).
+                                                                                           Looking at both the plots and tables, the first result to notice is
+              0.3
+                                                                                        that selecting features based on distinction provides better retrieval
+              0.2                                                                       performance than selecting them based on saliency, likelihood, or
+                                                                                        at random. When considering multipoint matching (K = 3) with all
+              0.1
+                    0   0.1   0.2   0.3   0.4     0.5    0.6   0.7   0.8   0.9     1    four scales on the PSB test set, the nearest neighbor (NN) score for
+                                                                                        distinction is 74.3% as compared to 66.5% for both likelihood and
+                                                Recall                                  random and 61.6% for saliency, and across all metrics distinction
+                                                                                        outperforms likelihood, random, and saliency. For single descriptor
+Fig. 11. Precision-recall plot for the training set of the Princeton Shape
+                                                                                        matching, K = 1 at the 1.0 scale, distinction (NN = 62.4%) also beats
+Benchmark.
+                                                                                        likelihood, random, and saliency with NN scores of 55.5%, 55.6%,
+                                                                                        and 53.4% respectively. Distinction shows a sizable improvement
+                                                                                        considering that differences between algorithms in other studies
+               1                                                     Distinction        are often a few percentage points [Shilane et al. 2004]. While the
+              0.9                                                    Likelihood         numbers change somewhat for the PSB training set, the qualitative
+                                                                     Random             results are the same.
+              0.8
+                                                                     Saliency              Besides investigating feature selection methods, we also com-
+              0.7
+                                                                                        pared retrieval with distinct descriptors to two other retrieval meth-
+  Precision
+
+
+
+
+              0.6                                                                       ods that provide an informative comparison for retrieval perfor-
+              0.5
+                                                                                        mance. The most common shape matching technique [Bustos et al.
+                                                                                        2005; Tangelder and Veltkamp 2004] is to use a single shape descrip-
+              0.4                                                                       tor centered at the centroid of each shape with a region size large
+              0.3                                                                       enough to include the entire shape (centroid). Matching a single de-
+              0.2
+                                                                                        scriptor at the 1.0 scale on the surface of a shape has better retrieval
+                                                                                        performance than using the centroid with DCG scores of 54.4%
+              0.1                                                                       for centroid as compared to 65.3%, 57.8%, 57.8%, and 57.4% for
+               0                                                                        distinction, likelihood, random, and saliency, respectively, on the
+                    0   0.1   0.2   0.3   0.4     0.5    0.6   0.7   0.8   0.9     1
+                                                                                        test set. The DCG score for Distinction increases to 70.6% when
+                                                Recall                                  matching with three descriptors combined at each of four scales.
+                                                                                        Of course, this improved retrieval performance comes at some cost
+Fig. 12. Precision-recall plot for the test set of the Princeton Shape Bench-           (retrieval time of 1.2 seconds versus 3 milliseconds), but we believe
+mark comparing distinction to other techniques for selecting descriptors used           that surface descriptors are preferable when retrieval performance
+in shape matching.                                                                      is critical.
+                                                                                           We next compared our technique of selecting distinctive descrip-
+                                                                                        tors versus a best-case method where an oracle selects a single de-
+color of the sphere centered on each region indicates the distinction                   scriptor from the surface of the query shape across all scales. For
+score associated with the region, where red spheres indicate higher                     each query shape, the single descriptor with the highest distinction
+distinction scores. Selecting regions based on likelihood, saliency,                    score (calculated during preprocessing) was selected to use as the
+or random selection leads to representing meshes with regions that                      query, and the closest match to each target in the database was found.
+perform poorly in retrieval tasks. A similar number of regions were                     Although this process is not usually possible in a real application
+selected for the helicoper in all cases, but some selected regions are                  (since the class of the query is generally unknown), it provides an
+not visible in Figure 10 because they appear on the backside of the                     upper bound on the retrieval performance possible with surface de-
+mesh.                                                                                   scriptors. The oracle technique has a NN score of 89.5% on the test
+   In this study, 128 shape descriptors were computed for every                         set, which dramatically outperforms all other selection techniques
+mesh and matched against a subset of the descriptors from every                         we have considered. This result suggests that future work should fo-
+other mesh. In our experiments, we explored a range of values for                       cus on improving the selection of descriptors from the query shape
+K and D and found that the relative performance of the three tech-                      and that using surface descriptors for shape matching has the poten-
+niques was consistent across all settings. In the following discus-                     tial to achieve highly accurate retrieval results.
+sion, we selected values for K and D that optimized the retrieval                          We also investigated how often the most distinctive region exists
+performance independently for descriptors selected based on likeli-                     at a particular scale. Table II shows the percentage of time a descrip-
+hood, saliency, or distinction scores as well as descriptors selected                   tor from each scale was selected by the oracle technique. On both
+randomly.                                                                               the PSB training and test sets, descriptors from every scale were se-
+   Figures 11 and 12 show precision-recall plots of retrieval results                   lected as the most distinctive, though the 1.0 scale was selected most
+achieved with the proposed method during a leave-one-out study                          often.
+ACM Transactions on Graphics, Vol. 26, No. 2, Article 7, Publication date: June 2007.
+                                                                                               Distinctive Regions of 3D Surfaces                     •      11
+
+                                                                  Table I.
+  Selecting the most distinctive descriptors from the target set improves retrieval relative to selecting based on likelihood, saliency, or
+  at random. Retrieval improves when using several local descriptors on the query (K = 3 in this result) as compared to using a single
+  descriptor. Using the most distinctive descriptors improves over using a single global descriptor (centroid), while there is still room to
+  improve upon these results since a single descriptor selected by an oracle outperforms any other technique. All experiments are with
+  meshes from the training and test sets of the Princeton shape benchmark.
+                                                        PSB Training Set                                             PSB Test Set
+        Descriptor                    NN              1-Tier       2-Tier      DCG              NN              1-Tier         2-Tier              DCG
+        Selection          K          (%)              (%)           (%)       (%)              (%)              (%)            (%)                (%)
+        Distinction        3          75.4             47.1         58.9       72.4             74.3             45.5           57.0               70.6
+        Likelihood         3          64.9             37.4         49.2       64.4             66.5             37.0           49.0               64.2
+        Random             3          68.2             39.0         50.0       65.8             66.5             36.0           47.7               63.4
+        Saliency           3          61.7             35.1         46.6       62.7             61.6             33.5           44.5               60.9
+        Distinction        1          68.0             42.4         54.5       68.6             62.4             39.0           51.3               65.3
+        Likelihood         1          55.8             31.3         43.6       59.5             55.5             29.7           40.9               57.8
+        Random             1          56.3             31.8         43.6       59.9             55.6             30.0           41.4               57.8
+        Saliency           1          54.6             30.6         42.8       59.1             53.4             29.2           40.6               57.4
+        Centroid           1          54.1             28.6         38.1       57.0             53.3             26.3           35.1               54.4
+        Oracle             1          92.6             54.6         63.4       81.1             89.5             53.5           63.3               79.7
+
+
+                         Table II.                                          We augment this basic algorithm by adjusting the error for each edge
+With the Oracle selection method, the most distinctive feature was          based on how distinctive its two vertices are. If Dv is the distinction
+selected to represent each query shape across all scales. Every scale       of mesh regions mapped onto vertex v as described in Section 3.4,
+was used for matching, though the 1.0 scale was selected most often         then the new error for every edge e is E e = Dv1 Q v1 + Dv2 Q v2 .
+for both the PSB training and test databases.                               To accentuate the difference between distinctive and nondistinctive
+                                                                            regions, however, the D for the lower 65% of vertices was set to the
+                                             Scale
+                                                                            minimal D value. After each edge is collapsed, the new vertex is as-
+     Database           0.25         0.5              1.0       2.0
+                                                                            signed an error that is the maximum of the two vertices collapsed so
+     PSB Training      18.3%        23.4%            38.5%     19.8%        that distinctive regions preserve their scores without being averaged
+     PSB Test          20.9%        27.0%            34.4%     17.6%        with nearby areas.
+                                                                               Simplification results achieved with this method are shown in
+6.    OTHER APPLICATIONS                                                    Figures 13 and 14. For the hammer example shown in Figure 13,
+                                                                            descriptors were computed for 1024 regions at scale 0.25, and their
+Finding distinctive regions on a mesh may be useful for applications        distinction was computed within the context of a database containing
+beyond shape matching. In this section, we consider two applica-            four hammers among nineteen meshes representing other classes
+tions: mesh simplification and icon generation.                             of tools (screwdrivers, wrenches, and shovels). For a database of
+                                                                            tools, the distinguishing features are generally at the functional end
+6.1     Mesh Simplification                                                 of the object away from the handle. The mesh for this hammer was
+For many applications, it is important to create a simplified version       then simplified from 1,700 triangles to 300 triangles (Figure 13)
+of a complex mesh. For example, consider an online parts catalog            using the distinction weighted error metric. Note that the head of
+where images of many tools are shown onscreen at the same time. To          the hammer is the most distinctive region of the mesh and remains
+improve rendering times, the mesh representing each tool might be           well-preserved. For comparison sake, we show simplifications to
+simplified. However, to preserve object recognition and emphasize           the same triangle counts achieved using Garland’s standard quadric
+differences within a large collection of meshes, the distinctive fea-       error and using Lee’s method of weighting the quadric error by mesh
+tures of each tool should be simplified less than the rest of the mesh.     saliency in Figure 13. Note that our method preserves the head of the
+   Most techniques for mesh simplification have focused on mini-            hammer, the most distinctive part, better than these other methods.
+mizing the geometric error in a simplified mesh (e.g., Garland and             Figure 14 shows similar results achieved when simplifying the
+Heckbert [1997]), while others have attempted to minimize errors            mesh for a horse. In this case, the head was found to be most dis-
+in the rendered images. In particular, Lee et al. [2005] used their         tinctive in the context of a database containing four horses among
+estimation of mesh saliency to weight vertices in a quadrics-based          five other classes of quadrupeds (rabbit, dog, feline, and pig). So,
+simplification scheme. We follow this work by weighting vertices            when the mesh was simplified from 97K triangles to 2K triangles,
+instead with our mesh distinction scores. Since surface distinction         the fine details in and around the horse’s head are well-preserved,
+identifies parts that are consistent within a class and distinct from       while the body is greatly simplified. Since the competing methods
+other classes, we expect the simplification algorithm to preserve dis-      do not identify these important regions of the horse as strongly, they
+tinctive features better than other approaches. While features that are     provide more simplification to the head, while preserving detail in
+salient to the human visual system may not necessarily be preserved         the creases of the body.
+with our approach, less distinguishing features will be simplified
+which, under extreme simplification, will produce a mesh caricature.        6.2      Icon Generation
+   To review, quadric error simplification works by contracting the
+edge that has the least quadric error. The quadric error for each vertex    With the increasing size of 3D model collections, quickly presenting
+is a measure of how far that vertex has moved during simplification.        models to a user is an ongoing problem. Whether the application is
+                                                                            ACM Transactions on Graphics, Vol. 26, No. 2, Article 7, Publication date: June 2007.
+12       •       P. Shilane and T. Funkhouser
+
+
+
+
+Fig. 13. Simplification results using Garland’s method, mesh saliency, and distinctive regions. Notice that more details are preserved in the head of the hammer
+by focusing on distinctive surfaces.
+
+
+
+viewing a catalog of objects or presenting retrieval results in a search                icon is focused on the tail region because that region distinguished
+engine, the important features of shapes must be shown clearly to                       planes from many other classes of shapes, but perhaps the tail is
+the user, perhaps with icons. Focusing the icon on the features that                    not the most semantically important feature to humans. However,
+distinguish different classes of shapes could help increase compre-                     it should be clearly stated that our measure of distinction is based
+hension.                                                                                on 3D shape matching not 2D image matching, and thus it is not
+   Most previous work on icon generation has focused on the prob-                       guaranteed that the regions determined to be most distinctive by
+lem of viewpoint selection, that is, positioning a camera oriented                      our method will match the ones most visually recognizable by a
+towards the center of the object. Vázquez et al. [2001] selected the                   human. Nonetheless, we find that our simple method based on mesh
+position that maximized the entropy of the viewed mesh where the                        distinction produces good icons in most cases.
+optimal view would see all of the faces of the mesh with the same
+relative projected area. Blanz et al. [1999] studied the preferences
+of users and found that views at an angle to the major axis were se-                    7.   CONCLUSION AND FUTURE WORK
+lected. Using their own definition of mesh saliency, Lee et al. [2005]
+selected views that maximized the visibly salient regions.                              In summary, we have defined distinctive regions of a 3D surface to
+   We have developed a method for generating icons that displays                        be those whose shape provides the best retrieval performance when
+only the most distinctive region of a mesh. Our algorithm is quite                      matched against other shapes in a database of objects partitioned
+simple. After computing shape descriptors at the 0.25 scale for many                    into classes. This definition produces measures of distinction that
+points on the mesh, we select the single most distinctive position                      adjust to the types of classes in the database and provides shape
+with respect to a chosen database. We then produce an image of                          information at multiple scales. For a number of examples, we have
+the mesh zoomed in such that the view frustrum exactly covers that                      shown that the most distinctive parts are consistent within a class
+most distinctive region. The camera angle is chosen by the computer                     and typically correspond to identifiable parts of a surface. We have
+automatically with one of many possible heuristics or by interactive                    also shown how distinctive regions can be used to improve shape
+user control.                                                                           matching as well as guide several applications in computer graphics
+   We find that this simple method produces useful icons for many                       including mesh simplification and icon generation.
+classes of objects. For example, Figure 15 shows automatically gen-                        There are several strengths and weaknesses of our method that
+erated icons for six shapes in the Princeton Shape Benchmark. Note                      should be considered and addressed in future work. First, the shape
+that the images show the region of the object that best distinguish it                  descriptor (HSD) used in our implementation is not the most de-
+from other classes of objects, and thus might be more readily rec-                      scriptive possible. Recent work by Funkhouser et al. [2006] has
+ognized than images of the entire object. For many meshes (such                         shown that the Fourier Shape Descriptor has better retrieval perfor-
+as the turtle, wrench, and car), large and recognizeable features are                   mance than the HSD. However, a strength of our approach is that it
+visible in the icon. Showing a limitation of our approach, the biplane                  is independent of a particular shape descriptor. So, in future work,
+ACM Transactions on Graphics, Vol. 26, No. 2, Article 7, Publication date: June 2007.
+                                                                                                    Distinctive Regions of 3D Surfaces                     •      13
+
+
+                           97K tri                               2K tri                             2K tri zoom
+
+
+
+
+                                             Traditional Simplification Garland et al. [1997]
+
+
+
+
+                                             Mesh Saliency Simplification Lee et al. [2005]
+
+
+
+
+                                                  Distinct Region Simplification
+Fig. 14. Simplification results using Garland’s method, mesh saliency, and distinctive regions. Notice that details of the eyes and nose are better preserved
+using our method, while using mesh saliency areas are preserved throughout the horse’s body.
+
+
+
+we intend to investigate using more descriptive (but perhaps more                 is required to calculate likelihood or descriptors selected randomly.
+expensive) shape descriptors to define mesh distinction.                          Since distinction can be calculated during the preprocessing of the
+   Second, the retrieval measure (DCG) used in our implementation                 database, we believe it is a worthwhile step to dramatically improve
+is slow to compute; it requires a full retrieval list to be constructed           retrieval performance. As discussed in Section 3.3, an alternative to
+for every shape descriptor. Calculating distinction for the shape                 DCG is to use a measure that only requires a fixed number of nearest
+database takes approximately 2.75 minutes per-shape, while calcu-                 neighbors to be found (e.g., E-measure), whose computation can be
+lating saliency takes 4.3 seconds per-model and less than a second                accelerated by indexing.
+                                                                                 ACM Transactions on Graphics, Vol. 26, No. 2, Article 7, Publication date: June 2007.
+14       •       P. Shilane and T. Funkhouser
+
+
+
+
+                                              Fig. 15. Icons showing the most distinctive surface region for each mesh.
+
+   The third area for future work is to study methods for incre-                        BERG, A., BERG, T., AND MALIK, J. 2005. Shape matching and object
+mentally updating distinction values as a database changes. With                          recognition using low distortion correspondence. In IEEE Computer Vi-
+our current definition, as shapes are added or removed, distinction                       sion and Pattern Recognition (CVPR).
+scores must be recalculated for the entire database. By changing                        BLANZ, V., TARR, M., BUELTHOFF, H., AND VETTER, T. 1999.            What
+the definition of distinction (e.g. an approximation to DCG), it may                      object attributes determine canonical views? Perception. 575–599.
+be possible to dramatically speed up the time to insert or remove
+                                                                                        BUSTOS, B., KEIM, D., SAUPE, D., SCHRECK, T., AND VRANIĆ, D. 2005.
+shapes while preserving accurate distinction scores. A distinction
+                                                                                          Feature-based similarity search in 3D object databases. ACM Comput.
+measure that only requires the first few retrieval results (such as
+                                                                                          Surv. 37, 4, 345–387.
+First-Tier) could be updated efficiently using an indexing structure
+built on bounding regions that include the nearest neighbors for                        CHUA, C. AND JARVIS, R. 1996. Point signatures: A new representation
+each descriptor. The trade-offs with an approximation scheme in-                          for 3D object recognition. Int. J. Comput. Vision 25, 1, 63–85.
+volve bounding the error as well as the possible overhead of storing                    COPAS, J. 1983. Regression, prediction, and shrinkage. J. Royal Statist.
+extra information with each shape.                                                        Soc. Series B (Methodological) 45, 3, 311–354.
+   Fourth, our implementation has focused on distinction in 3D sur-                     DUDA, R., HART, P., AND STORK, D. 2001.       Pattern Classification, 2nd
+face shape. While this is well-motivated for some applications (e.g.,                    ed. John Wiley & Sons, New York, NY.
+shape matching), perhaps other approaches based on distinction in                       FRANK, I. E. AND FRIEDMAN, J. H. 1993. A statistical view of some
+2D images of 3D shapes would be better for others (e.g., icon gener-                      chemometrics regression tools. Technometrics 35, 2 (May), 109–
+ation and mesh simplification). Our algorithms for icon generation                        135.
+and shape matching are first steps; we believe that there is a wealth of
+                                                                                        FRINTROP, S., NCHTER, A., SURMANN, H., AND HERTZBERG, J. 2004.
+new ways to utilize mesh distinction in these and other applications
+                                                                                          Saliency-based object recognition in 3D data. In Proceedings of the
+in computer graphics.
+                                                                                          IEEE/RSJ International Conference on Intelligent Robots and Systems.
+                                                                                          Sendai, Japan.
+ACKNOWLEDGMENTS
+                                                                                        FROME, A., HUBER, D., KOLLURI, R., BULOW, T., AND MALIK, J. 2004.
+The authors would like to thank Doug DeCarlo, Szymon
+                                                                                          Recognizing objects in range data using regional point descriptors. In
+Rusinkiewicz, Joshua Podolak, and the Princeton Graphics group
+                                                                                          European Conference on Computer Vision (ECCV). 224–237.
+for useful discussions about this project.
+                                                                                        FUNKHOUSER, T., MIN, P., KAZHDAN, M., CHEN, J., HALDERMAN, A.,
+REFERENCES                                                                                DOBKIN, D., AND JACOBS, D. 2003. A search engine for 3D mod-
+BELONGIE, S., MALIK, J., AND PUZICHA, J. 2002. Shape matching and                         els. Trans. Graph. 22, 1, 83–105.
+  object recognition using shape contexts. IEEE Trans. Patt. Analy. Mach.               FUNKHOUSER, T. AND SHILANE, P. 2006. Partial matching of 3D shapes
+  Intell. 24, 24, 509–522.                                                                with priority-driven search. In Symposium of Geometry Processing.
+ACM Transactions on Graphics, Vol. 26, No. 2, Article 7, Publication date: June 2007.
+                                                                                                Distinctive Regions of 3D Surfaces                     •      15
+
+GAL, R. AND COHEN-OR, D. 2006. Salient geometric features for partial        LI, X. AND GUSKOV, I. 2005. Multi-scale features for approximate align-
+  shape matching and similarity. ACM Trans. Graph. 25, 1 (Jan.), 130–150.      ment of point-based surfaces. In Symposium on Geometry Processing.
+GARLAND, M. AND HECKBERT, P. S. 1997. Surface simplification using             Vienna, Austria.
+  quadric error metrics. In Proceedings of SIGGRAPH 1997. 209–216.           LOWE, D. 1999. Object recognition from local scale-invariant features. In
+GELFAND, N., MITRA, N., GUIBAS, L., AND POTTMAN, H. 2005. Ro-                  Proceedings of the International Conference on Computer Vision. Vol. 2.
+  bust global registration. In Symposium on Geometry Processing. Vienna,       1150–1157.
+  Austria.                                                                   LOWE, D. 2004. Distinctive image features from scale-invariant key-
+HASTIE, T., TIBSHIRANI, R., AND FRIEDMAN, J. 2001. The Elements of             points. Int. J. Comput. Vision 60, 2 (Nov.), 91–110.
+  Statistical Learning: Data Mining, Inference, and Prediction. Springer-    MCLACHLAN, G. J. 1992. Discriminant Analysis and Statistical Pattern
+  Verlag, Berlin, Germany.                                                     Recognition. Wiley-Interscience, New York, NY.
+HOFFMAN, D. D. AND SINGH, M. 1997. Salience of visual parts. Cogni-          MILLER, R. G. 1997. Beyond ANOVA: Basics of Applied Statistics. Chap-
+  tion 63.                                                                     man & Hall/CRC, New York, NY.
+HOWLETT, S., HAMILL, J., AND O’SULLIVAN, C. 2004. An experimental            MORI, G., BELONGIE, S., AND MALIK, J. 2001. Shape contexts enable
+  approach to predicting saliency for simplified polygonal models. Pro-        efficient retrieval of similar shapes. In IEEE Computer Vision and Pattern
+  ceedings of the 1st Symposium on Applied Perception in Graphics and          Recognition (CVPR).
+  Visualization.                                                             NOVOTNI, M., DEGENER, P., AND KLEIN, R. 2005. Correspondence gen-
+IYER, N., JAYANTI, S., LOU, K., KALYANARAMAN, Y., AND RAMANI, K.               eration and matching of 3D shape subparts. Tech. rep. CG-2005-2, Uni-
+  2005. Three dimensional shape searching: State-of-the-art review and         versität Bonn.
+  future trends. Comput.-Aid. Design 37, 5, 509–530.                         OSADA, R., FUNKHOUSER, T., CHAZELLE, B., AND DOBKIN, D. 2002.
+JARVELIN, K. AND KEKALAINEN, J. 2000. IR evaluation methods for re-            Shape distributions. ACM Trans. Graph. 21, 4, 807–832.
+  trieving highly relevant documents. In 23rd Annual International ACM SI-   PITMAN, J. 1993. Probability. Springer-Verlag, Berlin, Germany.
+  GIR Conference on Research and Development in Information Retrieval.       SHAN, Y., MATEI, B., SAWHNEY, H. S., KUMAR, R., HUBER, D., AND HEBERT,
+JOHNSON, A. 2000. Surface landmark selection and matching in natural           M. 2004. Linear model hashing and batch ransac for rapid and accurate
+  terrain. In IEEE Conference on Computer Vision and Pattern Recognition       object recognition. In IEEE International Conference on Computer Vision
+  (CVPR). Vol. 2. 413–420.                                                     and Pattern Recognition.
+JOHNSON, A. AND HEBERT, M. 1999. Using spin-images for efficient             SHILANE, P. AND FUNKHOUSER, T. 2006. Selecting distinctive 3D shape
+  multiple model recognition in cluttered 3-D scenes. IEEE PAMI 21, 5,         descriptors for similarity retrieval. In Shape Modeling International. 108–
+  433–449.                                                                     117.
+KAZHDAN, M. 2004. Shape representations and algorithms for 3D model          SHILANE, P., MIN, P., KAZHDAN, M., AND FUNKHOUSER, T. 2004. The
+  retrieval. Ph.D. thesis, Department of Computer Science, Princeton Uni-      Princeton Shape Benchmark. In Shape Modeling International. 167–178.
+  versity.                                                                   SPHARMONICKIT 2.5. 1998. Fast spherical transforms: Spharmonickit.
+KAZHDAN, M., FUNKHOUSER, T., AND RUSINKIEWICZ, S. 2003. Rotation               http://www.cs.dartmouth.edu/∼geelong/sphere/.
+  invariant spherical harmonic representation of 3D shape descriptors. In    TANGELDER, J. AND VELTKAMP, R. 2004. A survey of content based 3D
+  Symposium on Geometry Processing. 167–175.                                   shape retrieval methods. In Shape Modeling International. 145–156.
+KORTGEN, M., PARK, G.-J., NOVOTNI, M., AND KLEIN, R. 2003. 3D                VÁZQUEZ, P.-P., FEIXAS, M., SBERT, M., AND HEIDRICH, W. 2001. View-
+  shape matching with 3D shape contexts. In 7th Central European Seminar       point selection using viewpoint entropy. In Proceedings of the Vision
+  on Computer Graphics.                                                        Modeling and Visualization Conference (VMV’01). Aka GmbH, 273–
+LACHENBRUCH, P. AND GOLDSTEIN, M. 1979. Discriminant analysis.                 280.
+  Biometrics 35, 1 (March), 69–85.                                           VRANIC, D. V. 2003. An improvement of rotation invariant 3D shape
+LEE, C. H., VARSHNEY, A., AND JACOBS, D. W. 2005. Mesh saliency. In            descriptor based on functions on concentric spheres. In IEEE International
+  ACM SIGGRAPH. ACM Press, New York, NY, 659–666.                              Conference on Image Processing (ICIP’03). Vol. 3. 757–760.
+LEIFMAN, G., KATZ, S., TAL, A., AND MEIR, R. 2003. Signatures of 3D
+  models for retrieval. In the 4th Israel-Korea Bi-National Conference on
+  Geometric Modeling and Computer Graphics. 159–163.                         Received October 2006; revised April 2007; accepted April 2007
+
+
+
+
+                                                                             ACM Transactions on Graphics, Vol. 26, No. 2, Article 7, Publication date: June 2007.
+

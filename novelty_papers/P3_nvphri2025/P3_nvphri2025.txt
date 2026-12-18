@@ -1,0 +1,1203 @@
+                                         NVP-HRI: Zero Shot Natural Voice and Posture-based Human-Robot
+                                         Interaction via Large Language Model
+                                         Yuzhi Laia , Shenghai Yuanb,∗ , Youssef Nassara , Mingyu Fanc , Thomas Webera and Matthias Rätscha
+                                         a University Reutlingen, Alteburgstraße 150, Reutlingen, 72762, Germany
+                                         b Nanyang Technological University, 50 Nanyang Avenue, Singapore, 639798, Singapore
+                                         c Donghua University, 849 Zhongshan West Street 9, Shanghai, 200051, China
+
+
+
+                                         ARTICLE INFO                                        ABSTRACT
+                                         Keywords:                                           Effective Human-Robot Interaction (HRI) is crucial for future service robots in aging societies.
+                                         Human-robot interaction, Intent recog-              Existing solutions are biased toward only well-trained objects, creating a gap when dealing with new
+arXiv:2503.09335v1 [cs.RO] 12 Mar 2025
+
+
+
+
+                                         nition, Multi-modality perception, Large            objects. Currently, HRI systems using predefined gestures or language tokens for pretrained objects
+                                         Language Models, Unsupervised Inter-                pose challenges for all individuals, especially elderly ones. These challenges include difficulties in
+                                         action                                              recalling commands, memorizing hand gestures, and learning new names. This paper introduces NVP-
+                                                                                             HRI, an intuitive multi-modal HRI paradigm that combines voice commands and deictic posture.
+                                                                                             NVP-HRI utilizes the Segment Anything Model (SAM) to analyze visual cues and depth data,
+                                                                                             enabling precise structural object representation. Through a pre-trained SAM network, NVP-HRI
+                                                                                             allows interaction with new objects via zero-shot prediction, even without prior knowledge. NVP-HRI
+                                                                                             also integrates with a large language model (LLM) for multimodal commands, coordinating them
+                                                                                             with object selection and scene distribution in real time for collision-free trajectory solutions. We
+                                                                                             also regulate the action sequence with the essential control syntax to reduce LLM hallucination risks.
+                                                                                             The evaluation of diverse real-world tasks using a Universal Robot showcased up to 59.2% efficiency
+                                                                                             improvement over traditional gesture control, as illustrated in the video https://youtu.be/EbC7al2wiAc.
+                                                                                             Our code and design will be openly available at https://github.com/laiyuzhi/NVP-HRI.git.
+
+
+
+                                         1. Introduction                                                               et al., 2023a, 2024b,a) for those who need robot services, as
+                                                                                                                       shown in Fig. 1.
+                                             In a rapidly evolving society, the emergence of new                            Language-based solutions have an increasing potential in
+                                         objects poses challenges to individuals and robots, partic-                   embodied AI applications, including tasks such as imitation
+                                         ularly in interacting with objects of unknown names. This
+                                                                                                                       learning, planning, control, and HRI (Jeon et al., 2024;
+                                         is a significant hurdle for effective human-robot interaction
+                                                                                                                       Zhao et al., 2023; Vemprala et al., 2023). However, relying
+                                         (HRI), especially for the elderly or sick who rely on robot                   on large language models (LLMs) for object perception
+                                         assistance. With an aging population and rising labor costs,                  often requires a supervised model and an understanding
+                                         there is growing interest in utilizing mobile manipulators                    of semantic meaning (Esfahani et al., 2019a; Liao et al.,
+                                         (Li et al., 2023b; Ren et al., 2011) or novel robot platforms
+                                                                                                                       2023; Yin et al., 2023; Ji et al., 2024a; Yin et al., 2024),
+                                         (Gonçalves and Santos, 2023; Cao et al., 2023b; Tang et al.,
+                                                                                                                       which poses challenges when encountering rare or unknown
+                                         2024) to address these challenges. A key factor for the                       objects. LLMs also have other problems, like hallucination
+                                         success of future robotics services is ensuring that Human-                   for untrained tasks and tedious syntax structures. Despite
+                                         Robot Interaction (HRI) remains intuitive and adaptable to                    these challenges, they serve as inspiration for new research
+                                         a wide range of objects (Alonso-Martín et al., 2017; Lu                       efforts.
+                                         et al., 2023; Nguyen et al., 2024a). However, existing HRI
+                                                                                                                            To address the challenge of unknown objects and im-
+                                         frameworks heavily rely on pre-trained detector networks
+                                                                                                                       prove HRI intuitiveness, we propose NVP-HRI, a zero-
+                                         (Esfahani et al., 2020; Gu et al., 2022; Yang et al., 2024b; Xu               shot natural multi-modal HRI approach integrating voice
+                                         et al., 2024b) or often require mastering complex gestures or                 and posture commands via LLM (Lai et al., 2025). NVP-
+                                         are prone to ambiguity when describing complex scenarios                      HRI makes use of the pre-trained Segment Anything Model
+                                         (Ende et al., 2011; Vanc et al., 2023; Gamboa-Montero et al.,                 (SAM) (Kirillov et al., 2023) to select areas of interest
+                                         2023), which is impractical for the elderly and even for
+                                                                                                                       and enable zero-shot inference of point clouds for unknown
+                                         ordinary people. There are significant domain gaps to bridge
+                                                                                                                       objects. Our method also incorporates an LLM to compile
+                                         for intuitive HRI with rare objects (Yang et al., 2022; Cao                   actions and goals, ensuring collision-free real-time trajec-
+                                             ∗ Corresponding author                                                    tory solutions. The generated action sequences are subject to
+                                                 Yuzhi.Lai@Reutlingen-University.DE (Y. Lai); shyuan@ntu.edu.sg        further cross-check for content accuracy and safety, enabling
+                                         (S. Yuan); Youssef.Nassar@Reutlingen-University.DE (Y. Nassar);               efficient construction of complex control sequences.
+                                         fanmingyu@dhu.edu.cn (M. Fan); Thomas.Weber@Reutlingen-University.DE
+                                         (T. Weber); Matthias.Raetsch@Reutlingen-University.DE (M. Rätsch)
+                                                                                                                            Our main contributions are summarized below:
+                                              ORCID (s): 0009-0002-9976-7422 (Y. Lai); 0009-0003-1887-6342 (S.
+                                         Yuan); 0009-0007-2867-4030 (Y. Nassar); 0000-0002-0492-4708 (M. Fan);              • We propose NVP-HRI, a multi-modal HRI framework
+                                         0000-0002-2932-2308 (T. Weber); 0000-0002-8254-8293 (M. Rätsch)                      for robot manipulators, efficiently segmenting zero-
+                                                                                                                              shot unknown objects and fusing them with parallel
+
+
+                                         Yuzhi Lai, et al.: Preprint submitted to Elsevier                                                                                         Page 1 of 19
+                                                          NVP-HRI
+
+
+
+
+Figure 1: Proposed voice-posture fusion HRI method has superior efficiency in manipulating untrained objects and requires no
+memorization of key syntax, which is ideal for elderly and healthcare applications.
+
+
+
+      multi-modal inputs to construct complex temporal          Some researchers (Weber et al., 2020) have implemented a
+      control sequences and references.                         distillation-based method using gaze with a head-mounted
+                                                                eye tracker to detect unknown objects. However, this method
+    • Our system utilizes an LLM to generate robot con-         relies on the accuracy of the hardware as well as precise
+      trol sequences, incorporating language, posture, and      gazing at the target object for an extended period of time,
+      zero-shot inference input. This effectively prevents      which is inefficient. In addition, using and carrying an eye
+      collisions without human intervention and mitigates       tracker can be a challenge for the elderly. Depth cameras
+      semantic errors. We achieve this by carefully structur-   (Ji et al., 2022; Xu et al., 2024a), as the most commonly
+      ing input representations and output tokens to address    used hardware devices in HRI, also have capabilities in the
+      hallucination issues of LLMs, ensuring both safety        detection of unknown objects. The fixation-based unknown
+      and performance.                                          object segmentation approach (Großmann et al., 2014) was
+    • We benchmark our system against state-of-the-art          proposed by combining RGB images and depth maps. Using
+      HRI methods, showing strong performance with min-         the Graph Cut algorithm (Boykov and Kolmogorov, 2004)
+      imal syntax memorization and rapid input speed. Our       as an intermediate step and refining it with the Grab Cut
+      system will be open source on https://github.com/         algorithm (Rother et al., 2004), this approach demonstrates
+      laiyuzhi/NVP-HRI.git.                                     notable improvements in processing speed. However, de-
+                                                                spite these optimizations, the processing time requires more
+                                                                than two seconds per image. Our proposed NVP-HRI uses
+                                                                pretrained SAM (Kirillov et al., 2023) to obtain point cloud
+2. RELATED WORK                                                 and accurate representation of zero shot objects. Compared
+    Object detection (Wang et al., 2015) plays a crucial role   to HRI methods using supervised pre-trained models (Vanc
+in HRI systems, enabling robots to interact accurately with     et al., 2023; Stepputtis et al., 2020; Constantin et al., 2022),
+the world (Li and Yuan, 2024). As the standard of living        our approach is more suitable for real-world challenges on
+increases, the requirements for object detection also need      object detection brought by the increase in living standards.
+to increase, particularly in zero-shot rare object detection    Furthermore, our method does not require users to wear
+(Esfahani et al., 2021). Existing systems predominantly rely    additional equipment (Deng et al., 2024a,b), enhancing us-
+on pre-trained supervised networks, such as Mask R-CNN          ability and efficiency.
+(Hameed et al., 2022), YOLO (Li et al., 2023b), and SSD              In recent years, developing efficient, intuitive and natural
+(Wang et al., 2022). The training of these networks relies      HRI methods has become a key research priority for future
+on a large number of annotated datasets such as ImageNet        service robots. Some systems rely on singular modality
+(Deng et al., 2009), Microsoft COCO (Lin et al., 2014),         input, such as gesture (Vanc et al., 2023), tactile (Wang
+Jacquard (Depierre et al., 2018; Li and Yuan, 2024) and         et al., 2024), surface electromyography (EMG) (Zhang et al.,
+MCD (Nguyen et al., 2024b). However, these supervised           2024) and audio input (Skrzypek et al., 2019; Huang et al.,
+models have problems in dealing with rare (Cao et al.,          2023). However, gesture-based methods require the user to
+2024b), unknown or new objects (Yuan and Wang, 2014).           accurately memorize and execute gestures corresponding to
+Some works (Weber et al., 2020; Großmann et al., 2014) ex-      the predefined commands, which is a challenge. The tactile
+plored new modalities to deal with unknown objects (Zhou        input generally uses only the pressure sensor arrays. This
+et al., 2023), such as using a head mounted eye tracker (We-    allows the user to express only a relatively simple intention
+ber et al., 2020) or a depth camera (Großmann et al., 2014).
+
+Yuzhi Lai, et al.: Preprint submitted to Elsevier                                                                  Page 2 of 19
+                                                           NVP-HRI
+
+with low accuracy. EMG signals can only predict simple           fusion HRI models (Constantin et al., 2022) still need im-
+human intentions and cannot perform complex human in-            provements to understand the context in 3D spaces and
+tentions, such as clearing the desktop. The audio input (Yang    manage interactions and behaviors. In our proposed sys-
+et al., 2023, 2024b) is prone to ambiguity when describing       tem, we address these limitations by selecting the Segment
+complex scenarios (Yuan et al., 2024) because sentences          Anything Model (SAM) (Kirillov et al., 2023) over other
+can be interpreted in multiple ways. To improve the intu-        unsupervised segmentation models due to its superior ability
+itiveness of HRI, we propose the NVP-HRI system, which           to extract detailed structural object representations and ease
+combines the strengths of posture and natural language. This     of implementation. This, combined with depth camera data,
+multimodal approach allows users to select objects with          allows the LLM to better understand 3D scenes (Esfahani
+deictic posture, avoiding the need for detailed or ambiguous     et al., 2019b; Ji et al., 2024b; Chen et al., 2024; Ma et al.,
+descriptions, while commands are given in natural language,      2024) and plan collision-free trajectories based on human
+eliminating the necessity to memorize complex gestures.          intentions.
+    Multimodal HRI approaches (Wang et al., 2017; Deng               When it comes to trajectory (Xu et al., 2024c; Bai et al.,
+et al., 2022; Zhou et al., 2023; Yang et al., 2024a) show        2024; Hu et al., 2025) and action generation, traditional
+great potential to solve these issues. Fusion of gesture and     approaches have focused on methods such as preset greedy
+facial expression (Li et al., 2023a) is proposed to categorize   search (Garrett et al., 2018; Feng et al., 2024), behavior trees
+human emotions for HRI. However, simple fusion is not ca-        (Tadewos et al., 2022), deep learning-based solution (Wu
+pable of understanding complex human intentions. However,        et al., 2018, 2019b,c,a, 2021) or Bayesian inference (Jain
+simple fusion methods are not sufficient for understanding       and Argall, 2018; Cao et al., 2022). Recently, the integration
+complex human intentions. In recent years, wearable mixed        of LLMs (Vemprala et al., 2023) into the generation of
+reality (MR) devices, such as Apple Vision Pro, have shown       robot actions (Qi et al., 2024) was examined, establishing
+promise as multimodal HRI input devices (Li et al., 2024d,b;     a pipeline to translate human intentions into robot action
+Park et al., 2024; Nguyen et al., 2023; Yang et al., 2024c).     sequences using an LLM. However, LLMs face limitations
+Despite their potential, these devices come with steep learn-    in directly accessing sensor data, while Vision Language
+ing curves, heavy weights, and high costs, making them           Models (Constantin et al., 2022) often require significant
+unlikely to be widely adopted in elderly care and medical        computational resources to generate sets of 2D embeddings
+applications. In contrast, our proposed NVP-HRI system is        (Liu et al., 2025). These embeddings frequently contain
+based solely on a microphone (Lei et al., 2025) and a depth      errors and uncertainties, especially when encountering pre-
+camera Xu et al. (2024a), eliminating the need for users to      viously unseen objects. Furthermore, LLMs are prone to
+wear additional devices. This makes it more accessible and       generating incorrect responses due to hallucination prob-
+suitable for everyday use, particularly in settings of elderly   lems. Consequently, such LLM+VLM systems are prone
+care and patient assistance.                                     to errors and mistakes, often requiring multiple trials to
+    Although robotics in the medical field often focuses on      achieve success. To generate reliable action sequences, the
+surgical assist robots (Bian et al., 2023; Mahmood et al.,       symbolic action sequences generated by LLM are checked
+2022) and rehabilitation robots (Shah et al., 2024), these       by visualizing the trajectory. To minimize hallucination, we
+applications face stringent safety requirements and the need     formulate prompts and impose constraints on the output
+to handle complex and variable situations (Li et al., 2024a),    response tokens generated by LLM.
+delaying widespread adoption. Service robots for elderly
+care and patients, on the other hand, show more immedi-
+                                                                 3. PROBLEM DEFINITION
+ate potential. Current systems for the elderly or patients
+often require complex gestures or verbal commands due to             An overview of our proposed NVP-HRI is shown in Fig.
+ineffective information integration. Leveraging LLMs with        2. Our purpose is to create parallel multi-modal commands
+robust reasoning offers promise for enhancing multimodal         for rare or unknown objects, utilizing SAM to derive struc-
+data processing. It can be applied to variable aspects of HRI    tural objects representation (See Fig 3). These commands
+(Zhang et al., 2023), including social robots with special-      and representations are then processed to generate real-time
+ized knowledge (Caruccio et al., 2024; Khennouche et al.,        collision-free solutions via a token-constrained LLM.
+2024) and robot task planning (Singh et al., 2023). However,
+there is still a large gap between innovations and practical     3.1. System Overview
+applications Cao et al. (2020). LLMs can generate human-             Structural objects representation:
+like responses, but they can also generate inappropriate or          We represent the objects in the scene by classifying all
+even harmful content or actions due to the hallucination         objects as 3D point cloud clusters denoted  ∈ ℝ3 . We
+problem. Recently, we have seen many applications (Huang         perform a structural representation of each cluster denoted
+et al., 2023) that utilize pre-trained LLM with VLM to           as Γ(⋅) ∈ ℝ7 including cluster index 𝑖 ∈ ℝ, cluster height
+understand and interact with the environment (Jin et al.,        ℎ ∈ ℝ, cluster width 𝑤 ∈ ℝ, cluster thicknesses 𝑑 ∈ ℝ, and
+2025; Li et al., 2024c). However, it is generally based on       3D cluster centroid position 𝛾 ∈ ℝ3 . 𝑞(𝑡) ∈ ℝ7 denotes the
+language-only solutions. LLM-based posture and language          state of the robot end effector at time t, including the 6D pose
+                                                                 and the opening angle of the gripper. Consequently, the en-
+                                                                 vironment tuple  that includes the robotic arm manipulator
+
+Yuzhi Lai, et al.: Preprint submitted to Elsevier                                                                  Page 3 of 19
+                                                            NVP-HRI
+
+
+
+
+Figure 2: System Overview.  represents verbal command,  represents posture references,  is mapping vocal features to text,
+Γ represent the 3D cluster of the scene object,  is the mapping to get the target intention,  is the mapping to get the action
+sequences.
+
+
+
+and structural representation of the objects can be formed by     3.2.1. Verbal Command Sequence
+ = (Γ(𝑖, ℎ, 𝑤, 𝛾), 𝑞(𝑡)).                                            Verbal language input is used to compile a set of com-
+     Intention definition: In order for LLM to control the        mands and metrics due to its intuitive and naturalness. We
+manipulator 𝑞(𝑡) using structural object representation Γ, the    divide  into three types:
+complete human intention 𝐼 is inferred from a set of sparse
+keywords , which is decomposed into target references                • Action command: designated for prospective actions.
+𝐼𝑡 , action reference 𝐼𝑎 and metric references 𝜆. Our pro-            • Approval command: used to confirm the location of
+posed NVP-HRI system utilizes RGBD and audio sensors                    the selected object.
+to generate verbal input commands  and human posture .
+Target references 𝐼𝑡 identify the specific object with which a        • Metric references: designed as an optional part of
+human intends to interact based on . The action reference              human intention 𝐼. This command could include vari-
+𝐼𝑎 indicates the anticipated interaction with the target object         ables such as the angle of tilt for pouring or movement
+based on . Metric references 𝜆 serve to enhance input                  velocity.
+verbal information based on .
+                                                                  The mapping  converts all verbal inputs into text and
+3.2. Parallel Multi-modal Commands                                executes a query task to obtain the action intention 𝐼𝑎 and
+   Our multi-modal HRI includes verbal input commands             the metric 𝜆.  is defined as:
+ and human posture  . The detailed meaning of the list of
+multimodal command sequences can be found below.                        (𝐼𝑎 , 𝜆) = ()                                     (1)
+
+Yuzhi Lai, et al.: Preprint submitted to Elsevier                                                                  Page 4 of 19
+                                                              NVP-HRI
+
+3.2.2. Deictic Posture                                              command. 𝐼𝑡1 and 𝐼𝑡2 denoted the target intention of each
+    Deictic posture is a specific type of human posture used        syntax command. NVP-HRI comprises a series of robotic
+to indicate or point to an object, location, or direction. It       actions characterized by increasing complexity:
+involves gestures such as pointing with a finger, hand, or arm
+                                                                        • Without a clear goal: reset position, drop, move, etc.
+to direct attention and provide context in communication.
+NVP-HRI utilizes the RGBD input to generate the human                   • With targeted intention: pick, place, pour, etc.
+postures represented by . The mapping to obtain the target
+intention based on the representation of the structural object
+Γ from the human postures is denoted as:                            4. Methodology
+                                                                        Our application scenario involves indoor service for the
+      𝐼𝑡 = (, Γ)                                           (2)    elderly, where the robot must perform tasks ordered by hu-
+                                                                    mans efficiently and naturally. Some objects in this scenario
+The extended line 𝓁 of the right forearm of an operator             are rare and may not be recognized by pre-trained models.
+extracted from  represents the deictic posture and the object      To address this, NVP-HRI includes various modules, such as
+closest to the vector 𝓁 as the target intention 𝐼𝑡 . The distance   verbal command understanding, zero-shot semantic segmen-
+of an object in the structural representation Γ𝑘 ∈ Γ with           tation by pretrained SAM, deictic posture estimation, action
+the centroid position of the 3D groups 𝛾 𝑘 to the vector 𝓁 is       sequence generation, and execution.
+described as 𝑑 𝑘 (𝑙, 𝛾):
+           |(𝓁 − 𝓁 ) × (𝓁 − 𝛾 𝑘 )|
+                                                                    4.1. Verbal Commands Understanding
+      𝑑𝑘 = |                     |                                       In the verbal commands understanding module, the in-
+              2    1     1
+                                                             (3)
+                 |𝓁2 − 𝓁1 |                                         tention and action metric are estimated from the raw audio
+                 |        |
+                                                                    input . This mapping  consists of two steps. The first step
+Where 𝓁1 and 𝓁2 are two random points from the vector 𝓁.
+                                                                    is the conversion of speech to text. The second step involves
+    By integrating the multi-modal HRI command sequence
+                                                                    a query task to recognize the intention and the action metric.
+ and the structural object representation Γ, we can have
+                                                                         After comparing various approaches (Trabelsi et al.,
+good estimate of the human intention 𝐼, which encompasses
+                                                                    2022; Alpha Cephei, 2023; Radford et al., 2023), we decided
+the object intention 𝐼𝑎 , action intention 𝐼𝑜 , and metric pa-
+                                                                    to utilize the VOSK API (Trabelsi et al., 2022) based on the
+rameter 𝜆:
+                                                                    following criteria: (1) Recognition accuracy, (2) Recognition
+      𝐼 ≜ (, Γ)                                            (4)    efficiency, and (3) Capability to identify individual speakers.
+         = (𝐼𝑎 , 𝐼𝑡 , 𝜆)
+                                                                    4.2. Zero-Shot Semantic Segmentation
+    In our proposed system, we employ GPT4 (Brown et al.,                The semantic segmentation module extracts the repre-
+2020) to decode a multimodal command sequence  into                sentation of structural objects in the robot base frame by
+human intention 𝐼, denoted by mapping . The robot action           utilizing pre-trained SAM 1 (Kirillov et al., 2023). As shown
+sequences 𝑎 are derived from the intention of humans 𝐼              in Fig. 3, the extracted semantic mask may contain incorrect
+through the mapping  ∶ 𝑎 = (𝐼). This mapping is                   semantic meanings from the zero-shot prediction, which we
+also performed utilizing GPT4. Finally, the action sequences        will ignore and will never be used in the system. Instead,
+cross-checked by the swept volume model and our proposed            the texture and appearance clustering and grouping should
+system are used to control the state of the end effector 𝑞(𝑡)       remain relatively stable to provide rough estimates of object
+to fulfill the human intention 𝐼.                                   contours. In a random scene, we may have as many 2D
+                                                                    clusters as possible. We then use the default calibration
+3.3. Construction of Complex Commands                               values , stored in the RGBD camera, to generate the
+    Various action commands require various specifications          reprojection matrix to project the RGBD 2D pixel 𝑝 into 3D
+for the intention of the target. Simple tasks specify only the      point clouds 𝐶  through 𝐶  = 𝑝. Thus, sets of 3D cluster
+intention of the action and have no target intention (e.g.,         candidates can be obtained in the camera frame. Here, we
+move to the initial position). For a human intention such           limit the size of interactable objects to be within the width of
+as pick up this exotic fruit, both the action and the target        the manipulator end effector for interactions. Larger objects
+intentions are necessary. In home service scenarios, human          are stored for further scene understanding but are not used
+action intentions often occur in sequences, such as pick up         for reference object selection. Subsequently, the transform
+the exotic fruit and give it to me. In order to achieve this        matrix 𝐵 𝐶 (Tsai and Lenz, 1989) is performed to obtain the
+goal, any two robotic actions in our multimodal HRI can be          3D point cloud of the object in the robot base frame through
+                                                                    𝐵  = 𝐵  𝐶 . Where, 𝐶  denoted a point in the point cloud
+constructed together:                                                          𝐶
+                                                                    in the camera frame and 𝐵 (.) denote a point in the point
+                                                                    cloud in robot base frame represented as 𝐵 (𝑥, 𝑦, 𝑧). The
+       = (1 , 2 ) = (𝐼𝑎1 , 𝐼𝑡1 , 𝐼𝑎2 , 𝐼𝑡2 , 𝜆)           (5)    object position 𝛾 in the scene is outlined as the centroid of
+                                                                    the object point cloud in the robot base frame:
+Here, 1 and 2 denote the individual syntax commands.
+𝐼𝑎1 and 𝐼𝑎2 denoted the intention of action of each syntax              1 Checkpoint: vit_l, Input Size: 1024 × 1024 × 3
+
+
+
+Yuzhi Lai, et al.: Preprint submitted to Elsevier                                                                          Page 5 of 19
+                                                             NVP-HRI
+
+
+
+
+Figure 3: Input and Output of SAM: Out of three objects, only two have correct semantic meanings. However, all of them are
+segmented correctly.
+
+
+
+                                                                   In the context of collision-free action sequence generation,
+                                                                   an extensive understanding of the operational environment
+               1 ∑
+                 𝑁
+                         1    ∑
+                              𝑁
+                                 1        ∑
+                                          𝑁
+      𝛾𝑘 = (        𝑥𝑘 ,    𝑦𝑘 ,    𝑧𝑘 )                    (6)    and the mission itself is required. To facilitate this process
+               𝑁 𝑖=1 𝑖 𝑁 𝑖=1 𝑖 𝑁 𝑖=1 𝑖                             naturally, we need a large language model for backend pro-
+                                                                   cessing. To do that, we select GPT-4-turbo 2 (Brown et al.,
+Where (𝑥𝑖 , 𝑦𝑖 , 𝑧𝑖 ) denotes the coordinates of a random point
+                                                                   2020) for several reasons: its ability to encode high-level
+with index 𝑖 in the point cloud of object 𝑘 in the robot base
+                                                                   environmental representations, its ability to process complex
+frame. The 3D clusters centroid position 𝛾 𝑘 is then used
+                                                                   natural language commands, its 3D spatial understanding,
+to calculate the distance, as described in Eq. 3. The object
+                                                                   and its ease of integration due to user-friendly API interfaces
+width 𝑤 , thickness 𝑑, and the object height ℎ are defined
+                                                                   and extensive pre-built samples. These features make GPT-
+as:
+                                                                   4-turbo highly adaptable for a variety of scenarios. Acting
+      𝑤 = max 𝑥𝑘 − min 𝑥𝑘                                   (7)    as the central processor, GPT-4 handles multi-modal inputs
+                   𝑘
+       ℎ = max 𝑦 − min 𝑦     𝑘                                     and generates robot action sequences efficiently, ensuring
+                                                                   smooth, collision-free operation aligned with human inten-
+       𝑑 = max 𝑧𝑘 − min 𝑧𝑘                                         tions.
+ The width, denoted by 𝑤, will be used for the end effector             In order to address the potential issues of hallucination
+opening, while 𝑤, 𝑑 and ℎ together are used for the path           as well as tedious syntax structures in LLM, we formulate
+planning of the end effector and the cross-check of the            prompts and impose constraints on the output response
+trajectory.                                                        tokens generated by the LLM. The prompt, as shown in Fig.
+                                                                   4, is structured into three separate components:
+4.3. Deictic Posture Estimation
+     This module is utilized to infer the intended object of           1. Action constraints: restricts the usages of actions.
+interest. To ensure the system functionality, the upper half of           LLM is limited to utilizing these actions for construct-
+the human body must be captured with an RGBD camera at                    ing robot action sequences.
+a sufficient distance, resulting in a larger area of interaction       2. Trajectory constraints: limit specific requirements for
+compared to a Leap Motion-based solution. This can be                     the planning of the real-time trajectory, where it is
+considered as a hidden benefit of our approach. After that,               necessary to define the units and the coordinate axes.
+we utilized OpenPose (Cao et al., 2017) to track 2D human
+skeletons within the RGB image. Subsequently, the aligned              3. Example tasks: illustrate the execution of similar tasks
+depth map is used to estimate the 3D human skeletons  in                 and provide guidance on task planning strategies using
+the camera frame. The direction line 𝓁 of the extended right              LLM. By following this constraint, LLM will replicate
+forearm of the operator is then chosen as the direction of the            the example task.
+deictic posture.
+     The intended object of interest can be computed in each           As shown in Fig 4, the GPT-generated plan first recon-
+frame in real-time. However, the relevant location becomes         structs the structural representation of the scene to determine
+accessible only when the verbal approval command is iden-          the positions, widths, and heights of the manipulated objects
+tified. The precision and robustness of the deictic posture are    and obstacles. Subsequently, the safe height is established
+evaluated in the following chapters.                               based on trajectory constraints, and finally, the action se-
+                                                                   quences are generated according to action constraints and
+4.4. Action Sequence Generation and Execution                           2 We use GPT-4-turbo with version 2024-04-09 and the training data
+    The translation of human intention 𝐼 into a sequence of        retrieved in December 2023.
+actions 𝑎 for a robot is achieved by the mapping function .
+
+Yuzhi Lai, et al.: Preprint submitted to Elsevier                                                                          Page 6 of 19
+                                                            NVP-HRI
+
+
+
+
+Figure 4: The prompt is divided into action constraints, trajectory constraints, and example tasks, followed by a cross-check.
+Cross-check results are fed back to the LLM, and if a collision is detected, a new trajectory is generated. Only sequences that
+pass the cross-check are executed by the robot, resembling a closed-loop control system as in classical control theory.
+
+
+
+trajectory constraints, forming a trajectory awaiting cross-      of failure causes, such as the exact location of a collision.
+check mechanism. This trajectory needs to be able to avoid        This explanatory feedback helps GPT-4 adjust effectively in
+collisions. The format of the action sequences is determined      subsequent reasoning. If 𝔸 ∩ 𝔹 = ∅, then the trajectory
+by the examples in the prompt to ensure uniformity.               is collision-free. As shown in Fig. 4, the visualization of
+                                                                  the collision-free trajectory can be carried out efficiently by
+4.5. Cross-Check Mechanism                                        the proposed solution. After passing the cross-check, the
+    To plan a collision-free trajectory, LLM also needs to        robot executes the action sequences, resembling a closed-
+incorporate the spatial relations of objects in the scene         loop feedback system as in traditional control theory. The
+through the structural representation of the objects. To fur-     cross-check mechanism significantly improves the accuracy
+ther enhance the safety and accuracy of NVP-HRI, the              of collision-free trajectory generation and ensures safer task
+generated action sequences are subsequently cross-checked.        execution, increasing the success rate of collision-free tra-
+The decision to lift an object or move it horizontally is         jectories from 73% to 94% compared to direct trajectory
+largely determined by GPT, which operates as a black-box          generation.
+system with embedded common sense reasoning. In the
+demo given in Fig. 2, GPT likely chose to lift the object to      4.6. Human-Robot Interaction
+avoid the obstacle because other options, such as moving              Human-robot interaction in our proposed NVP-HRI
+in front of or behind the obstacle, might pose risks of           is accomplished by multi-modal command sequences, in
+potential collisions, such as with occluded objects or swept-     which the user communicates intentions through verbal
+area collisions. Decision making is context-dependent and         command sequences and deictic posture. Multi-modal com-
+fully depends on common sense. In other scenarios, the GPT        mands are processed by , and visual feedback is provided
+might choose a sloped movement to maintain observability          through the graphical user interface to improve interaction
+of the system. This demonstrates that GPT, as a pre-trained       accuracy and robustness.
+black-box model, possesses an inherent level of common                1) The user gives an action command by voice, which
+sense and can adapt to different situations effectively.          is estimated by  as the user action intention. 2) While
+    Hence, in our proposed system, the object to be manipu-       commanding the voice, the operator also has to make a
+lated is restricted by the trajectory constraints embedded in     deictic posture giving the target object through mapping
+the prompts along the generated trajectory to cross obstacles     . With the approval command, the user determines the
+from above. In the cross-check process, the manipulated           selection of the target object. 3) The user can optionally
+object and obstacle are simplified to two rectangular shapes      give a metric command, which is estimated by  as the
+based on their structural representations Γ𝑀 and Γ𝑂 . 𝔸 =         metric parameter for the human intention. In NVP-HRI, the
+∪𝑎∈[𝑎𝑠 ,𝑎𝑒 ] Γ𝑀 𝜓(𝑎) represents the swept volume of the ma-       users express intentions using verbal commands and deictic
+nipulated object along the trajectory 𝜓 from the start action     postures via process , while receiving visual feedback (see
+sequence 𝑎𝑠 to the end action sequence 𝑎𝑒 , as indicated by its   Fig. 7) from the graphical user interface.
+structural representation Γ𝑀 . 𝔹 = Γ𝑂 denotes the volume of           Transitioning from multi-modal command sequence to
+the obstacle, as determined by the structural representation      human intention involves:
+Γ𝑂 . If 𝔸 ∩ 𝔹 ≠ ∅, then there is a collision in the trajec-
+tory. Under this circumstances, GPT-4 provides feedback               1. User determines verbal action command. If needed, a
+on the generated trajectory, including detailed explanations             user selects a target.
+
+
+Yuzhi Lai, et al.: Preprint submitted to Elsevier                                                                  Page 7 of 19
+                                                            NVP-HRI
+
+   2. System calculates target object using deictic posture 𝓁         ∙ (ℎ𝑜𝑚𝑒, −, −, −, −), (𝑡ℎ𝑟𝑜𝑤, −, −, −, −)
+      and 3D object position 𝛾.
+                                                                      ∙ (𝑝𝑖𝑐𝑘, 𝑢𝑛𝑘𝑛𝑜𝑤𝑛 𝑜𝑏𝑗𝑒𝑐𝑡, −, −, −)
+   3. Optional metrics references 𝜆 enhance robotic manip-
+                                                                      ∙ (𝑝𝑖𝑐𝑘, 𝑢𝑛𝑘𝑛𝑜𝑤𝑛 𝑜𝑏𝑗𝑒𝑐𝑡, 𝑝𝑢𝑡, 𝑏𝑜𝑤𝑙, −)
+      ulation.
+                                                                      ∙ (𝑝𝑖𝑐𝑘, 𝑐𝑢𝑝, 𝑝𝑜𝑢𝑟, 𝑢𝑛𝑘𝑛𝑜𝑤𝑛 𝑜𝑏𝑗𝑒𝑐𝑡, 𝑎𝑛𝑔 = 90◦ )
+   4. User confirms intention using finish character.
+                                                                      ∙ Multistep tasks: add water and pass, pour muesli and
+    These are all verbal instructions given to the participants         add milk.
+in the experiment.
+                                                                  5.3. Benchmarking Criteria
+5. EXPERIMENT                                                         The primary objective is to measure the duration of user
+                                                                  interaction with general objects and the success rate for each
+     The experiment aims to validate the superiority of our       given scenario. The secondary objective is to evaluate the
+proposed NVP-HRI. To achieve this goal, we divide our ex-         user-friendliness of the NVP-HRI. The performance of these
+periment into offsite survey approaches and onsite physical       scenarios is demonstrated in the provided videos.
+trials. We conduct field offsite surveys to engage as many        Remark: To allow the existing method to work and to con-
+people as possible to collect the expected user experience to     duct fair benchmarking in efficiency and time analysis, we
+reflect intuitiveness and efficiency. With a set of survey can-   use a common recognizable item, such as cups and bowls.
+didates, some agreed to our invitation and performed onsite       Otherwise, the existing method often cannot work with
+tests to verify accuracy and precision. Thus, we can perform      unknown items. The tests with rare objects are conducted
+the quantitative analysis of the proposed HRI framework.          separately, as other methods fail to recognize the objects.
+Furthermore, we verified the robustness of our proposed           To minimize order effects during baseline comparisons, we
+method for interacting with unknown objects and conducted         tested the accuracy and duration of the interaction of all
+perception tests in a real-world environment in an elderly        participants between the baseline methods and our pro-
+care center to showcase the qualitative value of the proposed     posed method, employing different interaction orders. We
+HRI framework.                                                    conducted two-way ANOVA (Analysis of variance) to de-
+                                                                  termine the effect of the order of interaction methods and
+5.1. Environment Setup                                            the age group of the participants on the comparison of
+    The experiment environment setup resembles a typi-            effectiveness and precision.
+cal living room scenario. An Intel D435i RGBD camera
+is strategically placed to oversee the area, providing clear      5.4. Baseline Selections
+visibility of humans on the sofa, as well as the UR robot              In our study, we benchmark our approach against other
+manipulator and table. The RGB output of the camera is            state-of-the-art gesture-based HRI methods (Vanc et al.,
+1024 × 768 × 3, and the depth map is aligned with the RGB         2023), NLP (Natural Language Processing)-based meth-
+image, resulting in an output of 1024×768×1. To adapt to the      ods (Stepputtis et al., 2020), and VLM (Vision Language
+input requirements of different models (e.g., YOLOv5 and          Model)-based methods (Constantin et al., 2022). These base-
+SAM), the camera’s output is resized to the corresponding         lines are chosen because all these methods have open source
+dimensions. At present, we are utilizing the microphone on        implementations and are somewhat similar to our approach.
+the notebook for processing, as no dedicated audio device is      Most existing multimodal approaches (Stiefelhagen et al.,
+available.                                                        2004; Krupke et al., 2018) do not have open-source source
+    Our system has been tested with 20 participants of dif-       code for comparison, which prevents us from making direct
+ferent age groups in this environment, as depicted in Fig. 7.     comparisons. The gesture-based (Vanc et al., 2023) utilizes
+We instructed participants to act as if they were unable to       a fixed position leap motion (Weichert et al., 2013) sensor to
+move normally and to depend on the robot arm to transport         capture the structure of the hand bone. The NLP and VLM
+items within their reach. The objective was for the robot         methods (Stepputtis et al., 2020; Constantin et al., 2022)
+arm to retrieve the necessary items for the participants.         use natural language sentences to direct the actions of a
+When testing our proposed system, some of these items,            robot. NLP-based method (Stepputtis et al., 2020) integrate
+such as charcoal brioche and exotic tropical fruits, were         word embedding, attention mechanisms, and probabilistic
+not recognized by the pre-trained object detection model          reasoning to recognize objects described in natural language,
+or humans. Overall, this creates a realistic environment for      while VLM-based method (Constantin et al., 2022) utilize
+testing the HRI system.                                           the CLIP visual-language model (Radford et al., 2021) to
+                                                                  resolve ambiguities of object selection and help users formu-
+5.2. Description of Experimental Scenarios                        late clearer expressions. However, based on feedback from
+    In the experimental scenarios, a series of manipulation       participants in experiments and surveys, there are limitations
+experiments were devised to explore the increasing com-           to each of the compatible methods:
+plexity of human intention, denoted as
+𝐼 = (𝐼𝑎1 , 𝐼𝑡1 , 𝐼𝑎2 , 𝐼𝑡2 , 𝜆):                                     1. The gesture-based method requires users to remember
+                                                                         complex gestures compromising HRI intuitiveness, as
+
+Yuzhi Lai, et al.: Preprint submitted to Elsevier                                                                  Page 8 of 19
+                                                                     NVP-HRI
+
+                   Ac�on                               Approval                            16    Ours              NLP-Based
+                                                                                                 Gesture-Based     VLM-Based
+                                                                                           14
+                                                                                           12
+
+
+
+
+                                                                         Interaction Time[s]
+                                                                                           10
+   pick      put      pour    throw     home      there      ﬁnish
+                                                                                            8
+                    Metric                                                                  6
+                                                   More than 30                             4
+            90°                                     gestures                                2
+                                                  Only common                               0   pick A           pick A put in B   pick A pour in B
+   angle ninety     speed high low               natural language                                                                  with 90 degrees
+                                                                                                                   Scenariaos
+Figure 5: Typical gestures utilized within gesture-based HRI
+system (Vanc et al., 2023) with their respective verbal com-                Figure 6: Duration of user interaction to enter the same
+mands.                                                                      commands as the gesture-based HRI and NLP-based HRI, our
+                                                                            system required less time compared to hand gesture-based HRI
+                                                                            and NLP-based HRI.
+       shown in Fig. 5. Those are the gesture commands that
+       we ask the participant to memorize
+                                                                            pouring it at a 90-degree angle into one of the bowls (S3).
+   2. The Leap Motion’s fixed position and limited field of                 24 participants were recruited from the local university, 8 of
+      view require the user to maintain their hand above the                whom were over 51 years old. All participants were fluent
+      sensor, posing challenges for all participants.                       in English and received verbal instructions on the NVP-
+                                                                            HRI without undergoing formal training or practice sessions.
+   3. The natural language sentences struggle with distin-                  Each participant completed scenarios S1 through S3 in a
+      guishing between similar objects in different locations               distinct order of interaction methods, repeating each method
+      and with unknown objects.                                             five times within each scenario. The experiment results,
+   4. VLM-based methods require an interactive dialog in                    depicted in Fig. 6, show that our system consumes 59.2%
+      order to select a target object and are, therefore, slow              less time than gesture-based HRI, 65.2% less time than NLP-
+      and unable to discriminate between the same objects.                  based HRI and 64.8 % less time than VLM-based HRI. This
+                                                                            experiment highlights the enhanced efficiency of NVP-HRI
+     Additional, the object detection modules of the baseline               in interaction within a complex 3D environment.
+methods we chose for comparison are based on supervised                         We categorized the participants into three different age
+models (e.g., FRCNN 3 (Ren et al., 2016) and YOLOV5 4 (Li                   groups: those aged 18-35 belonged to the younger group,
+et al., 2023b)). Methods relying on the precise pronunciation               those aged 36-50 belonged to the middle group, and those
+of objects cannot handle unknown objects. Therefore, for                    aged 51-65 belonged to the older group. Table 1 shows the
+baseline comparisons, we compare the duration and accu-                     mean duration of interaction for participants in different age
+racy of the interaction using common objects.                               groups to enter the same command in different scenarios
+                                                                            with different HRI methods.
+                                                                                In order to further analyse the effect of age and the
+6. RESULTS AND DISCUSSION                                                   effect of interaction order, a two-way ANOVA is conducted
+    We evaluated the performance of our proposed NVP-                       to compare the effect of age group and interaction orders
+HRI through a series of challenging experiments designed                    on interaction duration across different scenarios. Table 2
+to assess criteria such as location robustness, accuracy, effi-             indicates that the order of interaction methods does not have
+ciency, and user experience.                                                a significant effect on the duration of the interaction (𝑃 >
+                                                                            0.05). However, for baseline interaction methods including
+6.1. Comparison of Effectiveness and Intuitiveness                          gesture-based (Vanc et al., 2023), NLP-based (Stepputtis
+    Our experimental scenario consisted of two cups with                    et al., 2020), and VLM-based (Constantin et al., 2022),
+the same shape and different colors, two bowls with the                     age groups have a significant effect on interaction duration
+same shape and different colors, and a plate. To evaluate                   across scenarios (𝑃 < 0.05). Post-hoc comparisons using
+the duration costs of user interaction, we asked participants               the Tukey HSD test (Tukey, 1949) show that there are
+to enter the same commands and intentions using different                   significant differences in interaction duration between the
+HRI approaches in different orders, including picking up one                younger and older groups and almost between all middle and
+of the cups (S1), picking up one of the cups and putting                    older groups for all interaction methods from the beginning
+it on the plate (S2), and picking up one of the cups and                    of the study in all scenarios (𝑃𝑎𝑑𝑗 < 0.05). In contrast, for
+    3 Network: Resnet101, Input Size: 1024 × 768 × 3                        our proposed method, age groups have no significant effect
+    4 Checkpoint: YOLOv5l, Input Size: 640 × 640 × 3                        on the duration of interaction in different scenarios (𝑃𝑎𝑑𝑗 >
+
+
+Yuzhi Lai, et al.: Preprint submitted to Elsevier                                                                                  Page 9 of 19
+                                                                     NVP-HRI
+
+Table 1
+Interaction Duration in Different Scenarios for Different Age Groups.
+
+
+                                                                         Interaction Duration (𝑠) ↓
+              Method
+                                                   𝕐                                     𝕄                                  𝕆
+                                      S1         S2          S3           S1         S2            S3          S1          S2          S3
+            Gesture                 4.93 ±     9.61 ±      11.67 ±      5.13 ±     9.89 ±        11.75 ±     5.92 ±      11.31 ±     13.03 ±
+      (Vanc et al., 2023)            0.84       0.96        0.44         0.32       0.90          0.71        0.82        0.40        1.00
+             NLP                    6.63 ±     11.73 ±     13.11 ±      6.87 ±     12.21 ±       13.11 ±     7.97 ±      13.11 ±     14.07 ±
+    (Stepputtis et al., 2020)        0.41       0.71        0.76         0.60       0.30          0.86        0.54        0.91        0.40
+             VLM                    6.28 ±     10.94 ±     15.03 ±      6.62 ±     10.87 ±       14.67 ±     7.66 ±      12.22 ±     16.62 ±
+    (Constantin et al., 2022)        0.53       0.89        0.81         0.64       0.52          0.52        0.33        1.07        0.78
+           NVP-HRI                  2.55 ±     4.23 ±      5.12 ±       2.08 ±     3.80 ±        5.01 ±      2.17 ±      4.19 ±      6.14 ±
+            (Ours)                   0.49       0.99        0.88         0.80       0.67          0.80        0.36        0.64        0.44
+                𝕐 : younger age group of 18-35 y.o., 𝕄: Middle-aged group of 36-50 y.o., 𝕆: Older age group of 51-65 y.o..
+                           Best results are in bold. The rest of the paper follows the same naming convention.
+
+Table 2
+Two-Way ANOVA and Post-Hoc for Interaction Duration
+
+
+                                             Two-Way ANOVA                                                 Post-Hoc
+     Scenario      Method
+                                     Age group           Interaction order           𝕄 vs 𝕆                 𝕄 vs 𝕐              𝕆 vs 𝕐
+                                         ∔        †                                ◦              ⊛
+                                𝐹 (2, 18)       𝑃        𝐹 (3, 18)      𝑃         𝑃𝑎𝑑𝑗       reject    𝑃𝑎𝑑𝑗     reject       𝑃𝑎𝑑𝑗     reject
+                    VLM          15.340       0.000∗      0.730       0.547      0.001         true   0.392      false     0.001       true
+                   Gesture        4.059       0.035       0.513       0.678      0.089        false   0.838      false     0.028       ture
+        S1
+                    NLP          17.716       0.000∗      1.679       0.206      0.000∗        true   0.633      false     0.000*      true
+                  NVP-HRI         0.713       0.556       1.411       0.269      0.939        false   0.258      false      0.417      false
+                    VLM           0.599       0.623       6.144       0.009      0.011         true   0.982      false     0.017       true
+                   Gesture        9.702       0.001       0.467       0.708      0.005         true   0.755      false     0.000∗      true
+        S2
+                    NLP           1.507       0.246       9.144       0.002      0.039         true   0.340      false     0.001       true
+                  NVP-HRI         1.411       0.269       0.712       0.557      0.939        false   0.257      false      0.416      false
+                    VLM           0.234       0.971      15.543       0.000∗     0.000∗        true   0.582      false     0.000*      true
+                   Gesture        8.662       0.002       0.609       0.617      0.004         true   0.973      false      0.002      true
+        S3
+                    NLP           6.259       0.008       2.392       0.102      0.027         true   1.000      false     0.028       true
+                  NVP-HRI         0.525       0.600       0.405       0.751      0.551        false   0.773      false      0.928      false
+∔ 𝐹 (2, 18) measures the ratio of the variance explained by a factor to the residual variance. In 𝐹 (2, 18), the numerator degrees of freedom are
+
+ 2, the denominator degrees of freedom are 18. † 𝑃 denotes the level of significant of the 𝐹 -ratio. 𝑃 < 0.05 indicates that the factor has a
+        statistically significant effect.◦ 𝑃𝑎𝑑𝑗 denotes the adjusted 𝑃 -value, which accounts for multiple comparisons in post-hoc tests
+            ⊛ 𝑟𝑒𝑗𝑒𝑐𝑡 denotes a decision rule based on the 𝑃
+                                                               𝑎𝑑𝑗 .𝑟𝑒𝑗𝑒𝑐𝑡 = 𝑓 𝑎𝑙𝑠𝑒 means no significant difference between the groups.
+                                 ∗ denotes 𝑃 < 0.001.The rest of the paper follows the same naming convention.
+
+
+
+
+0.05). In conclusion, our results suggest that interaction                 feedback, resulting in a noticeable improvement in system
+using complex gestures and long sentences takes more time                  operation accuracy after brief learning sessions. The sec-
+for older users, while our proposed method using only a few                ond group completed the scenarios with visual feedback,
+common syntaxes is more suitable for older users.                          demonstrating that the proposed NVP-HRI could be used
+                                                                           effectively without formal training.
+6.2. Comparison of Precision and Robustness                                    To further compare the accuracy of interaction with
+    In this experiment, we placed nine groups of unknown                   other baseline methods, we conducted another experiment
+objects, specifically 18 charcoal briquettes arranged in pairs,            with participants in different age groups to test the accuracy
+on a table with 20 cm of separation between them to test HRI               of different interaction methods. Hundreds of trials were
+accuracy, as illustrated in Figure 7. Feedback provided by                 conducted for each interaction method in each scenario
+ROS RVIZ visually indicates to the user the specific object                during the experiment, and the results are shown in Fig. 8.
+being targeted, allowing evaluation of the accuracy of the                 Gesture-based methods perform better than language-based
+NVP-HRI interaction in a challenging setting.                              methods because gestures have more tractable reference
+    The same 24 participants from the previous experiment                  points. NLP-based and VLM-based methods often require
+were divided into two groups. All participants received                    more precise and detailed descriptions and often have chal-
+verbal instructions on how to use NVP-HRI. The first group                 lenges in discriminating similar objects. Visual feedback
+completed the given scenarios three times without visual
+
+Yuzhi Lai, et al.: Preprint submitted to Elsevier                                                                                  Page 10 of 19
+                                                                 NVP-HRI
+Table 3
+Interaction Accuracy in Different Scenarios for Different Age Groups
+
+
+                                                                      Interaction Accuracy ↑ (%)
+                 Method
+                                                    𝕐                                𝕄                               𝕆
+                                       S1          S2         S3        S1           S2       S3          S1         S2        S3
+               Gesture                100±       93.4 ±     86.2 ±     100±        93.0±    86.6 ±      100 ±      92.3 ±    85.6 ±
+         (Vanc et al., 2023)           0.0         0.8        2.5       0.0          1.5      9.4         0.0        1.7      1.3
+                NLP                  97.2±       78.2 ±     66.5 ±    97.3 ±       78.3 ±   68.6 ±      96.3±      77.3 ±    67.6 ±
+       (Stepputtis et al., 2020)       1.2         1.2        2.7       1.4          1.8      2.2         0.7        0.9      1.7
+                VLM                  96.3 ±      41.7 ±     34.2 ±    95.6 ±       43.3±    34.3 ±      96.2 ±     42.6 ±    33.9 ±
+       (Constantin et al., 2022)       2.6         1.1        1.8       2.1          2.2      1.3         2.1        0.9      2.3
+              NVP-HRI                 100±       95.5 ±     90.9 ±     100±        95.1 ±   91.6 ±       100±      94.3 ±    91.3±
+               (Ours)                  0.0         0.8        1.7       0.0          1.5      1.3         0.0        1.3      0.9
+
+
+
+                                                                                         Ac�on Visual
+                                                                      visual             feedback from
+               Se�ng up mul�ple similar items                        Feedback            camera
+                 closely together to simulate
+                    extreme HRI scenarios.
+
+                                                    Tes�ng area for
+                                                   intui�veness and
+                                                       accuracy
+                                                                                                    Tes�ng object:
+                                               with unrecognized object
+                                                                                                   charcoal brioche
+
+
+
+
+                  100%                                                         100%             100%       100%      100%
+                             100%        95%              100%       100%
+
+
+
+                  100%         80%       70%              100%       95%        90%            100%        100%       100%
+
+
+
+
+                  100%        75%          65%            100%       90%                       100%        100%      100%
+                                                                                85%
+
+
+                     Beginners First Try                      Try for Third Time                 Any User Any Trial
+                     No Visual Feedback                      No Visual Feedback                 With visual Feedback
+
+
+   Figure 7: Experiments to test the accuracy of deictic posture (above) and the deictic posture evaluation results (bottom).
+
+
+
+in the proposed method and the gesture-based method also                do not have a significant effect on accuracy of interaction
+improve the accuracy of the interaction. Table 3 shows the              (𝑃 > 0.05).
+mean interaction accuracy for participants in different age
+groups to enter the same command in different scenarios                 6.3. Field Survey on User Experience
+with different HRI methods.                                                To extensively evaluate the proposed solution, a wider
+    A two-way ANOVA is performed to compare the effect                  community is invited to participate in an online survey5 .
+of the age group and the interaction orders on the accuracy             Over 2000 invitations were made, and the invitation mode
+of the interaction in different scenarios. Table 4 indicates                5 https://www.wjx.cn/vm/tUHPFD1.aspx
+that the order of interaction methods and the age group
+
+Yuzhi Lai, et al.: Preprint submitted to Elsevier                                                                            Page 11 of 19
+                                                                 NVP-HRI
+
+
+
+
+                       Figure 8: Comparison of accuracy of different tasks vs different interaction methods.
+
+
+Table 4
+                                                                      to complete the survey, which is about a 19.5% positive
+Two-Way ANOVA of Interaction Accuracy
+                                                                      response rate. Most of the positive responses are from street
+                                                                      inteviews with people in person. At the end of the survey,
+                                       Two-Way ANOVA                  we invited candidates to experience the proposed interaction
+ Scenario     Method
+                              Age group             Test order        framework in a real-world environment and participate in
+                                                                      physical experiments. This is done to check the discrepancy
+                           𝐹 (2, 18)      𝑃     𝐹 (3, 18)     𝑃
+                                                                      between the survey and real-world experience. After partici-
+               VLM          0.278       0.760    3.321      0.063
+              Gesture       0.422       0.661    2.268      0.115
+                                                                      pants experienced the real machine HRI, none of the visited
+    S1
+               NLP          1.449       0.260    0.308      0.818     participants wanted to change the initial survey result. This
+             NVP-HRI        0.422       0.661    2.268      0.115     indicates that the survey demo video successfully captures
+               VLM          2.504       0.109    1.623      0.218     the essence of the experiment.
+              Gesture       1.348       0.284    0.449      0.720         To better show the demographic distribution, Fig. 9
+    S2
+               NLP          1.226       0.316    0.003      0.999     shows the nationality and age distribution of the survey
+             NVP-HRI        1.624       0.224    0.190      0.901     participants. The survey results are shown in table 5. The
+               VLM          0.064       0.938    0.298      0.826     results indicate that more than 97% of the participants would
+    S3
+              Gesture       1.852       0.185    1.848      0.174     prefer NVP-HRI over other approaches. Combined with the
+               NLP          2.020       0.161    1.922      0.162     survey results, participants in the older age groups valued
+             NVP-HRI        0.403       0.673    0.151      0.927
+                                                                      the simplicity and comprehensibility of the interaction meth-
+                                                                      ods. Some of the older participants noted that they ranked
+                                                                      gesture-based interactions last because it was challenging
+                                                                      for them to memorize and perform specific gestures. Some
+included email and street surveys conducted with the tablets
+                                                                      middle-aged and younger participants pointed out the ineffi-
+provided. The candidates comprised professors, nonfaculty
+                                                                      ciency of the VLM-based method, which requires identify-
+staff, and students from around the world. Prior consent was
+                                                                      ing an object through dialog with the robot. Participants in
+obtained before asking any survey questions. To ensure the
+                                                                      the younger and middle-aged age groups valued efficiency
+accuracy of the delivery of the message, we verified that all
+                                                                      more.
+candidates were fluent in English. Candidates were asked
+to indicate their gender, age range and nationality, watch
+                                                                      6.4. Diverse Real-world Environment Tests
+videos demonstrating the same commands being entered
+                                                                           In addition, we conducted HRI experiments in various
+using gesture-based, NLP-based, VLM-based, and the pro-
+                                                                      common scenarios in homes and elderly care centers. In the
+posed HRI method, and then candidates were required to
+                                                                      experiments, we found no difference in the detection of deic-
+rank the HRI methods based on their preference. Finally,
+                                                                      tic posture between the elderly and the younger participants.
+candidates were asked to choose the reasons for their rank-
+                                                                      Furthermore, when the lower body was obscured, an accu-
+ing. To minimize bias and order effects, the order of all
+                                                                      rate deictic posture could still be obtained, and HRI accuracy
+options was randomized. As a result, only 390 people agreed
+
+Yuzhi Lai, et al.: Preprint submitted to Elsevier                                                                    Page 12 of 19
+                                                                  NVP-HRI
+
+Table 5
+HRI Method Preference Survey.
+
+
+                                  NVP-HRI(Ours)                     NLP                     Gesture                  VLM
+         Age groups
+                                𝕐         𝕄         𝕆        𝕐       𝕄         𝕆       𝕐       𝕄       𝕆       𝕐       𝕄       𝕆
+      Comprehensibility        33         15        19       2       2         0       0       0       0       0       1       0
+         Efficiency            114        48         9       0       0         0       0       0       0       0       0       0
+         Simplicity            78         11        23       0       0         0       0       0       0       0       0       0
+           Vogue                27         3         2       1       0         0       2       0       0       0       0       0
+            Sum                252        77        52       3       2         0       2       0       0       0       1       0
+
+
+
+
+                                                                         in hospitals were denied. Consequently, we have not been
+                                                                         able to verify the system’s actual performance in real-world
+                                                                         settings.
+                                                                             A significant limitation of our study is the demographic
+                                                                         profile of our survey participants. The survey was distributed
+                                                                         to individuals associated with universities around the world,
+                                                                         which inherently biases the sample towards those with
+                                                                         higher educational backgrounds and better English fluency.
+                                                                         This raises questions about the system’s usability among
+    Figure 9: Nationality and age distribution of participants.
+                                                                         individuals with lower educational levels and different lin-
+                                                                         guistic abilities. It is crucial to conduct further testing in
+                                                                         more diverse settings to determine whether the system can
+                                                                         be used effectively by a broader population.
+                                                                             Additionally, another challenge is to test the system’s
+                                                                         effectiveness under low-light conditions. In our experiments,
+                                                                         pose recognition is a critical component. However, the per-
+                                                                         formance of pose detection may be compromised in low-
+                                                                         light environments. To address this issue, additional testing
+                                                                         is necessary. We may also need to integrate supplementary
+                                                                         sensors specifically designed to enhance pose detection in
+                                                                         low-light conditions.
+                                                                             In summary, while initial laboratory tests of the pro-
+                                                                         posed method are promising, several aspects require further
+Figure 10: Interaction experiments in the kitchen and living
+room showed that YOLO consistently failed to detect novel
+                                                                         investigation. These include verifying the system’s perfor-
+objects accurately, while our proposed method reliably identi-           mance in real-world settings, ensuring its usability among
+fied these objects through segmentation by SAM and deictic               a diverse population, and enhancing its effectiveness in low
+posture estimation via OpenPose.                                         light conditions. Addressing these issues will be crucial to
+                                                                         the successful deployment of this technology in practical
+                                                                         applications.
+was not affected. In real-world scenarios, supervised models
+such as YOLO (Redmon et al., 2016) often fail to detect                  8. CONCLUSIONS
+or incorrectly categorize novel objects, while our proposed
+NVP-HRI accurately segments novel objects through SAM                        In this work, We introduce NVP-HRI, a multi-modal
+(Kirillov et al., 2023). Our system successfully retrieved               HRI paradigm combining voice commands and gestures,
+various novel daily objects on demand, as shown in Fig. 10.              enabled by the Segment Anything Model (SAM) for scene
+                                                                         analysis. NVP-HRI integrates with a large language model
+                                                                         (LLM) for real-time trajectory solutions, achieving up to
+7. LIMITATION AND FUTURE WORKS                                           65.2% efficiency gains over traditional gesture control. We
+    Currently, the proposed method has been tested only                  plan to open-source our code and methodology for greater
+in laboratory conditions with participants of various age                accessibility.
+groups. The primary aim of this research is to provide                       However, the current system is designed only for English
+easy access for elderly or ill individuals to control robots             speakers and excludes those with hearing or speaking im-
+to perform daily routines. However, due to the nature of                 pairments. Future work will prioritize integrating gestures
+the camera used in this mode, requests to conduct trials
+
+Yuzhi Lai, et al.: Preprint submitted to Elsevier                                                                       Page 13 of 19
+                                                           NVP-HRI
+
+and additional language models to enhance system versatil-       Data Availability
+ity.
+                                                                     Data will be made available upon request. Interested
+                                                                 parties can contact us to access the data, ensuring that its
+CRediT authorship contribution statement                         use aligns with the stipulated non-commercial and academic
+    Yuzhi Lai: Conceptualization, development of Method-         research purposes. This process ensures that data sharing
+ology and Software. Shenghai Yuan: Conceptualization of          is controlled and compliant with our licensing and privacy
+this study, Writing - Original draft preparation. Youssef Nas-   commitments.
+sar: Data curation, Design and management of experiments,
+Validation, Writing - Original draft preparation. Mingyu         References
+Fan: Data curation, Writing - Original draft preparation.        Alonso-Martín, F., Castro-González, A., Malfaz, M.,
+Thomas Weber: Design and management of experiments,                  Castillo, J. C., and Salichs, M. A. (2017). Identification
+Writing - Original draft preparation. Matthias Rätsch: Final         and distance estimation of users and objects by means
+approval of the version to be submitted.                             of electronic beacons in social robotics. Expert Systems
+                                                                     with Applications, 86:247–257.
+Declaration of competing interest                                Alpha Cephei (Accessed November 9, 2023). Vosk home-
+    The authors declare that they have no known competing            page. Retrieved from https://alphacephei.com/vosk/.
+financial interests or personal relationships that could have
+appeared to influence the work reported in this paper.           Bai, R., Yuan, S., Guo, H., Yin, P., Yau, W.-Y., and Xie, L.
+                                                                      (2024). Multi-robot active graph exploration with re-
+                                                                      duced pose-slam uncertainty via submodular optimiza-
+Acknowledgments                                                       tion. In 2024 IEEE/RSJ International Conference on
+    This work is supported by a grant of the EFRE and                 Intelligent Robots and Systems (IROS), pages 10229–
+MWK ProFö-R&D program, no. FEIH_ProT_2517820 and                      10236.
+MWK32-7535-30/10/2. This work is also supported by Na-
+                                                                 Bian, G.-B., Chen, Z., Li, Z., Wei, B.-T., Liu, W.-P., da Silva,
+tional Research Foundation, Singapore , under its Medium-
+                                                                     D. S., Wu, W.-Q., and de Albuquerque, V. H. C.
+Sized Center for Advanced Robotics Technology Innova-
+                                                                     (2023). Learning surgical skills under the rcm con-
+tion.
+                                                                     straint from demonstrations in robot-assisted minimally
+                                                                     invasive surgery. Expert Systems with Applications,
+Licence and Legal Compliance                                         225:120134.
+    Our code will be released under a Creative Commons
+                                                                 Boykov, Y. and Kolmogorov, V. (2004). An experimental
+Attribution-NonCommercial-ShareAlike 4.0 International
+                                                                     comparison of min-cut/max-flow algorithms for energy
+License, ensuring its use is limited to non-commercial aca-
+                                                                     minimization in vision. IEEE transactions on pattern
+demic research. The proposed NVP-HRI is shared with the
+                                                                     analysis and machine intelligence, 26(9):1124–1137.
+hope that it will significantly benefit the aging community by
+fostering advancements in human-robot interaction research.      Brown, T., Mann, B., Ryder, N., Subbiah, M., Kaplan, J. D.,
+    Throughout the project, we have rigorously adhered to            Dhariwal, P., Neelakantan, A., Shyam, P., Sastry, G.,
+the Personal Data Protection Act (PDPA) and the General              Askell, A., et al. (2020). Language models are few-shot
+Data Protection Regulation (GDPR) to protect the privacy             learners. Advances in neural information processing
+and personal data of individuals. To the best of our knowl-          systems, 33:1877–1901.
+edge, facial masking has been implemented across all data
+to anonymize the information effectively. We have also           Cao, H., Xu, Y., Yang, J., Yin, P., Ji, X., Yuan, S., and
+appointed Data Protection Officers to oversee and ensure             Xie, L. (2024a). Reliable spatial-temporal voxels for
+compliance with both PDPA and GDPR standards.                        multi-modal test-time adaptation. In Proceedings of the
+    The data is securely hosted on Google Drive, which               European Conference on Computer Vision (ECCV).
+provides robust security measures to prevent unauthorized        Cao, H., Xu, Y., Yang, J., Yin, P., Yuan, S., and Xie, L.
+access or disclosure. We are committed to maintaining the            (2023a). Multi-modal continual test-time adaptation
+highest standards of data security and privacy.                      for 3d semantic segmentation. In Proceedings of the
+    Should any concerns arise regarding anonymization, se-           IEEE/CVF International Conference on Computer Vi-
+curity, or access issues, we strongly encourage individuals          sion, pages 18809–18819.
+to report or request data corrections. Reports or requests
+can be submitted through the link provided on our GitHub         Cao, H., Xu, Y., Yang, J., Yin, P., Yuan, S., and Xie,
+repository, ensuring a transparent and responsive process for        L. (2024b). Mopa: Multi-modal prior aided domain
+addressing any potential issues.                                     adaptation for 3d semantic segmentation. In 2024 IEEE
+                                                                     International Conference on Robotics and Automation
+                                                                     (ICRA).
+
+Yuzhi Lai, et al.: Preprint submitted to Elsevier                                                                 Page 14 of 19
+                                                            NVP-HRI
+
+Cao, K., Cao, M., Yuan, S., and Xie, L. (2022). Direct: A dif-         of depth, pose and implicit scene representation on
+     ferential dynamic programming based framework for                 monocular camera in large-scale scenes. arXiv preprint
+     trajectory generation. IEEE Robotics and Automation               arXiv:2404.06050.
+     Letters, 7(2):2439–2446.
+                                                                  Depierre, A., Dellandréa, E., and Chen, L. (2018). Jacquard:
+Cao, M., Lyu, Y., Yuan, S., and Xie, L. (2020). Online                A large scale dataset for robotic grasp detection. In
+    trajectory correction and tracking for facade inspection          2018 IEEE/RSJ International Conference on Intelligent
+    using autonomous uav. In 2020 IEEE 16th Interna-                  Robots and Systems (IROS), pages 3511–3516. IEEE.
+    tional Conference on Control & Automation (ICCA),
+    pages 1149–1154. IEEE.                                        Ende, T., Haddadin, S., Parusel, S., Wüsthoff, T., Hassen-
+                                                                      zahl, M., and Albu-Schäffer, A. (2011). A human-
+Cao, M., Xu, X., Yuan, S., Cao, K., Liu, K., and Xie, L.              centered approach to robot gesture based communi-
+    (2023b). Doublebee: A hybrid aerial-ground robot with             cation within collaborative working processes. In
+    two active wheels. In 2023 IEEE/RSJ International                 2011 IEEE/RSJ International Conference on Intelligent
+    Conference on Intelligent Robots and Systems (IROS),              Robots and Systems, pages 3367–3374. IEEE.
+    pages 6962–6969. IEEE.
+                                                                  Esfahani, M. A., Wang, H., Bashari, B., Wu, K., and Yuan, S.
+Cao, Z., Simon, T., Wei, S.-E., and Sheikh, Y. (2017). Real-          (2021). Learning to extract robust handcrafted features
+     time multi-person 2d pose estimation using part affinity         with a single observation via evolutionary neurogene-
+     fields. In Proceedings of the IEEE conference on                 sis. Applied Soft Computing, 106:107424.
+     computer vision and pattern recognition, pages 7291–
+     7299.                                                        Esfahani, M. A., Wang, H., Wu, K., and Yuan, S. (2020).
+                                                                      Unsupervised scene categorization, path segmentation
+Caruccio, L., Cirillo, S., Polese, G., Solimando, G., Sundara-        and landmark extraction while traveling path. In 2020
+    murthy, S., and Tortora, G. (2024). Can chatgpt provide           16th International Conference on Control, Automation,
+    intelligent diagnoses? a comparative study between                Robotics and Vision (ICARCV), pages 190–195. IEEE.
+    predictive models and chatgpt to define a new medical
+    diagnostic bot. Expert Systems with Applications,             Esfahani, M. A., Wu, K., Yuan, S., and Wang, H. (2019a).
+    235:121186.                                                       Deepdsair: Deep 6-dof camera relocalization using de-
+                                                                      blurred semantic-aware image representation for large-
+Chen, S., Liu, K., Wang, C., Yuan, S., Yang, J., and Xie, L.          scale outdoor environments. Image and Vision Com-
+    (2024). Salient sparse visual odometry with pose-only             puting, 89:120–130.
+    supervision. IEEE Robotics and Automation Letters,
+    9(5):4774–4781.                                               Esfahani, M. A., Wu, K., Yuan, S., and Wang, H. (2019b).
+                                                                      Towards utilizing deep uncertainty in traditional slam.
+Constantin, S., Eyiokur, F. I., Yaman, D., Bärmann, L., and           In 2019 IEEE 15th International Conference on Con-
+    Waibel, A. (2022). Interactive multimodal robot dialog            trol and Automation (ICCA), pages 344–349.
+    using pointing gesture recognition. In Karlinsky, L.,
+    Michaeli, T., and Nishino, K., editors, Computer Vision       Feng, B., Jiang, X., Li, B., Zhou, Q., and Bi, Y. (2024). An
+    - ECCV 2022 Workshops - Tel Aviv, Israel, October                 adaptive multi-rrt approach for robot motion planning.
+    23-27, 2022, Proceedings, Part VI, volume 13806 of                Expert Systems with Applications, 252:124281.
+    Lecture Notes in Computer Science, pages 640–657.             Gamboa-Montero, J. J., Alonso-Martin, F., Marques-
+    Springer.                                                        Villarroya, S., Sequeira, J., and Salichs, M. A. (2023).
+Deng, J., Dong, W., Socher, R., Li, L.-J., Li, K., and Fei-Fei,      Asynchronous federated learning system for human–
+    L. (2009). Imagenet: A large-scale hierarchical image            robot touch interaction. Expert Systems with Applica-
+    database. In 2009 IEEE conference on computer vision             tions, 211:118510.
+    and pattern recognition, pages 248–255. Ieee.                 Garrett, C. R., Lozano-Perez, T., and Kaelbling, L. P. (2018).
+Deng, L., Yang, J., Yuan, S., Zou, H., Lu, C. X., and Xie, L.         Pddlstream: Integrating symbolic planners and black-
+    (2022). Gaitfi: Robust device-free human identification           box samplers via optimistic adaptive planning. In
+    via wifi and vision multimodal learning. IEEE Internet            International Conference on Automated Planning and
+    of Things Journal, 10(1):625–636.                                 Scheduling.
+
+Deng, T., Chen, Y., Zhang, L., Yang, J., Yuan, S., Liu, J.,       Gonçalves, H. R. and Santos, C. P. (2023). Deep learning
+    Wang, D., Wang, H., and Chen, W. (2024a). Compact                 model for doors detection: A contribution for context-
+    3d gaussian splatting for dense visual slam. arXiv                awareness recognition of patients with parkinson’s dis-
+    preprint arXiv:2403.11247.                                        ease. Expert Systems with Applications, 212:118712.
+
+Deng, T., Wang, N., Wang, C., Yuan, S., Wang, J., Wang,           Großmann, B., Pedersen, M. R., Klonovs, J., Herzog, D.,
+    D., and Chen, W. (2024b). Incremental joint learning              Nalpantidis, L., and Krüger, V. (2014). Communicating
+
+Yuzhi Lai, et al.: Preprint submitted to Elsevier                                                                Page 15 of 19
+                                                             NVP-HRI
+
+     unknown objects to robots through pointing gestures.          Khennouche, F., Elmir, Y., Himeur, Y., Djebari, N., and
+     In Mistry, M., Leonardis, A., Witkowski, M., and Mel-             Amira, A. (2024). Revolutionizing generative pre-
+     huish, C., editors, Advances in Autonomous Robotics               traineds: Insights and challenges in deploying chatgpt
+     Systems, pages 209–220, Cham. Springer International              and generative chatbots for faqs. Expert Systems with
+     Publishing.                                                       Applications, 246:123224.
+Gu, X., Lin, T., Kuo, W., and Cui, Y. (2022). Open-                Kirillov, A., Mintun, E., Ravi, N., Mao, H., Rolland, C.,
+    vocabulary object detection via vision and language                 Gustafson, L., Xiao, T., Whitehead, S., Berg, A. C.,
+    knowledge distillation. In The Tenth International                  Lo, W.-Y., et al. (2023). Segment anything. In Pro-
+    Conference on Learning Representations, ICLR 2022,                  ceedings of the IEEE/CVF International Conference on
+    Virtual Event, April 25-29, 2022. OpenReview.net.                   Computer Vision, pages 4015–4026.
+
+Hameed, K., Chai, D., and Rassau, A. (2022). Score-based           Krupke, D., Steinicke, F., Lubos, P., Jonetzko, Y., Görner,
+   mask edge improvement of mask-rcnn for segmentation                 M., and Zhang, J. (2018). Comparison of multimodal
+   of fruit and vegetables. Expert Systems with Applica-               heading and pointing gestures for co-located mixed
+   tions, 190:116205.                                                  reality human-robot interaction. In 2018 IEEE/RSJ
+                                                                       International Conference on Intelligent Robots and
+Hu, T., Yuan, S., Bai, R., and Xu, X. (2025). Swept volume-            Systems (IROS), pages 1–9.
+     aware trajectory planning and mpc tracking for multi-
+     axle swerve-drive amrs. In 2025 IEEE International            Lai, Y., Yuan, S., Nassar, Y., Fan, M., Gopal, A., Yorita,
+     Conference on Robotics and Automation (ICRA).                      A., Kubota, N., and Rätsch, M. (2025). Natural mul-
+                                                                        timodal fusion-based human–robot interaction: Appli-
+Huang, W., Wang, C., Zhang, R., Li, Y., Wu, J., and Fei-Fei,            cation with voice and deictic posture via large language
+    L. (2023). Voxposer: Composable 3d value maps for                   model. IEEE Robotics & Automation Magazine, pages
+    robotic manipulation with language models. In Tan,                  2–11.
+    J., Toussaint, M., and Darvish, K., editors, Conference
+    on Robot Learning, CoRL 2023, 6-9 November 2023,               Lei, A., Deng, T., Wang, H., Yang, J., and Yuan, S. (2025).
+    Atlanta, GA, USA, volume 229 of Proceedings of Ma-                  Audio array-based 3d uav trajectory estimation with
+    chine Learning Research, pages 540–562. PMLR.                       lidar pseudo-labeling. In Proceedings of the IEEE
+                                                                        International Conference on Acoustics, Speech, and
+Jain, S. and Argall, B. (2018). Recursive bayesian hu-                  Signal Processing (ICASSP). IEEE.
+     man intent recognition in shared-control robotics. In
+     2018 IEEE/RSJ International Conference on Intelligent         Li, G., Cao, H., Liu, M., Yuan, S., and Yang, J. (2024a).
+     Robots and Systems (IROS), pages 3905–3912. IEEE.                  Gera: Geometric embedding for efficient point registra-
+                                                                        tion analysis. arXiv preprint arXiv:2410.00589.
+Jeon, H., Kim, D.-W., and Kang, B.-Y. (2024). Deep
+     reinforcement learning for cooperative robots based           Li, J., Leng, Q., Liu, J., Xu, X., Jin, T., Cao, M., Nguyen,
+     on adaptive sentiment feedback. Expert Systems with                 T.-M., Yuan, S., Cao, K., and Xie, L. (2024b). Helmet-
+     Applications, 243:121198.                                           poser: A helmet-mounted imu dataset for data-driven
+                                                                         estimation of human head motion in diverse conditions.
+Ji, T., Yuan, S., and Xie, L. (2022). Robust rgb-d slam in dy-           arXiv preprint arXiv:2409.05006.
+      namic environments for autonomous vehicles. In 2022
+      17th International Conference on Control, Automation,        Li, J., Nguyen, T.-M., Yuan, S., and Xie, L. (2024c). Pss-
+      Robotics and Vision (ICARCV), pages 665–671. IEEE.                 ba: Lidar bundle adjustment with progressive spatial
+                                                                         smoothing. In 2024 IEEE/RSJ International Confer-
+Ji, X., Yuan, S., Li, J., Yin, P., Cao, H., and Xie, L. (2024a).         ence on Intelligent Robots and Systems (IROS), pages
+      Sgba: Semantic gaussian mixture model-based lidar                  1124–1129.
+      bundle adjustment. IEEE Robotics and Automation
+      Letters.                                                     Li, J., Yuan, S., Cao, M., Nguyen, T.-M., Cao, K., and
+                                                                        Xie, L. (2024d). Hcto: Optimality-aware lidar inertial
+Ji, X., Yuan, S., Yin, P., and Xie, L. (2024b). Lio-gvm: an             odometry with hybrid continuous time optimization for
+     accurate, tightly-coupled lidar-inertial odometry with             compact wearable mapping system. ISPRS Journal of
+     gaussian voxel map. IEEE Robotics and Automation                   Photogrammetry and Remote Sensing, 211:228–243.
+     Letters, 9(3):2200–2207.
+                                                                   Li, Q. and Yuan, S. (2024). Jacquard v2: Refining datasets
+Jin, T., Xu, X., Yang, Y., Yuan, S., Nguyen, T.-M., Li, J.,             using the human in the loop data correction method. In
+     and Xie, L. (2025). Robust loop closure by textual                 2024 IEEE International Conference on Robotics and
+     cues in challenging environments. IEEE Robotics and                Automation (ICRA).
+     Automation Letters, 10(1):812–819.
+                                                                   Li, Y.-K., Meng, Q.-H., Wang, Y.-X., and Hou, H.-R.
+                                                                       (2023a). Mmfn: Emotion recognition by fusing touch
+
+Yuzhi Lai, et al.: Preprint submitted to Elsevier                                                                 Page 16 of 19
+                                                          NVP-HRI
+
+     gesture and facial expression information. Expert Sys-     Qi, Z., Yuan, S., Liu, F., Cao, H., Deng, T., Yang, J., and
+     tems with Applications, 228:120469.                             Xie, L. (2024). Air-embodied: An efficient active
+                                                                     3dgs-based interaction and reconstruction framework
+Li, Z., Xu, B., Wu, D., Zhao, K., Chen, S., Lu, M., and Cong,        with embodied large language model. arXiv preprint
+     J. (2023b). A yolo-ggcnn based grasping framework               arXiv:2409.16019.
+     for mobile robots in unknown environments. Expert
+     Systems with Applications, 225:119993.                     Radford, A., Kim, J. W., Hallacy, C., Ramesh, A., Goh, G.,
+                                                                    Agarwal, S., Sastry, G., Askell, A., Mishkin, P., Clark,
+Liao, Y., Li, J., Kang, S., Li, Q., Zhu, G., Yuan, S., Dong,        J., et al. (2021). Learning transferable visual models
+     Z., and Yang, B. (2023). Se-calib: Semantic edge-              from natural language supervision. In International
+     based lidar–camera boresight online calibration in ur-         conference on machine learning, pages 8748–8763.
+     ban scenes. IEEE Transactions on Geoscience and                PMLR.
+     Remote Sensing, 61:1–13.
+                                                                Radford, A., Kim, J. W., Xu, T., Brockman, G., McLeavey,
+Lin, T.-Y., Maire, M., Belongie, S., Hays, J., Perona, P.,          C., and Sutskever, I. (2023). Robust speech recognition
+     Ramanan, D., Dollár, P., and Zitnick, C. L. (2014).            via large-scale weak supervision. In International
+     Microsoft coco: Common objects in context. In Com-             Conference on Machine Learning, pages 28492–28518.
+     puter Vision–ECCV 2014: 13th European Conference,              PMLR.
+     Zurich, Switzerland, September 6-12, 2014, Proceed-
+     ings, Part V 13, pages 740–755. Springer.                  Redmon, J., Divvala, S., Girshick, R., and Farhadi, A.
+                                                                    (2016). You only look once: Unified, real-time object
+Liu, R., Xu, X., Yuan, S., and Xie, L. (2025). Handle object        detection. In Proceedings of the IEEE conference on
+     navigation as weighted traveling repairman problem.            computer vision and pattern recognition, pages 779–
+     arXiv preprint arXiv:2503.06937.                               788.
+Lu, S., Yoon, Y., and Feng, A. (2023). Co-speech gesture        Ren, S., He, K., Girshick, R., and Sun, J. (2016). Faster
+     synthesis using discrete gesture token learning. In            r-cnn: Towards real-time object detection with region
+     2023 IEEE/RSJ International Conference on Intelligent          proposal networks. IEEE transactions on pattern anal-
+     Robots and Systems (IROS), pages 9808–9815.                    ysis and machine intelligence, 39(6):1137–1149.
+Ma, Y., Xu, J., Yuan, S., Zhi, T., Yu, W., Zhou, J., and Xie,   Ren, Z., Meng, J., and Yuan, J. (2011). Depth camera
+    L. (2024). Mm-lins: a multi-map lidar-inertial system           based hand gesture recognition and its applications in
+    for over-degenerate environments. IEEE Transactions             human-computer-interaction. In 2011 8th international
+    on Intelligent Vehicles, -:1–11.                                conference on information, communications & signal
+Mahmood, T., Cho, S. W., and Park, K. R. (2022). Dsrd-              processing, pages 1–5. IEEE.
+   net: Dual-stream residual dense network for semantic         Rother, C., Kolmogorov, V., and Blake, A. (2004). " grabcut"
+   segmentation of instruments in robot-assisted surgery.           interactive foreground extraction using iterated graph
+   Expert Systems with Applications, 202:117420.                    cuts. ACM transactions on graphics (TOG), 23(3):309–
+Nguyen, T. H., Yuan, S., and Xie, L. (2023). Vr-slam:               314.
+    A visual-range simultaneous localization and mapping        Shah, S. H. H., Karlsen, A. S. T., Solberg, M., and Hameed,
+    system using monocular camera and ultra-wideband                I. A. (2024). An efficient and lightweight multiper-
+    sensors. arXiv preprint arXiv:2303.10903.                       son activity recognition framework for robot-assisted
+Nguyen, T.-M., Yang, Y., Nguyen, T.-D., Yuan, S., and Xie,          healthcare applications. Expert Systems with Applica-
+    L. (2024a). Uloc: Learning to localize in complex               tions, 241:122482.
+    large-scale environments with ultra-wideband ranges.        Singh, I., Blukis, V., Mousavian, A., Goyal, A., Xu, D.,
+    arXiv preprint arXiv:2409.11122.                                Tremblay, J., Fox, D., Thomason, J., and Garg, A.
+Nguyen, T.-M., Yuan, S., Nguyen, T. H., Yin, P., Cao, H.,           (2023). Progprompt: Generating situated robot task
+    Xie, L., Wozniak, M., Jensfelt, P., Thiel, M., Ziegen-          plans using large language models. In 2023 IEEE
+    bein, J., et al. (2024b). Mcd: Diverse large-scale multi-       International Conference on Robotics and Automation
+    campus dataset for robot perception. In Proceedings             (ICRA), pages 11523–11530.
+    of the IEEE/CVF Conference on Computer Vision and           Skrzypek, A., Panfil, W., Kosior, M., and Przystaika, P.
+    Pattern Recognition, pages 22304–22313.                         (2019). Control system shell of mobile robot with
+Park, K.-B., Choi, S. H., and Lee, J. Y. (2024). Self-              voice recognition module. In 2019 12th International
+     training based augmented reality for robust 3d object          Workshop on Robot Motion and Control (RoMoCo),
+     registration and task assistance. Expert Systems with          pages 191–196.
+     Applications, 238:122331.
+
+Yuzhi Lai, et al.: Preprint submitted to Elsevier                                                             Page 17 of 19
+                                                            NVP-HRI
+
+Stepputtis, S., Campbell, J., Phielipp, M., Lee, S., Baral, C.,   Wang, K., Wang, Y., Zhang, S., Tian, Y., and Li, D. (2022).
+    and Ben Amor, H. (2020). Language-conditioned imi-               Slms-ssd: Improving the balance of semantic and spa-
+    tation learning for robot manipulation tasks. Advances           tial information in object detection. Expert Systems
+    in Neural Information Processing Systems, 33:13139–              with Applications, 206:117682.
+    13150.
+                                                                  Wang, Y.-X., Meng, Q.-H., Li, Y.-K., and Hou, H.-R. (2024).
+Stiefelhagen, R., Fugen, C., Gieselmann, R., Holzapfel, H.,          Touch-text answer for human-robot interaction via su-
+     Nickel, K., and Waibel, A. (2004). Natural human-               pervised adversarial learning. Expert Systems with
+     robot interaction using speech, head pose and ges-              Applications, 242:122738.
+     tures. In 2004 IEEE/RSJ International Conference
+     on Intelligent Robots and Systems (IROS) (IEEE Cat.          Weber, D., Santini, T., Zell, A., and Kasneci, E. (2020). Dis-
+     No.04CH37566), volume 3, pages 2422–2427 vol.3.                 tilling location proposals of unknown objects through
+                                                                     gaze information for human-robot interaction. In
+Tadewos, T. G., Newaz, A. A. R., and Karimoddini, A.                 2020 IEEE/RSJ International Conference on Intelligent
+    (2022). Specification-guided behavior tree synthesis             Robots and Systems (IROS), pages 11086–11093.
+    and execution for coordination of autonomous systems.
+    Expert Systems with Applications, 201:117022.                 Weichert, F., Bachmann, D., Rudak, B., and Fisseler, D.
+                                                                      (2013). Analysis of the accuracy and robustness of the
+Tang, X., Zhang, J., Qi, Y., Liu, K., Li, R., and Wang, H.            leap motion controller. Sensors, 13(5):6380–6393.
+    (2024). A spatial filter temporal graph convolutional
+    network for decoding motor imagery eeg signals. Ex-           Wu, K., Abolfazli Esfahani, M., Yuan, S., and Wang, H.
+    pert Systems with Applications, 238:121915.                       (2018). Learn to steer through deep reinforcement
+                                                                      learning. Sensors, 18(11):3650.
+Trabelsi, A., Warichet, S., Aajaoun, Y., and Soussilane, S.
+    (2022). Evaluation of the efficiency of state-of-the-         Wu, K., Esfahani, M. A., Yuan, S., and Wang, H. (2019a).
+    art speech recognition engines. Procedia Computer                 Depth-based obstacle avoidance through deep rein-
+    Science, 207:2242–2252.                                           forcement learning. In Proceedings of the 5th In-
+                                                                      ternational Conference on Mechatronics and Robotics
+Tsai, R. and Lenz, R. (1989). A new technique for fully               Engineering, pages 102–106.
+     autonomous and efficient 3d robotics hand/eye calibra-
+     tion. IEEE Transactions on Robotics and Automation,          Wu, K., Esfahani, M. A., Yuan, S., and Wang, H. (2019b).
+     5(3):345–358.                                                    Tdpp-net: Achieving three-dimensional path planning
+                                                                      via a deep neural network architecture. Neurocomput-
+Tukey, J. W. (1949). Comparing individual means in the                ing, 357:151–162.
+    analysis of variance. Biometrics, pages 99–114.
+                                                                  Wu, K., Wang, H., Esfahani, M. A., and Yuan, S. (2019c).
+Vanc, P., Behrens, J. K., Stepanova, K., and Hlavac, V.               Bnd*-ddqn: Learn to steer autonomously through deep
+    (2023). Communicating human intent to a robotic                   reinforcement learning. IEEE Transactions on Cogni-
+    companion by multi-type gesture sentences.         In             tive and Developmental Systems, 13(2):249–261.
+    2023 IEEE/RSJ International Conference on Intelligent
+    Robots and Systems (IROS), pages 9839–9845.                   Wu, K., Wang, H., Esfahani, M. A., and Yuan, S. (2021).
+                                                                      Learn to navigate autonomously through deep rein-
+Vemprala, S., Bonatti, R., Bucker, A., and Kapoor, A.                 forcement learning. IEEE Transactions on Industrial
+   (2023). Chatgpt for robotics: Design principles and                Electronics, 69(5):5342–5352.
+   model abilities. Microsoft Auton. Syst. Robot. Res, 2:20.
+                                                                  Xu, J., Yu, W., Huang, S., Yuan, S., Zhao, L., Li, R., and
+Wang, H., Mou, X., Mou, W., Yuan, S., Ulun, S., Yang,                  Xie, L. (2024a). M-divo: Multiple tof rgb-d cameras-
+   S., and Shin, B.-S. (2015). Vision based long range                 enhanced depth–inertial–visual odometry. IEEE Inter-
+   object detection and tracking for unmanned surface                  net of Things Journal, 11(23):37562–37570.
+   vehicle. In 2015 IEEE 7th International Conference
+   on Cybernetics and Intelligent Systems (CIS) and IEEE          Xu, K., Jiang, Z., Cao, H., Yuan, S., Wang, C., and Xie, L.
+   Conference on Robotics, Automation and Mechatronics                (2024b). An efficient scene coordinate encoding and re-
+   (RAM), pages 101–105. IEEE.                                        localization method. arXiv preprint arXiv:2412.06488.
+
+Wang, H., Yuan, S., and Wu, K. (2017). Heterogeneous              Xu, X., Cao, M., Yuan, S., Nguyen, T. H., Nguyen, T.-M.,
+   stereo: A human vision inspired method for general                 and Xie, L. (2024c). A cost-effective cooperative explo-
+   robotics sensing. In TENCON 2017-2017 IEEE Region                  ration and inspection strategy for heterogeneous aerial
+   10 Conference, pages 793–798. IEEE.                                system. In Proceedings of the 2024 IEEE International
+                                                                      Conference on Control and Automation (ICCA), pages
+                                                                      673–678. IEEE.
+
+
+Yuzhi Lai, et al.: Preprint submitted to Elsevier                                                                Page 18 of 19
+                                                           NVP-HRI
+
+Yang, J., Huang, H., Zhou, Y., Chen, X., Xu, Y., Yuan, S.,       Zhao, X., Li, M., Weber, C., Hafez, M. B., and Wermter,
+    Zou, H., Lu, C. X., and Xie, L. (2024a). Mm-fi: Multi-           S. (2023). Chat with the environment: Interactive
+    modal non-intrusive 4d human dataset for versatile               multimodal perception using large language models. In
+    wireless sensing. Advances in Neural Information                 2023 IEEE/RSJ International Conference on Intelligent
+    Processing Systems, 36.                                          Robots and Systems (IROS), pages 3590–3596.
+Yang, Y., Yuan, S., Cao, M., Yang, J., and Xie, L. (2023).       Zhou, Y., Huang, H., Yuan, S., Zou, H., Xie, L., and Yang,
+    Av-pedaware: Self-supervised audio-visual fusion for             J. (2023). Metafi++: Wifi-enabled transformer-based
+    dynamic pedestrian awareness. In 2023 IEEE/RSJ                   human pose estimation for metaverse avatar simulation.
+    International Conference on Intelligent Robots and               IEEE Internet of Things Journal, 10(16):14128–14136.
+    Systems (IROS), pages 1871–1877. IEEE.
+Yang, Y., Yuan, S., and Xie, L. (2022). Overcoming
+    catastrophic forgetting for semantic segmentation via
+    incremental learning. In 2022 17th International Con-
+    ference on Control, Automation, Robotics and Vision
+    (ICARCV), pages 299–304. IEEE.
+Yang, Y., Yuan, S., Yang, J., Nguyen, T. H., Cao, M.,
+    Nguyen, T.-M., Wang, H., and Xie, L. (2024b). Av-
+    fdti: Audio-visual fusion for drone threat identification.
+    Journal of Automation and Intelligence, 3(3):144–151.
+Yang, Z., Xu, K., Yuan, S., and Xie, L. (2024c). A fast and
+    light-weight noniterative visual odometry with rgb-d
+    cameras. Unmanned Systems, pages 1–13.
+Yin, P., Cao, H., Nguyen, T.-M., Yuan, S., Zhang, S., Liu,
+     K., and Xie, L. (2024). Outram: One-shot global local-
+     ization via triangulated scene graph and global outlier
+     pruning. In 2024 IEEE International Conference on
+     Robotics and Automation (ICRA), pages 13717–13723.
+     IEEE.
+Yin, P., Yuan, S., Cao, H., Ji, X., Zhang, S., and Xie, L.
+     (2023). Segregator: Global point cloud registration
+     with semantic and geometric cues. In 2023 IEEE
+     International Conference on Robotics and Automation
+     (ICRA), pages 2848–2854. IEEE.
+Yuan, S. and Wang, H. (2014). Autonomous object level
+    segmentation. In 2014 13th International Conference
+    on Control Automation Robotics & Vision (ICARCV),
+    pages 33–37.
+Yuan, S., Yang, Y., Nguyen, T. H., Nguyen, T.-M., Yang, J.,
+    Liu, F., Li, J., Wang, H., and Xie, L. (2024). Mmaud: A
+    comprehensive multi-modal anti-uav dataset for mod-
+    ern miniature drone threats. In 2024 IEEE International
+    Conference on Robotics and Automation (ICRA), pages
+    2745–2751.
+Zhang, C., Chen, J., Li, J., Peng, Y., and Mao, Z. (2023).
+    Large language models for human-robot interaction: A
+    review. Biomimetic Intelligence and Robotics, page
+    100131.
+Zhang, T., Chu, H., Zou, Y., and Sun, H. (2024). A robust
+    electromyography signals-based interaction interface
+    for human-robot collaboration in 3d operation scenar-
+    ios. Expert Systems with Applications, 238:122003.
+
+Yuzhi Lai, et al.: Preprint submitted to Elsevier                                                            Page 19 of 19
+

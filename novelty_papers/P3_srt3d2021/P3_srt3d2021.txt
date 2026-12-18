@@ -1,0 +1,1894 @@
+                                         International Journal of Computer Vision
+                                         This is a pre-peer review, pre-print version of the article
+
+
+
+
+                                         SRT3D: A Sparse Region-Based 3D Object Tracking Approach
+                                         for the Real World
+                                         Manuel Stoiber · Martin Pfanne · Klaus H. Strobl · Rudolph Triebel ·
+                                         Alin Albu-Schäffer
+arXiv:2110.12715v1 [cs.CV] 25 Oct 2021
+
+
+
+
+                                         Abstract Region-based methods have become increas-            entiate between global and local optimization, using a
+                                         ingly popular for model-based, monocular 3D track-            novel approximation for the first-order derivative em-
+                                         ing of texture-less objects in cluttered scenes. How-         ployed in the Newton method. In multiple experiments,
+                                         ever, while they achieve state-of-the-art results, most       we demonstrate that the resulting algorithm improves
+                                         methods are computationally expensive, requiring sig-         the current state of the art both in terms of runtime
+                                         nificant resources to run in real-time. In the following,     and quality, performing particularly well for noisy and
+                                         we build on our previous work and develop SRT3D,              cluttered images encountered in the real world.
+                                         a sparse region-based approach to 3D object tracking
+                                         that bridges this gap in efficiency. Our method considers     Keywords Region-based · 3D object tracking · Pose
+                                         image information sparsely along so-called correspon-         estimation · Sparse · Real-time
+                                         dence lines that model the probability of the object’s
+                                         contour location. We thereby improve on the current
+                                         state of the art and introduce smoothed step functions
+                                         that consider a defined global and local uncertainty. For
+                                         the resulting probabilistic formulation, a thorough anal-     1 Introduction
+                                         ysis is provided. Finally, we use a pre-rendered sparse
+                                         viewpoint model to create a joint posterior probabil-         Tracking a rigid object in 3D space and predicting its
+                                         ity for the object pose. The function is maximized us-        six degrees of freedom (6DoF) pose is an essential task
+                                         ing second-order Newton optimization with Tikhonov            in computer vision. Its application ranges from aug-
+                                         regularization. During the pose estimation, we differ-        mented reality, where the location of objects is needed
+                                                                                                       to superimpose digital information, to robotics, where
+                                         M. Stoiber
+                                         German Aerospace Center, 82234 Wessling, Germany
+                                                                                                       the object pose is required for robust manipulation in
+                                         Technical University of Munich, 80333 Munich, Germany         unstructured environments. Given consecutive image
+                                         E-mail: manuel.stoiber@dlr.de                                 frames, the goal of 3D object tracking is to estimate
+                                         M. Pfanne                                                     both the rotation and translation of a known object
+                                         German Aerospace Center, 82234 Wessling, Germany              relative to the camera. In contrast to object detection,
+                                         E-mail: martin.pfanne@dlr.de                                  tracking continuously provides information, which, for
+                                         K. H. Strobl                                                  example, allows robots to react to unpredicted changes
+                                         German Aerospace Center, 82234 Wessling, Germany              in the environment using visual servoing. While the
+                                         E-mail: klaus.strobl@dlr.de
+                                                                                                       problem has been thoroughly studied, many challenges
+                                         R. Triebel                                                    such as partial occlusions, appearance changes, motion
+                                         German Aerospace Center, 82234 Wessling, Germany
+                                         Technical University of Munich, 80333 Munich, Germany
+                                                                                                       blur, background clutter, and real-time requirements
+                                         E-mail: rudolph.triebel@dlr.de                                still exist. In this section, we first provide an overview
+                                         A. Albu-Schäffer
+                                                                                                       of common techniques. This is followed by a survey of
+                                         German Aerospace Center, 82234 Wessling, Germany              related work on region-based methods. Finally, we in-
+                                         Technical University of Munich, 80333 Munich, Germany         troduce our approach and summarize the contributions
+                                         E-mail: alin.albu-schaeffer@dlr.de                            to the current state of the art.
+2                                                                                                  Manuel Stoiber et al.
+
+
+1.1 3D Object Tracking                                        high quality. Depending on hardware, surface distances,
+                                                              surface characteristics, and lighting conditions, such im-
+In the past, many approaches to 3D object tracking            ages are hard to obtain.
+have been proposed. Based on surveys (Lepetit and                 Because of the discussed shortcomings, region-based
+Fua, 2005; Yilmaz et al., 2006), as well as on recent         techniques (Stoiber et al., 2020; Zhong et al., 2020b;
+developments, techniques can be differentiated by their       Tjaden et al., 2018; Prisacariu and Reid, 2012) have be-
+use of key-points, explicit edges, direct optimization,       come increasingly popular. The big advantage of such
+deep learning, depth information, and image regions.          methods is that they are able to reliably track a wide va-
+Key-point features such as SIFT (Lowe, 2004), ORB             riety of objects in cluttered scenes, using only a monoc-
+(Rublee et al., 2011), or BRISK (Leutenegger et al.,          ular RGB camera and a texture-less 3D model of the
+2011) have been widely used for 3D object tracking            object. The main assumption is thereby that objects
+(Wagner et al., 2010; Vacchetti et al., 2004), with more      are distinguishable from the background. As a conse-
+recent developments like LIFT (Yi et al., 2016) and Su-       quence, no object texture is needed. While past ap-
+perGlue (Sarlin et al., 2020) introducing deep learning       proaches were computationally expensive, our sparse
+at various stages. Explicit edges provide an additional       formulation overcomes this disadvantage. Finally, based
+source of information that is used by many approaches         on our experience, region-based methods are robust to
+(Huang et al., 2020; Bugaev et al., 2018; Seo et al., 2014;   motion blur, making it possible to track fast-moving
+Comport et al., 2006; Drummond and Cipolla, 2002;             objects. Because of these excellent properties, the fol-
+Harris and Stennett, 1990). Also, direct methods (Engel       lowing work focuses on region-based techniques.
+et al., 2018; Seo and Wuest, 2016; Crivellaro and Lep-
+etit, 2014), which optimize a photometric error and can       1.2 Related Work
+be traced back to Lucas and Kanade (1981), have been
+proposed. While all three classes of techniques have          Region-based methods use image statistics to differen-
+valid applications, unfortunately, they also have signif-     tiate between a foreground region that corresponds to
+icant drawbacks. First, approaches based on key-points        the object and a background region. Typically, color
+and direct optimization require rich texture, limiting        statistics are used to model the membership of each
+the range of suitable objects. At the same time, edge-        pixel. Based on the two regions, the goal is to find the
+based methods, which perform better for low-textured          object pose and corresponding silhouette that best ex-
+objects, often fail in cluttered scenes. Finally, motion      plains the segmentation of the image. The great po-
+blur changes the appearance of both texture and edges,        tential of this technique was already demonstrated by
+leading to additional problems.                               early approaches that allowed robust tracking in many
+    To overcome these issues and train the algorithm          challenging scenarios (Schmaltz et al., 2012; Brox et al.,
+on data, recently, deep-learning-based approaches that        2010; Rosenhahn et al., 2007). Segmentation and pose
+use convolutional neural networks (CNNs) to consider          tracking were thereby treated as independent problems,
+full image information have been proposed. While they         with an initial step to extract the contour and a subse-
+achieve good results, only few approaches (Wen et al.,        quent optimization to find the pose. Dambreville et al.
+2020) run in real-time, with most methods (Deng et al.,       (2008) later combined the two processes in a single
+2021; Wang et al., 2019; Li et al., 2018; Xiang et al.,       energy function, leading to improved tracking robust-
+2018; Garon and Lalonde, 2017) reporting less than            ness. Building on this approach and including the pixel-
+30 frames per second. However, even the most efficient        wise posterior membership of Bibby and Reid (2008),
+algorithms require significant resources from high-end        Prisacariu and Reid (2012) developed PWP3D, a real-
+GPUs. In addition, typical disadvantages include time-        time-capable algorithm that uses a level-set pose em-
+consuming training and the requirement for a textured         bedding. It is the foundation of almost all state-of-the-
+3D model. Another relatively new development is the           art region-based methods.
+availability of affordable depth cameras that measure             Based on PWP3D, multiple algorithms were sug-
+the surface distance for each pixel. While purely depth-      gested that incorporate additional information, extend
+based object tracking is possible, most methods (Ren          the segmentation model, or improve efficiency. For the
+et al., 2017; Kehl et al., 2017; Tan et al., 2017; Krull      combination of both depth- and region-based informa-
+et al., 2015; Krainin et al., 2011) combine information       tion, Kehl et al. (2017) extended the energy function
+from both depth and RGB cameras. In general, this             of PWP3D with a term that is based on the Iterative
+leads to superior results. Unfortunately, in many ap-         Closest Point (ICP) algorithm. In a different approach,
+plications, using an additional depth sensor is not an        Ren et al. (2017) tightly coupled region and depth in-
+option. Also, note that algorithms require images with        formation in a probabilistic formulation that uses 3D
+SRT3D: A Sparse Region-Based 3D Object Tracking Approach for the Real World                                                  3
+
+
+
+
+                                   s=5                       s=2                      s=1
+
+
+Fig. 1 Tracking of a marker pen in the real world. The image on the left shows a rendered overlay of the object model for
+the initial pose. The estimated pose after the optimization is visualized in the image on the right. The three illustrations in
+the middle show yellow correspondence lines for different scales s. High probabilities for the contour location are illustrated
+in red. Pixel-wise posterior probabilities that describe the probability that a pixel belongs to the background are encoded in
+grayscale images. Note that during tracking, pixel-wise posteriors are only calculated along correspondence lines.
+
+
+signed distance functions. Recently, object texture was          on this idea and developed a sparse approach that is
+considered using direct optimization of pixel intensity          based on correspondence lines, making our algorithm
+values (Liu et al., 2020; Zhong and Zhang, 2019) or              significantly more efficient than the previous state of
+descriptor fields (Liu et al., 2021). Also, a combina-           the art while achieving better tracking results.
+tion with an edge-based technique that uses a contour-
+part model was introduced by Sun et al. (2021). Later,
+                                                                 1.3 Contribution
+Li et al. (2021) developed adaptively weighted local
+bundles that combine region and edge information. To
+                                                                 Starting from the ideas presented in the previous sec-
+improve occlusion handling, Zhong et al. (2020a) sug-
+                                                                 tion, we focus on the development of SRT3D, a highly
+gested the use of learning-based object segmentation.
+                                                                 efficient, sparse approach to region-based tracking. To
+Finally, the incorporation of measurements from a mo-
+                                                                 keep complexity at a minimum, we only use region in-
+bile phone’s inertial sensor was suggested by Prisacariu
+                                                                 formation and, like PWP3D, adopt a global segmenta-
+et al. (2015).
+                                                                 tion model. For our formulation, we build on our pre-
+   To improve segmentation, Zhao et al. (2014) ex-               vious method and consider image information sparsely
+tended the appearance model of PWP3D with a bound-               along correspondence lines. Also, Newton optimization
+ary term that considers spatial distribution regularities        with Tikhonov regularization is used to estimate the ob-
+of pixels. Later, Hexner and Hagege (2016) proposed              ject pose. An illustration of the tracking process with
+the use of local appearance models that were inspired            converging correspondence lines at different scales is
+by the localized contours of Lankton and Tannenbaum              given in Fig. 1. While the formulation is similar to our
+(2008). The idea was further improved by Tjaden et al.           previous method (Stoiber et al., 2020), our main moti-
+(2018) with the development of temporally consistent             vation is to advance the approach and the current state
+local color histograms. Finally, Zhong et al. (2020b)            of the art using improved uncertainty modeling and bet-
+proposed a method that introduces polar-based region             ter optimization techniques. In addition, we provide a
+partitioning and edge-based occlusion detection.                 more formal derivation and analysis of the highly ef-
+     For better efficiency, Zhao et al. (2014) suggested a       ficient correspondence line model. In detail, the main
+particle-filter-like stochastic optimization that initial-       contributions of this work are as follows:
+izes a subsequent damped Newton method. Later, a hi-               – A formal definition of correspondence lines and a
+erarchical rendering approach that uses the Levenberg-                thorough mathematical derivation of the probabilis-
+Marquardt algorithm was developed by Prisacariu et al.                tic model that describes the contour location.
+(2015). Also, Tjaden et al. (2018) proposed the use of a           – Novel smoothed step functions that allow the mod-
+Gauss-Newton method to improve convergence. In ad-                    eling of both local and global uncertainty.
+dition to optimization, another idea towards better ef-            – A detailed theoretical analysis that shows how dif-
+ficiency is the use of simplified signed distance func-               ferent parameter settings affect the characteristics
+tions (Liu et al., 2020). A different approach by Kehl                of posterior probability distributions.
+et al. (2017) suggested the use of precomputed contour             – Global and local optimization strategies and a new
+points to represent the object’s 3D geometry and calcu-               approximation for the local first-order derivative.
+late the energy function sparsely along rays. Finally, in             In the remainder, we first provide a detailed deriva-
+our previous work (Stoiber et al., 2020), we improved            tion of the correspondence line model. This is followed
+4                                                                                                         Manuel Stoiber et al.
+
+         r                                                       ages as I : Ω → {0, . . . , 255}3 , we formally denote a
+                                    d
+                                                                 correspondence line as a map l : ω → {0, . . . , 255}3 .
+                                                                 In this notation Ω ⊂ R2 describes the image domain
+                 ωb                     n                        while ω ⊂ R is considered the correspondence line do-
+                                            c                    main. Image values y , which are typically accessed using
+                                                                                                >
+                                   ωf                            the image coordinate x = x y         and the image func-
+                                                                 tion y = I (xx), are described using the line coordinate
+Fig. 2 Correspondence line defined by a center c and a
+                                                                 r and the correspondence line function y = l (r). Cor-
+normal vector n . The illustration shows pixels along the cor-   respondence lines are located in the image and remain
+respondence line as well as the foreground region ωf in yellow   fixed once they have been established. The location and
+and the background region ωb in blue. The contour distance       orientation of each correspondence line is defined by a
+d points from the correspondence line center to an estimated                       >
+contour, indicated by a dashed line.                             center c = cx cy        ∈ R2 in image coordinates and a
+                                                                                             >
+                                                                 normal vector n = nx ny ∈ R2 , with kn      nk2 = 1. Us-
+                                                                 ing this definition, the relation between an image I and
+by the development of a 3D tracking approach that
+                                                                 a correspondence line l is expressed as follows
+combines the correspondence line model with a sparse
+representation of the 3D object geometry. Subsequently,          l (r) = I (cc + rn
+                                                                                  n),                                        (1)
+implementation details for the resulting algorithm are
+discussed. Finally, we conduct a thorough evaluation             where image coordinates in I are rounded to the center
+on the RBOT and the OPT dataset, showing that our                of the next closest pixel.
+approach outperforms the current state of the art by a
+considerable margin in terms of efficiency and quality.
+                                                                 2.2 Probabilistic Model
+
+2 Correspondence Line Model                                      Inspired by the generative model of Bibby and Reid
+                                                                 (2008), we derive a probabilistic model for the segmen-
+In this section, we first provide a formal mathemati-            tation of a correspondence line into a foreground region
+cal definition of correspondence lines. This is followed         ωf and a background region ωb . Note that this is the 1D
+by a probabilistic model that considers the segmenta-            equivalent of the segmentation of a 2D image into the
+tion of a correspondence line into foreground and back-          regions Ωf and Ωb . We assume that there is only one
+ground. To improve computational efficiency, we extend           transition between foreground and background. The lo-
+this model and provide a discrete scale-space formula-           cation of this transition relative to the line center c is
+tion. Finally, we introduce novel smoothed step func-            described by the contour distance d ∈ R. A visualiza-
+tions and discuss how their configuration affects the            tion of the contour distance is shown in Fig. 2.
+contour location’s posterior probability.                            To derive the probabilistic model, we first describe
+                                                                 the formation process for a single pixel on the corre-
+                                                                 spondence line. The joint probability distribution writes
+2.1 Correspondence Lines                                         thereby as follows
+
+In contrast to most state-of-the-art algorithms, we do           p(r, y , d, m) = p(r | d, m)p(yy | m)p(m)p(d),              (2)
+not consider image information densely over the entire           where m ∈ {mf , mb } is the model parameter that can
+image. Instead, inspired by RAPID (Harris and Sten-              denote either foreground or background. If we condition
+nett, 1990), pixel values are processed sparsely along           this distribution on the image value y , we obtain
+correspondence lines (Stoiber et al., 2020). The name
+correspondence line is motivated by the term correspon-          p(r, d, m | y ) = p(r | d, m)p(m | y )p(d).                 (3)
+dence point used in ICP (Besl and McKay, 1992). Sim-
+ilar to ICP, correspondences are first defined and the              Following Bibby and Reid (2008), we use Bayes’ the-
+optimization with respect to them is then conducted              orem and the marginalization over m to calculate the
+in a second step. While for ICP, individual 3D points            pixel-wise posterior probability
+are used as data, multiple pixel values along a line are                            p(yy | mi )p(mi )
+considered in this case. A visualization of a single cor-        p(mi | y ) = P                            ,   i ∈ {f, b},   (4)
+                                                                                            y | mj )p(mj )
+                                                                                  j∈{f,b} p(y
+respondence line is shown in Fig. 2.
+    Starting from our earlier work (Stoiber et al., 2020)        where p(yy | mf ) and p(yy | mb ) are probability distribu-
+and inspired by the commonly used definition of im-              tions that describe how likely it is that a specific color
+SRT3D: A Sparse Region-Based 3D Object Tracking Approach for the Real World                                                                  5
+
+
+value is part of the foreground region or the background
+region, respectively. The two distributions can be esti-                                                                             r
+                                                                                                 c      d               s
+                                                                                                                   ∆r + n̄
+mated by calculating two color histograms, one over the
+                                                                                                     ∆r
+foreground region and one over the background region.                                       s
+                                                                                       ∆r − n̄
+A detailed explanation of their computation is given
+in Sect. 4.2. Using the knowledge that foreground and
+                                                                                  −1                 0 ds          1                 rs
+background are equally likely along the correspondence
+                                                                 Fig. 3 Example of the relation between the unscaled space
+line, i.e. p(mf ) = p(mb ), we obtain
+                                                                 r along the correspondence line and the scale-space rs . Neigh-
+                      p(yy | mi )                                boring pixels that are combined into segments are visualized
+p(mi | y ) =                             ,   i ∈ {f, b}.   (5)   by the same color in blue or yellow. Blue and yellow dots
+               p(yy | mf ) + p(yy | mb )                         indicate the center of each segment and the corresponding
+                                                                 discretized value in the scale-space. An example of the con-
+    Finally, based on Eq. (3), we are able to marginal-          tour distance is illustrated in red. The offset ∆r is chosen in
+ize over m and condition on r to express the posterior           a way that ensures that discretized values in the scale-space
+probability for the contour distance d as                        are the same for all correspondence lines. In this example, ∆r
+                                                                 points to the closest edge between pixels.
+                1 X
+p(d | r, y ) =          p(r | d, mi )p(mi | y )p(d). (6)
+               p(r)
+                     i∈{f,b}
+                                                                 segment center for all correspondence lines. This uni-
+   To calculate the posterior probability over the entire        formity can be used in the precalculation of smoothed
+correspondence line domain ω, we assume pixel-wise in-           step function values to further improve efficiency.
+dependence and, based on Eq. (6), write                              In the following, we thus adopt the discrete scale-
+               Y X                                               space formulation from our previous method (Stoiber
+p(d | ω, l ) ∝        p(r | d, mi )p(mi | l (r)).     (7)        et al., 2020) to combine multiple pixels into segments.
+               r∈ω i∈{f,b}
+                                                                 In addition, the formulation projects from the continu-
+Note that p(r) and p(d) are considered to be uniform             ous space along the correspondence line into a discrete
+and constant and are thus dropped. Also, while pixel-            space that is independent of a correspondence line’s lo-
+wise independence does not hold in general, it is a well-        cation and orientation. An illustration of this transfor-
+established approximation that allows us to avoid ill-           mation is shown in Fig. 3. Both line coordinates and
+defined assumptions for spatial regularities and is close        contour distances are projected as follows
+enough to reality to yield good results. The conditional
+line coordinate probability p(r | d, m) will be discussed                     n̄
+                                                                 rs = (r − ∆r) ,                                                           (8)
+in Sect. 2.4. Similar to the probabilistic model of Bibby                     s
+and Reid (2008), which describes the probability of a                         n̄
+                                                                 ds = (d − ∆r) ,                                                           (9)
+shape kernel given information from an image, Eq. (7)                          s
+provides the probability of the contour distance d given
+data from a correspondence line.                                 with s ∈ N+ the scale that describes the number of
+                                                                 pixels combined into a segment, n̄ = max(|nx |, |ny |)
+                                                                 the major absolute normal component that projects a
+2.3 Discrete Scale-Space Formulation                             correspondence line to the closest horizontal or verti-
+                                                                 cal image coordinate, and ∆r ∈ R the offset from the
+Estimating the distribution of posterior probabilities is        correspondence line center c to a defined pixel location.
+computationally expensive since, for each distance d,                Based on Eq. (7), the posterior probability in the
+the product in Eq. (7) has to be computed over the               discrete scale-space is calculated as
+entire domain ω. This results in quadratic complexity
+for the calculation of the entire distribution. In con-                                 Y        X
+trast, pixel-wise posterior probabilities p(m | y ) are          p(ds | ωs , l s ) ∝                    p(rs | ds , mi )p(mi | l s (rs )),
+                                                                                       rs ∈ωs i∈{f,b}
+used in the posterior probability calculation of multi-
+ple distances d, leading to linear complexity. Shifting                                                                                   (10)
+computation from the calculation of the distribution to
+the calculation of pixel-wise posterior probabilities thus       where ωs is the scaled correspondence line domain and
+allows us to improve computational efficiency. Also, it          s = l s (rs ) a set-valued function that maps from the
+is advantageous to normalize correspondence lines in a           scaled line coordinate rs to the segment s , which is a
+way that ensures that a line coordinate pointing to a            set of the closest s pixel values y . Similar to pixel-wise
+segment center for one correspondence line points to a           posteriors in Eq. (5) and assuming pixel-wise indepen-
+6                                                                                                                       Manuel Stoiber et al.
+
+
+dence, segment-wise posteriors are defined as
+                                                                              hf (x)                                   hb (x)
+                     Q                                                                                   1
+                         p(yy | mi )
+                    y ∈s
+                       s
+p(mi | s ) = Q                 Q             , i ∈ {f, b}.
+               p(yy | mf ) +     p(yy | mb )
+             y ∈s
+                s             y ∈s
+                                 s
+
+                                                        (11)
+                                                                      −6       −4        −2          0           2          4          6   x
+The derived formulation allows to efficiently cover the
+correspondence line domain ω, using the scale param-                       αh = 1 , s h = 1
+                                                                                3             αh = 1 , s h = 1
+                                                                                                   2
+                                                                                                                     αh = 1 , sh → 0
+                                                                                                                          3
+
+eter s to set the segment size and to adjust between
+                                                                Fig. 4 Smoothed step functions hf and hb that model
+accuracy and efficiency. In the following, we will again        the conditional line coordinate probabilities p(r | d, mf) and
+drop the index s for all variables to simplify the nota-        p(r | d, mb ). The functions hf (x) = 12 − π 1
+                                                                                                               tan−1 sx and
+                                                                                                                         h
+tion. Note, however, that all definitions and derivations                  1     1     −1 x
+                                                                                              
+                                                                hb (x) = 2 + π tan         sh
+                                                                                                used by Zhong et al. (2020b)
+are valid both for the original space and for the discrete      and Tjaden et al. (2018) are illustrated by dash-dotted     gray
+                                                                lines. The definitions hf (x) = 21 − 21 tanh 2s
+                                                                                                              x
+                                                                                                                  
+scale-space formulation.                                                                                            and hb (x) =
+                                                                                                                h
+                                                                1
+                                                                  + 12 tanh 2sx
+                                                                                 
+                                                                2
+                                                                                   from our previous work (Stoiber et al., 2020)
+                                                                               h
+                                                                are shown as dashed yellow lines. In both plots, the slope pa-
+2.4 Smoothed Step Functions                                     rameter sh = 1 is used. For the proposed functions in Eq. (12)
+                                                                and (13), solid red lines correspond to αh = 31 and sh = 1,
+To model the conditional probabilities of the line coor-        while dotted blue lines show the functions for αh = 13 and
+                                                                sh → 0. In addition to visualizing the definitions from our
+dinate p(r | d, mf ) and p(r | d, mb ), different smoothed      previous work, the dashed yellow lines illustrate the proposed
+step functions hf and hb have been used. While most             functions for αh = 12 and sh = 1.
+state-of-the-art algorithms (Zhong et al., 2020b; Tjaden
+et al., 2018) use a function based on the arctangent,
+we previously proved that a hyperbolic tangent results          previous work (Stoiber et al., 2020) and propose the
+in a Gaussian distribution for the posterior probabil-          following functions
+ity p(d | ω, l ) (Stoiber et al., 2020). In both functions,
+                                                                                         
+                                                                         1             x
+the smoothed slope is used to model a local uncertainty         hf (x) = − αh tanh          ,                   (12)
+                                                                         2            2sh
+with respect to the exact location of the foreground and                                 
+                                                                         1             x
+background transition. Considering the plots of the two         hb (x) = + αh tanh           .                  (13)
+                                                                         2            2sh
+models in Fig. 4, one notices that the functions quickly
+converge towards either zero or one for increasing abso-        Note that the amplitude parameter αh ∈ [0, 0.5] was
+lute values of x = r − d. Except for a small area around        added to the original definitions that only considered
+zero, both models thus assume that, given the model             the slope parameter sh ∈ R+ . For αh = 12 the equations
+m and the contour distance d, one knows perfectly on            are equal to our previous formulation. Examples of the
+which side of the contour the line coordinate r lies. In        proposed functions are shown in Fig. 4.
+the following, we will argue that for real-world applica-           In addition to viewing αh as a simple amplitude
+tions, this assumption is wrong.                                parameter, we are able to demonstrate that there is
+     While the pixel-wise posterior probability in Eq. (5)      also another interpretation. For this, we assume that
+provides very good predictions for the model m, it is           the model m is extended with a third class mn that
+still an imperfect simplification of the real world. Typ-       considers external effects that are independent of the
+ical effects that are not considered by the statistical         foreground and background model mf and mb . For this
+model are image noise or fast appearance changes that           scenario, we can show that p(mf ) = p(mb ) = αh and
+can lead to pixel colors that are not yet present in the        that p(mn ) = 1−2αh . Following this interpretation, the
+color histograms. Another effect originates from pixels         amplitude parameter thus allows us to set the probabil-
+that are wrongly classified due to imperfect segmen-            ity that a pixel’s color is generated by the foreground
+tation and that are then assigned to the wrong color            or background model in contrast to some other effect
+histograms. Finally, there also remains the question if         that is considered as noise. This again shows that the
+a statistical model that purely relies on pixel colors is       amplitude parameter αh is able to model a constant,
+sufficient to capture all the statistical effects in the real   global uncertainty. Note that in this scenario, the orig-
+world and is able to perfectly predict the model m.             inal smoothed step functions that converge to zero or
+     To take those limitations into account and consider        one are used for p(r | d, mf ) and p(r | d, mb ) and a con-
+a constant, global uncertainty in the foreground and            stant function p(r | d, mn ) = 21 is adopted for the noise
+background model, we extend the formulation from our            model. A detailed derivation of this extended model and
+SRT3D: A Sparse Region-Based 3D Object Tracking Approach for the Real World                                                             7
+
+                                                                                    ∂ ln(p(d|ω,ll ))
+a proof of its equivalence to the use of the functions in                                 ∂d
+                                                                                                                     αh = 1 , s h = 1
+                                                                                                                          3
+                                                                                                                     αh = 1 , s h = 1
+Eq. (12) and (13) is given in Appendix A.                                                                  2              2
+                                                                                                                     αh = 1 , s h → 0
+                                                                                                                          3
+
+
+
+2.5 Posterior Probability Distribution
+                                                                           −6     −4      −2                     2     4        6 d
+
+Given the smoothed step functions hf and hb that model                                                     −2
+the conditional line coordinate probabilities p(r | d, mf )
+and p(r | d, mb ), the final expression of the posterior
+                                                                     Fig. 5 First-order derivatives of the log-posterior with re-
+probability distribution from Eq. (7) can be written as
+                                                                     spect to the contour distance d for different slope and am-
+                                                                     plitude parameters sh and αh . The solid red line shows the
+                 Y                                                   derivative for αh = 31 and sh = 1, which yields a function
+p(d | ω, l ) ∝         hf (r − d)pf (r) + hb (r − d)pb (r),   (14)   with a smooth transition from an upper bound to a lower
+                 r∈ω                                                 bound. The dashed yellow line shows the function for αh = 12
+                                                                     and sh = 1. This produces a linear first-order derivative. Fi-
+with the abbreviations pf (r) = p(mf | l (r)) and pb (r) =           nally, using αh = 31 and sh → 0 results in a perfect step
+p(mb | l (r)). In the following, we provide a detailed               function illustrated by the dotted blue line.
+analysis to understand how the slope parameter sh and
+the amplitude parameter αh affect this distribution. We                                 p(d | ω, l )                 αh = 1 , s h = 1
+                                                                                                                          3
+thereby assume a contour at the correspondence line                                                                  αh = 1 , s h = 1
+                                                                                                                          2
+center and step functions for the pixel-wise posteriors                                                              αh = 1 , s h → 0
+                                                                                                                          3
+
+pf and pb . Note that the assumption of step functions                                                     0.5
+corresponds well with real-world experiments that show
+that, in most cases, there is a distinct split between
+foreground and background.
+    For the analysis, we start with the calculation of                     −6     −4      −2           0         2     4        6 d
+the first-order derivative of the log-posterior with re-             Fig. 6 Posterior probability distributions for different slope
+spect to the contour distance d. The derivation is con-              and amplitude parameters sh and αh . The solid red line shows
+ducted similar to our previous work (Stoiber et al.,                 the function for αh = 13 and sh = 1, which leads to a very
+                                                                     flat distribution. Note that the function was computed nu-
+2020) and assumes continuous functions with infinitesi-              merically. Using αh = 21 and sh = 1 results in a Gaussian
+mally small pixels. Based on a detailed derivation given             distribution shown by the dashed yellow line. The parame-
+in Appendix B, the closed-form solution is written as                ters αh = 31 and sh → 0 yield a Laplace distribution for the
+                                                                    posterior probability that is illustrated by a dotted blue line.
+∂ ln p(d | ω, l )
+                                                
+                                               d
+                   = −2 tanh−1 2αh tanh              .
+       ∂d                                     2sh
+                                                                     where the slope parameter sh is equal to the variance. In
+                                                       (15)          the case of sh → 0, which leads to sharp step functions
+A visualization of this function for different slope and             for hf and hb , the posterior probability distribution be-
+amplitude parameters αh and sh is given in Fig. 5. The               comes a perfect Laplace distribution
+plot shows that the amplitude parameter αh controls                                               
+                                                                                    1          |d|                 1
+not only the amplitude of hf and hb but also the am-                 p(d | ω, l ) =    exp −        , b=          −1       ,
+                                                                                    2b          b          2 tanh (2αh )
+plitude of the first-order derivative. For αh = 12 , the
+first-order derivative converges to a linear function. At                                                                  (17)
+the same time, the parameter sh affects both the slope               where b ∈ R+ is the scale parameter of the Laplace
+of hf and hb and the slope of the first-order derivative.            distribution that depends on αh . A detailed derivation
+For sh → 0 it leads to a perfect step function.                      of the two functions is provided in Appendix C. Exam-
+    For the two edge cases with αh = 12 and sh → 0,                  ples for both distributions, as well as a mixed poste-
+Eq. (15) can be simplified, and we are able to calculate             rior distribution with sh = 1 and αh = 31 , are visual-
+a closed-form solution for the posterior probability dis-            ized in Fig. 6. The plot shows that while the Laplace
+tribution. In the case of αh = 12 , for which we obtain              distribution has a pronounced peak, the Gaussian dis-
+the smoothed step functions of our previous approach                 tribution has a smoothed maximum for which nearby
+(Stoiber et al., 2020), the posterior probability distri-            values have similarly high probabilities. This coincides
+bution results in a perfect Gaussian                                 with our intuition that the slope parameter sh controls
+                              d2                                     local uncertainty, allowing multiple values d to be al-
+                                 
+                 1
+p(d | ω, ) =
+         l    √      exp −          ,                (16)            most equally likely. At the same time, the amplitude
+                2πsh          2sh
+8                                                                                                            Manuel Stoiber et al.
+
+
+parameter αh controls the size of the peak compared to                                                                    x
+its surroundings, thereby controlling global uncertainty.                                                         y
+                                                                                                      CT M                C
+Combining the two parameters in a mixed distribution
+                                                                                                                      z
+results in a function that is able to consider both lo-
+cal and global uncertainty simultaneously. Given the
+detailed knowledge about correspondence lines and the                            z
+posterior probability distribution, we are now able to
+                                                                                M        y
+develop SRT3D, a highly efficient, sparse approach to
+region-based 3D object tracking.                                                     x
+
+
+
+3 Region-Based 3D Tracking
+                                                            Fig. 7 Illustration of a 2D rendering computed from a 3D
+In this section, we first define basic mathematical con-    mesh model. The model reference frame M is shown at the
+cepts. This is followed by the description of a sparse      center of the object, while a camera reference frame C is
+                                                            shown at the right upper corner of the image. The trans-
+viewpoint model, which avoids the rendering of the 3D       formation from the model to the camera reference frame that
+model during tracking. Combining this geometry rep-         is described by CT M is indicated by a dashed arrow. The
+resentation with the correspondence line model devel-       contour of the rendered model is highlighted by a yellow line.
+oped in the previous section, we are able to formulate      Red points and blue arrows illustrate 2D contour points and
+                                                            approximated normal vectors.
+a joint posterior probability with respect to the pose.
+The probability is maximized using Newton optimiza-
+tion with Tikhonov regularization. Finally, we define       transformation of a 3D model point, we can then write
+the required gradient vector and Hessian matrix for
+the Newton method. We thereby differentiate between                                              
+global and local optimization to ensure both fast con-                            CR M Ct M
+                                                            CX = CT MMX =                              X,
+                                                                                                      MX                      (20)
+                                                             e        e                                 e
+vergence and high accuracy.                                                          0       1
+
+                                                            where CX  e and MX  e are 3D model points written in
+3.1 Preliminaries                                           the camera reference frame C and the model reference
+                                                            frame M, respectively, and where CR M ∈ SO(3) and
+                                                                      3
+In the following work, we define 3D model points as         Ct M ∈ R are the rotation matrix and the translation
+              >                                           vector that define the transformation from M to C. An
+X = XY Z           ∈ R3 and use the tilde notation to
+                              e = X Y Z 1 > . For the
+                                                          illustration of the two reference frames and a homoge-
+write the homogeneous form X                                neous transformation matrix is given in Fig. 7.
+projection of a 3D model point X into the image space,
+                                                                For small variations, the angle-axis representation,
+we assume an undistorted image and use the pinhole
+                                                            which is a minimal representation, is used. With the
+camera model
+                                                            exponential map, the rotation matrix writes as
+             X           
+               Z fx + p x                                                                        1 2      1
+       X) = Y
+x = π (X                    ,                     (18)
+               Z fy + py
+                                                            R = exp([rr ]× ) = I + [rr ]× +        [rr ] + [rr ]3 + ..., (21)
+                                                                                                 2! × 3! ×
+with fx and fy the focal lengths and px and py the          where [rr ]× is the skew-symmetric matrix of r ∈ R3 . By
+principal point coordinates given in units of pixels. The   neglecting higher-order terms of the series expansion,
+inverse operation, which is the reconstruction of a 3D      Eq. (21) can be linearized. We are then able to write
+model point from an image coordinate x and corre-           the linear variation of a 3D model point in the camera
+sponding depth value dZ along the optical axis, can         reference frame C as
+be written as                                                                                      
+                                                                        CR M Ct M    I + [θθ r ]× θ t
+                                                            CXX(θθ ) =                                  X
+                                                                                                        X,      (22)
+                       x−p 
+                                x
+                                                                                                  1 M
+                                                              e                                         e
+                            f                                              0    1       0
+                           xy 
+X =π   −1
+             x, dZ ) = dZ  y−p
+            (x               fy  .                 (19)
+                             1                              with the rotational variation θ r ∈ R3 , the translational
+                                                                              3                                   >
+                                                             > >  θ t ∈ R , and the full variation vector θ =
+                                                            variation
+   To describe the relative pose between the model ref-      θ r θ t . Note that, since the object is typically moved
+erence frame M and the camera reference frame C, we         significantly more than the camera, it is more natural
+use the homogeneous matrix CT M ∈ SE(3). For the            to variate 3D points in the model reference frame M
+SRT3D: A Sparse Region-Based 3D Object Tracking Approach for the Real World                                           9
+
+
+instead of the camera reference frame C. Also, the vari-      3.3 Joint Posterior Probability
+ation in the model reference frame has the advantage
+that a simple extension of the algorithm to multiple          In the following, we combine the developed sparse view-
+cameras is possible.                                          point model with the correspondence line model from
+                                                              Sect. 2 to define a joint posterior probability with re-
+                                                              spect to the pose variation. However, before probabil-
+                                                              ities can be calculated, the location and orientation of
+3.2 Sparse Viewpoint Model
+                                                              correspondence lines need to be defined. For this, 3D
+In contrast to most state-of-the-art region-based meth-       model points and normal vectors from the closest view
+ods, we do not use the 3D geometry in the form of             of the sparse viewpoint model are projected into the
+a mesh model directly. Instead, similar to Tan et al.         image using the following equations
+(2017), we employ a representation that we call a sparse
+                                                                                
+                                                              c i = π CT MMX ei ,                                 (26)
+viewpoint model. To create this model, the 3D geom-                            
+                                                              n i ∝ CR MMN i 2×1 ,                                (27)
+etry is rendered from a number of nv viewpoints all
+around the object. Virtual cameras are thereby placed         where the normal vector n i is normalized to kn n i k2 = 1
+on the vertices of a geodesic grid that surrounds the ob-     and ()2×1 denotes the first two elements of a vector.
+ject. For each rendering, nc points x i ∈ R2 are randomly           Once all correspondence lines have been defined, we
+sampled from the contour of the model. Subsequently,          are able to variate the current pose and calculate con-
+the vectors n i ∈ R2 that are normal to the contour           tour distances di with respect to the pose variation vec-
+are approximated for each point. Note that kn    ni k2 = 1.   tor θ . Contour distances are thereby calculated as the
+An illustration of a rendering with sampled 2D contour        distances along normal vectors ni from correspondence
+points and normal vectors is shown in Fig. 7. Based on        line centers c i to projected 3D model points X i
+the 2D entities, 3D vectors with respect to the model
+                                                              di (θθ ) = n >
+                                                                                                
+                                                                                      θ )) − c i .
+                                                                           i π (CX i (θ                             (28)
+reference frame are then reconstructed as follows
+                                                              Note that the same 3D model points X i are used as
+                      −1
+MX i = MT C π̃
+  e              xi , dZi ),
+                (x                                    (23)    for the definition of correspondence lines. Also, while
+                                                              we do not write this explicitly, 3D model points CX i
+             
+             ni
+MN i = MR C      ,                                    (24)    and contour distances di also depend on the current
+             0
+                                                              pose estimate CT M , which might be different from the
+where the tilde notation in π̃ −1 indicates that the 3D       pose that was used to define correspondence lines. An
+model point is returned in homogeneous form and dZi           example of multiple correspondence lines with variated
+is the depth value from the rendering. Note that in this      contour distances is shown in Fig. 8.
+case, C denotes the reference frame of the virtual cam-           Finally, assuming a number of nc independent cor-
+era from which the rendering was created. In addition         respondence lines and using the discrete scale-space for-
+to those vectors, we also compute the orientation vector      mulation from Sect. 2.3 to improve efficiency, the joint
+Mv = MR Ce Z that points from the camera to the model
+                                                              posterior probability can be calculated as
+                          >
+center, where e Z = 0 0 1 . The computed 3D model                            nc
+                                                                             Y
+points, normal vectors, and the orientation vector are        p(θθ | D ) ∝         p(dsi (θθ ) | ωsi , l si ),     (29)
+then stored for each view.                                                   i=1
+
+     The sparse viewpoint model allows for a highly effi-     where D describes the data from all correspondence
+cient representation of the model contour. Given a spe-       lines. Note that the transformation of contour distances
+cific pose with MR C and Ct M , the process of rendering      di from the original space to the discrete scale-space is
+the model and computing the contour reduces to a sim-         given by Eq. (9). The developed joint posterior proba-
+ple search for the closest precomputed view iv                bility describes how well the current pose estimate ex-
+                                                              plains the segmentation of the image into a foreground
+iv = arg max (Mv >
+                 i MR CCt M ),                        (25)    region, that corresponds to the tracked object, and a
+      i∈{1,...,nv }
+                                                              background region.
+and the subsequent projection of the corresponding 3D
+model points and normal vectors into the image. Note          3.4 Optimization
+that this high efficiency is especially important dur-
+ing the optimization of the joint posterior probability,      To maximize the joint posterior probability, we estimate
+where the pose changes in each iteration.                     the variation vector θ̂ and iteratively update the pose.
+10                                                                                                                   Manuel Stoiber et al.
+
+
+                       d1                                                  helps to keep the optimization stable and to avoid pose
+                                                 Ωb
+                                                  
+                                                                           changes that are not supported by sufficient data.
+                      n1              π CX 1 (θθ )                            Finally, given a robust estimate for the variation
+                 c1
+                       d2
+                                                                          vector, the predicted pose can be updated as follows
+                                 n2              π CX 2 (θθ )                                                
+                                                                                          exp([θ̂ r ]× ) θ̂ t
+                            c2              d3                              T
+                                                                           C M   =   T
+                                                                                   C M                          .             (33)
+                                                                                              0           1
+                                                                      
+                                                          π CX 3 (θθ )
+                                 c3      n3                                Because of the exponential map, no orthonormalization
+                                                                           is necessary. By iteratively repeating this process, we
+                                       Ωf
+                                                                           are able to optimize towards the pose that best explains
+Fig. 8 Correspondence lines defined by a center c i and a                  the segmentation of the image.
+normal vector n i . Variated contour distances di are measured
+along the correspondence lines from the centers c i to the pro-
+jected 3D model points CX i that depend all on the same pose               3.5 Gradient and Hessian Approximation
+variation θ . The object contour of the original pose estimate,
+which was used to define the correspondence lines, is indi-
+                                                                           In the following, the gradient vector and the Hessian
+cated by a dotted line. The current estimate of the contour
+that depends on the pose variation vector θ is shown by a                  matrix are approximated in a way that ensures both
+dashed line. The ground truth segmentation that we try to                  fast convergence and high accuracy. Using the chain
+estimate is given by the foreground region Ω f in yellow and               rule, we write
+the background region Ω b in blue. Note that while contours
+are illustrated as continuous lines, in our method, they are                      nc                          
+                                                                            >
+                                                                                 X   ∂ ln p(dsi | ωsi , l si ) ∂dsi ∂ CX i
+represented by points and normal vectors from the closest                  g =                                                   , (34)
+view of the sparse viewpoint model.                                              i=1
+                                                                                             ∂dsi               ∂ CX i ∂θθ θ =00
+
+                                                                                  nc                                           >
+For a single iteration, the variation vector is calculated
+                                                                                 X   ∂ 2 ln p(dsi | ωsi , l si )     ∂dsi ∂ CX i
+                                                                           H ≈
+using the Newton method with Tikhonov regularization                             i=1
+                                                                                              ∂dsi 2                ∂ CX i ∂θθ
+                                                                                                                                    (35)
+                                                                                         ∂dsi ∂CX i
+                                                                                                                 .
+                            −1                                                      ∂CX i ∂θθ         θ =0 0
+                λI  0
+θ̂ =       −H + r 3                    g,                           (30)
+                 0 λt I 3                                                  Note that for the Hessian matrix, second-order partial
+                                                                           derivatives with respect to dsi and CX i are neglected.
+where g is the gradient vector, H is the Hessian ma-                       Resulting errors are left to the iterative nature of the
+trix, I 3 the 3 × 3 identity matrix, and λr and λt are                     optimization. Using Eq. (22), the first-order derivative
+the regularization parameters for rotation and transla-                    of the 3D model point CX i is calculated as
+tion, respectively. The gradient vector and the Hessian
+matrix are defined as the first- and second-order deriva-                  ∂CX i                    
+                                                                                 = CR M −[MX i ]× I 3 .                               (36)
+tives of the joint log-posterior                                            ∂θθ
+                                                                           With respect to the scaled contour distance dsi , both
+    ∂
+g> =                                                                       Eq. (28) and (9) are used to write
+                     
+        ln p(θθ | D )        ,                                      (31)
+    ∂θθ                    0
+                        θ =0
+   ∂  2                                                                     ∂dsi   n̄i 1 
+H = 2 ln p(θθ | D )
+                      
+                              .                                     (32)         =          nxi fxC Zi nyi fy C Zi
+   ∂θθ                     0
+                        θ =0
+                                                                           ∂CX i    s C Zi2                                           (37)
+                                                                                                                        
+                                                                                               −nxi fxC Xi − nyi fy C Yi .
+Using the logarithm has the advantage that scaling
+terms vanish and products turn into summations. Note                       For the calculation of the required first- and second-
+that the Hessian represents the curvature of the distri-                   order derivatives of the log-posterior, we differentiate
+bution at a specific location, which for Gaussian proba-                   between global and local optimization. To some ex-
+bility functions is constant and directly corresponds to                   tent, this is similar to our previous approach (Stoiber
+the negative inverse variance. Given this probabilistic                    et al., 2020). However, in contrast to that work, we
+interpretation, it can be argued that regularization pa-                   propose different approximations for the local optimiza-
+rameters correspond to a prior probability. This prior                     tion. Also, we either apply global or local optimization
+controls how much we believe in the previous pose com-                     and use the same definition of derivatives for all corre-
+pared to the current estimate described by the gradient                    spondence lines instead of mixing them.
+and Hessian. Consequently, for directions in which the                         In the case of global optimization, the posterior prob-
+Hessian indicates high uncertainty, the regularization                     ability distribution of individual correspondence lines is
+SRT3D: A Sparse Region-Based 3D Object Tracking Approach for the Real World                                                                 11
+
+
+                                      p(dsi | ωsi , l si )                          are considered less important. Simultaneously, the step
+                        −
+                     p(dsi | ωsi , l si )                                           size αs helps to balance the weight and specifies how far
+                        p(d+ si | ωsi , l si )
+                                                                                    the optimization proceeds, directly scaling the variation
+                                      0.15                                          vector θ̂θ̂. The same first- and second-order derivatives
+                                                 N (dsi | µi , σi2 )                can also be derived using inverse-variance weighting and
+                                                                                    a constant curvature of α1s for the second-order deriva-
+      −6       −4 µi dsi (θθ ) 0             2          4         6    dsi          tive. A detailed derivation of this interpretation is given
+                                                                                    in Appendix D.
+Fig. 9 Discrete posterior probability distribution with noisy
+measurements. For global optimization, the distribution is ap-                          Finally, apart from the choice of derivatives, the pa-
+proximated by a normal distribution N (dsi | µi , σi2 ). The                        rameterization of smoothed step functions and the cor-
+normal distribution and its mean µi are illustrated in blue.                        responding shape of posterior probability distributions
+In the case of local optimization, only two discrete probability                    significantly influences the optimization. To study this
+values that are closest to the current estimate of the contour
+distance dsi (θθ ) are considered. The two discrete probability                     effect, we consider the first-order derivatives of the log-
+values p(d−                         +
+           si | ωsi , l si ) and p(dsi | ωsi , l si ), which are used to
+                                                                                    posteriors that are shown in Fig. 5. While for Gaus-
+approximate the first-order derivative, are colored in red.                         sian distributions, linear first-order derivatives lead to
+                                                                                    the estimation of the weighted mean over all correspon-
+                                                                                    dence lines, for Laplace distributions, binary derivatives
+approximated by a normal distribution N (dsi | µi , σi2 ).
+                                                                                    guide the optimization towards the weighted median.
+The required mean and standard deviation µi and σi
+                                                                                    Note that this again corresponds well to the interpre-
+are thereby estimated from a set of discretized contour
+                                                                                    tation of local and global uncertainty modeled by the
+distances dsi and their corresponding probability val-
+                                                                                    slope parameter sh and the amplitude parameter αh . If
+ues. An example of the approximation of a discrete pos-
+                                                                                    only local uncertainty exists, it is advantageous to con-
+terior probability distribution is shown in Fig. 9. Based
+                                                                                    sider the magnitude of errors in the contour distance
+on the normal distribution, the first- and second-order
+                                                                                    and optimize for the mean. At the same time, in the
+derivatives are calculated as
+                                                                                   case of global noise, it is reasonable to only consider
+∂ ln p(dsi | ωsi , l si )       1                                                   the direction of errors, and conduct the optimization
+                            ≈ − 2 (dsi − µi ),       (38)
+         ∂dsi                   σi                                                  with respect to the median.
+                           
+∂ 2 ln p(dsi | ωsi , l si )       1
+              2              ≈ − 2.                  (39)
+         ∂dsi                    σi
+                                                                                    4 Implementation
+The approximated derivatives direct the optimization
+towards the mean µi , using the variance σi2 to consider
+                                                                                    The following section provides implementation details
+uncertainty. Note that while in the real world, the mean
+                                                                                    for the developed algorithm. We thereby start with the
+does not exactly coincide with the maximum, it is typ-
+                                                                                    generation of the sparse viewpoint model and the calcu-
+ically quite close. At the same time, using the approxi-
+                                                                                    lation of color histograms. This is followed by a descrip-
+mation has the advantage of fast convergence and that
+                                                                                    tion of the tracking process. Finally, we explain how
+the optimization avoids local minima resulting from in-
+                                                                                    known occlusions can be considered. All mentioned pa-
+valid pixel-wise posteriors and image noise.
+                                                                                    rameter values are carefully chosen to maximize track-
+    Once the optimization is closer to the maximum,
+                                                                                    ing quality while not requiring unreasonable amounts
+the global mean is not a good enough estimate, and
+                                                                                    of computation. Note that the source code of SRT3D is
+more detailed refinement is required. In such cases, the
+                                                                                    publicly available on GitHub 1 to ensure reproducibility
+algorithm switches to local optimization. We thereby
+                                                                                    and to allow full reusability.
+use the probability values of the two discrete contour
+distances d−          +
+              si and dsi that are closest to the current esti-
+mate dsi (θθ ) and approximate the first-order derivatives
+using a weighting term σα2s and finite differences                                  4.1 Sparse Viewpoint Model
+                                  i
+                         
+∂ ln p(dsi | ωsi , l si )           p(d+                                            For the sparse viewpoint model, nv = 2562 different
+                                                        
+                            αs         si | ωsi , l si )
+                           ≈ 2 ln                          .                 (40)   views are considered. They are generated by subdivid-
+        ∂dsi                σi      p(d−
+                                       si | ωsi , l si )
+                                                                                    ing the triangles of an icosahedron 4 times, resulting
+For second-order derivatives, the global approximation                              in an angle of approximately 4◦ between neighboring
+from Eq. (39) is used. Note that weighting the first-                               views. Virtual cameras that are used for the rendering
+order derivative with the variance σi2 improves robust-
+                                                                                     1
+ness because correspondence lines with high uncertainty                                  https://github.com/DLR-RM/3DObjectTracking
+12                                                                                                           Manuel Stoiber et al.
+
+
+are placed at a distance of 0.8 m to the object cen-                of the current and previous time step, respectively. For
+ter. For all views, the orientation vector Mv and a con-            initialization, we directly use the observed histograms
+stant number of nc = 200 model points MX i and nor-                 instead of blending them with previous values.
+mal vectors MN i are computed. In addition, for each
+point and view, we also compute so-called continuous
+                                                                    4.3 Tracking Process
+distances for the foreground and background. Contin-
+uous distances thereby describe the distance from the
+                                                                    To start tracking, an initial pose is required, which is
+2D model point x i along the line defined by the normal
+                                                                    typically provided either from a 3D object detection
+vector n i for which the foreground and background are
+                                                                    pipeline or from dataset annotations. Based on this
+not interrupted by each other. After their computation
+                                                                    pose and a corresponding camera image, the color his-
+in the rendered image, they are converted and stored
+                                                                    tograms for the foreground and background are initial-
+in meters. The values are later used by the tracker to
+                                                                    ized. After initialization, a tracking step is executed for
+disable individual correspondence lines for which con-
+                                                                    each new image that is streamed from the camera. An
+tinuous distances are below a certain threshold, and
+                                                                    overview of all computation that is performed in a sin-
+the assumption that only a single transition between
+                                                                    gle tracking step is given in Algorithm 1.
+foreground and background is present in the correspon-
+dence line is not sufficiently fulfilled.
+                                                                    Algorithm 1 Tracking Step
+                                                                     1: Update camera image
+                                                                     2: for i = 1, 2, . . . , 7 do
+4.2 Color Histograms
+                                                                     3:    Optional: Render occlusion mask
+                                                                     4:    Find closest view of the sparse viewpoint model
+For the estimation of the color probability distributions            5:    Define correspondence lines in the image
+p(yy | mf ) and p(yy | mb ), color histograms are used.              6:    Compute discrete distributions p(dsi | ωsi , l si )
+Each dimension of the RGB color space is discretized                 7:    for j = 1, 2 do
+                                                                     8:        Calculate gradient g and Hessian H
+by 32 equidistant bins, leading to a total of 32768 val-             9:        Estimate variation θ̂ and update pose CT M
+ues. The computation of the color histograms is started             10:     end for
+either from the current pose estimate or from an initial            11: end for
+pose, provided, for example, by a 3D object detection               12: Update color histograms p(y y | mf ) and p(y
+                                                                                                                   y | mb )
+pipeline. Based on this pose, 3D model points and nor-
+mal vectors are projected into the image using Eq. (26)
+                                                                        Starting from a new image and the previous pose
+and (27). After an offset of one pixel, the first 18 pixels
+                                                                    estimate CT M , we first retrieve the closest view of the
+are considered in both the positive and negative direc-
+                                                                    sparse viewpoint model. Model points MX i and normal
+tion of the normal vector. Pixel colors along this line
+                                                                    vectors MN i are then projected into the image plane to
+are assigned to either the foreground or background
+                                                                    define correspondence lines. After that, continuous dis-
+histogram, depending on which side of the projected
+                                                                    tances from the sparse viewpoint model are used to re-
+model point they are. Note that fewer than 18 pixels
+                                                                    ject correspondence lines with distances that are below
+are considered if a transition between foreground and
+                                                                    6 segments. For the remaining correspondence lines, the
+background occurs within a shorter distance. Also, in
+                                                                    posterior probability distribution p(dsi | ωsi , l si ) is eval-
+cases where the contour location is more uncertain, it
+                                                                    uated at 12 discrete values dsi ∈ {−5.5, −4.5, . . . , 5.5}.
+is reasonable to use an offset larger than one pixel.
+                                                                    In the calculation, we use 8 precomputed values for the
+    Due to motion or dynamic illumination, color statis-
+                                                                    smoothed step functions hf and hb , corresponding to
+tics of both the foreground and background are contin-
+                                                                    x ∈ {−3.5, −2.5, . . . , 3.5}. Also, a minimal offset ∆ri
+uously changing during tracking. To take those changes
+                                                                    is chosen such that the line coordinates ri point to
+into account while at the same time considering previ-
+                                                                    pixel centers while the scaled line coordinates rsi en-
+ous observations, we use online adaptation. Based on
+                                                                    sure matching values for x = rsi − dsi . In our case, this
+Bibby and Reid (2008), we thereby update the his-
+                                                                    means that rsi ∈ Z. Having computed the distributions,
+tograms as follows
+                                                                    two iterations of the regularized Newton optimization
+pt (yy | mi ) = αi p(yy | mi ) + (1 − αi )pt−1 (yy | mi ),   (41)   are executed. For the first iteration, the global opti-
+                                                                    mization is used to quickly converge towards a rough
+with i ∈ {f, b} and αf = 0.2 and αb = 0.2 the learning              pose estimate. In the second iteration, the local opti-
+rates for the foreground and background, respectively.              mization is employed to refine this pose, using a step
+Note that p(yy | mi ) is the observed histogram, while              size of αs = 1.3. As regularization parameters, we use
+pt (yy | mi ) and pt−1 (yy | mi ) are the adapted histograms        λr = 5000 and λt = 500000.
+SRT3D: A Sparse Region-Based 3D Object Tracking Approach for the Real World                                                    13
+
+
+    To find the final pose, the process is repeated seven
+times. We thereby choose larger scales of s = 5 for the
+first iteration and s = 2 for the second and third itera-
+tions. In all other iterations, a scale of s = 1 is adopted.   Ape?      Soda       Vise?      Soup     Camera?       Can?
+This choice has the effect that a large area with low
+resolution is considered in the beginning, while short
+lines with high resolution are used in later iterations.
+An example of correspondence lines at different scales
+is shown in Fig. 1. Note that scale values typically de-        Cat?     Clown      Cube     Driller?    Duck?      Egg Box?
+pend on the area that needs to be covered by the tracker
+and the size of frame-to-frame pose differences. Finally,
+having estimated the pose for the current image, the
+prediction is used to update the color histograms. Af-
+ter that, the tracker waits for a new image to arrive.         Glue?      Iron?     Candy      Lamp?      Phone?     Squirrel
+
+
+                                                               Fig. 10 Overview of all objects in the RBOT dataset
+4.4 Occlusion Modeling                                         (Tjaden et al., 2018). Objects from the LINEMOD dataset
+                                                               (Hinterstoisser et al., 2013) and Rigid Pose dataset (Pauwels
+                                                               et al., 2013) are marked with ? and  , respectively.
+While the algorithm is quite robust to unknown oc-
+clusions, tracking results can be further improved by
+explicitly considering known occlusions. For this, an ID                  Regular                       Dynamic Light
+is assigned to each known object. All objects are then
+rendered into a depth image and an image that contains
+object ID values. Using a custom shader, we combine
+information from the two images and compute an oc-
+clusion mask that binary encodes in each pixel which
+objects are visible. To consider uncertainty in the ob-
+ject pose, the shader evaluates a region with a radius
+of 4 pixels and assigns the object ID with the small-                      Noise                          Occlusion
+est depth value to the center. If only the background is
+present, all object IDs are considered visible. In order to
+improve efficiency, a smaller image with a fourth of the
+camera resolution is used. Finally, to reject occluded
+correspondence lines, the algorithm simply checks oc-
+clusion mask values at correspondence line centers.
+                                                               Fig. 11 Images from the RBOT dataset (Tjaden et al., 2018)
+                                                               with one example image for the regular, dynamic light, noise,
+5 Evaluation                                                   and occlusion sequence. The sequences show the ape, candy,
+                                                               glue, and vise objects, respectively. In addition, the occlusion
+In this section, we present an extensive evaluation of         sequence features a squirrel object that occludes the vise.
+our approach, SRT3D. Both the Region-Based Object
+Tracking (RBOT) dataset (Tjaden et al., 2018) and the
+Object Pose Tracking (OPT) dataset (Wu et al., 2017)           5.1 RBOT Dataset
+are used to compare our method to the current state of
+the art in region-based tracking. We thereby evaluate          In the following, we first introduce the RBOT dataset,
+the quality of the predicted pose as well as the speed         discuss the conducted experiments, and finally compare
+of the algorithm. Also, a detailed parameter analysis is       our results to the current state of the art. The RBOT
+conducted that assesses the importance of different set-       dataset consists of a collection of 18 objects that are
+tings. Finally, we discuss essential design considerations     shown in Fig. 10. For each object, four sequences exist:
+and remaining limitations. In addition to the content in       a regular version, one with dynamic light, a sequence
+this section, we provide real-world videos on our project      with both dynamic light and Gaussian noise, and one
+site1 that demonstrate the tracker’s performance.              with dynamic light and an additional squirrel object
+                                                               that leads to occlusion. An example image for each se-
+ 1
+     https://rmc.dlr.de/rm/staff/manuel.stoiber/ijcv2021       quence is shown in Fig. 11. Each sequence consists of
+14                                                                                                                                         Manuel Stoiber et al.
+
+
+Table 1 Tracking success rates for state-of-the-art approaches on the RBOT dataset (Tjaden et al., 2018). Methods that are
+not purely region-based are indicated by a ? . The best results are highlighted in bold. The second-best values are underlined.
+
+
+
+
+                                                                                                                ox
+
+
+
+
+                                                                                                                                                                el
+                                                            a
+                                                          er
+
+
+
+
+                                                                                                                                     y
+                                                                                                r
+                                                                                   n
+
+
+
+
+                                                                                                                                                  ne
+                                                                                                               B
+
+
+
+
+                                                                                                                                                             rr
+                                                                                                                                           p
+                                                                                             lle
+
+
+
+
+                                                                                                                                    d
+                                                                                  e
+
+
+
+
+                                                                                                      k
+                                                                                 w
+                                                   up
+                                    a
+
+
+
+
+                                                                                                                      e
+                                                         am
+
+
+
+
+                                                                                                                                           m
+
+
+
+
+                                                                                                                                                          ui
+                                             e
+
+
+
+
+                                                                               ub
+
+
+
+
+                                                                                                                            on
+                                                                an
+
+
+
+
+                                                                                                                                 an
+                           pe
+
+
+
+
+                                                                                                    uc
+
+
+
+
+                                                                                                                                                ho
+                                                                                                           gg
+                                     d
+
+
+
+
+                                                                                                                     lu
+                                                                        at
+
+
+                                                                               lo
+
+
+
+
+                                                                                             ri
+                                         is
+
+
+
+
+                                                                                                                                         La
+
+
+
+
+                                                                                                                                                       Sq
+                                  So
+
+
+
+
+                                                 So
+ Approach                                                                                                                                                            Avg.
+
+
+
+
+                                                                                                                  G
+                                                                                            D
+
+
+                                                                                                    D
+
+
+
+
+                                                                                                                          Ir
+                          A
+
+
+
+
+                                         V
+
+
+
+
+                                                        C
+
+
+                                                               C
+
+
+                                                                       C
+
+
+                                                                              C
+
+
+                                                                              C
+
+
+
+
+                                                                                                                                 C
+                                                                                                           E
+
+
+
+
+                                                                                                                                                P
+                                                                              Regular
+ Tjaden et al. (2018)      85.0   39.0   98.9    82.4   79.7    87.6 95.9 93.3       78.1   93.0    86.8   74.6   38.9    81.0   46.8    97.5   80.7   99.4          79.9
+ Zhong et al. (2020b)      88.8   41.3   94.0    85.9   86.9    89.0 98.5 93.7       83.1   87.3    86.2   78.5   58.6    86.3   57.9    91.7   85.0   96.2          82.7
+ Huang et al. (2020)?      91.9   44.8   99.7    89.1   89.3    90.6 97.4 95.9       83.9   97.6    91.8   84.4   59.0    92.5   74.3    97.4   86.4   99.7          86.9
+ Stoiber et al. (2020)     96.4   53.2   98.8    93.9   93.0    92.7 99.7 97.1       92.5   92.5    93.7   88.5   70.0    92.1   78.8    95.5   92.5   99.6          90.0
+ Liu et al. (2021)?        93.7   39.3   98.4    91.6   84.6    89.2 97.9 95.9       86.3   95.1    93.4   77.7   61.5    87.8   65.0    95.2   85.7   99.8          85.5
+ Li et al. (2021)?         92.8   42.6   96.8    87.5   90.7    86.2 99.0 96.9       86.8   94.6    90.4   87.0   57.6    88.7   59.9    96.5   90.6   99.5          85.8
+ Sun et al. (2021)?        93.0   55.2   99.3    85.4   96.1    93.9 98.0 95.6       79.5   98.2    89.7   89.1   66.5    91.3   60.6    98.6   95.6   99.6          88.1
+ SRT3D (Ours)              98.8   65.1   99.6    96.0   98.0    96.5 100.0 98.4      94.1   96.9    98.0   95.3   79.3    96.0   90.3    97.4   96.2   99.8          94.2
+                                                                         Dynamic Light
+ Tjaden et al. (2018)      84.9   42.0   99.0    81.3   84.3    88.9 95.6 92.5       77.5   94.6    86.4   77.3   52.9    77.9   47.9    96.9   81.7 99.3            81.2
+ Zhong et al. (2020b)      89.7   40.2   92.7    86.5   86.6    89.2 98.3 93.9       81.8   88.4    83.9   76.8   55.3    79.3   54.7    88.7   81.0 95.8            81.3
+ Huang et al. (2020)?      91.8   42.3   98.9    89.9   91.3    87.8 97.6 94.5       84.5   98.1    91.9   86.7   66.2    90.9   73.2    97.1   89.2 99.6            87.3
+ Stoiber et al. (2020)     96.5   54.6   99.1    93.9   93.1    94.7 99.5 97.0       93.0   93.4    93.3   92.6   74.9    91.0   79.2    95.6   89.8 99.5            90.6
+ Liu et al. (2021)?        93.5   38.2   98.4    88.8   87.0    88.5 98.1 94.4       85.1   95.1    92.7   76.1   58.1    79.6   62.1    93.2   84.7 99.6            84.1
+ Li et al. (2021)?         93.5   43.1   96.6    88.5   92.8    86.0 99.6 95.5       85.7   96.8    91.1   90.2   68.4    86.8   59.7    96.1   91.5 99.2            86.7
+ Sun et al. (2021)?        93.8   55.9   99.6    85.6   97.7    93.7 97.7 96.5       78.3   98.6    91.0   91.6   72.1    90.7   63.0    98.9   94.4 100.0           88.8
+ SRT3D (Ours)              98.2   65.2   99.2    95.6   97.5    98.1 100.0 98.5      94.2   97.5    97.9   96.9   86.1    95.2   89.3    97.0   95.9 99.9            94.6
+                                                                               Noise
+ Tjaden et al. (2018)      77.5   44.5   91.5    82.9   51.7    38.4   95.1   69.2   24.4   64.3    88.5   11.2    2.9    46.7   32.7    57.3   44.1   96.6          56.6
+ Zhong et al. (2020b)      79.3   35.2   82.6    86.2   65.1    56.9   96.9   67.0   37.5   75.2    85.4   35.2   18.9    63.7   35.4    64.6   66.3   93.2          63.6
+ Huang et al. (2020)?      89.0   45.0   89.5    90.2   68.9    38.3   95.9   72.8   20.1   85.5    92.2   26.8   15.8    66.2   52.2    58.3   65.1   98.4          65.0
+ Stoiber et al. (2020)     91.9   53.3   90.2    92.6   67.9    59.3   98.4   80.6   43.5   78.1    92.5   44.0   31.3    72.3   62.0    59.9   71.7   98.3          71.5
+ Liu et al. (2021)?        84.7   33.0   88.8    89.5   56.4    50.1   94.1   66.5   32.3   79.6    94.2   29.6   19.9    63.4   40.3    61.6   62.4   96.9          63.5
+ Li et al. (2021)?         89.1   44.0   91.6    89.4   75.2    62.3   98.6   77.3   41.2   81.5    91.6   54.5   31.8    65.0   46.0    78.5   69.6   97.6          71.4
+ Sun et al. (2021)?        92.5   56.2   98.0    85.1   91.7    79.0   97.7   86.2   40.1   96.6    90.8   70.2   50.9    84.3   49.9    91.2   89.4   99.4          80.5
+ SRT3D (Ours)              96.9   61.9   95.4    95.7   84.5    73.9   99.9   90.3   62.2   87.8    97.6   62.2   43.4    84.3   78.2    73.3   83.1   99.7          81.7
+                                                                       Unmodeled Occlusion
+ Tjaden et al. (2018)      80.0   42.7   91.8    73.5   76.1    81.7 89.8 82.6       68.7   86.7    80.5   67.0   46.6    64.0   43.6    88.8   68.6   86.2          73.3
+ Zhong et al. (2020b)      83.9   38.1   92.4    81.5   81.3    85.5 97.5 88.9       76.1   87.5    81.7   72.7   52.5    77.2   53.9    88.5   79.3   92.5          78.4
+ Huang et al. (2020)?      86.2   46.3   97.8    87.5   86.5    86.3 95.7 90.7       78.8   96.5    86.0   80.6   59.9    86.8   69.6    93.3   81.8   95.8          83.6
+ Stoiber et al. (2020)     90.8   51.7   95.9    88.5   88.0    90.5 96.9 91.6       87.1   90.3    86.4   85.6   65.8    87.0   72.7    91.2   84.0   97.0          85.6
+ Liu et al. (2021)?        87.1   36.7   91.7    78.8   79.2    82.5 92.8 86.1       78.0   90.2    83.4   72.0   52.3    72.8   55.9    86.9   77.8   93.0          77.6
+ Li et al. (2021)?         89.3   43.3   92.2    83.1   84.1    79.0 94.5 88.6       76.2   90.4    87.0   80.7   61.6    75.3   53.1    91.1   81.9   93.4          80.3
+ Sun et al. (2021)?        91.3   56.7   97.8    82.0   92.8    89.9 96.6 92.2       71.8   97.0    85.0   84.6   66.9    87.7   56.1    95.1   89.8   98.2          85.1
+ SRT3D (Ours)              96.5   66.8   99.0    95.8   95.0    95.9 100.0 97.6      92.2   96.6    95.0   94.4   79.0    94.7   89.8    95.7   93.6   99.6          93.2
+                                                                        Modeled Occlusion
+ Tjaden et al. (2018)      82.0   42.0   95.7    81.1   78.7    83.4   92.8   87.9   74.3   91.7    84.8   71.0   49.1    73.0   46.3    90.9   76.2   96.9          77.7
+ Huang et al. (2020)?      87.8   45.5   98.1    87.2   89.0    89.8   95.1   91.4   77.4   97.1    87.7   83.0   62.5    88.6   69.7    94.1   86.0   98.9          84.9
+ Stoiber et al. (2020)     95.0   53.8   97.8    92.4   90.6    93.5   99.1   96.3   91.5   92.6    90.9   91.3   70.5    91.8   77.2    93.7   87.0   99.0          89.1
+ SRT3D (Ours)              97.9   68.3   99.2    95.4   96.8    96.4   99.6   98.6   93.0   96.4    96.6   96.2   82.9    95.1   91.0    96.0   94.5   99.6          94.1
+
+
+
+
+1001 semi-synthetic monocular images, where objects                                  et (tk ) < 5 cm and er (tk ) < 5◦ . After the initialization
+were rendered into real-world images, recorded from a                                of the tracker with the ground-truth pose at t0 , the
+hand-held camera that moves around a cluttered desk.                                 tracker runs until either the recorded sequence ends or
+    In the evaluation, experiments are performed as de-                              tracking was unsuccessful. In the case of unsuccessful
+fined by Tjaden et al. (2018). The required translational                            tracking, the algorithm is re-initialized with the ground-
+and rotational errors are calculated as                                              truth pose at tk . For the occlusion sequence, the method
+                                                                                     is evaluated with and without occlusion modeling. In
+et (tk ) =   Ct M (tk ) − Ct Mgt (tk ) 2 ,                               (42)        the case of occlusion modeling, both objects are tracked
+                                                                                     simultaneously. Unsuccessful tracking of the occluding
+                                                                                     squirrel object is not considered in the reported tracking
+                        trace(CR M (tk )>CR Mgt (tk )) − 1
+                                                          
+er (tk ) = cos −1
+                                                             , (43)                  success. Finally, for the remaining tracker settings, we
+                                        2                                            use αh = 0.36 and sh → 0. A detailed analysis of this
+                                                                                     choice is given in Sect. 5.3.
+where CR Mgt (tk ) and Ct Mgt (tk ) are the ground-truth
+rotation matrix and translation vector for the frame k ∈                                Results of the evaluation are shown in Table 1. Our
+{0, . . . , 1000}. A pose is considered successful if both                           approach is compared to the current state of the art in
+SRT3D: A Sparse Region-Based 3D Object Tracking Approach for the Real World                                                   15
+
+
+Table 2 Average runtimes per frame and usage of a GPU
+for state-of-the-art approaches. Methods that are not purely
+region-based are indicated by a ? . For the occlusion modeling
+scenario, which considers the tracking of two objects, values
+are shown in parenthesis.
+
+
+
+ Approach                    No GPU             Runtime
+ Tjaden et al. (2018)           7            15.5 ∼ 21.8 ms
+ Zhong et al. (2020b)           7                41.2 ms
+ Huang et al. (2020)?           7                33.1 ms
+ Stoiber et al. (2020)         3(7)          1.0 ms (7.4 ms)
+ Liu et al. (2021)?             7                 6.9 ms
+ Li et al. (2021)?              7                32.1 ms
+ Sun et al. (2021)?             7            40.0 ∼ 50.0 ms
+ SRT3D (Ours)                  3(7)          1.1 ms (5.1 ms)
+
+
+
+
+region-based tracking, as well as the edge-based meth-           Fig. 12 Images from the OPT dataset (Wu et al., 2017),
+ods of Huang et al. (2020), algorithms of Li et al. (2021)       featuring the soda, chest, ironman, house, bike, and jet object.
+and Sun et al. (2021) that combine edge and region in-
+formation, and the method of Liu et al. (2021) that uses
+descriptor fields in addition to region-based techniques.        taneous tracking of two objects. In comparison, except
+The comparison shows that SRT3D performs signifi-                for the algorithm of Liu et al. (2021), for which the
+cantly better than previous methods, achieving superior          execution time is six times higher, all other methods
+results for most objects and performing best on average.         report average runtimes that are more than one order
+This difference becomes even larger for purely region-           of magnitude larger. The difference is even more im-
+based methods, with our algorithm performing best for            pressive since SRT3D and our previous approach only
+almost all objects and sequences. Considering the aver-          utilize a single CPU core and do not require a GPU. In
+age success rate, our approach performs about five per-          contrast, most competing methods typically use multi-
+centage points better than the combined method of Sun            threading and heavily depend on a GPU. In conclusion,
+et al. (2021), six percentage points better than Stoiber         while different resources and computers were used, the
+et al. (2020), nine percentage points better than Li             obtained results highlight the superior efficiency of our
+et al. (2021), and more than 14 percentage points bet-           sparse region-based method.
+ter than the next best, dense, region-based approach by
+Zhong and Zhang (2019). The superior tracking success
+compared to our previous approach is especially inter-           5.2 OPT Dataset
+esting since the main differences are only an extended
+smoothed step function and some changes with respect             While the semi-synthetic RBOT dataset features a large
+to optimization. Also, in comparison to all other, dense         number of objects, a difficult, highly cluttered back-
+approaches, no advanced segmentation model is used,              ground, and perfect ground-truth, objects are simu-
+which, in theory, is a significant disadvantage.                 lated with limited realism, and only very little motion
+    In addition to tracking success, we also compare             blur is applied. Those shortcomings are complemented
+average runtimes. A summary for the different algo-              by the OPT dataset (Wu et al., 2017), which contains
+rithms is given in Table 2. The evaluation of SRT3D              real-world recordings of 3D printed objects on a white
+and our previous method was conducted on the same                background with different speeds and levels of motion
+computer with an Intel Xeon E5-1630 v4 CPU and a                 blur. In total, the dataset includes six objects and con-
+Nvidia Quadro P600 GPU. Because of the similarities              sists of 552 real-world sequences with various lighting
+of the two approaches, we obtain a comparable aver-              conditions and defined trajectories recorded by a robot
+age runtime of 1.1 ms for the case without occlusion             arm. An example image for each object is shown in
+modeling and an improved average execution time of               Fig. 12. The sequences are classified into the following
+5.1 ms for the modeled occlusion scenario. Note that in          categories: translation, forward and backward, in-plane
+the case of occlusion modeling, occlusion masks have             rotation, out-of-plane rotation, flashing light, moving
+to be rendered, and the reported time is for the simul-          light, and free motion.
+16                                                                                                             Manuel Stoiber et al.
+
+
+Table 3 AUC scores between zero and twenty for the eval-                      The comparison shows that our approach performs
+uation on the OPT dataset (Wu et al., 2017), comparing our                significantly better than the current state of the art
+approach to multiple other algorithms. The best results are
+                                                                          in region-based tracking developed by Li et al. (2021),
+highlighted in bold. The second-best values are underlined.
+                                                                          Zhong et al. (2020b) and Tjaden et al. (2018), achiev-
+                                                                          ing higher AUC scores for each of the six objects. Also,
+                                                                          compared to none region-based approaches, we are able
+
+                                      an
+
+                                              e
+                                      m
+                                      t
+
+
+
+
+                                              s
+                       da
+
+
+
+
+                                                                          to report the highest score for four out of six objects
+                               s
+
+
+
+
+                                                        e
+                                   on
+
+
+                                           ou
+                            he
+
+
+
+
+                                                      ik
+
+
+                                                              t
+                     So
+
+
+
+
+                                                            Je
+ Approach                                                         Avg.
+                                Ir
+
+
+                                          H
+                            C
+
+
+
+
+                                                  B
+                                                                          and perform best on average. This is even more remark-
+ PWP3D                 5.87 5.55 3.92 3.58 5.36 5.81 5.01
+ ElasticFusion         1.90 1.53 1.69 2.70 1.57 1.86 1.87                 able since ORB-SLAM2, which reports better results
+ UDP                   8.49 6.79 5.25 5.97 6.10 2.34 5.82                 for the house object, uses gradient-based corner fea-
+ ORB-SLAM2            13.44 15.53 11.20 17.28 10.41 9.93 12.97
+ Bugaev et al. (2018) 14.85 14.97 14.71 14.48 12.55 17.17 14.79           tures. In contrast to SRT3D, the algorithm is thus not
+ Tjaden et al. (2018) 8.86 11.76 11.99 10.15 11.90 13.22 11.31            constrained to the contour but considers information
+ Zhong et al. (2020b) 9.01 12.24 11.21 13.61 12.83 15.44 12.39
+ Li et al. (2021)      9.00 14.92 13.44 13.60 12.85 10.64 12.41           over the entire silhouette. Also, the edge-based algo-
+ SRT3D (Ours)         15.64 16.30 17.41 16.36 13.02 15.64 15.73
+                                                                          rithm of Bugaev et al. (2018), which performs best for
+                                                                          the jet object, uses basin-hopping for global optimiza-
+                                                                          tion, and, with an average reported runtime of 683 ms,
+    In the experiments, the metric of Wu et al. (2017)                    is not real-time capable. In conclusion, the obtained
+is used. For this, we compute the average vertex error                    results demonstrate that the excellent performance of
+               n                                                          SRT3D on simulated data translates well to applica-
+             1X                                       
+ev (tk ) =           MX i − MT Mgt (tk )MX i 3×1 2 ,
+                       e                          e                (44)   tions in the real world.
+             n i=1
+
+with X e i a vertex in the 3D mesh geometry of the object                 5.3 Parameter Analysis
+and n the number of vertices. Tracking is considered
+successful if ev (tk ) < ke d, where d is the object diame-               Having evaluated the performance of our approach, we
+ter computed from the maximum vertex distance and ke                      want to foster our understanding of different parameter
+is an error threshold. The tracking quality for all frames                values. For this, the average success rate for the RBOT
+is then measured using an area under curve (AUC)                          dataset and the average AUC score for the OPT dataset
+score that integrates the percentage value of success-                    are plotted over different parameter values. The plots
+fully tracked poses over the interval ke ∈ [0, 0.2]. This                 are shown in Fig. 13. Note that the success rate and
+results in AUC scores between zero and twenty. For the                    AUC score are computed over all objects and sequences.
+tracker, the amplitude parameter αh = 0.42 and the                        Except for the parameter that is analyzed, the same
+slope parameter sh = 0.5 are used. Also, for the rota-                    settings as in Sect. 5.1 and Sect. 5.2 are used.
+tionally symmetric soda object, a larger rotational reg-                      The evaluation of the amplitude parameter αh shows
+ularization parameter of λr = 500000 is adopted. The                      that while it significantly influences the tracking suc-
+main reason is that the object geometry of the soda ob-                   cess, the effect on the AUC score is much smaller. Know-
+ject does not constrain the rotation around the vertical                  ing that the amplitude parameter models a constant
+axis. In such cases, fluctuations in the gradient and Hes-                level of noise, this makes sense since the RBOT dataset
+sian can lead to drift in the object’s orientation. Using                 features highly cluttered images while the OPT dataset
+more regularization allows us to mitigate this problem.                   only contains a constant white background. For the
+    Results for the experiments on the OPT dataset                        slope parameter sh , the highest tracking success is ob-
+are shown in Table. 3. We thereby compare SRT3D                           served for sh → 0, and the best AUC score is obtained
+to state-of-the-art region-based tracking approaches, as                  at sh = 0.5. Again, this is well explained by the theoret-
+well as an approach from Bugaev et al. (2018) and                         ical interpretation according to which the slope param-
+prominent methods such as PWP3D (Prisacariu and                           eter models local uncertainty. Given perfect informa-
+Reid, 2012), ElasticFusion (Whelan et al., 2015), UDP                     tion about the object geometry for the semi-synthetic
+(Brachmann et al., 2016), and ORB-SLAM2 (Mur-Artal                        RBOT dataset, we do not expect any local uncertainty.
+and Tardós, 2017). Note that not all algorithms are                      At the same time, for the OPT dataset, with imper-
+dedicated 3D tracking solutions. UDP is a monocular                       fectly 3D printed objects and recorded real-world im-
+pose detection method, while ElasticFusion and ORB-                       ages, it is important that a larger parameter is chosen
+SLAM2 are visual SLAM approaches for camera pose                          that allows for a defined level of uncertainty.
+localization that are applied to the silhouette of the ob-                    Studying the plot of the step size αs , we observe
+ject. For more information on the evaluation of those                     a relatively large plateau around one, with maximum
+algorithms, please refer to Wu et al. (2017).                             values at αs = 1.3 for both the tracking success and
+SRT3D: A Sparse Region-Based 3D Object Tracking Approach for the Real World                                                17
+
+100                          16 100                           16        In conclusion, the parameter analysis demonstrates
+                                                                    that theoretical interpretations from Sect. 2 and Sect. 3
+90                           15   90                          15    correspond well to experimental results. In addition to
+                                                                    fostering our understanding, this explainability helps to
+80                           14   80                          14    guide the parameter search for new applications. More-
+                                                                    over, the results in Fig. 13 demonstrate that all param-
+70                    13          70                           13   eters are well-behaved, with large plateaus around the
+ 0.2   0.3    0.4   0.5                0       0.5    1      1.5    maximum and no sudden jumps. This has the advan-
+ Amplitude Parameter αh                    Slope Parameter sh       tage that parameters are easy to tune, with a broad
+100                          16 100                           16    range of values achieving satisfying results.
+
+90                           15   90                          15    5.4 Discussion
+
+80                           14   80                          14    The conducted experiments demonstrate the excellent
+                                                                    performance of SRT3D. In the following, we want to dis-
+70                           13   70                       13       cuss design considerations that are essential in achiev-
+      0     1      2     3         104   105     106     107
+                                                                    ing those results and shed some light on the remain-
+          Step Size αs             Regularization λt , 100λr
+                                                                    ing limitations of the algorithm. With respect to com-
+               Tracking Success for RBOT dataset                    putational efficiency, the biggest performance gain is
+                                                                    attributed to the correspondence line model and the
+                   AUC score for OPT dataset
+                                                                    sparse nature of the method. In addition, the sparse
+                                                                    viewpoint model provides a highly efficient representa-
+Fig. 13 Average tracking success for the RBOT dataset and
+average AUC score for the OPT dataset over different values         tion, which requires only a simple search to obtain the
+of the amplitude parameter αh , slope parameter sh , step size      object contour for the current pose. Also, in contrast
+αs , and the rotational and translational regularization pa-        to dense methods, it is not necessary to compute a 2D
+rameters λr and λt . For the evaluation of the regularization       signed distance function, but one can simply use the
+parameters, we set λt = 100λr .
+                                                                    contour distance. Finally, the discrete scale-space for-
+                                                                    mulation reduces the amount of computation further by
+                                                                    combining multiple pixels into segments and supporting
+the AUC score. This suggests a low dependency be-                   the use of precomputed smoothed step functions.
+tween the parameter and different image data. Partic-                   For the quality of the pose estimate, multiple as-
+ularly interesting are also the results for αs = 0. For             pects have to be considered. The first important factor
+this setting, no local optimization is considered, show-            is the use of smoothed step functions that provide a re-
+ing the capability of the global optimization alone. The            alistic modeling of local and global uncertainty. Conse-
+good results highlight the excellent performance of the             quently, this leads to reliable posterior probability dis-
+adopted global approximation.                                       tributions. Also, due to the one-dimensionality of cor-
+    Finally, for the evaluation of regularization, the ro-          respondence lines and the discrete scale-space imple-
+tational and translational parameters are modified si-              mentation, we are able to sample values over posterior
+multaneously. To consider the different units of radians            probability distributions in reasonable time. This al-
+and meters, we define λt = 100λr . Like in previous eval-           lows us to calculate the mean and the variance. Both
+uations of the soda object, we increase the rotational              estimates constitute the basis for fast-converging global
+parameter and use λr = λt . The resulting plot of the               optimization that is independent of local minima. In ad-
+tracking success and the AUC score demonstrates the                 dition, knowledge about the uncertainty of individual
+high importance of regularization. If values are chosen             correspondence lines is also used for local optimization,
+too small, the optimization is unstable for directions in           where numerical first-order derivatives are weighted ac-
+which no or very little information is available. At the            cording to the inverse variance. Finally, Tikhonov reg-
+same time, if parameters are too large, the optimiza-               ularization is another important factor, which helps to
+tion is slowed down, and the final pose might not be                constrain the estimate with respect to the previous pose,
+reached. It is thus important to find values that lie in            stabilizing the optimization for directions in which no
+between. In our experience, a good approximation is to              or very little information is available.
+use regularization parameters that are in the same order                While the described algorithm achieves remarkable
+of magnitude as the maximum rotational and transla-                 results and works very well in a wide variety of appli-
+tional diagonal elements of the Hessian matrix.                     cations, some challenges remain. The main limitations
+18                                                                                                           Manuel Stoiber et al.
+
+
+are thereby very similar to other region-based meth-           detection. Also, it might be useful to consider addi-
+ods. The biggest constraint is that objects have to be         tional information, like depth or texture. Finally, we
+rigid and that an accurate 3D model has to be known.           want to highlight that the developed correspondence
+Also, the background has to be distinguishable from the        line model is not limited to the context of 3D track-
+object. If large areas in the background contain colors        ing but might also be useful to other applications. One
+that are also present in the object, the final result might    possible example is image segmentation. Other meth-
+be perturbed. Another challenge comes from ambigui-            ods might thereby show similar progress in terms of
+ties where the object silhouette is very similar in the        quality and efficiency, improving their applicability to
+vicinity of a particular pose. Naturally, in such cases,       the real world.
+there is not enough information, and it is impossible
+for the algorithm to converge towards the correct pose.
+Also, like most tracking approaches, the algorithm can         Appendix A           Extended Probabilistic Model
+only be used for local optimization with a limit to the
+maximum pose difference from one frame to the next.            In the following, we establish the relation between the
+Finally, if large parts of the object are occluded, the vis-   smoothed step functions proposed in Sect. 2.4 and an
+ible part of the contour might not fully constrain the         extended probabilistic model with m ∈ {mf , mb , mn }.
+pose of the object, leading to erroneous estimates. To         For the derivation, we start from an extended definition
+illustrate all the described failure cases, we provide a       of the pixel-wise posterior probability
+video on our project site1 .
+                                                                                     p(yy | mi )p(mi )
+                                                               p(mi | y ) = P                                ,     i ∈ {f, b, n},
+                                                                                              y | mj )p(mj )
+                                                                                  j∈{f,b,n} p(y
+6 Conclusion                                                                                                                  (45)
+
+In this work, we proposed SRT3D, a highly efficient,           where, in contrast to Eq. (4), a noise model mn is con-
+sparse approach to region-based 3D object tracking that        sidered in addition to the foreground and background
+uses correspondence lines to find the pose that best ex-       model. Using the parameter αh ∈ [0, 0.5], the model
+plains the segmentation of the image. In addition to           probabilities are defined as
+a thorough mathematical derivation of correspondence
+lines, a big contribution of this work is the development      p(mf ) = p(mb ) = αh ,                                         (46)
+of smoothed step functions that allow the modeling of          p(mn ) = 1 − 2αh .                                             (47)
+both local and global uncertainty. The effects of this
+modeling were analyzed in detail with respect to both          For the conditional color probability given the noise
+theoretical posterior probability distributions and the        model, the conditional probabilities with respect to the
+quality of the final tracking result. For the maximiza-        foreground and background are combined as follows
+tion of the pose-dependent joint posterior probability,
+                                                                               1                          
+we proposed the use of an initial, global optimization         p(yy | mn ) =     p(yy | mf ) + p(yy | mb ) .                  (48)
+                                                                               2
+towards the mean and a consecutive, local optimization
+that considers discrete distribution values. We also de-       Introducing the definitions from Eqs. (46) to (48) into
+veloped a novel approximation for the local first-order        Eq. (45) and performing some simplifications results in
+derivative that weights the finite difference value with       the following pixel-wise posterior probabilities for the
+the inverse variance. Finally, in multiple experiments         foreground and background model
+on the RBOT and the OPT dataset, we demonstrated
+that our algorithm outperforms the current state of the                             2αh p(yy | mi )
+                                                               p(mi | y ) =                              ,   i ∈ {f, b}.      (49)
+art in region-based tracking by a considerable margin                          p(yy | mf ) + p(yy | mb )
+both in terms of quality and efficiency.                       Also, we obtain the following constant pixel-wise pos-
+    Thanks to this superior performance, we are confi-         terior probability for the noise model
+dent that our approach is useful to a wide range of ap-
+plications in robotics and augmented reality. Because          p(mn | y ) = p(mn ) = 1 − 2αh .                                (50)
+of its general formulation, it is easy to conceive ideas
+that extend the method. One possible direction would              Based on Eq. (6), the extended posterior probability
+be to include other developments in region-based track-        can be calculated as follows
+ing, such as advanced segmentation models or occlusion                        X
+                                                               p(d | r, y ) ∝      p(r | d, mi )p(mi | y ).      (51)
+ 1
+     https://rmc.dlr.de/rm/staff/manuel.stoiber/ijcv2021                       i∈{f,b,n}
+SRT3D: A Sparse Region-Based 3D Object Tracking Approach for the Real World                                                    19
+
+
+To abbreviate some of the terms in Eq. (49), the follow-         this shows that extending the probabilistic model with
+ing definition of pixel-wise posterior probabilities from        a noise model mn and using the foreground and back-
+Eq. (5) is introduced                                            ground probabilities p(mf ) = p(mb ) = αh is equivalent
+                                                                 to the introduction of a simple amplitude parameter αh
+                  p(yy | mi )
+pi (r) =                             ,   i ∈ {f, b}.     (52)    into the smoothed step functions.
+           p(yy | mf ) + p(yy | mb )
+We then use the derived pixel-wise posterior probabili-
+                                                                 Appendix B           Derivative of Log-Posterior
+ties from Eq. (49) and (50) together with the abbrevia-
+tion from Eq. (52) to write the posterior probability in
+                                                                 To analyze the posterior probability distribution, it is
+Eq. (51) as follows
+                                                                 desirable to have a closed-form solution that allows an
+p(d | r, y ) ∝ 2αh hf (r − d)pf (r) +                            easy interpretation. In the following, we will thus derive
+                                      1                  (53)    a general formulation for the first-order derivative of the
+                2αh hb (r − d)pb (r) + (1 − 2αh ),               log-posterior, which will then be used in Appendix C to
+                                      2
+                                                                 calculate the posterior probability distribution for spe-
+where a constant probability p(r | d, mn ) = 12 was used         cific parameter configurations. Note that the derivation
+to model the indifference of the line coordinate r given         is similar to the proof of Gaussian equivalence devel-
+the noise model mn , and where the smoothed step func-           oped in our previous work (Stoiber et al., 2020).
+tions hf and hb model the line coordinate probabili-                  For the derivation, we assume a contour at the line
+ties p(r | d, mf ) and p(r | d, mb ). For the extension of       center and perfect step functions for the pixel-wise pos-
+Eq. (53), we apply the following definitions                     terior probabilities defined by
+        1                                                                1 1
+hf (x) =  − f (x),                                       (54)    pf (r) =  − sgn(r),                                 (60)
+        2                                                                2 2
+        1                                                                1 1
+hb (x) = + f (x),                                        (55)    pb (r) = + sgn(r).                                  (61)
+        2                                                                2 2
+and the identity                                                 Also, we consider infinitesimally small pixels and write
+                                                                 the posterior probability distribution from Eq. 14 in
+pf (r) + pb (r) = 1,                                     (56)    continuous form for an infinite correspondence line
+to write                                                                          ∞
+                                                                                                                            r
+                                                                                         hf (r − d)pf (r) + hb (r − d)pb (r) . .
+                                                                                  Y
+                                                                 p(d | ω, l ) ∝
+p(d | r, y ) ∝ αh pf (r) − 2αh f (r − d)pf (r) +                                  r=−∞
+                αh pb (r) + 2αh f (r − d)pb (r) +         (57)                                                               (62)
+                1                                     
+                   pf (r) + pb (r) − αh pf (r) + pb (r) .           Starting from those assumptions, we first convert
+                2
+                                                                 the product integral to the classical Riemann integral
+This can then be simplified to                                                      Z ∞
+                                                               p(d | ω, l ) ∝ exp        ln hf (r − d)pf (r) +
+                 1                                                                    r=−∞
+p(d | r, y ) ∝     − 2αh f (r − d) pf (r) +                                                                          (63)
+                 2
+                                                                                                                  
+                                                         (58)
+                                                                                                               
+                                                                                             hb (r − d)pb (r) r. .
+                 1
+                   + 2αh f (r − d) pb (r).
+                 2                                               The integral is then split at r = 0, and the pixel-wise
+Finally, after                                                   posterior probabilities from Eq. (60) and (61) are intro-
+               introducing the slope function f (x) =
+1
+  tanh      x                                                    duced
+2         2sh of Stoiber et al. (2020), we obtain                                   Z 0
+                                                                                                          
+                                                                 p(d | ω, l ) ∝ exp         ln hf (r − d) r. +
+                                  
+                 1             r−d
+p(d | r, y ) ∝     − αh tanh            pf (r) +                                      r=−∞
+                 2              2sh                                                  Z ∞                             (64)
+                                               (59)                                                
+                 1             r−d                                                        ln hb (r − d) r. .
+                   + αh tanh            pb (r).                                          r=0
+                 2              2sh
+                                                                 Finally, we substitute x = r − d to write
+This is the same probability function as the one de-                                 Z −d
+rived in Sect. 2.4. Note, however, that in Sect. 2.4 the         p(d | ω, l ) ∝ exp
+                                                                                                     
+                                                                                            ln hf (x) x. +
+smoothed step functions hf and hb from Eq. (12) and                                    r=−∞
+                                                                                      Z ∞                                    (65)
+(13) were used instead of a noise model mn to take into
+                                                                                                        
+                                                                                                     
+account a defined constant uncertainty. In conclusion,                                     ln hb (x) x. .
+                                                                                         r=−d
+20                                                                                                                  Manuel Stoiber et al.
+
+
+    The first-order derivative with respect to d of the             Because the posterior probability distribution has to
+log-posterior can now be calculated using Leibniz’s rule            be a valid probability density function (PDF) that inte-
+for differentiation under the integral                              grates to one, there is only one possible solution. Know-
+                                                                   ing that, except for a constant scaling factor, the func-
+∂ ln p(d | ω, l )                                                   tion looks like a Gaussian distribution, the final solution
+                                                             (66)
+                                             
+                   = − ln hf (−d) + ln hb (−d) .
+      ∂d                                                            can only be the Gaussian distribution itself
+                                                                                                   d2
+                                                                                                      
+                                                                                      1
+We then adopt the definitions of the smoothed step                  p(d | ω, l ) = √      exp −          .                 (73)
+functions from Eq. (12) and (13) to write                                            2πsh          2sh
+                                                                        For configurations with a slope parameter sh → 0,
+                 
+∂ ln p(d | ω, l )                                                   the first-order derivative in Eq. (69) simplifies to
+                                            
+                            1             −d
+                   = − ln     − αh tanh           +
+      ∂d                    2             2sh
+                                                                                      
+                                                    (67)            ∂ ln p(d | ω, l )
+                          
+                            1
+                                        
+                                          −d
+                                                                                      = −2 tanh−1 (2αh ) sgn(d).       (74)
+                       ln     + αh tanh          .                          ∂d
+                            2             2sh                       Introducing this term in Eq. (70) and calculating the in-
+                                                                    tegral leads to the following closed-form posterior prob-
+Finally, using the inverse hyperbolic tangent                       ability distribution
+                                                                    p(d | ω, l ) ∝ exp − 2 tanh−1 (2αh )|d| .
+                                                                                                            
+                                                                                                                         (75)
+                                                     
+       −1                    1 x                    1 x
+2 tanh      (x) = − ln        −          + ln        +   ,   (68)
+                             2 2                    2 2             Similar to the previous derivation, we know that, with
+                                                                    the exception of a constant scaling factor, the function
+one is able to write the following closed-form expression           is equal to a Laplace distribution, which again is a valid
+for the first-order derivative of the log-posterior                 PDF. Introducing the scale parameter b, the final so-
+                                                                   lution can thus only be the Laplace distribution itself
+∂ ln p(d | ω, l )
+                                             
+                            −1              d
+                   = −2 tanh    2αh tanh          .
+      ∂d                                   2sh                                       1
+                                                                                              
+                                                                                                      |d|
+                                                                                                          
+                                                                                                                           1
+                                                             (69)   p(d | ω, l ) =      exp       −        ,   b=                    .
+                                                                                     2b                b             2 tanh−1 (2αh )
+                                                                                                                                     (76)
+
+Appendix C           Closed-Form Posteriors
+                                                                    Appendix D           Inverse-Variance Weighting
+Building on Appendix B, we derive closed-form poste-
+rior probability distributions for the two edge cases with          In the following, we demonstrate that the derivatives
+either the amplitude parameter αh = 12 or the slope pa-             for the local optimization that were defined in Sect. 3.5
+rameter sh → 0. We thereby start from the closed-form               can be derived using inverse-variance weighting and a
+first-order derivative of the log-posterior that is given           constant curvature of α1s for the second-order deriva-
+in Eq. (69). The full distribution can then be calculated           tive. Instead of the joint posterior probability defined
+using integration with a subsequent normalization                   in Eq. (29), we start with an energy function that com-
+                                                                    bines probabilities from individual correspondence lines
+                     Z
+                             ∂ ln p(d | ω, l )
+                                                                  using inverse-variance weighting
+p(d | ω, l ) ∝ exp                              d. .         (70)              nc
+                                   ∂d                                          X  1                                 
+                                                                    E(θθ ) =           ln p(dsi (θθ ) | ωsi , l si ) .              (77)
+                                                                                  σ2
+                                                                               i=1 i
+     For the case with an amplitude parameter αh = 12 ,
+the first-order derivative in Eq. (69) simplifies to                Based on this function, the gradient vector and the Hes-
+                                                                    sian matrix are calculated as the first- and second-order
+∂ ln p(d | ω, l )
+                                                                   derivative with respect to θ
+                     d
+                   =− .                                      (71)          nc                              
+      ∂d             sh                                                   X    1 ∂ ln p(dsi | ωsi , l si ) ∂dsi
+                                                                    g> =                                                 , (78)
+                                                                              σ2
+                                                                          i=1 i
+                                                                                          ∂dsi                 ∂θθ θ =00
+Introducing this term in Eq. (70) and calculating the                     nc                                
+integral leads to the following expression for the poste-
+                                                                         X    1 ∂ 2 ln p(dsi | ωsi , l si )
+                                                                    H ≈
+rior probability distribution                                            i=1 i
+                                                                              σ2         ∂dsi 2
+                                                                                       >                               (79)
+                                                                                   ∂dsi     ∂dsi
+                           d2
+                              
+                                                                                                               .
+p(d | ω, l ) ∝ exp       −       .                           (72)                   ∂θθ       ∂θθ       θ =0 0
+                           2sh
+SRT3D: A Sparse Region-Based 3D Object Tracking Approach for the Real World                                             21
+
+
+For the first-order derivative of the scaled contour dis-           Transactions on Visualization and Computer Graph-
+tance dsi , the derivations from Eq. (36) and (37) can be           ics 12(4):615–628
+used. In contrast to Eq. (40), we use the definition of           Crivellaro A, Lepetit V (2014) Robust 3D tracking with
+finite differences without a weighting term to calculate            descriptor fields. In: IEEE Conference on Computer
+the first-order derivative of the log-posterior                     Vision and Pattern Recognition, pp 3414–3421
+                                                                 Dambreville S, Sandhu R, Yezzi A, Tannenbaum A
+∂ ln p(dsi | ωsi , l si )         p(d+
+                                                      
+                                     si | ωsi , l si )              (2008) Robust 3D pose estimation and efficient 2D
+                           ≈ ln                          , (80)
+          ∂dsi                    p(d−
+                                     si | ωsi , l si )              region-based segmentation from a 3D shape prior. In:
+where d−            +                                               European Conference on Computer Vision, pp 169–
+         si and dsi are again the two discrete contour
+distances that are closest to dsi (θθ ). Because the vari-          182
+ance is already considered in the energy function, we             Deng X, Mousavian A, Xiang Y, Xia F, Bretl T, Fox
+simply define a constant curvature for the second-order             D (2021) PoseRBPF: A Rao–Blackwellized particle
+derivative of the log-posterior                                     filter for 6-D object pose tracking. IEEE Transactions
+                                                                   on Robotics 37(5):1328–1342
+∂ 2 ln p(dsi | ωsi , l si )    1                                  Drummond T, Cipolla R (2002) Real-time visual track-
+              2              ≈    .                  (81)
+         ∂dsi                  αs                                   ing of complex structures. IEEE Transactions on Pat-
+                                                                    tern Analysis and Machine Intelligence 24(7):932–946
+Knowing that constant scaling terms do not affect the
+                                                                  Engel J, Koltun V, Cremers D (2018) Direct sparse
+Newton optimization, both the gradient vector and the
+                                                                    odometry. IEEE Transactions on Pattern Analysis
+Hessian matrix can be multiplied with the step size αs .
+                                                                    and Machine Intelligence 40(3):611–625
+Together with the inverse variance σ12 that is already
+                                          i                       Garon M, Lalonde JF (2017) Deep 6-DOF tracking.
+present in Eq. (78) and (79), this results in exactly               IEEE Transactions on Visualization and Computer
+the same expressions for the gradient vector and the                Graphics 23(11):2410–2418
+Hessian matrix as defined in Sect. 3.5. In conclusion,            Harris C, Stennett C (1990) RAPID - A video rate ob-
+the derivation thus shows that weighting the first-order            ject tracker. In: Proceedings of the British Machine
+derivative in Eq. (40) with a factor σα2s is the same as us-        Vision Conference, pp 15.1–15.6
+                                       i
+ing inverse-variance weighting and a constant curvature           Hexner J, Hagege RR (2016) 2D-3D pose estimation of
+of α1s for the second-order derivative.                             heterogeneous objects using a region based approach.
+                                                                    International Journal of Computer Vision 118(1):95–
+                                                                    112
+References
+                                                                  Hinterstoisser S, Lepetit V, Ilic S, Holzer S, Bradski G,
+                                                                    Konolige K, Navab N (2013) Model based training,
+Besl PJ, McKay ND (1992) A method for registration of
+                                                                    detection and pose estimation of texture-less 3D ob-
+  3-D shapes. IEEE Transactions on Pattern Analysis
+                                                                    jects in heavily cluttered scenes. In: Asian Conference
+  and Machine Intelligence 14(2):239–256
+                                                                    on Computer Vision, pp 548–562
+Bibby C, Reid I (2008) Robust real-time visual tracking
+                                                                  Huang H, Zhong F, Sun Y, Qin X (2020) An occlusion-
+  using pixel-wise posteriors. In: European Conference
+                                                                    aware edge-based method for monocular 3d object
+  on Computer Vision, pp 831–844
+                                                                    tracking using edge confidence. Computer Graphics
+Brachmann E, Michel F, Krull A, Yang MY, Gumhold
+                                                                    Forum 39(7):399–409
+  S, Rother C (2016) Uncertainty-driven 6D pose esti-
+                                                                  Kehl W, Tombari F, Ilic S, Navab N (2017) Real-time
+  mation of objects and scenes from a single RGB im-
+                                                                    3D model tracking in color and depth on a single
+  age. In: IEEE Conference on Computer Vision and
+                                                                    CPU core. In: IEEE Conference on Computer Vision
+  Pattern Recognition, pp 3364–3372
+                                                                    and Pattern Recognition, pp 465–473
+Brox T, Rosenhahn B, Gall J, Cremers D (2010) Com-
+                                                                  Krainin M, Henry P, Ren X, Fox D (2011) Manip-
+  bined region and motion-based 3D tracking of rigid
+                                                                    ulator and object tracking for in-hand 3D object
+  and articulated objects. IEEE Transactions on Pat-
+                                                                    modeling. International Journal of Robotics Research
+  tern Analysis and Machine Intelligence 32(3):402–415
+                                                                    30(11):1311–1327
+Bugaev B, Kryshchenko A, Belov R (2018) Combining
+                                                                  Krull A, Michel F, Brachmann E, Gumhold S, Ihrke
+  3D model contour energy and keypoints for object
+                                                                    S, Rother C (2015) 6-DOF model based tracking via
+  tracking. In: European Conference on Computer Vi-
+                                                                    object coordinate regression. In: Asian Conference on
+  sion, pp 55–70
+                                                                    Computer Vision, pp 384–399
+Comport AI, Marchand E, Pressigout M, Chaumette F
+                                                                  Lankton S, Tannenbaum A (2008) Localizing region-
+  (2006) Real-time markerless tracking for augmented
+                                                                    based active contours. IEEE Transactions on Image
+  reality: The virtual visual servoing framework. IEEE
+22                                                                                             Manuel Stoiber et al.
+
+
+  Processing 17(11):2029–2039                               Rublee E, Rabaud V, Konolige K, Bradski G (2011)
+Lepetit V, Fua P (2005) Monocular Model-Based 3D              ORB: An efficient alternative to SIFT or SURF. In:
+  Tracking of Rigid Objects: A Survey, vol 1. Founda-         IEEE International Conference on Computer Vision,
+  tions and Trends in Computer Graphics and Vision            pp 2564–2571
+Leutenegger S, Chli M, Siegwart RY (2011) BRISK:            Sarlin PE, DeTone D, Malisiewicz T, Rabinovich A
+  Binary robust invariant scalable keypoints. In: IEEE        (2020) SuperGlue: Learning feature matching with
+  International Conference on Computer Vision, pp             graph neural networks. In: IEEE/CVF Conference on
+  2548–2555                                                   Computer Vision and Pattern Recognition, pp 4937–
+Li JC, Zhong F, Xu SH, Qin XY (2021) 3D object track-         4946
+  ing with adaptively weighted local bundles. Journal       Schmaltz C, Rosenhahn B, Brox T, Weickert J (2012)
+  of Computer Science and Technology 36(3):555–571            Region-based pose tracking with occlusions using 3D
+Li Y, Wang G, Ji X, Xiang Y, Fox D (2018) DeepIM:             models. Machine Vision and Applications 23(3):557–
+  Deep iterative matching for 6D pose estimation. In:         577
+  European Conference on Computer Vision, pp 695–           Seo B, Park H, Park J, Hinterstoisser S, Ilic S (2014)
+  711                                                         Optimal local searching for fast and robust texture-
+Liu F, Wei Z, Zhang G (2021) An off-board vision              less 3D object tracking in highly cluttered back-
+  system for relative attitude measurement of aircraft.       grounds. IEEE Transactions on Visualization and
+  IEEE Transactions on Industrial Electronics                 Computer Graphics 20(1):99–110
+Liu Y, Sun P, Namiki A (2020) Target tracking of mov-       Seo BK, Wuest H (2016) A direct method for robust
+  ing and rotating object by high-speed monocular ac-         model-based 3D object tracking from a monocular
+  tive vision. IEEE Sensors Journal 20(12):6727–6744          RGB image. In: European Conference on Computer
+Lowe DG (2004) Distinctive image features from scale-         Vision Workshop, pp 551–562
+  invariant keypoints. International Journal of Com-        Stoiber M, Pfanne M, Strobl KH, Triebel R, Albu-
+  puter Vision 60(2):91–110                                   Schaeffer A (2020) A sparse gaussian approach to
+Lucas BD, Kanade T (1981) An iterative image regis-           region-based 6DoF object tracking. In: Asian Con-
+  tration technique with an application to stereo vision.     ference on Computer Vision, pp 666–682
+  In: Proceedings of the 7th International Joint Con-       Sun X, Zhou J, Zhang W, Wang Z, Yu Q (2021) Ro-
+  ference on Artificial Intelligence, vol 2, pp 674–679       bust monocular pose tracking of less-distinct objects
+Mur-Artal R, Tardós JD (2017) ORB-SLAM2: An                  based on contour-part model. IEEE Transactions on
+  open-source SLAM system for monocular, stereo, and          Circuits and Systems for Video Technology
+  RGB-D cameras. IEEE Transactions on Robotics              Tan DJ, Navab N, Tombari F (2017) Looking be-
+  33(5):1255–1262                                             yond the simple scenarios: Combining learners and
+Pauwels K, Rubio L, Dı́az J, Ros E (2013) Real-time           optimizers in 3D temporal tracking. IEEE Trans-
+  model-based rigid object pose estimation and track-         actions on Visualization and Computer Graphics
+  ing combining dense and sparse visual cues. In: IEEE        23(11):2399–2409
+  Conference on Computer Vision and Pattern Recog-          Tjaden H, Schwanecke U, Schömer E, Cremers D (2018)
+  nition, pp 2347–2354                                        A region-based Gauss-Newton approach to real-time
+Prisacariu VA, Reid ID (2012) PWP3D: Real-time seg-           monocular multiple object tracking. IEEE Transac-
+  mentation and tracking of 3D objects. International         tions on Pattern Analysis and Machine Intelligence
+  Journal of Computer Vision 98(3):335–354                    41(8):1797–1812
+Prisacariu VA, Kähler O, Murray DW, Reid ID (2015)         Vacchetti L, Lepetit V, Fua P (2004) Stable real-time
+  Real-time 3D tracking and reconstruction on mo-             3D tracking using online and offline information.
+  bile phones. IEEE Transactions on Visualization and         IEEE Transactions on Pattern Analysis and Machine
+  Computer Graphics 21(5):557–570                             Intelligence 26(10):1385–1391
+Ren CY, Prisacariu VA, Kähler O, Reid ID, Murray           Wagner D, Reitmayr G, Mulloni A, Drummond T,
+  DW (2017) Real-time tracking of single and mul-             Schmalstieg D (2010) Real-time detection and track-
+  tiple objects from depth-colour imagery using 3D            ing for augmented reality on mobile phones. IEEE
+  signed distance functions. International Journal of         Transactions on Visualization and Computer Graph-
+  Computer Vision 124(1):80–95                                ics 16(3):355–368
+Rosenhahn B, Brox T, Weickert J (2007) Three-               Wang C, Xu D, Zhu Y, Martı́n-Martı́n R, Lu C, Fei-
+  dimensional shape knowledge for joint image seg-            Fei L, Savarese S (2019) DenseFusion: 6D object pose
+  mentation and pose tracking. International Journal          estimation by iterative dense fusion. In: IEEE/CVF
+  of Computer Vision 73(3):243–262                            Conference on Computer Vision and Pattern Recog-
+SRT3D: A Sparse Region-Based 3D Object Tracking Approach for the Real World   23
+
+
+  nition, pp 3338–3347
+Wen B, Mitash C, Ren B, Bekris KE (2020) se(3)-
+  TrackNet: Data-driven 6D pose tracking by cali-
+  brating image residuals in synthetic domains. In:
+  IEEE/RSJ International Conference on Intelligent
+  Robots and Systems, pp 10367–10373
+Whelan T, Leutenegger S, Moreno RS, Glocker B, Davi-
+  son A (2015) ElasticFusion: Dense SLAM without a
+  pose graph. In: Robotics: Science and Systems
+Wu PC, Lee YY, Tseng HY, Ho HI, Yang MH, Chien
+  SY (2017) A benchmark dataset for 6DoF object
+  pose tracking. In: IEEE International Symposium on
+  Mixed and Augmented Reality, pp 186–191
+Xiang Y, Schmidt T, Narayanan V, Fox D (2018)
+  PoseCNN: A convolutional neural network for 6D ob-
+  ject pose estimation in cluttered scenes. In: Robotics:
+  Science and Systems
+Yi KM, Trulls E, Lepetit V, Fua P (2016) LIFT:
+  Learned invariant feature transform. In: European
+  Conference on Computer Vision, pp 467–483
+Yilmaz A, Javed O, Shah M (2006) Object tracking: A
+  survey. ACM Computing Surveys 38(4):13
+Zhao S, Wang L, Sui W, Wu H, Pan C (2014) 3D ob-
+  ject tracking via boundary constrained region-based
+  model. In: IEEE International Conference on Image
+  Processing, pp 486–490
+Zhong L, Zhang L (2019) A robust monocular 3D ob-
+  ject tracking method combining statistical and pho-
+  tometric constraints. International Journal of Com-
+  puter Vision 127(8):973–992
+Zhong L, Zhang Y, Zhao H, Chang A, Xiang W,
+  Zhang S, Zhang L (2020a) Seeing through the occlud-
+  ers: Robust monocular 6-DOF object pose tracking
+  via model-guided video object segmentation. IEEE
+  Robotics and Automation Letters 5(4):5159–5166
+Zhong L, Zhao X, Zhang Y, Zhang S, Zhang L (2020b)
+  Occlusion-aware region-based 3D pose tracking of
+  objects with temporally consistent polar-based local
+  partitioning. IEEE Transactions on Image Processing
+  29:5065–5078
+

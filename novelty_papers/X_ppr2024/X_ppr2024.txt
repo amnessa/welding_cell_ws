@@ -1,0 +1,1064 @@
+The International Journal of Advanced Manufacturing Technology (2024) 132:1931–1950
+https://doi.org/10.1007/s00170-024-13409-x
+
+    ORIGINAL ARTICLE
+
+
+
+Automatic welding‑robot programming based
+on product‑process‑resource models
+Ioan‑Matei Sarivan1         · Ole Madsen1 · Brian Vejrum Wæhrens1
+
+Received: 11 September 2023 / Accepted: 9 March 2024 / Published online: 25 March 2024
+© The Author(s) 2024
+
+
+Abstract
+This paper describes a novel end-to-end approach for automatic welding-robot programming based on a product-process-
+resource (PPR) model, for one-of-a-kind manufacturing systems. Traditionally, the information needed to program a welding
+robot is processed and transferred along the manufacturing organisation’s value chain by using several stand-alone digital
+systems which require extensive human input and high skill to operate. A PPR model is proposed through this research as a
+platform for storing and processing the necessary information along the value chain seamlessly. Unlike existing approaches
+which make use of complex algorithms to automatically identify the weldment seams, the approach suggested in this research
+makes use of information already digitalised by design engineers under the form of ISO 2553:2019 compliant weldment
+annotations. Hence, the PPR model contains the weldment annotations; it enables the automatic programming of welding
+robots and reduces human input down to a few minutes only. The applicability in manufacturing of the theoretical concept is
+demonstrated through technical implementations tested in the laboratory and on the value chain of an engineering-to-order
+(ETO) industrial partner involved in the metal fabrication industry. The experiments were conducted by creating several
+products using the proposed artefact. Experiments show that automatic programming of welding robots can be achieved
+using PPR models. The conducted experiments showed a reduction of about 80% in human input measured in terms of time,
+when using the proposed solution. The reduction of the human input can free up skilled labour resource which ETO SMEs
+can reallocate to other tasks.
+
+Keywords Welding robots · Automatic robot programming · Product model · End-to-end integration
+
+
+1 Introduction                                                             environment for welding robots. This discontinuity within
+                                                                           the digital value chain of the company requires redundant
+In this paper, the theoretical concept of a product-process-               human input to re-digitalise data which is often already
+resource (PPR) model for automatic welding-robot pro-                      present in CAD models but lost upon transfer in the OLP
+gramming is proposed and then its potential to be adopted                  environment. The proposed PPR model enables the seam-
+by practitioners is tested through practical experiments in                less integration of the multiple operations necessary to be
+the laboratory and at a partner manufacturing company.                     conducted before obtaining a functional robot-welding pro-
+This concept lays the basis of organising the PPR [1] data                 gram, by making use of the CAD system’s compliance with
+required to program a welding robot in a centralised man-                  the ISO 2553 standard. Thus, an end-to-end digital pipe-
+ner which facilitates the fast and automatic programming of                line can be put in place to automatically program welding
+welding robots proving their high utilisation rate in high-                robots without the need of highly skilled labour, resulting
+mix low-volume production environments to be feasible.                     in lower production cost and dramatically faster lead time,
+Traditionally, the computer-aided design (CAD) environ-                    without affecting the flexibility associated with a one-of-a-
+ment is disconnected from the offline programming (OLP)                    kind manufacturing system.
+                                                                              Enterprises located in high-cost environments, e.g.
+* Ioan‑Matei Sarivan                                                       Denmark, face the challenge of an ever-increasing com-
+  ioanms@mp.aau.dk                                                         petition from low-cost environments [2]. Furthermore, the
+                                                                           Danish metal fabrication industry is facing a shortage of
+1
+     Department of Materials and Production, Aalborg                       skilled welders [3]. This shortage compels enterprises in
+     University, Fibigerstræde 16, 9220 Aalborg Øst, Denmark
+
+
+                                                                                                                        Vol.:(0123456789)
+1932                                                   The International Journal of Advanced Manufacturing Technology (2024) 132:1931–1950
+
+
+high-cost environments to rely on automation, which is               2.1 PPR models
+highly challenging in one-of-a-kind manufacturing setups.
+With every product being unique, companies with one-                 Integrating the customer’s requirements into the product
+of-a-kind manufacturing systems must invest heavily in               design is a matter of high importance when it comes to
+engineering resources to create new product designs and              ETO supply chains and this can put extraordinary strain
+to reprogram the welding robots every time a new order is            on the delivery dependability of products, especially for
+received. Similarly with the situation of skilled welders,           highly individualised products, where the customer is
+robotics engineers are expensive too. Therefore, labour              involved in the product design and engineering process
+cost is one of main challenges which ETO manufactur-                 [6]. The scalability and the personalisation of the product’s
+ing enterprises are facing day by day. By conducting the             architecture in the most efficient manner possible is a topic
+research presented in this paper, it is desired to investi-          investigated extensively in the literature [6–8]. Tan et al.
+gate a novel and effective tool which ETO manufacturing              propose an open product architecture design, which makes
+enterprises can use to reduce the manual inputs needed               use of several optimisation criteria to come up with the
+from robotics engineers to program welding robots. The               best solution to satisfy both the customer’s requirements
+time which is normally used by the robotics engineers to             and the manufacturing company’s targets for production
+program the robots can then be reallocated to other tasks,           cost. By using genetic algorithm solvers, the optimal
+thus reducing the cost of programming a welding robot                attribute selection for the product is provided [8]. Cus-
+with manual inputs.                                                  tomers can interact with the product architecture through
+    Programming of welding robots is a process involving             product configuration systems, which facilitates customer-
+advanced competencies and time resources. Bejlegaard                 centric product development. By using the open architec-
+et al. and Tolio et al. show however in their studies that digi-     ture product platform conceptualised by Zheng et al., cus-
+tal technologies tailored to fit the needs of the ETO small-         tomers can either choose a configure-to-order approach
+medium-enterprises (SME) can reduce many of the trade-offs           on their order or an engineer-to-order approach to have
+which concern these companies, such as flexibility versus            access to the full suite of engineering services provided
+efficiency [4, 5]. The artefact which is described in Section 4      by the company [6]. A similar approach is investigated by
+of this paper is meant to drastically reduce the time and the        Bejlegaard et al. where the case company provides emerg-
+competencies level required to reprogram welding robots,             ing customers access to a focused product portfolio, in a
+while at the same time facilitating lower production cost,           made-to-order regime, while frequent customers are given
+faster lead time and increased utilisation of welding robots         access to innovative products in an ETO regime [4].
+when compared with traditional, manual programming meth-                To program welding robots, information is required con-
+ods. It is showed through the practical experiments which            cerning the product design, the process and the resources
+were setup to demonstrate the potential of the proposed solu-        needed to perform the weldments [9]. The systematic
+tion that a reduction of 80% in human input, measured by             overview on product-process-resource information is
+time, can be achieved when using the proposed solution.              also known as the “PPR perspective” and it is formalised
+                                                                     in existing literature through PPR models [10–12]. PPR
+                                                                     models include in their scope details about the resource
+                                                                     capability, or skill required to conduct the manufacturing
+2 Theoretical background and related work                           processes necessary to product an item. Brecher et al. and
+                                                                     Ferrer et al. use PPR models to particularly formalise the
+To program welding robots, a thorough understanding of               process required and the skills needed to sustain assembly
+the product, the manufacturing process and the manufactur-           operations. The information required to set up the assembly
+ing system’s capabilities are required. In ETO value chains,         process and the resource dimensions is extracted from the
+engineering resources are used to either create new products         CAD through means of ontology-tailored meta models or
+based on customer’s requirements or adapt existing prod-             semantic web rule language [13, 14]. A similar approach
+uct designs to satisfy the customer’s demand. A literature           is taken by Ahmed et al. by using a PPR model in their
+study was conducted on existing literature in the domain of          study case for automotive engine assembly lines. The PPR
+product-process-resource models and how product-process-             model is queried for information in two stages, first to
+resource data can be structured in such manner that it allows        determine the capabilities of the available resources given
+fast redesign based on the customer’s requirements and auto-         the product requirements, and then to align the resource
+matic programming of welding robots. The findings in the             capabilities with the proper assembly process parameters
+fields of PPR models and methods for automatic program-              [1]. As Ahmed et al. point out, the PPR model has the
+ming of welding robots are presented in the following.               potential to increase engineering productivity and bring
+The International Journal of Advanced Manufacturing Technology (2024) 132:1931–1950                                               1933
+
+together information and knowledge under a single knowl-                 collision detection and avoidance algorithms [22–26] which
+edge base. The same view on the PPR concept in shared                    allow automatic robot programming (ARP) [27, 28]. How-
+by Winkler et al. who use PPR to trace the product require-              ever, this is only possible if information about the locations
+ments along the value chain and facilitate the propagation               and the geometry of the weldments exists. Traditionally, this
+of information across the product-process and resource                   information is manually inserted by the robotics engineers
+domains which form an engineering asset network [15].                    using various human machine interfaces (HMI) either read-
+The implementation of PPR view actively contributes at                   ily available in the OLP system or custom made to make the
+the increase of the adaptability of the production systems               programming process as intuitive as possible and independ-
+and allows for faster new product insertion with reduced                 ent of programming languages [29]. The information that is
+human intervention [16, 17].                                             manually inserted in the OLP is gathered from the technical
+    While the work mentioned above showcases the benefits                drafts which are automatically generated by modern CAD
+of using the PPR perspective on assembly lines, no substan-              systems under the form of 2D technical drawings annotated
+tial literature and empirical research was found on how PPR              with the positions of the weldments as stipulated by ISO
+models can be used for welding applications, specifically for            Standard 2553:2019.
+automatic programming of welding robots in one-of-a-kind                    Recent developments in the field of ARP for weld-
+manufacturing systems. Therefore, the approach presented                 ing applications have been focused on the automation of
+in this paper aims towards defining a PPR model, using the               weldment-related information transfer from the CAD envi-
+PPR perspective to enable automatic programming of weld-                 ronment directly to the OLP environment. Feature recogni-
+ing robots and fast redesign of products, all within an end-to-          tion algorithms are used to process the CAD model stored
+end integrated information flow. The environment in which                in STEP (Standard for the Exchange of Product Data ISO
+product data can be manipulated by the product engineers                 10303) files [30]. Xuan and Ngoc make use of the hier-
+is the CAD software tool. A deep dive into existing methods              archical structure of the STEP format to access the set of
+on how automatic programming of welding robots can be                    faces and edges which make up the geometry of the product
+obtained with the data existing in CAD models is given in                designed in CAD [31]. The relationships between the faces
+the following.                                                           and the edges are evaluated and the coordinates of the weld-
+                                                                         ments are determined. Kuss et al. exploit a similar approach
+2.2 CAD‑based automatic programming of welding                          augmented by rules, which delimit the recognition procedure
+     robots                                                              to fillet weldments only [32]. By using the surface normal
+                                                                         of the extracted faces, Kuss et al. can determine the angle
+Welding is one of the most exploited applications for indus-             between the surfaces which are to be welded. Fang et al. also
+trial robotics [18] and the programming of welding robots                make use of data extracted from the CAD model to discretise
+is a well-researched field that has been in the attention                the weldment by using methods available in the SolidWorks
+of both researchers and practitioners for several decades.               CAD system [33].
+Current research in this field is focused on the reduction                  Modern CAD systems allow product design engineers
+of time, skills and overall costs involved in programming                to model the geometry of the product, perform engineering
+and deploying a welding-robot program. This is especially                analysis, review the design and finally create the technical
+important for one-of-a-kind production setups where weld-                drafts of the product. The technical draft contains 2D draw-
+ing robots must be reprogrammed every time a new cus-                    ings annotated with the positions of the weldments [34].
+tomer order is received. There are three major approaches                Weldments are considered rigid engineering connections in
+towards automatic programming of welding robots [19]:                    CAD assemblies and by using modern CAD tools; weldment
+CAD-based programming, sensor-based programming and                      information can be overlaid on CAD models as directed by
+hybrid programming.                                                      ISO Standard 2553:2019 [35–39]. This is also supported
+   As mentioned in the previous subsection, the main envi-               to some extent in the second edition of STEP AP242 and
+ronment where product data is manipulated is the CAD                     an implementation for extracting information about the
+model. Therefore, the focus of the manuscript is placed on               weldments directly from the CAD model without feature
+CAD-based programming methods only. The computer-                        recognition algorithms is given by Mohammed et al. [40].
+aided design (CAD) system lays at the core of the engineer-              Mohammed et al. show that process information like current,
+ing-to-order (ETO) supply chains facilitating the creation               voltage and torch speed can be additionally overlaid on the
+and the transformation of the product’s design by design                 STEP file format by intervening directly on the extensible
+engineers [20]. Methods for automatic programming of                     markup language (XML) structure of the STEP file.
+welding robots using CAD models are at the core of intel-                   To obtain reliable information for ARP purposes, Tran
+ligent weldment systems (IWS) [21]. The CAD model is                     et al. use a composed implementation using informa-
+needed within offline programming systems (OLP) for                      tion obtained both from STEP files with ISO Standard
+1934                                              The International Journal of Advanced Manufacturing Technology (2024) 132:1931–1950
+
+2553:2019 annotations, and feature recognition tools [41].      3 Product‑process‑resource model
+The annotations present in the STEP files are created by
+Tran et al. using the tools available in the Siemens NX         By linking the findings in the literature survey on the PPR
+CAD system [39]. The weldment-related information               perspective and automatic programming of welding robots
+obtained by Tran et al. can be further used to automati-        based on CAD models, a PPR model for automatic pro-
+cally generate a robot program with collision-free move-        gramming of welding robots is hereby proposed. The prod-
+ments between and across the weldments [42].                    uct design engineers use CAD tools to document informa-
+   Larkin et al. classify the methods for extracting weld-      tion about the product beyond the geometry of the product.
+ment information from CAD models using the CAD tools            The information can be overlaid on CAD models using
+available, as either automatic, using the feature recog-        modern CAD tools, can be used to set up the production
+nition algorithms, or semi-automatic, by using manual           processes and ensure that the process can be conducted
+inputs to create the necessary annotations on the CAD           using the available resources.
+model which define weldments [43]. It is to be noted,
+however, that weldment annotations fall under the ISO
+Standard 2553:2019, which stipulates the proper draft-          3.1 Theoretical foundations
+ing of products with rigid engineering connection held
+together by weldments. And as mentioned before, there           Ahmad et al. offer a decomposition of the PPR model [1]
+are several CAD systems commercially available which            used for automatic assembly applications as follows:
+are compliant with this standard. Therefore, the proper
+annotation of weldments falls under the responsibility of       • The product domain contains all the available infor-
+the product design engineer. Moreover, as shown in the            mation about the product’s characteristics, the prod-
+related work presented above, information encapsulated            uct’s family and variations. The product domain is
+in both the product and process domain can be stored in           often fully encompassed in the CAD model of the
+modern CAD file formats. While research similar with the          product. The product can be an assembly of multiple
+one made by Tran et al. [41, 42] and by Mohammed et al.           components which share various engineering connec-
+[40] offer examples on how data can be extracted directly         tions or liaisons (fixed, cylindrical, prismatic or rigid).
+from CAD models to program welding robots, a research           • The process domain encapsulates the knowledge and
+gap is identified in the lack of a general approach for           information necessary to set up the operations required
+extracting relevant information from CAD systems com-             to manufacture the product. As described by Ahmad
+pliant with the ISO 2553:2019 standard. The approach              et al. [1], a production operation is realised through
+presented in this paper and the proposed theoretical con-         several processes which are sustained using resources.
+cept addresses CAD software compliant with the ISO                Some processes require certain skills and resources to
+2553:2019 standard independent of the supplier.                   be conducted.
+   It is concluded from the literature study made that the      • The resource domain concerns the set of physical and
+ETO case company may benefit from a technical solu-               non-physical entities involved in supporting the produc-
+tion which allows fast adjustment of product designs              tion process. The physical resources may be manufac-
+without the need for an iterative process, ideally where          turing tools and various consumables, while non-physi-
+the customer can have more control over the product’s             cal resources can be the tacit or documented knowledge
+design, but without the assistance of the engineers. This         regarding how the production process can be set up.
+is highlighted in Table 1 by directly comparing the meth-
+ods mentioned above with the method proposed in this               The product model concept proposed is shown in the
+research. The main comparison dimension used is the             diagram displayed in Fig. 1. The Unified Modelling Lan-
+amount of human input necessary to obtain a new robot           guage (UML) was selected to describe the PPR model pro-
+program after having modified the CAD model to obtain           posed. UML provides a general and flexible modelling lan-
+a new product variant. Currently, when a company is             guage using specific graphical elements which are widely
+using CAD software and OLP software, the data exchange          understood in the software development community [44].
+between these two environments is made manually and is          UML is fit for the development of a theoretical concept
+disconnected. The digital integration of CAD and OLP is         that has its foundation in the functionalities of existing
+expected that the information flow will become stream-          CAD software tools. The general nature of the language
+lined, and reduce the required human input needed every         allows for applicability across the whole domain of CAD
+time a new product variant is created.                          software compliant with the ISO 2553:2019 standard. The
+Table 1  A summary of existing method for programming of industrial robots. The table is used to highlight advantages and disadvantages when compared to the solution proposed in this
+research
+Solution                                    Is executed by                  Amount of        Advantages                                     Disadvantages
+                                                                            human input
+                                                                            needed
+
+Online manual programming using the         Robotics engineers and welders Very high         Highly flexible method for programming of      The programming process requires for the
+ robot’s HMI                                                                                  welding robots. The program is accu-           production line to be stopped and it is very
+                                                                                              rately fitted according to the work piece’s    time consuming
+                                                                                              geometry
+Offline manual programming using the OLP    Robotics engineers              High             Highly flexible method for programming of      The programming process required a high
+                                                                                              robots                                         amount of human input and high skill in
+                                                                                                                                             using OLP systems
+Automatic programming using feature         Automatically with input        Medium           The method reduces the necessary human         This method treats every intersection of
+ extraction tools from CAD models            needed from robotics engi-                       input to program the robots                    surfaces within the CAD model as possible
+                                             neers                                                                                           locations for a weldment seam. This requires
+                                                                                                                                                                                                 The International Journal of Advanced Manufacturing Technology (2024) 132:1931–1950
+
+
+
+
+                                                                                                                                             further input from engineers to properly
+                                                                                                                                             adjust the program
+Automatic programming using weldment        Automatically                   Medium–low       The method drastically reduces human input     When modifying the CAD model to obtain a
+ annotations from CAD models                                                                  for programming the robots                     new product variant, it is necessary to adjust
+                                                                                                                                             the weldment annotations manually
+Automatic programming using PPR models      Automatically                   Low              The method drastically reduces human input     The method requires a comparatively high
+ (method proposed in this paper)                                                              and it the weldment annotations are auto-      initial investment in order to digitalise all the
+                                                                                              matically adapted based on the product’s       necessary information for a process–product-
+                                                                                              geometry and information associated with       resource model
+                                                                                              the manufacturing process
+                                                                                                                                                                                                 1935
+1936                                                   The International Journal of Advanced Manufacturing Technology (2024) 132:1931–1950
+
+
+
+
+Fig. 1  UML diagram describing the PPR model for automatic programming of welding robots. The UML version 2.0 is used as described by
+Eriksson et al. [44] and Scott [47]
+The International Journal of Advanced Manufacturing Technology (2024) 132:1931–1950                                                  1937
+
+flexible nature of UML allows the presented model to be                  3.2 Proposed PPR model for automatic
+adapted further, as the CAD tools will evolve in the future,                  programming of welding robots
+or even modified to be compatible with custom-made or
+open-source CAD software which are not compliant with                    In the proposed PPR model, represented in Fig. 1, the PPR
+ISO 2553:2019 but have available tools for weldment                      perspective is made apparent by using different colours to
+annotations.                                                             represent the classes which constitute the product, process
+   The major suppliers of CAD systems are extending the                  and resource-related elements. The classes represented with
+capabilities of the tools they supply, to encapsulate more               dark and light orange are related to the product component
+product data [1]. The implementation of rule-based design                of the model. The green-coloured class diagrams are related
+methods enables the digitalisation of the product knowl-                 to the process component of the model, and the purple-col-
+edge [45] and parametric CAD modelling which enables                     oured class diagram is related to the resource part of the
+the reusability, the adaptability and the configurability of             model. The main contribution brought to the ARP field is
+a CAD model [46], making the product engineering stage                   the process-related component of the model.
+faster and more cost-effective. These capabilities are made
+use of to build parametric rules and product configurations              Product: The product element of the proposed PPR model
+in the proposed PPR model. The changes in the product                    has its roots in the generic representation of a product in a
+domain directly influence the way the manufacturing pro-                 CAD system. As observed in Fig. 1, a CAD component class
+cess is set up and the way the available resources can sus-              is composed of one or more Surface instances. A Surface
+tain the manufacturing process [1].                                      class can be composed of one or more Edge instances. An
+   The classification of input parameters for programming                Edge class is constituted of several tessellation points which
+of welding robot given by Lauridsen [9] is used to for-                  can be accessed through the GetTessellationPoints() accessor.
+malise the information contained and processed by the                    Depending on the shape of the Edge object, it can have two
+proposed PPR model:                                                      (straight edge) or more tessellation points (curved edge). The
+                                                                         Surface class contains the normal vector associated with a
+1. Design parameters: the product parameters which are                   surface, or several normal vectors, if the surface is curved. The
+   related to the workpiece to be welded. These parameters               coordinates of the tessellation points and the components of
+   include the geometry of the workpiece, the thickness                  the normal vectors are expressed in relation to the origin frame
+   of the plates joined through welding and the material                 of the CADComponent instance. In the context of this paper,
+   specification. These parameters are varied by varying                 the CADComponent is a metal plate that must be welded;
+   the design of the product, as requested by the customer.              the attributes the CADComponent class has are the shape
+2. Motion parameters: the process parameters which are                   parameters, the material (metallic alloy) of the component, the
+   specific to the manipulator of the welding torch (welding             thickness of the plate and the transformation associated with
+   robot). The motion parameters include the position and                the origin of the product when it composes a CADAssembly.
+   the orientation of the torch relative to the workpiece or
+   welding seam which influence the length of the exposed                   A CAD model can be driven by several ParametricRule
+   wire at the tip of the welding torch (stickout), the velocity         objects instantiated by the product design engineers. These
+   of the torch and the weaving of the torch. Depending on               rules compose a ProductModelConfiguration object. This
+   the design parameters, the motion parameters may include              facilitates the accessible configuration of a product model
+   certain offsets such as multi-pass offsets which allow an             by inserting the design parameters through the interface
+   incremental increase of the distance between the torch and            realised by the ConfigurationWizard. A ParametricRule
+   the work piece as the weld bead increases in thickness.               contains a mathematical expression which drives various
+3. Arc parameters: the process parameters which are spe-                 elements inside the model. For example, depending on the
+   cific to the welding apparatus and are independent of the             thickness of the plates, the throat size of the weldment can
+   overall geometrical design of the product but are used                be automatically adjusted based on a mathematical rule set
+   to fulfil the quality requirements of the weldment, e.g.              by the design engineer, based on specifications. Another
+   weldment throat size. These parameters are the arc cur-               example can be a ParametricRule object attached to a
+   rent and voltage. Modern welding apparatus allows for                 joining Surface object and a base Surface object that con-
+   automatic control of wire feed rate and shielding gas flow            trols the length of the two surfaces in the same direction
+   depending on the preset material specification and join-              can directly drive the length of the intersection Edge and
+   ing plate thicknesses. Other parameters which are impor-              therefore the length of the Weldment object attached to
+   tant before the welding process can commence and which                that Edge. This simplifies the design process from having
+   directly influences the arc parameters are the shielding              to modify two parameters to having to modify only one. The
+   gas and the filler wire material.                                     marker “ < < Drives > > ” suggests that the entity towards
+1938                                                     The International Journal of Advanced Manufacturing Technology (2024) 132:1931–1950
+
+which the arrow is pointing it is directly controlled by the           a CADComponent object can also exist independently of a
+entity from which the arrow stems from. The marker “1…*”               CADAssembly, although this case is irrelevant in this research.
+suggests that a ProductModelConfiguration object is com-
+posed of at least one ParametricRule and there is no upper             Process The process component of the product model is the
+limit on how many ParametricRule objects can exist.                    main contribution of this work as part of the proposed PPR
+    A CAD model can be driven by several ParametricRule                model for automatic programming of welding robots. The pro-
+objects instantiated by the product design engineers. These            cess model is constituted of a WeldmentExtractionTool class,
+rules compose a ProductModelConfiguration object. This                 which acts as a bridge between the CAD environment and the
+facilitates the accessible configuration of a product model by         OLP environment, by using the available interfaces implemented
+inserting the design parameters through the interface realised         for these systems. The WeldmentExtractionTool directly con-
+by the ConfigurationWizard. A ParametricRule contains a                nects to the ProductModel interface and makes use of the
+mathematical expression which drives various elements inside           available accessors to extract the design parameters of the weld-
+the model. For example, depending on the thickness of the              ments. The WeldmentExtractionTool uses a ProcessParam-
+plates, the throat size of the weldment can be automatically           eters database, which contains the digitalised tacit knowledge
+adjusted based on a mathematical rule set by the design engi-          of the engineers under the form of a lookup table. For example,
+neer, based on specifications. Another example can be a Para-          depending on the designed throat size of the weldment and the
+metricRule object attached to a joining Surface object and a           plate thickness on which the weldment is attached, a certain set
+base Surface object that controls the length of the two surfaces       of process parameters (motion parameters and arc parameters)
+in the same direction can directly drive the length of the inter-      are used for the welding process. Some of the motion parameters
+section Edge and therefore the length of the Weldment object           contained in the database which are dependent on the design
+attached to that Edge. This simplifies the design process from         parameters are the welding angle α and the travel angle β, which
+having to modify two parameters to having to modify only one.          are represented in Fig. 2, the torch travel velocity, and the stick-
+The marker “ < < Drives > > ” suggests that the entity towards         out, which is the distance between the welding torch and the
+which the arrow is pointing it is directly controlled by the entity    welding seam. The arc parameters can be the voltage and the
+from which the arrow stems from. The marker “1…*” suggests             current for the weldment. Some process parameters, like the
+that a ProductModelConfiguration object is composed of at              wire feed and the gas flow, may either be present in this database
+least one ParametricRule and there is no upper limit on how            or be controlled by the welding apparatus.
+many ParametricRule objects can exist.
+    The interface towards the CADAssembly object is realised              The WeldingProgram class is instantiated by the Weld-
+by the ProductModel class. The ProductModel interface                  mentExtractionTool class upon call of the ComputeTorch-
+can be implemented by using the API (application program-              PositionParameters() method. The WeldingProgram is com-
+ming interface) available with the CAD system. The interface           posed of one or more WeldmentOperation objects which
+clearly specifies the methods which must be made available             share the same process setup parameters, e.g. the materials
+through the API, for the CAD system to correctly adhere to             of the consumables, the welding process type (MIG, TIG,
+the proposed PPR model [44]. Through the interface, acces-             etc.) and the origin frame in which the geometry of the weld-
+sors are made available for the design parameters of the weld-         ments is expressed. These parameters remain constant across
+ment. The CADAssembly object is composed of at least two               the whole welding process. A WeldmentOperation object
+CADComponent objects. The “0…*” marker suggests that                   is discretised in one or more DiscreteWeldmentOperation
+
+
+Fig. 2  Graphical representation
+of a CADAssembly object com-
+pose of three CADComponent
+objects. The CADWeldment
+objects are attached to the Edge
+objects between the joining sur-
+face of the two components on
+top and the base surface of the
+base surface on the bottom. The
+welding angle α and the travel
+angle β are also represented in
+this figure
+The International Journal of Advanced Manufacturing Technology (2024) 132:1931–1950                                                    1939
+
+objects, as described by Sarivan et al. [48]. Each discrete
+                                                                         2. The composing elements of the CADAssembly instance
+weldment operation which composes a WeldmentOperation
+                                                                            are driven by the rules, including the weldment informa-
+object shares the same process parameters, e.g. the torch travel
+                                                                            tion, constituting as such the Design Parameters which
+speed, the wire stickout and so on (the attributes of the Weld-
+                                                                            are used to program the welding robot.
+mentOperation class). Every DiscreteWeldmentOperation
+                                                                         3. The geometry of the weldments is extracted from the CADAs-
+object is instantiated with its own torch position parameters.
+                                                                            sembly instance through the ProductModel interface.
+    After the WeldingProgram is instantiated, collision-free
+                                                                         4. The geometry of the weldments is discretised and for
+trajectories must be generated for the welding torch in order for
+                                                                            each discrete state, motion and arc parameters are com-
+the welding process to be successfully supported. This is made
+                                                                            puted through the WeldmentExtractionTool class.
+possible through the OfflineProgrammingSystem interface.
+                                                                         5. Collision-free trajectories for the robot are automatically com-
+The interface is made available by using the OLP’s API.
+                                                                            puted using the functions available in the OLP and accessed
+                                                                            through the OfflineProgrammingSystem interface.
+Resource The resource component in the proposed PPR model
+                                                                         6. The program is saved and ready to be validated through
+is represented through the OfflineProgrammingSystem inter-
+                                                                            simulations and then deployed on the welding robot.
+face which offers access to the capabilities of the offline pro-
+gramming system which has available in it a digital twin of the
+                                                                            Algorithms are provided for steps 3–5 of the automatic weld-
+robot-welding cell. These capabilities are the motion solver of
+                                                                         ing-robot programming process. Each algorithm is associated
+the robot, which makes available the possible configurations in
+                                                                         with the methods available in the WeldmentExtractionTool
+which a robotic manipulator can reach a point, and the collision
+                                                                         class. A description of how the weldment geometry can be
+detection functionality. By using these capabilities, it is ensured
+                                                                         extracted from the product model is provided in Algorithm 1.
+that the available resources on the manufacturing system can
+                                                                            Algorithm 1  Implementation of "DetermineWeldmentsGeometry"
+successfully support the welding process. The algorithms used
+to setup the welding process and the collision-free trajectories
+for the welding program are given in the next section.
+
+
+3.3 Automatic programming based on product model
+
+To facilitate the automatic programming of a welding robot
+based on a PPR model, the following prerequisites are necessary:
+
+1. The creation of a CAD model with weldments annota-
+   tions as stipulated by ISO 2553:2019 standard by the
+   product design engineers (represented by the Product-
+   Model class in Fig. 1).
+2. The creation of a configuration through parametric rules
+   which will be used to easily modify the CAD model
+   without skilled intervention (represented by the Pro-
+   ductModelConfiguration class, in Fig. 1).
+3. The digitalisation of the process parameters (motion and
+   arc parameters) under the form of lookup tables depend-
+   ing on the design parameters of the product which will
+   be organised in the ProcessParameters database.
+
+   With the prerequisites in place, the following steps must
+be followed to automatically program a welding robot
+using the proposed PPR model:
+
+1. The design parameters are input to the Configuration-                    Once the ProductModel instance is created, it is possi-
+   Wizard interface by the sales managers or the design engi-            ble to query the list of weldments using the GetWeldments()
+   neers. A new instance of the CADAssembly class is cre-                method. The method is accessed by first creating a handler
+   ated by using the ParametricRule objects which compose                towards the CAD system. For each weldment, the Edge to
+   the configuration created by the product design engineers.            which the weldment is attached is extracted, together with
+1940                                                    The International Journal of Advanced Manufacturing Technology (2024) 132:1931–1950
+
+the joining and base surfaces. The number of Edge instances              The weldments geometry extracted in step 3 is used as
+attached to a weldment must be the same as the number of              input for Algorithm 2. For each weldment definition, the
+joining Surface instances. The tessellation points defining           coordinates of each tessellation point and the afferent nor-
+the curve underlaying the Edge instance are extracted. The            mal vectors are extracted from each column of the matrix
+tessellation points are important for the discretisation of the       M. This happens as described in step 4 and each discrete
+weldment into prismatic quasi-stationary elements [48] and            state is associated with a tessellation point. The first three
+are part of the weldment definition. If the underlaying curve         entries of the column represent the position of the tessel-
+is curved and not straight, for each tessellation point, the coor-    lation point, the next three entries represent the normal
+dinates are saved and the normal vector components of each            vector’s components of the base surface, the next three
+joining Surface and base Surface is saved. The normal vector          components represent the normal vector’s components of
+components are saved in order to determine the position and           the joining surface and the last entry is the dimension
+the orientation of the torch relative to the weldment seam. In        of the weldment’s throat in millimetres. The dimension
+case the underlaying curve of the Edge instance is straight,          of the weldment’s throat is used as lookup parameter to
+there is only one set of normal vectors of each Surface (join-        extract the associated sickout S (distance between weld-
+ing and base). It is to be mentioned that there can exist only        ing torch and weldment seam), welding angle of the torch
+one base Surface instance, while it is allowed to have multiple       α (angle between torch and the base surface), and travel
+joining Surface instances for any single Weldment instance.           angle β (found between the torch and the weld seam)
+    To compute the motion parameters for the welding process,         using the lookup table in the Process Parameters data-
+namely the torch position and orientation for each discrete           base. The α and β angles are also represented in Fig. 2.
+weldment point afferent to each extracted tessellation point,         By using the coordinates of each tessellation point and
+the ComputeTorchPositionParameters(ProcessParameters)                 its afferent normal vectors, discrete weldment data is
+method is called. The method makes use of the ProcessPa-              generated by using Horn’s Absolute Orientation method
+rameters database to properly set the orientation of the weld-        [48, 49]. For each torch position determined using Horn’s
+ing torch relative to the weldment bead. The steps used by the        method, the S, α and β parameters are set and the neces-
+method are presented in Algorithm 2. Horn’s Absolute Orien-           sary transformation is computed from the origin frame
+tation Method [48, 49] is used in Algorithm 2 when the Com-           of the CAD model to the position of the weldment torch
+puteAbsoluteOrientation method is called to change the refer-         afferent to the respective discrete weldment point. The
+ence frame in which the weldments’ geometry is expressed.             result of Algorithm 2 can be observed in Fig. 3.
+    Algorithm 2  Implementation of "ComputeTorchPosition-                With the torch position parameters computed, Algo-
+Parameters" interface                                                 rithm 3 is used to generate collision-free trajectories for
+                                                                      the welding robot. This is associated with step 5 in the
+                                                                      proposed automatic programming of welding robots’
+                                                                      procedure. Algorithm 3 takes as input all the torch posi-
+                                                                      tion parameters computed in step 4. A handler towards
+                                                                      the offline programming software is created in order to
+                                                                      access the kinematics of the welding robot and test the
+                                                                      reachability of the target point and to access the colli-
+                                                                      sion detection functionality of the OLP [22–26]. For each
+                                                                      discrete point which composes each weldment, the end
+                                                                      effector (the welding torch’s tip) of the virtual welding
+                                                                      robot is commanded to reach the target point. While col-
+                                                                      lisions are detected, the torch is twisted around the axis
+                                                                      of the welding wire both ways until a configuration is
+                                                                      reached which is free of collisions. Algorithm 3 is offered
+                                                                      as alternative in case the collision detection and automatic
+                                                                      collision solver algorithms are not available in the OLP of
+                                                                      choice; however, many of the modern OLPs do have such
+                                                                      methods available [27, 28].
+The International Journal of Advanced Manufacturing Technology (2024) 132:1931–1950                                                    1941
+
+   Algorithm 3  Implementation of CreateCollisionFreeTr                  PPR model is composed of a collection of data contained in
+ajection"method                                                          a CAD system compliant with the ISO 2553:2019 standard
+                                                                         and process data that can be digitalised in the ProcessPa-
+                                                                         rameters database specific to the company where the system
+                                                                         is implemented. The proposed PPR model summarised in
+                                                                         Fig. 1 extends the scope of extant research, which is applied
+                                                                         on a specific CAD system, as shown in Subsection 2.2 [41,
+                                                                         42]. Algorithms were provided on how the data is processed
+                                                                         to achieve a program for welding robots in an automatic
+                                                                         manner. The proposed system is meant to drastically reduce
+                                                                         manual input required to program weldment locations in the
+                                                                         OLP.
+
+
+                                                                         4 Technical implementation
+
+                                                                         In order to prove the feasibility of the proposed PPR
+                                                                         model, a technical implementation was put together
+                                                                         using tools commercially available which are widely used
+                                                                         across industry. The elements of the technical implemen-
+                                                                         tation are put together as showcased in Fig. 4. For the
+                                                                         creation of the product family design to be configured,
+                                                                         the SolidWorks CAD software was selected due to avail-
+                                                                         ability for the researcher and its compliance with ISO
+                                                                         2553:2019 standard. The CAD assembly created in Solid-
+                                                                         Works serves as part of the Product component of the
+                                                                         PPR model and it can be accessed through the Product-
+3.4 Reflections on the proposed system                                  Model interface, as presented in Fig. 1. The interface is
+                                                                         created as showed in Fig. 4 by using the SolidWorks API.
+This section has provided a thorough description of the pro-             The ProductModelConfiguration is created using the
+posed PPR model concept for automatic programming of                     DriveWorks add-on for SolidWorks. DriveWorks was
+welding robots which facilitates automatic programming of                selected as it allows the creation of complex Paramet-
+welding robots without the intervention of robotics engineers            ricRule instances which can drive both the CAD models
+in defining the weldment paths for the welding robots. The               and the ISO 2553:2019 standard compliant annotations
+concept was developed based on findings and formalisations               of the weldments. The ProductModelConfiguration is
+from literature, as presented in Subsection 2.1 to achieve               created by the design engineers. Upon instantiation of
+a PPR integration addressed to welding applications. The                 the Product Model through the graphical user interface
+
+
+
+
+Fig. 3  Visualisation of the discretised weldment points which compose a welding operation and a welding program, resulted from Algorithm 2.
+On the left-hand side, an overview is provided. On the right-hand side, the torch positioned in one of the discrete weldment points can be
+observed. Images were generated using RoboDK
+1942                                                      The International Journal of Advanced Manufacturing Technology (2024) 132:1931–1950
+
+
+
+
+Fig. 4  Diagram showcasing the elements used in the technical implementation of the PPR model. The red arrow indicates manually input infor-
+mation, while the black arrows indicate automatic flow of information along the value chain for programming of welding robots
+
+
+
+
+implemented in DriveWorks, the CADWeldment infor-                       5 Experiments and results
+mation can be extracted using the Weldment Extraction
+Tool interface annotated with the robot arm in the diagram              Experiments were conducted with the technical implementa-
+presented in Fig. 4, and by using the ProcessParameters                 tions in the welding laboratory at Aalborg University and on
+database populated by the welding and robotics engineers                the production line at the case company to test the hypothesis
+in a Microsoft Excel document which serves as a lookup                  that welding robots can be programmed automatically based
+table. The Weldment Extraction Tool uses the Solid-                     on the PPR model with minimum human input necessary.
+Works API in order to extract the necessary information                 Therefore, two experimental pipelines and two experimental
+to automatically program the welding robot. The result                  setups are used with the available hardware and software in
+of the extraction is the.STEP file which can be imported                the two environments. The technical implementation using
+in the OLP and files containing information about the                   the RoboDK OLP is used in the laboratory at Aalborg Uni-
+weldments and process parameters. By using Algorithm 3,                 versity and the technical implementation using the DTPS
+automatic programming of the welding robot is achieved                  OLP is used on the production line at the case company.
+in the RoboDK OLP software. A special tool called Oqton
+is used to facilitate the automatic programming of weld-                5.1 Product design for experiments
+ing robots for the DTPS software supplied by Valk Weld-
+ing (technology supplier) [28].                                         An experimental product was designed in collaboration
+   There are two approaches towards the automatic pro-                  with the case company which will cover in its design the
+gramming of the welding robot:                                          wide range of geometrical elements encountered in the com-
+                                                                        pany’s real products (observed in Fig. 5 and Fig. 3). The
+1. Using the RoboDK software, which makes use of the                    geometrical elements are circle arches of various dimen-
+   Algorithm 3 described in Section 4, by connecting to the             sions with various orientations. The weldments which are
+   RoboDK API and importing the CAD model in STEP                       tested are fillet weldments. Weldment annotations compliant
+   file format and the Welding Program containing weld-                 with the ISO 2553:2019 standard are added using the “Weld
+   ment information and process parameters.                             Bead” tool available in the SolidWorks CAD software and
+2. By creating special CSR files which are programs that                are visible as black and grey bead-like elements overlaid
+   can be imported in the Desktop Programming Software                  on the CAD model [37]. The CAD model in Fig. 5 together
+   developed by Panasonic and supplied by Valk Welding.                 with the overlaid annotations constitutes a CADAssembly
+   The programming of the welding robot is fully automized              instance, accessible through the ProductModel interface as
+   using the Oqton add-on supplied by Valk Welding [28].                explained in the architecture presented in Subsection 3.2.
+The International Journal of Advanced Manufacturing Technology (2024) 132:1931–1950                                                 1943
+
+Fig. 5  Test item designed in
+collaboration with the case
+company in SolidWorks. The
+weldments annotations compli-
+ant with the ISO 2553:2019
+standard, are visible and marked
+with black and grey
+
+
+
+
+    By using the DriveWorks add-on available in SolidWorks,
+a ProductModelConfiguration was put together by the
+design engineers which will drive the Product component
+of the PPR model. The ProductModelConfiguration for the
+experimental case receives a total of 8 parameters driving the
+dimensions of various features of the item showed in Table 2.
+    The design parameters serve as input for a Configura-
+tion Wizard implemented in DriveWorks and are displayed
+in Fig. 6. Each design parameter drives one or more para-
+metric rules attached to various elements of the Product.
+The process of creating a new product variant takes only a
+few minutes to complete. For testing the technical imple-
+mentation presented in the previous section, three products
+are created using the Product Model Configurator and then
+fabricated by the case company for running the experiments
+both on their production line an in the controlled environ-
+ment at Aalborg University. The design input for each of the
+test products is shown in Table 2.                                       Fig. 6  Product model configurator wizard implemented in Drive-
+    The case company was provided with the technical                     Works, using eight design parameters for controlling the model
+drawings, and the components of the item were fabri-
+cated, and tack welded together, being ready to be com-
+                                                                            The arc and motion parameters which populate the Pro-
+pletely welded by the welding robots. The material used
+                                                                         cessParameters database were also agreed upon together
+for all the items used in experiments is SSAB 335MC. In
+                                                                         with the case company given the plate thickness used in
+order to weld this material, based on the recommenda-
+                                                                         the items to be welded. The parameters which are used in
+tions received from the case company, G3SI1 compliant
+                                                                         the experiments are displayed in Table 3. The parameters
+filler wire with 1.2 mm diameter is used, together with a
+                                                                         for fillet weldments between plates of 10 and 12 mm are
+shielding gas mixture composed of 82% Argon and 18%
+                                                                         given; however, the full database contains parameters for
+Carbon Dioxide.
+                                                                         plates between 8 and 26 mm. The scope of the experiments
+
+
+Table 2  Input design                        Base length Base width Plates       Attach-   Arch ray Segment length Attach-    Attach-
+parameters of the instantiation                                     thick-       ment                              ment       ment end
+of three separate Product                                           ness         height                            width      size
+Model instances. The values are
+expressed in millimetres            Item 1 400            250           10       80        50       180             200       90
+                                    Item 2 400            250           10       80        65       150             220       110
+                                    Item 3 450            300           10       80        50       160             270       120
+1944                                                       The International Journal of Advanced Manufacturing Technology (2024) 132:1931–1950
+
+Table 3  Lookup table which represents the Process Parameters database. The database is built using the tacit knowledge of the robotics and
+welding engineers from the case company. Same kind of lookup table is implemented in a database as showed in Fig. 4
+Plate thickness          Torch velocity         Stickout           Welding angle           Travel angle          Amperage             Voltage
+
+10 mm                    0.007 m/s              18 mm              45°                     0°                    290 A                28.2 V
+12 mm                    0.006 m/s              18 mm              45°                     0°                    303 A                28.9 V
+
+
+
+presented in this paper does not span beyond fillet weld-                in the offline programming tool as displayed in Fig. 3
+ments of plates with 10 mm thickness.                                    using the application programming interface of RoboDK.
+                                                                         Together with the orientation of the torch, the torch velocity
+5.2 Experiment in controlled environment                                is imported too alongside the arc parameters which will be
+     at Aalborg University                                               used to obtain the weldment.
+                                                                             With all the necessary data imported in the OLP, the
+For the experiments in the controlled environment, at Aal-               robot program is automatically generated using Algorithm 3
+borg University, the technical implementation with the                   and then ready to be transferred on the robot. A visualisation
+RoboDK OLP is used. A digital model of the robot cell                    of the robot programs in RoboDK is provided in Fig. 8 for all
+was built using the RoboDK OLP. The digital model of                     three items created using the design parameters in Table 2.
+the welding-robot cell can be observed in Fig. 7 together                    Video of the experiment is available on YouTube at
+with the physical cell. The experimental setup is composed               https://​www.​youtu​be.​com/​watch?v=​fVslC​2x6YVg. The
+of a Universal Robots UR10 collaborative manipulator, a                  items which were welded using the automatically generated
+Migatronic Sigma Select 400 CW welding apparatus and a                   welding program are displayed in Fig. 9.
+Siegmund Professional 750 welding table. The welding table
+has a measurement mesh engraved which allows for precise                 Results The results of the experiment show that automatic
+placement of the work piece on its surface.                              programming of welding robots using PPR models is fea-
+   After the geometry and the design parameters of the                   sible. After the insertion of the design parameters in the
+weldment are extracted using Algorithm 1, the motion                     Configuration Wizard, no other input was necessary from
+parameters for the welding torch can be computed by using                the human operator and no further intervention was made
+the Weldment Extraction Tool interface in which Algo-                    on the CAD model, on the design parameters of the prod-
+rithm 2 is implemented. Each position of the weldment torch              uct and on the process parameters required for the welding
+relative to the weldment seams can be visualised in the OLP              process. The employed Algorithm 3 uses the capabilities of
+as presented in Fig. 3. The motion parameters are imported               the offline programming system to ensure that the available
+
+
+Fig. 7  The robot-welding cell
+available in the laboratory
+at Aalborg University on the
+left-hand side together with the
+digital twin built using RoboDK
+on the right-hand side
+The International Journal of Advanced Manufacturing Technology (2024) 132:1931–1950                                              1945
+
+Fig. 8  Visualisation of the
+welding programs which will
+be transferred on the robot for
+each item 1, 2 and 3 (from left
+to right)
+
+
+
+
+Fig. 9  Resulted weldments fol-
+lowing the automatic program-
+ming of the welding robot used
+in laboratory. From left to right:
+Item 1, Item 2 and Item 3,
+based on the design parameters
+displayed in Table 2
+
+
+
+
+resources (the Universal Robots UR10 robot) are able to suc-             axis-positioner for the workpiece supplied by Valk Welding.
+cessfully execute the weldment before the program is sent to             The setup together with its digital twin can be observed in
+the robot, thus proving the end-to-end integration of product            Fig. 10.
+and production in a seamless chain of operations.                           After the geometry and the design parameters of the
+    The resulted weldments were inspected by FORCE Tech-                 weldment are extracted, each position of the weldment torch
+nology, and it was concluded that the weldments can be clas-             relative to the weldment seams can be visualised in the OLP
+sified in the class D of the ISO 5817 standard. FORCE Tech-              as presented in Fig. 11. The parameters which dictate the
+nology is a Danish-approved technological service institute              motion of the torch along the welding seams is imported in
+tasked to get technologies into use at Danish companies.                 DTPS by importing the file generated using the Weldment
+                                                                         Extraction Tool containing the motion parameters for the
+                                                                         welding torch and the design parameters of the product, i.e.
+5.3 Experiment in the production line                                   the thickness of the plates. The DTPS software uses its own
+                                                                         database of arc parameters which was built by the welding
+In collaboration with Sjørring Maskinfabrik A/S, experi-                 engineers at the case company. The motion between weld-
+ments were conducted on a production line in order to check              ments and the collision-free trajectories are automatically
+the feasibility of the concept in a real-life scenario. Sjørring         generated using the Oqton add-on supplied by Valk Welding
+Maskinfabrik is an ETO SME located in Denmark, which                     instead of Algorithm 3 [28]. The Oqton software also facili-
+is involved in the metal fabrication industry. The products              tates the collision-free programming of the external axis and
+produced by the company are in the category of metallic                  the mobile robot base, ensuring control over welding puddle
+structures used in the construction, automotive and trans-               of molten metal.
+portation industry.
+    For the experiments in the production line at Sjørring               Results The results of the experiment show that automatic
+Maskinfabrik, the technical implementation using the Desk-               programming of welding robots using the PPR model is
+top Programming System (DTPS-Panasonic) provided by                      feasible using the hardware and the software available at
+Valk Welding was used. The complete robotic setup includes               the case company along their value chain. After the inser-
+a Panasonic TL 1800 industrial manipulator together                      tion of the design parameters in the Configuration Wizard,
+with welding apparatus, prismatic mobile base and a two                  the only input required from operators is the import of the
+1946                                               The International Journal of Advanced Manufacturing Technology (2024) 132:1931–1950
+
+Fig. 10  Welding cell at the case
+company equipped with a Pana-
+sonic TL 1800 welding robot,
+with prismatic mobile base
+and 2 axis-positioner for the
+work piece, supplied by Valk
+Welding. The physical setup is
+displayed on the left-hand side
+together with its digital twin in
+DTPS on the right-hand side
+
+
+
+
+Fig. 11  The motion parameters
+of the weldment are imported
+and can be clearly observed in
+the image in the left-hand side
+of the figure. On the right-hand
+side, both the obtained robot
+program and the imported CAD
+model of the work piece can be
+observed
+
+
+
+
+weldment information in the DTPS and Oqton software,             5.4 Quantification of results
+which is rudimentary and can be managed with general com-
+puter skills. The Oqton software can automatically generate      The experiments above prove the feasibility of the proposed
+trajectories for both the Panasonic industrial manipulator       end-to-end digital integration for automatic programming
+and the external axis using the information extracted from       of welding robots using PPR models. To prove the impact
+the product model, thus shortening the programming time          of the method, a further scenario was set up by using the
+of the welding robot drastically.                                traditional method of programming welding robots without
+   The quality of the weldment was inspected by the welding      having the CAD system and the OLP system integrated. To
+engineers at the case company, and they were deemed satis-       execute this scenario, Item 3 from Table 2 was selected to be
+factory and compliant with the ISO 5817 class D standard.        used. First, a robotics engineer will create a robot program
+The resulted program is validated through simulations and        using manual input only, both to operate the CAD system to
+then sent to the robot. The resulted weldments produced          obtain the new product variant and to operate the OLP sys-
+by the welding robot can be observed in Fig. 12. Video of        tem to obtain the robot program. The results are compared to
+the experiment is available at https://​www.​youtu​be.​com/​     those obtained by using the automatic programming of the
+watch?v=​hX0ZQ​HrMYWI                                            robot using the PPR model as observed in Table 4.
+
+Fig. 12  Resulted weldment fol-
+lowing the automatic program-
+ming of the welding robot used
+at the case company. From left
+to right: Item 1, Item 2 and Item
+3, based on the design param-
+eters displayed in Table 2
+The International Journal of Advanced Manufacturing Technology (2024) 132:1931–1950                                                  1947
+
+Table 4  Quantification of results when using the PPR model–based method compared to manual programming of welding robots using CAD
+and OLP systems without integration in between
+Method                           Human input (measured in terms of time required for   Experiment video
+                                 the engineer to operate the systems)
+
+Manual programming               Around 30 min                                         https://​www.​youtu​be.​com/​watch?v=​9BhD3​BKojZM
+Automatic programming using      Around 3 min                                          https://​www.​youtu​be.​com/​watch?v=​Xzra1​gKHHAw
+ PPR model with RoboDK
+Automatic programming using      Around 5 min                                          https://​www.​youtu​be.​com/​watch?v=​9xwGJ​cSgMqc
+ PPR model with Oqton DTPS
+
+
+
+
+  The results in Table 4 indicate a drastic reduction of the             together information from the product’s design generated
+human input necessary to program the welding robot of                    through the customer’s demands, knowledge regarding the
+about 80% in terms of time spent by the robotics engineer.               process necessary to produce the item and information about
+                                                                         the resources required and resources’ capabilities to support
+                                                                         the welding process.
+6 Discussion and conclusion
+                                                                         6.2 Implications for practitioners
+In this paper, a PPR model for automatic programming of
+welding robots is proposed to enable the end-to-end digital              The work presented in this paper is motivated by the context
+integration of product and production. By making use of the              of ETO SMEs, which operate in high-cost environments.
+PPR perspective over the product design and manufactur-                  Moreover, ETO SMEs are particularly challenged as they
+ing preparation, all the necessary data for programming the              need to cope with long lead times for their orders, low
+welding robot, design parameters and process parameters,                 utilisation of welding robots and highly skilled engineers
+are processed automatically using the Product Configura-                 required to reprogram the welding robots. The gap between
+tion composed of Parametric Rule entities, which accepts                 theory and practice in the field of ETO supply chain plan-
+values for design parameters through a configuration wizard.             ning, described by Bhalla et al. [50], is addressed in this
+The necessary data for setting up the process parameters for             work through practical problem-solving by proposing the
+the welding process are seamlessly extracted from the CAD                presented PPR model meant to reduce the lead time and the
+model which is compliant with ISO 2553:2019 standard,                    cost of value adding operations along the ETO value chain.
+allowing automatic programming of welding robots in one-                 This work is proposed as direct response to Bhalla et al.’s
+of-a-kind production environments.                                       call towards problem-solving research in the field.
+                                                                            While trying to cope with the shortage of welders, the
+6.1 Academic implications                                               case company of this research tries to rely more on automa-
+                                                                         tion. However, as presented and highlighted in the quantifi-
+The knowledge base in the CAD-based programming field                    cation of results, even though welding robots are used, they
+is extended by proposing a general framework for program-                do require a considerable input from robotics engineers and
+ming of welding robots based on data extracted from CAD                  design engineers to handle the high variation of products
+systems compliant with the ISO 2553:2019 standard, adding                associated with an ETO, and to generate new robot pro-
+to the work conducted by Tran et al. [41, 42] and Moham-                 grams. In other words, the problem of welders shortage is
+med et al. [40]. Unlike feature recognition algorithms, the              translated into a production cost–related problem. As sug-
+proposed method makes use of the annotations which the                   gested in Table 4, by using the proposed PPR model to pro-
+design engineers must add to CAD models and therefore,                   gram robots, there are several advantages to be considered:
+further input from robotics engineers is not necessary to pro-
+gram the locations of the weldments and motion parameters                • By reducing the necessary human input to generate a
+of the welding robot. The PPR perspective is used to struc-                CAD model for a new product variant and to generate a
+ture the data required to program the welding robot in a rig-              new associated robot program, the cost associated with
+orous manner defined using the unified modelling language                  that human worker’s time is reduced and the human
+(UML). It is showed through the proposed PPR model, that                   worker can be reallocated to other tasks.
+the PPR perspective is highly relevant to applications beyond            • Robot utilisation rate: The execution of the robot pro-
+assembly operations, like welding. By using the PPR per-                   gram while welding the work piece has a duration of
+spective, an engineering framework is obtained which bring                 about 5 min. In the scenario where the robot is currently
+1948                                                 The International Journal of Advanced Manufacturing Technology (2024) 132:1931–1950
+
+  welding a smaller work piece, the downtime until the               standard. It was observed during experiments that it is
+  new robot program is ready can be up to 25 min for Item            highly important to ensure that after the welding-robot
+  3, as suggested in Section 5.4.                                    program is generated, the physical tack-welded product
+• Lead time: With the programming time longer than the               is true to the CAD model. Therefore, the PPR model in
+  actual execution of the welding program, the duration of           combination with sensor-based programming is found
+  the programming process directly affects the lead time of          to be highly interesting to investigate further in order to
+  the product manufacturing. By drastically decreasing the           compensate for imperfections which might occur in the
+  time necessary to program the welding robots, the lead             physical product.
+  time of the product is reduced too.                              • The relevant work documented in the literature about
+                                                                     the PPR perspective covers assembly operations mainly.
+   By implementing the PPR model, an end-to-end seam-                This work shows that the PPR perspective can be adapted
+less integration of the sales operations, product engineer-          and used to create models for automatic programming of
+ing operations, and production preparation operations has            welding robots. Further research is encouraged to inves-
+been achieved. The obtained information flow is stream-              tigate the possibility of creating the same kind of models
+lined, and the time needed to design a new product variant           for other production operations, e.g. cutting and bending.
+and program a welding robot is drastically reduced.                • The generalisability of the proposed PPR model is to
+                                                                     be investigated further in other environments than those
+6.3 Research limitations                                            presented in this paper and by using a wider palette of
+                                                                     products.
+The research that was conducted and presented in this paper        • The research in this paper was limited to MIG welding
+was subject to several limitations which must be considered.         process only and fillet weldments; however. there are
+The focus of the research was limited to robotic welding             several other welding processes which involve robotic
+applications only, specifically MIG welding. Although the            manipulators: gas tungsten arc welding, laser welding.
+implications of this research may be valid for other applica-        Moreover, glue dispensing applications involve simi-
+tions too (e.g. glue dispensing, TIG welding), they were not         lar process parameters: end-effector travel speed, glue
+included in the scope of this research, and they were lim-           dispensing rate. It is found highly interesting to further
+ited by the equipment available to perform the research. The         investigate how the PPR model can be adapted to cover
+workpiece which was used to conduct the experiments has              these applications too.
+only fillet weldments. Other types of weldments (e.g. groove
+weldments) were not tested in the experiments.                     6.5 Conclusion
+   Further limitations were imposed by the systems available
+for the researcher to design the experiments for the technical     This paper has brought in the reader’s attention the current
+realisation of the PPR model concept. Access was limited to        context of high-cost environments where ETO manufactur-
+the SolidWorks CAD software together with its DriveWorks           ing enterprises face several challenges: shortage of welders,
+add-on, and to the RoboDK OLP software and the OLP soft-           high production cost and low utilisation of welding robots
+ware provided by ValkWelding. Access for experiments on            due to high variety in their product offering. Furthermore,
+the production line of case company was limited based on           the gap found in the literature regarding CAD-based pro-
+the work-shop activity and had to be synchronised based on         gramming methods and PPR perspective applications in the
+robot downtime (e.g. when the utilisation rate is 0).              manufacturing industry is found apparent. The proposed
+                                                                   PPR model streamlines the information flow across multiple
+6.4 Further research and development                              operations conducted in ETO enterprises allowing for faster
+                                                                   lead time. The generalisability of the model is enabled by
+In order to reliably ensure the end-to-end integration of          addressing CAD systems compliant with the ISO 2553:2019
+operations across the value chain in an ETO enterprise and         standard. By using the PPR perspective, a comprehensive
+to address the limitation this research was constrained by,        overview on all the data required to program a welding robot
+the following further research and development paths are           is obtained and the architecture of the proposed model is
+identified by the authors:                                         adapted accordingly. It is concluded that the proposed PPR
+                                                                   model is technically feasible, and it holds significant poten-
+• This paper presents a novel approach towards CAD-                tial in reducing production costs, drastically reduces the time
+   based programming by extracting all the relevant infor-         needed to create new product variants, drastically reduces
+   mation to program a welding robot directly from the             the time needed to program welding robots and increases
+   CAD system if it is compliant with the ISO 2553:2019            utilisation rate of welding robots.
+The International Journal of Advanced Manufacturing Technology (2024) 132:1931–1950                                                                          1949
+
+Acknowledgements Special thanks to Sjørring Maskinfabrik A/S                 References
+for allowing unrestricted access to their value chain, their knowledge
+base and their robot-welding cell for running experiments. We wish to
+                                                                              1. Ahmad M, Ferrer BR, Ahmad B, Vera D, Martinez Lastra JL,
+acknowledge the contributions of Klaus Kalstrup, CEO; Morten Hvass,
+                                                                                 Harrison R (2018) Knowledge-based PPR modelling for assembly
+Project Manager; John Yde Hove, Project Manager; Andreas Kjær,
+                                                                                 automation. CIRP J Manuf Sci Technol. https://d​ oi.o​ rg/1​ 0.1​ 016/j.​
+Head of Supply Chain; Per Holst Menander, Development Engineer;
+                                                                                 cirpj.​2018.​01.​001
+Mads Fredsøe, Development Engineer, Jens Holm, Head of Production
+                                                                              2. McKinsey and Company (2016) Danish manufacturing - winning
+and finally, the work-shop workers who have conducted the fabrication
+                                                                                 in the next decade. https://​www.​mckin​sey.​com/​featu​red-​insig​
+of the experiment items.
+                                                                                 hts/​europe/​danish-​manuf​actur ​ing-​winni​ng-​in-​the-​next-​decade.
+    The authors express gratitude towards Valk Welding who supplied
+                                                                                 Accessed Mar 2024
+DTPS licenses and offered attentive assistance in the development of
+                                                                              3. Sebastian Wittrock (2023) Researchers at SDU receives 13 mil-
+the technical artefact for integration with DTPS. We wish to acknowl-
+                                                                                 lion DKK grant to develop a robot that will be crucial to the
+edge the contributions of James de Villiers, Development Engineer and
+                                                                                 green transition. https://​www.​sdu.​dk/​en/​om_​sdu/​fakul​teter​ne/​
+Adriaan Broere, CTO.
+                                                                                 teknik/​nyt_​fra_​det_​tekni​ske_​fakul​tet/​sdu-​forsk​ere-​faar-​13-​milli​
+    We express our gratitude towards FORCE Technology, who helped
+                                                                                 oner-​til-​ny-​robot
+with the objective classification of the weldments obtained in the lab
+                                                                              4. Bejlegaard M, Sarivan I, Waehrens BV (2021) The influence
+environment. We acknowledge the contributions of Michel Honoré,
+                                                                                 of digital technologies on supply chain coordination strate-
+Senior Team Lead and Per Madsen, Robotics and 3D Print Operator.
+                                                                                 gies. J Glob Oper Strateg Sourc. https:// ​ d oi. ​ o rg/ ​ 1 0. ​ 1 108/​
+    We express our gratitude towards DriveWorks and RoboDK for
+                                                                                 JGOSS-​11-​2019-​0063
+supplying educational licenses which made possible the technical
+                                                                              5. Tolio T, Sacco M, Terkaj W, Urgo M (2013) Virtual factory: an
+implementation which supported the tests conducted for validating
+                                                                                 integrated framework for manufacturing systems design and anal-
+the proposed theory.
+                                                                                 ysis. Procedia CIRP. https://​doi.​org/​10.​1016/j.​procir.​2013.​05.​005
+                                                                              6. Zheng P, Xu X, Yu S, Liu C (2017) Personalized product con-
+Author contribution All authors have contributed to the research
+                                                                                 figuration framework in an adaptable open architecture product
+hereby presented and its documentation in this paper. Ioan-Matei Sari-
+                                                                                 platform. J Manuf Syst. https://d​ oi.o​ rg/1​ 0.1​ 016/j.j​ msy.2​ 017.0​ 3.0​ 10
+van has conducted the conceptualisation of the PPR model and the
+                                                                              7. Berry C, Wang H, Hu SJ (2013) Product architecting for personali-
+technical implementation of the model in collaboration with external
+                                                                                 zation. J Manuf Syst. https://​doi.​org/​10.​1016/j.​jmsy.​2013.​04.​012
+parties (Sjørring Maskinfabrik, FORCE Technology and Valk Weld-
+                                                                              8. Tan C, Chung H, Barton K, Jack HuS, Freiheit T (2020) Incor-
+ing), and wrote the submitted version of the manuscript. Professor
+                                                                                 porating customer personalization preferences in open product
+Brian Vejrum Wæhrens has contributed in ensuring the research pro-
+                                                                                 architecture design. J Manuf Syst. https://​d oi.​o rg/​1 0.​1 016/j.​
+cess’s balance between relevance and rigour by making and made sure
+                                                                                 jmsy.​2020.​05.​006
+the novelty of this work is properly documented. Professor Ole Madsen
+                                                                              9. Lauridsen JK (1991) Computer aided off-line programming of
+has contributed to framing the literature study in the field of CAD-
+                                                                                 multipass TIG-Welding. Dissertation or Thesis, Institute of Pro-
+based programming of welding robots and PPR models, while ensuring
+                                                                                 duction, Aalborg University. https://​vbn.​aau.​dk/​en/​publi​catio​ns/​
+that the proposed PPR concept is properly grounded in the existing
+                                                                                 compu​ter-​aided-​off-​line-​progr​amming-​of-​multi​pass-​tig-​weldi​ng
+knowledge base. All authors have read and approved the manuscript
+                                                                             10. Meixner K, Decker J, Marcher H, Luder A, Biffl S (2020)
+that is hereby submitted for The International Journal of Advanced
+                                                                                 Towards a domain-specific language for product-process-
+Manufacturing Technology.
+                                                                                 resource constraints. ETFA. https://​d oi.​o rg/​1 0.​1 109/​E TFA4​
+                                                                                 6521.​2020.​92120​63
+Funding Open access funding provided by Aalborg University The
+                                                                             11. Meixner K, Rinker F, Marcher H, Decker J, Biffl S (2021) A
+authors declare that this work was funded by Manufacturing Academy
+                                                                                 domain-specific language for product-process-resource mod-
+of Denmark (MADE). MADE is a Danish national association of uni-
+                                                                                 eling. ETFA. https://​doi.​org/​10.​1109/​ETFA4​5728.​2021.​96136​74
+versities, research and technology organisations, and private compa-
+                                                                             12. Agyapong-Kodua K, Haraszkó C, Németh I (2014) Recipe-
+nies which work together towards bringing the Danish manufacturing
+                                                                                 based integrated semantic product, process, resource (PPR)
+industry at the highest global competitive level possible.
+                                                                                 digital modelling methodology. Procedia CIRP. https://​doi.​org/​
+                                                                                 10.​1016/j.​procir.​2014.​03.​118
+Declarations                                                                 13. Brecher C, Kusmenko E, Lindt A, Rumpe B, Storms S, Wein
+                                                                                 S, von Wenckstern M, Wortmann A (2018) Multi-level mod-
+Competing interests The authors declare no competing interests.                  eling framework for machine as a service applications based
+                                                                                 on product process resource models. Proceedings of the 2nd
+Open Access This article is licensed under a Creative Commons Attri-             International Symposium on computer science and intelligent
+bution 4.0 International License, which permits use, sharing, adapta-            control. https://​doi.​org/​10.​1145/​32845​57.​32847​14
+tion, distribution and reproduction in any medium or format, as long         14. Ferrer BR, Ahmad B, Lobov A, Vera DA, Martinez Lastra JL,
+as you give appropriate credit to the original author(s) and the source,         Harrison R (2015) An approach for knowledge-driven prod-
+provide a link to the Creative Commons licence, and indicate if changes          uct, process and resource mappings for assembly automation.
+were made. The images or other third party material in this article are          CoASE. https://​doi.​org/​10.​1109/​CoASE.​2015.​72942​45
+included in the article’s Creative Commons licence, unless indicated         15. Winkler D, Novak P, Meixner K, Vyskocil J, Rinker F, Biffl
+otherwise in a credit line to the material. If material is not included in       S (2021) Product-process-resource asset networks as founda-
+the article’s Creative Commons licence and your intended use is not              tion for improving CPPS engineering. ETFA. https://​doi.​org/​
+permitted by statutory regulation or exceeds the permitted use, you will         10.​1109/​ETFA4​5728.​2021.​96132​53
+need to obtain permission directly from the copyright holder. To view a      16. Schleipen M, Drath R (2009) Three-view-concept for modeling
+copy of this licence, visit http://creativecommons.org/licenses/by/4.0/.         process or manufacturing plants with AutomationML. ETFA.
+                                                                                 https://​doi.​org/​10.​1109/​ETFA.​2009.​53472​60
+1950                                                                    The International Journal of Advanced Manufacturing Technology (2024) 132:1931–1950
+
+17. Pfrommer J, Schleipen M, Beyerer J (2013) PPRS: produc-                             35. AutoDesk Weldments in Fusion. https://​help.​autod​esk.​com/​view/​
+    tion skills and their relation to product, process, and resource.                       fusio​n360/​ENU/?​guid=​DWG-​REF-​WELDI​NG. Accessed Mar 2024
+    ETFA. https://​doi.​org/​10.​1109/​ETFA.​2013.​66481​14                             36. PTC Welding Design in Creo. In: https://​s uppo​r t.​p tc.​c om/​
+18. Bergur Thormundsson (2023) Total number of industrial robots                            help/​creo/​creo_​pma/​r10.0/​usasc​ii/?_​gl=​1*3ljo5​r*_​ga*MTc5N​
+    installed globally from 2019 to 2021, by application. https://​                         zAzNz​Y2My4​xNjg4​MTM4N​DIy*_​ga_​1QBT6​P6HR1​*MTY4O​
+    www.​stati​sta.​com/​stati​stics/​13839​31/​indus​trial-​robot-​insta​llati​            DEzOD​Q yMS4​x LjEu​M TY4O​D EzOD​U yMS4​w LjAu​M A..​* _​
+    on-​by-​field-​worlw​ide/. Accessed Mar 2024                                            ga_​C BN5Q​V B9VJ​* MTY4O​D EzOD​Q yMS4​x LjEu​M TY4O​
+19. Zych A (2021) Programming of welding robots in shipbuilding.                            DEzOD ​ U yMS4 ​ w LjAu ​ M A..# ​ p age/ ​ w eldi ​ n g/ ​ w eldi ​ n g. ​ h tml.
+    Procedia CIRP. https://​doi.​org/​10.​1016/j.​procir.​2021.​03.​107                     Accessed Mar 2024
+20. Kristianto Y, Helo P, Jiao RJ (2015) A system level product                         37. Dassault systemes cosmetic weldments solidworks. https://​help.​
+    configurator for engineer-to-order supply chains. Comput Ind.                           solid​works.​com/​2024/​engli​sh/​Solid​Works/​sldwo​rks/t_​Creat​ing_​
+    https://​doi.​org/​10.​1016/j.​compi​nd.​2015.​04.​004                                  Weld_​Beads.​htm. Accessed Mar 2024
+21. Wang B, Li Y, Freiheit T (2022) Towards intelligent welding                         38. Siemens Weldments in SolidEdge. https://​commu​nity.​sw.​sieme​
+    systems from a HCPS perspective: a technology framework                                 ns.​com/s/​artic​le/​frames-​and-​weldm​ents-​in-​solid-​edge. Accessed
+    and implementation roadmap. J Manuf Syst. https://​doi.​org/​10.​                       Mar 2024
+    1016/j.​jmsy.​2022.​09.​012                                                         39. Siemens Weldment Assistant—Siemens NX. https://​docs.​plm.​
+22. FANUC ROBOGUIDE - Intelligent 3D simulation. https://​www.​                             autom​ation.​sieme​ns.​com/​tdoc/​nx/​1899/​nx_​help/#​uid:​best_​pract​
+    fanuc.e​ u/d​ k/e​ n/r​ obots/a​ ccess​ ories/r​ obogu​ ide. Accessed Mar 2024          ices_​bp_​weldm​ents_​assis​tant. Accessed Mar 2024
+23. KUKA From offline programming to virtual commission-                                40. Mohammed SK, Arbo MH, Tingelstad L (2021) Constraint iden-
+    ing. https://​w ww.​k uka.​c om/​e n-​d e/​p rodu​c ts/​r obot-​s yste​m s/​            tification from STEP AP242 files for automated robotic welding.
+    softw​a re/​p lann​i ng-​p roje​c t-​e ngin​e ering-​s ervi​c e-​s afety/​k uka_​       ICMIMT. https://​doi.​org/​10.​1109/​ICMIM​T52186.​2021.​94762​09
+    sim. Accessed Mar 2024                                                              41. Tran TA, Lobov A, Kaasa TH, Bjelland M, Midling OT (2021)
+24. ABB Detecting Collision. https://​devel​operc​enter.​robot​studio.​                     CAD integrated automatic recognition of weld paths. Int J Adv
+    com/​api/​robot​studio/​artic​les/​How-​To/​Misce​llane​ous/​Colli​sionD​               Manuf Technol. https://​doi.​org/​10.​1007/​s00170-​021-​07186-0
+    etect​ionEx​ample.​html. Accessed Mar 2024                                          42. Tran TA, Njåstad EB, Midling OT, Bjelland M, Lobov A (2023)
+25. ValkWelding (2011) Panasonic, the best tool for the arc welding                         Generation of rule-adhering robot programs for aluminium
+    robot industry. ValkMailing. https://​valkw​elding.​com/​media/​                        welding automatically from CAD. Int J Adv Manuf Technol.
+    site/​3 556c​f 32b1-​1 6824​9 5626/​valk-​m aili​n g-​2 011-1-​e n.​p df.               https://​doi.​org/​10.​1007/​s00170-​023-​10996-z
+    Accessed Mar 2024                                                                   43. Chen S, Zhang Y, Feng Z (2017) Automated programming for
+26. RoboDK Collision Detection. https://​robodk.​com/​doc/​en/​Colli​                       robotic welding. Transactions on intelligent welding manufac-
+    sion-​Avoid​ance.​html. Accessed Mar 2024                                               turing. Springer Singapore Pte. Limited, Singapore, pp 48–59
+27. Pan Z, Polden J, Larkin N, Van Duin S, Norrish J (2012) Recent                      44. Eriksson H, Fado D, Lyons B, Penker M (2003) UML 2 Toolkit.
+    progress on programming methods for industrial robots. Robot                            Wiley, Indianapolis, Ind
+    Comput Integr Manuf. https://d​ oi.o​ rg/1​ 0.1​ 016/j.r​ cim.2​ 011.0​ 8.0​ 04     45. Chavali SR, Sen C, Mocko GM, Summers JD (2008) Using rule
+28. Valk Welding (2023) Oqton teams with Valk welding for auto-                             based design in engineer to order industry: an SME case study.
+    matic robotic arc welding programming. MetalForming. https://​                          Comput Aided Des Appl. https://​doi.​org/​10.​3722/​cadaps.​2008.​
+    www.​metal​formi​ngmag​azine.​com/​artic​le/?/​press​room-​autom​                       178-​193
+    ation/​robot​ics/​oqton-​teams-​with-​valk-​weldi​ng-​for-​autom​atic-​             46. Camba JD, Contero M, Company P (2016) Parametric CAD
+    robot​ic-​arc-​weldi​ng-​progr​amming. Accessed Mar 2024                                modeling: an analysis of strategies for design reusability. Com-
+29. Ferreira LA, Figueira YL, Iglesias IF, Souto MÁ (2017) Offline                          put Aided Des. https://​doi.​org/​10.​1016/j.​cad.​2016.​01.​003
+    CAD-based robot programming and welding parametrization of                          47. Scott K (2004) Fast Track UML 2.0. Apress, Berkeley, CA.
+    a flexible and adaptive robotic cell using enriched CAD/CAM                             https://​doi.​org/​10.​1007/​978-1-​4302-​0720-7
+    system for shipbuilding. Procedia Manuf. https://​d oi.​o rg/​1 0.​                 48. I Sarivan JS Larsen O Madsen BV Wæhrens 2023 Elementary
+    1016/j.​promfg.​2017.​07.​228                                                           welding operations for automatic robot programming https://​
+30. Kiani MA, Saeed HA (2019) Automatic spot welding feature                                doi.​org/​10.​1007/​978-3-​031-​27933-1_9
+    recognition from STEP data. RAEE. https://​doi.​org/​10.​1109/​                     49. BKP Horn HM Hilden ShahriarNegahdaripour 1988 Closed-
+    RAEE.​2019.​88869​89                                                                    form solution of absolute orientation using orthonormal matri-
+31. Xuan LanPhung, Ngoc Linh Tao (2021) Automatic extraction                                ces J Opt Soc Am A Opt Image Sci https://​d oi.​o rg/​1 0.​1 364/​
+    and welding feature recognition from STEP data. Advances in                             JOSAA.5.​001127
+    engineering research and application. Springer International                        50. Bhalla S, Alfnes E, Hvolby H (2023) Tools and practices for
+    Publishing AG, Switzerland, pp 210–215                                                  tactical delivery date setting in engineer-to-order environments:
+32. Kuss A, Dietz T, Ksensow K, Verl A (2017) Manufacturing task                            a systematic literature review. Int J Prod Res. https://​doi.​org/​10.​
+    description for robotic welding and automatic feature recogni-                          1080/​00207​543.​2022.​20572​56
+    tion on product CAD models. Procedia CIRP. https://​doi.​org/​
+    10.​1016/j.​procir.​2017.​01.​045                                                   Publisher's Note Springer Nature remains neutral with regard to
+33. Fang H, Ong S, Nee A (2017) Robot path planning optimization                        jurisdictional claims in published maps and institutional affiliations.
+    for welding complex joints. Int J Adv Manuf Technol. https://​
+    doi.​org/​10.​1007/​s00170-​016-​9684-z
+34. Groover MP (2016) Automation, production systems and com-
+    puter-integrated manufacturing, Fourth Global Edition, Pearson
+    Education Limited
+

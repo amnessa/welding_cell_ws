@@ -1,0 +1,429 @@
+                                                   Observation-Constrained Joint-Space Viewpoint Optimization
+                                                          for Robotic Inspection of Cylindrical Cavities
+                                                                   Yuezhong Wang∗ , Rongshen Yin∗ , Bichi Zhang, and Sören Schwertfeger
+
+
+                                            Abstract— Inspection is a core capability in many mobile
+                                         robotics applications, including industrial facility monitoring,
+                                         infrastructure maintenance, agriculture, and search and rescue.
+                                         Observing the bottom of a cylindrical cavity, as required by
+                                         ASTM search-task benchmarks for response robots, presents
+                                         a representative challenge: the robot must position its camera
+                                         precisely while satisfying visibility, kinematic, and collision
+                                         constraints. This paper presents a fully autonomous method
+                                         for observation-constrained inspection of cylindrical cavities in
+                                         robot joint space. Rather than prescribing a single Cartesian
+                                         camera pose, the method represents the inspection objective as
+                                         a set of valid viewing geometries, thereby avoiding the rejection
+arXiv:2608.16442v1 [cs.RO] 17 Aug 2026
+
+
+
+
+                                         of reachable viewpoints and configurations with poor joint-                 Fig. 1. Inspection platforms used in this work: (a) the tabletop eye-in-hand
+                                         limit margins. An RGB perception front end estimates the                    setup and (b) the Piper manipulator mounted on a Unitree A2.
+                                         opening center and directed cavity axis from semantic masks
+                                         using arc-supported ellipse fitting together with body and side-            expose the interior. These requirements define a continuum
+                                         generator cues. These estimates parameterize constraints on
+                                                                                                                     of acceptable camera configurations. These requirements are
+                                         camera-axis alignment, lateral offset, and axial standoff. A
+                                         multistart derivative-free search then optimizes robot joint                also constrained by robot reachability: a visually ideal pose
+                                         configurations with lexicographic priority given to constraint              may approach a joint limit, lack a collision-free trajectory, or
+                                         satisfaction; feasible configurations are ranked according to               be unreachable from the robot’s current configuration.
+                                         motion economy, joint-limit margin, and view quality. The                      This set-valued structure matters because pose error alone
+                                         resulting candidates are evaluated by a collision-aware motion
+                                         planner, and the executed camera pose is verified geometrically             is not a sufficient measure of inspection utility. Camera roll
+                                         and using a ray-based estimate of bottom visibility. In Isaac               can vary without changing whether the cavity bottom is
+                                         Sim, the proposed method successfully completes 92 of 100                   visible, while a small translational change near the rim can
+                                         target configurations and attains 91.65% mean bottom visibility             occlude a large part of the interior. Conversely, a configuration
+                                         among executed trials, compared with 76 of 100 and 84.3% for                that is not closest to a nominal camera pose may provide
+                                         a multistart coordinate-search baseline. Tabletop and Unitree
+                                         A2-mounted experiments demonstrate the complete perception–                 a better executable view after joint limits and collision-free
+                                         planning–execution pipeline.                                                connectivity are considered. The planning objective should
+                                                                                                                     therefore preserve the allowable observation region until robot
+                                                                  I. I NTRODUCTION                                   feasibility has been evaluated.
+                                            The ASTM E2853/E2853M-22 standard [1] defines search                        Most manipulation pipelines first choose a Cartesian target
+                                         tasks for evaluating ground response robot capabilities and                 and then invoke an inverse-kinematics (IK) solver. This
+                                         is used in the RoboCup Rescue Robot League [2]. These                       decomposition is appropriate when the task requires a unique
+                                         tasks include inspecting confined openings and exemplify the                end-effector pose, but it is unnecessarily restrictive for
+                                         precise camera placement required for robotic inspection.                   inspection. View sampling relaxes the single-pose assumption,
+                                            Robotic inspection differs from conventional pick-and-                   although it still searches camera-pose space before evaluating
+                                         place manipulation in that the task objective is primarily                  manipulator feasibility. The visual front end also faces target-
+                                         observational. For a cylindrical cavity, a useful eye-in-                   specific projective effects: the fitted ellipse center generally
+                                         hand view must look through the opening, remain near                        differs from the projection of the physical circle center [3],
+                                         the cavity centerline, and preserve sufficient standoff to                  while unique single-view circle-based pose recovery requires
+                                                                                                                     additional geometric information, such as a discriminable
+                                           ∗ These authors contributed equally to this work.
+                                                                                                                     circle center or a predefined object frame [4].
+                                            Yuezhong Wang, Bichi Zhang, and Sören Schwertfeger are with
+                                         the Key Laboratory of Intelligent Perception and Human–Machine                 We formulate cylindrical inspection as a search over robot
+                                         Collaboration, Ministry of Education, ShanghaiTech University,              configurations subject to explicit observation constraints. The
+                                         Shanghai, China. E-mail: {wangyzh12024, zhangbch2025,                       visual front end provides only the task-relevant opening center
+                                         soerensch}@shanghaitech.edu.cn.
+                                            Rongshen Yin is with the University of Pennsylvania, Philadelphia, PA,   and a directed axis pointing into the cavity. These quantities
+                                         USA. E-mail: yinrsh@engineering.upenn.edu.                                  define an observation region in which the camera pose
+                                            This work was supported by the National Natural Science Foundation       may vary. A feasibility-first joint-space optimizer searches
+                                         of China under Grant W2531052. The experiments were supported by the
+                                         Core Facility Platform of Computer Science and Communication, SIST,         this region, retains multiple candidate configurations, and
+                                         ShanghaiTech University.                                                    delegates collision-free connection to the motion planner.
+The actually achieved view is then checked rather than               view afterward; closed-loop image regulation could be added
+accepting the nominal optimizer output. The evaluation               between these two stages when online target tracking is
+separates two questions: a controlled Isaac Sim study uses           available.
+identical ground-truth target geometry to compare viewpoint
+generation, whereas hardware demonstrations exercise the             C. Constrained Manipulation and Viewpoint Generation
+complete RGB perception-to-execution pipeline.                          Pose-set formulations such as Task Space Regions represent
+   The contributions of this paper are threefold:                    manipulation goals as allowable Cartesian regions [13], while
+   • an observation-region formulation for cylindrical inspec-       analytical sensor planning has characterized admissible views
+     tion that replaces a prescribed 6-DoF camera pose with          under resolution, focus, and field-of-view constraints [14].
+     explicit axis-alignment, lateral-offset, and axial-standoff     Improved IK solvers such as TRAC-IK increase robustness
+     constraints;                                                    for a specified target pose [15]. These formulations establish
+   • a feasibility-first joint-space optimizer that ranks multiple   that task constraints need not reduce to one rigid pose, but a
+     robot configurations using lexicographic hard and soft          pose-space region must still be mapped to robot configurations
+     objectives, followed by collision-aware planning and            and connected by a feasible trajectory.
+     post-execution geometric and visibility verification; and          Our method evaluates cylindrical observation constraints
+   • a task-specific RGB front end that estimates the opening        directly from forward kinematics and searches in joint space.
+     center and directed interior axis, integrated with a            This permits joint-limit margin and motion economy to
+     controlled 100-configuration simulation comparison and          influence viewpoint selection before trajectory generation. The
+     tabletop and quadruped-mounted demonstrations.                  resulting ranked configurations are then checked by MoveIt
+                                                                     [16]. Thus, the contribution lies in the interface between
+                     II. R ELATED W ORK                              a task-specific observation set and manipulator feasibility,
+A. Cylindrical Perception                                            rather than in a new collision-checking or trajectory-planning
+   A projected circular rim generally appears as an ellipse, but     algorithm.
+its image center need not coincide with the projection of the                                 III. M ETHOD
+physical circle center [3]. Moreover, unique single-view circle-
+based pose recovery requires additional information, such as         A. Pipeline Overview
+a discriminable circle center or a predefined object frame              The framework exposes a compact semantic interface
+[4]. Robust circle and ellipse detection can exploit local arc       between perception and manipulation. Perception returns
+support rather than indiscriminate fitting to a complete, noisy      an opening center pC  o and a unit axis a
+                                                                                                                 C
+                                                                                                                    directed toward
+contour [5], [6]. These observations are particularly relevant       the cavity interior. Together with known target dimensions,
+to inspection targets whose smooth surfaces provide weak             these quantities define a finite observation region rather
+texture and whose opening boundary may be only partially             than a complete object pose. Forward kinematics maps each
+supported by reliable image gradients.                               joint configuration to an eye-in-hand camera pose, from
+   Our front end combines semantic localization with arc-            which observation feasibility can be evaluated without first
+supported fitting and uses the visible cylindrical body to           constructing a Cartesian goal. The optimizer consequently
+choose a directed interior axis. The output is deliberately          returns a ranked set of joint states. Motion planning tests this
+task-specific: the planner needs the opening center, inward          set in rank order, and the final decision is made from the
+axis, cavity length, and aperture radius, but not an arbitrary       achieved robot state and estimated interior visibility. Fig. 2
+object-frame roll angle. This avoids introducing unobservable        summarizes these stage interfaces.
+pose components into the subsequent viewpoint objective.
+                                                                     B. Problem Statement and Assumptions
+B. View Planning and Active Perception                                  Given an eye-in-hand image I and current joint state q0 ,
+   Classical view planning selects sensor poses for recon-           the objective is to return a ranked set of joint configurations
+struction or inspection coverage [7]. Recent systems extend          whose forward-kinematic camera poses satisfy the inspection
+this idea to online next-best-view selection for mobile              geometry. The formulation assumes known opening diameter
+manipulators, joint viewpoint planning and depth completion          D and cavity length L, calibrated camera intrinsics, a fixed
+in clutter, and hand-eye active perception for optically difficult   eye-in-hand transform E TC , and a visible, static target. Target-
+objects [8]–[10]. Such methods commonly optimize scene               free hand–eye calibration with joint scene reconstruction
+coverage, reconstruction uncertainty, or task perception quality     provides one way to obtain this transform [17]; Multical can
+over a sequence of views. Our problem is narrower but more           additionally register cameras, IMUs, and LiDARs spatially
+geometrically explicit: a single inspection action must see          and temporally on a mobile platform [18]. Calibration is out-
+through a finite circular aperture and retain a prescribed           side our scope, and all extrinsics are fixed during inspection.
+fraction of the internal bottom.                                     The viewpoint optimizer evaluates observation geometry and
+   Visual servoing instead closes the loop on image- or              joint limits; collision geometry and trajectory connectivity are
+pose-space errors [11], [12]. The present method is not a            delegated to MoveIt. This separation makes the optimizer’s
+replacement for visual servo control. It generates a feasible        output a set of candidate observation configurations rather
+goal set before motion planning and verifies the executed            than a claimed collision-free motion.
+                                                                                                                                                 Execution and
+        Target perception
+       body/rim masks → ellipse   task semantics Observation model                  Cobs       Joint-space search               ranked goals      verification
+                                               base-frame target geometry                      multistart coordinate search                    MoveIt trajectory planning
+          opening center pC
+                          o ,
+                                          axis, lateral, and standoff constraints              feasibility first; rank Qcand                       achieved geometry
+                             C
+           directed axis a
+                                                                                                                                                 and bottom visibility
+
+
+Fig. 2. Pipeline overview. Perception estimates task-specific cylindrical geometry, which defines an observation region. Joint-space search returns multiple
+feasible configurations; motion planning and post-execution checks operate on the ranked set.
+
+C. Geometry-Aware Target Perception                                                        A centerline term qcenter ∈ [0, 1] decreases with the nor-
+   Let I be the eye-in-hand RGB image. A hierarchical                                      malized perpendicular distance from ps to the estimated
+semantic front end first localizes the cylinder body and then                              body centerline. The body-based score is Srgb = wb qbody +
+segments the opening inside the resulting region of interest.                              wc qcenter + wa qaxis . When two reliable side-generator lines
+To reduce sensitivity to reflections and mask leakage, edge                                are available, their oriented common direction dside yields
+processing is restricted to a narrow band around the refined                                                                   1 + gsT dside
+rim mask M̂ ,                                                                                                Sside = γl                      + γt qbody .                    (7)
+                                                                                                                                    2
+             Brim = dilate(M̂ , kb ) − erode(M̂ , kb ).                        (1)         The side score is used only when the line pair passes gates on
+Local arcs in Brim generate ellipse hypotheses. Candidates are                             residual, support, axis alignment, parallelism, and separation.
+ranked by edge support, angular coverage, mask consistency,                                Thus,
+fitting residual, and spatial distribution, after which the best
+                                                                                                                  (
+                                                                                                                    Sside (Ps ), Qside ≥ Qmin ,
+inlier set is refitted with direct least squares [19]. Denote the                                    Sdis (Ps ) =                                      (8)
+selected ellipse by e = (ue , ve , Ae , Be , θe ), where Ae ≥ Be                                                    Srgb (Ps ), Qside < Qmin .
+are the projected major- and minor-axis diameters in pixels.                               where Qside is the line-pair quality score. The selected
+    Given the calibrated focal length fx and known physical                                hypothesis is s∗ = arg maxs∈{−1,+1} Sdis (Ps ). The planner
+opening diameter D, the implementation uses the approximate                                receives pC        C        C
+                                                                                                                         = aC           C
+                                                                                                      o = Cs∗ and a          s∗ , with a   directed from
+relations                                                                                  the opening into the cavity. The two semantic masks play
+                fx D             Be                                                        different roles: the opening rim provides metric scale and
+        Ze =          ,     ρ=       ,     τ = arccos(ρ),     (2)
+                 Ae              Ae                                                        plane inclination, whereas the body extent and side generators
+where Ze is the opening depth and τ is its inclination. Let                                resolve the otherwise ambiguous direction along the projected
+dm = [cos(θe + π/2), sin(θe + π/2)]T be the image minor-                                   minor axis. This division prevents noisy body boundaries
+axis direction. Perspective eccentricity is handled by two                                 from directly determining the aperture geometry while still
+bounded center corrections,                                                                exploiting them for sign disambiguation. Near-frontal views
+                                                                                           remain ill-conditioned because ρ → 1 makes the minor-axis
+  ps = [ue , ve ]T + s∆c dm ,                                                              direction noise-sensitive.
+                                                      s ∈ {−1, +1}. (3)
+ ∆c = min(kc Ae (1 − ρ), kmax Be ) ,
+                                                                                           D. Target and Observation Model
+The corresponding 3-D center and directed-axis hypotheses
+are                                                                                        With cavity length L and inner radius rin , the task
+                       (us − cx )Ze /fx                                                    representation is MC = {pC        C
+                                                                                                                        o , a , L, rin } and the bottom
+               CsC =  (vs − cy )Ze /fy  ,           (4)                                             C    C      C
+                                                                                           center is pb = po +La . It is transformed to the manipulator
+                             Ze                                                            base using the fixed eye-in-hand transform,
+                                           
+                             −s sin τ dm,x                                                            pB = B RC pC + B tC ,                     aB = B RC aC .               (9)
+             C
+            as = normalize −s sin τ dm,y  .         (5)
+                                  cos τ                                                    For joint vector q ∈ Rn , forward kinematics gives
+Together, CsC and aC                                   C
+                    s define the hypothesis Ps = (Cs , as )
+                                                           C                                                                               
+                                                                                                   B                           Rc (q) pc (q)
+for s ∈ {−1, +1}.                                                                                    TC (q) = B TE (q)E TC =                  ,                             (10)
+                                                                                                                                 0       1
+   The ellipse alone does not determine the physically
+consistent sign. The body mask supplies its image center                                   with optical axis zc (q) = Rc (q)[0, 0, 1]T . A camera-side
+pIbody and dominant longitudinal direction db . Let gs be the                              consistency check reverses a when necessary so that the
+normalized image projection of aC  s . Body-axis and body-
+                                                                                           current camera lies outside the opening, then updates pb =
+pointing consistency are                                                                   po + La.
+                                                                                             The observation geometry is summarized by
+                       1 + |gsT db |
+          qaxis (Ps ) =              ,
+                                                                                                     eaxis (q) = arccos clip(zc (q)T a, −1, 1) ,
+                                                                                                                                              
+                            2
+                                        pIbody − ps
+                                                       !                       (6)
+                       1         T                                                                    daxial (q) = (pc (q) − po )T (−a),                                    (11)
+         qbody (Ps ) =    1 + gs I                       .
+                       2             ∥pbody − ps ∥ + ϵ                                                   elat (q) = ∥pc (q) − po − daxial (q)(−a)∥ .
+The valid observation region is                                         solver retains the N highest-ranked distinct feasible configu-
+                                                                        rations,
+    Cobs = {q | eaxis (q) ≤ θmax , elat (q) ≤ elat,max ,
+                                                                 (12)
+                   dmin ≤ daxial (q) ≤ dmax }.                                   Qcand = {q (1) , . . . , q (N ) },   q (1) = q ∗ .   (18)
+The three terms have distinct geometric roles. eaxis controls           The lexicographic comparison prevents a reduction in motion
+the viewing direction, elat measures the camera’s perpendic-            cost from compensating for a violated observation constraint.
+ular distance from the cavity centerline, and daxial places             Retaining multiple distinct feasible states also separates two
+the camera within an allowable interval outside the opening.            forms of feasibility: the optimizer checks viewing geometry
+Rotation about the optical axis remains unconstrained by                and joint limits, whereas the downstream planner checks
+the inspection task and can therefore be selected according             collision-free connectivity from the current state. A highly
+to robot motion and joint-limit preferences. This retained              ranked candidate can therefore be rejected without rerunning
+freedom is precisely what is lost when one complete Cartesian           perception or committing the system to one alternative view.
+camera pose is fixed in advance.                                        F. Execution and Post-Execution Verification
+   To encourage the optical axis to pass through the opening
+toward the bottom, a virtual boresight point and gaze error                MoveIt evaluates Qcand in rank order. A candidate is
+are                                                                     executed only if a collision-free trajectory can be planned
+                                                                        from the current state; a planning failure advances to the
+          pproxy = po + (αL + dproxy )a,                                next candidate. The measured robot state then provides the
+                     pproxy − pc (q)                                    achieved camera pose, from which the observation errors are
+            g(q) =                    ,                          (13)
+                    ∥pproxy − pc (q)∥                                   recomputed.
+        egaze (q) = arccos clip(zc (q)T g(q), −1, 1) .                     Interior visibility is estimated by sampling points pi on
+                                                    
+                                                                        the circular bottom. The ray from camera center pc to pi
+Unlike Eq. (12), this term is a soft preference.                        intersects the opening plane at
+E. Feasibility-First Joint-Space Search                                            aT (po − pc )
+                                                                            λi =                 ,        xi = pc + λi (pi − pc ).    (19)
+   The method searches joint space directly because the obser-                     aT (pi − pc )
+vation region does not identify a unique camera pose. Multiple          The sample is visible when 0 < λi < 1 and
+seeds are sampled around the current configuration q0 . From
+each seed, a derivative-free coordinate direct search evaluates                      (I3 − aaT )(xi − po ) ≤ rin − rclear ,           (20)
+q ± ∆ei and contracts ∆ after an unsuccessful coordinate                where I3 is the 3 × 3 identity matrix. The bottom-visible ratio
+sweep [20]. Candidates are compared lexicographically by                is V = Nvisible /Ntotal . An inspection succeeds only if the
+hard feasibility and then soft quality.                                 achieved pose remains in Cobs and V ≥ Vmin . Because these
+   Let [x]+ = max(0, x) and ri = qi,max − qi,min . Define               quantities are recomputed from the measured post-execution
+the normalized lower- and upper-bound violations as vi− =               joint state, the acceptance test accounts for discrepancies
+[qi,min −qi ]+ /ri and vi+ = [qi −qi,max ]+ /ri . Their aggregate       between the nominal optimizer output and the configuration
+cost is                     X                                          actually reached. The aperture test also captures the finite
+                                 (vi− )2 + (vi+ )2 .
+                                                   
+              Ebound (q) =                                   (14)       rim explicitly: satisfying only an axis-angle condition does
+                                 i
+                                                                        not guarantee that rays to the cavity bottom pass through the
+The hard cost is                                                        opening.
+  Jhard (q) = wah [eaxis − θmax ]2+ + wlh [elat − elat,max ]2+                               IV. E XPERIMENTS
+                + wsh [dmin − daxial ]2+ + wsh [daxial − dmax ]2+          The evaluation addresses three questions. First, when every
+                + wbh Ebound (q).                                       method receives the same target geometry, does observation-
+                                                                 (15)   constrained joint-space search improve end-to-end inspection
+For
+P 2  feasible states, let
+                       P iδ =  wrap(q   i −  q0,i )/r i , E motion =    success? Second, do the resulting viewpoints expose more
+                                2
+    δ
+   i i , and Ewrist =         δ
+                          i∈W i   . The normalized      valid margin    of the cavity bottom? Third, can the full RGB perception-to-
+is m̄i = min(qi − qi,min , qi,max − qi )/ri , giving                    execution pipeline operate on the tabletop system and on the
+                            X                                           Unitree A2-mounted manipulator?
+               Elimit (q) =      [m̄0 − m̄i (q)]2+ .             (16)
+                                 i                                      A. Setup and Protocol
+The quality objective is                                                   The platform uses a 6-DoF AgileX Piper manipulator and
+                                                                        an eye-in-hand Intel RealSense D435i. Isaac Sim provides the
+ Jquality (q) = wm Emotion + ww Ewrist + wj Elimit
+                                                                        simulated robot and target, while MoveIt performs collision-
+                 + waq e2axis + wlq e2lat + wsq (daxial − ddesired )2   aware planning in simulation and on hardware. The target
+                 + wg e2gaze .                                          has inner diameter 5 cm, outer diameter 6 cm, and length
+                                                           (17)         5.5 cm. The same kinematic chain, joint limits, candidate-to-
+The nominal solution is the lexicographic minimizer of                  MoveIt interface, and post-execution acceptance test are used
+(Jhard , Jquality ). Rather than returning only this state, the         throughout the planner comparison.
+                                                                                                          TABLE I
+                                                                               S IMULATION RESULTS OVER 100 TARGET CONFIGURATIONS . P OSITION
+                                                                              ERROR , ANGULAR ERROR , AND VISIBILITY ARE AVERAGED OVER TRIALS
+                                                                               WITH AN EXECUTED CAMERA POSE ; SUCCESS IS COMPUTED OVER ALL
+                                                                                                    100 CONFIGURATIONS .
+
+                 (a)                                   (b)                           Method               Pos. Ang. Visible Success
+                                                                                                         (mm) (deg)    (%) (/100)
+Fig. 3. Isaac Sim evaluation visualization: (a) the manipulator and the
+sampled cylindrical-target configurations; (b) a representative eye-in-hand          Fixed Pose + IK    140.9 33.60     44.58      34
+RGB observation. The RGB rendering is used for qualitative visualization             View Sampling + IK 49.2 15.51       80.2      65
+in the controlled comparison, while all methods receive the same simulator           Multi-Start CD      37.9 28.41      84.3      76
+ground-truth opening center and axis.
+                                                                                     Proposed            42.9 21.68     91.65      92
+   The proposed optimizer uses 48 seeds within 0.35 rad of
+q0 , at most 300 coordinate updates per seed, an initial step
+of 0.14 rad, and a halving schedule down to 5 × 10−4 rad.                        Table I shows that the proposed method succeeds in 92
+It retains at most 16 feasible configurations. The observation                configurations, improving absolute success by 16 percentage
+thresholds are θmax = 0.15 rad, elat,max = 0.005 m, and                       points over Multi-Start CD and by 27 points over View
+daxial ∈ [0.08, 0.38] m, with ddesired = 0.20 m, rclear =                     Sampling + IK. Mean bottom visibility also rises from 84.3%
+0.002 m, and Vmin = 0.85. These values are fixed for all 100                  for Multi-Start CD to 91.65%. The lowest position and
+test configurations rather than retuned for individual target                 angular errors are achieved by different baselines, while
+poses.                                                                        neither baseline attains the highest end-to-end success. This
+   Simulation evaluates 100 target configurations with target                 result is consistent with the task formulation: minimizing
+depth from 0.40 to 0.70 m and axis tilt up to approximately                   one deviation from a nominal view does not ensure that
+50◦ . Every method receives the same target configurations,                   the executed camera simultaneously remains inside the axial
+initial robot states, and simulator ground-truth opening center               and lateral bounds, faces through the opening, and exposes
+and axis. This protocol intentionally removes perception                      enough of the finite bottom surface.
+error and isolates viewpoint generation. Only the viewpoint-                     The non-success cases include configurations for which
+generation strategy changes; collision-aware planning, exe-                   the search does not find a feasible joint state and cases where
+cution, and the final geometric and visibility criteria remain                a feasible state cannot be connected by the motion planner.
+identical. Success is end-to-end: at least one candidate must                 The current experiment records the final end-to-end outcome
+admit a MoveIt trajectory, and the achieved pose must satisfy                 but does not retain a complete stage-wise failure breakdown.
+all observation constraints and the visibility threshold.                     Consequently, the results support the benefit of the combined
+                                                                              viewpoint-generation interface, but they do not isolate how
+B. Simulation Comparison                                                      much of the remaining 8% failure rate originates in search
+   Four strategies are compared. Fixed Pose + IK constructs                   coverage versus trajectory connectivity.
+one Cartesian view from the target geometry before solving
+IK. View Sampling + IK samples multiple Cartesian views                       C. Hardware Demonstration
+and tests their IK solutions. Multi-Start CD applies multistart                  The full RGB-to-execution pipeline was first run with
+coordinate search to a conventional single-view objective.                    the Piper fixed to a table and was then transferred without
+Proposed uses the observation region, feasibility priority,                   changing the planner to the Piper mounted on a Unitree A2.
+ranked candidate set, and post-execution criteria in Sec. III.                Unlike the controlled simulation comparison, hardware uses
+The first two baselines therefore commit to pose-space                        the estimated pC         C
+                                                                                               o and a from Sec. III-C. The tabletop setup
+choices before manipulator feasibility is known, whereas                      in Fig. 1(a) permits repeatable placement around the multi-
+both coordinate-search methods operate in joint space. The                    opening test fixture, while the A2-mounted setup in Fig. 1(b)
+distinction between the latter two is the set-valued observation              evaluates the same eye-in-hand workflow on an integrated
+formulation and lexicographic feasibility treatment.                          mobile inspection platform.
+   The evaluation reports position error, angular error, bottom-                 Fig. 4 illustrates the complete motion rather than only its
+visible ratio, and inspection success. Success is computed                    initial and final states. The first row shows the large-scale
+over all 100 configurations. The three continuous quantities                  arm reconfiguration, the second row shows approach to the
+are averaged over trials in which a trajectory is executed and                target fixture, and the third row shows final alignment near
+an actual camera pose is available, including executed trials                 the opening. The sequence demonstrates that the ranked-
+that fail the final inspection criterion. A configuration for                 viewpoint interface can be executed on the quadruped-
+which every candidate fails motion planning is counted as an                  mounted arm and that the final eye-in-hand view exposes the
+inspection failure but cannot contribute to an executed-pose                  cylindrical interior.
+average. Because inspection admits multiple valid views, the
+pose-error quantities are treated as diagnostic components;                   D. Scope and Limitations
+the primary criterion is whether the achieved pose jointly                       The simulation experiment intentionally uses ground-truth
+satisfies the observation and visibility requirements.                        target geometry; therefore, the 92% result characterizes
+                                                                              highest inspection success, supporting the use of a set-
+                                                                              valued task criterion. Tabletop and Unitree A2-mounted
+                                                                              demonstrations establish end-to-end feasibility; quantitative
+                                                                              real-world perception and repeated-trial evaluation remain
+                                                                              future work.
+                                                                                 Future work will investigate uncertainty-aware constraints,
+                                                                              faster seed selection, and closed-loop image correction. Low-
+                                                                              cost VR teleoperation offers a practical route for collecting
+                                                                              demonstrations [21] from which seed distributions or recovery
+                                                                              motions can be learned without replacing the geometric
+                                                                              verification stage.
+
+                                                                                                             R EFERENCES
+                                                                               [1] ASTM International, ASTM E2853/E2853M-22: Standard Test
+                                                                                   Method for Evaluating Ground Response Robot Capabilities:
+                                                                                   Search Tasks, ASTM International Std., 2022. [Online]. Available:
+                                                                                   https://doi.org/10.1520/E2853_E2853M-22
+                                                                               [2] R. Sheh, T. Kimura, E. Mihankhah, J. Pellenz, S. Schwertfeger, and
+                                                                                   J. Suthakorn, “The robocuprescue robot league: Guiding robots towards
+                                                                                   fieldable capabilities,” in Advanced Robotics and its Social Impacts.
+                                                                                   IEEE, 2011, pp. 31–34.
+                                                                               [3] R. Matsuoka and S. Maruyama, “Eccentricity on an image caused
+                                                                                   by projection of a circle and a sphere,” ISPRS Annals of the
+                                                                                   Photogrammetry, Remote Sensing and Spatial Information Sciences,
+Fig. 4. Complete A2-mounted inspection sequence, ordered left-to-right             vol. III-5, pp. 19–26, 2016.
+and top-to-bottom. The arm leaves its initial posture, reorients toward the    [4] G. Wang, Q. M. J. Wu, and Z. Ji, “Single view based pose estimation
+detected cylindrical opening, approaches the target, and reaches a camera          from circle or parallel lines,” Pattern Recognition Letters, vol. 29, no. 7,
+configuration from which the cavity interior is visible.                           pp. 977–985, 2008.
+                                                                               [5] C. Lu, S. Xia, W. Huang, M. Shao, and Y. Fu, “Circle detection by
+                                                                                   arc-support line segments,” in 2017 IEEE International Conference on
+viewpoint generation, motion planning, and executed-pose ver-                      Image Processing (ICIP), 2017, pp. 76–80.
+ification rather than RGB perception accuracy. The hardware                    [6] C. Lu, S. Xia, M. Shao, and Y. Fu, “Arc-support line segments revisited:
+evidence establishes system feasibility but is not a statistical                   An efficient high-quality ellipse detection,” IEEE Transactions on Image
+                                                                                   Processing, vol. 29, pp. 768–781, 2020.
+success-rate study. Repeated trials, perception error against                  [7] W. R. Scott, G. Roth, and J.-F. Rivest, “View planning for automated
+measured target geometry, runtime distributions, and stage-                        three-dimensional object reconstruction and inspection,” ACM Comput-
+wise failure counts are needed for a complete robustness                           ing Surveys, vol. 35, no. 1, pp. 64–96, 2003.
+                                                                               [8] M. Naazare, F. Garcia Rosas, and D. Schulz, “Online next-best-view
+assessment.                                                                        planner for 3D-exploration and inspection with a mobile manipulator
+   The formulation also assumes known cavity dimensions,                           robot,” IEEE Robotics and Automation Letters, vol. 7, no. 2, pp. 3779–
+a static visible target, and fixed camera-to-end-effector                          3786, 2022.
+                                                                               [9] Y. Liu, T. Jia, H. Zhang, G. Yang, H. Wang, and D. Chen, “RASP:
+calibration. Near-frontal views remain weakly conditioned for                      Robot active scene perception with joint viewpoint planning and
+monocular axis recovery, and coordinate search may become                          depth completion in cluttered environments,” IEEE Transactions on
+costly as the number of seeds or manipulator degrees of                            Automation Science and Engineering, vol. 22, pp. 20 611–20 623, 2025.
+                                                                              [10] G. Kennis and S. Arai, “HEAPGrasp: Hand-eye active perception
+freedom increases. These limitations motivate future work on                       to grasp objects with diverse optical properties,” IEEE Robotics and
+uncertainty-aware target geometry, online visual correction,                       Automation Letters, vol. 11, no. 3, pp. 3206–3213, 2026.
+and data-driven seed proposals, while retaining the explicit                  [11] S. Hutchinson, G. D. Hager, and P. I. Corke, “A tutorial on visual
+                                                                                   servo control,” IEEE Transactions on Robotics and Automation, vol. 12,
+geometric acceptance test.                                                         no. 5, pp. 651–670, 1996.
+                                                                              [12] F. Chaumette and S. Hutchinson, “Visual servo control. I. basic
+                          V. C ONCLUSION                                           approaches,” IEEE Robotics & Automation Magazine, vol. 13, no. 4,
+                                                                                   pp. 82–90, 2006.
+   This paper formulated cylindrical-cavity inspection as an                  [13] D. Berenson, S. Srinivasa, and J. Kuffner, “Task space regions: A
+                                                                                   framework for pose-constrained manipulation planning,” The Interna-
+observation region rather than a unique 6-DoF camera pose.                         tional Journal of Robotics Research, vol. 30, no. 12, pp. 1435–1460,
+A compact RGB front end estimates the opening center                               2011.
+and directed interior axis; explicit axis, lateral, and standoff              [14] K. Tarabanis, R. Y. Tsai, and P. K. Allen, “Analytical characterization
+                                                                                   of the feature detectability constraints of resolution, focus, and field-
+constraints then guide a feasibility-first joint-space search.                     of-view for vision sensor planning,” CVGIP: Image Understanding,
+Ranked alternatives allow collision-aware planning to reject an                    vol. 59, no. 3, pp. 340–358, 1994.
+inaccessible goal, while post-execution geometry and bottom                   [15] P. Beeson and B. Ames, “TRAC-IK: An open-source library for
+                                                                                   improved solving of generic inverse kinematics,” in 2015 IEEE-RAS
+visibility prevent acceptance based only on a nominal solution.                    15th International Conference on Humanoid Robots (Humanoids), 2015,
+   Across 100 controlled Isaac Sim configurations, the method                      pp. 928–935.
+achieved 92 of 100 end-to-end successes and 91.65% mean                       [16] D. Coleman, I. A. S, ucan, S. Chitta, and N. Correll, “Reducing the
+                                                                                   barrier to entry of complex robotic software: A MoveIt! case study,”
+bottom visibility over executed trials. The baselines with                         Journal of Software Engineering for Robotics, vol. 5, no. 1, pp. 3–16,
+the smallest position or angular error did not produce the                         May 2014.
+[17] X. Zhi and S. Schwertfeger, “Simultaneous hand-eye calibration
+     and reconstruction,” in 2017 IEEE/RSJ International Conference on
+     Intelligent Robots and Systems (IROS), 2017, pp. 1470–1477.
+[18] X. Zhi, J. Hou, Y. Lu, L. Kneip, and S. Schwertfeger, “Multical:
+     Spatiotemporal calibration for multiple IMUs, cameras and LiDARs,”
+     in 2022 IEEE/RSJ International Conference on Intelligent Robots and
+     Systems (IROS), 2022, pp. 2446–2453.
+[19] A. Fitzgibbon, M. Pilu, and R. B. Fisher, “Direct least square fitting
+     of ellipses,” IEEE Transactions on Pattern Analysis and Machine
+     Intelligence, vol. 21, no. 5, pp. 476–480, 1999.
+[20] T. G. Kolda, R. M. Lewis, and V. Torczon, “Optimization by direct
+     search: New perspectives on some classical and modern methods,”
+     SIAM Review, vol. 45, no. 3, pp. 385–482, 2003.
+[21] L. Dong, Z. Zhang, Y. Yang, and S. Schwertfeger, “Enabling practical
+     dexterous grasping: A low-cost VR teleoperation system with diffusion
+     policy and factor analysis,” in 2025 IEEE International Conference on
+     Robotics and Biomimetics (ROBIO), 2025, pp. 1220–1226.
+

@@ -1,0 +1,806 @@
+                                                                           Neural Shape Mating:
+                                                       Self-Supervised Object Assembly with Adversarial Shape Priors
+
+                                            Yun-Chun Chen1,2       Haoda Li1,2    Dylan Turpin1,2   Alec Jacobson1,4    Animesh Garg1,2,3
+                                               1                          2                    3             4
+                                                 University of Toronto      Vector Institute     NVIDIA        Adobe Research, Toronto
+arXiv:2205.14886v1 [cs.CV] 30 May 2022
+
+
+
+
+                                             Solid Shape Mating                                                                  Neural Shape Mating
+
+
+
+
+                                             Shell Shape Mating                                                                  Neural Shape Mating
+
+
+
+
+                                             Form Fitting                                                                        Neural Shape Mating
+
+
+                                                                       Shape Pairs                  Point Clouds                                            Mating Results
+                                         Figure 1. Pairwise 3D geometric shape mating. Neural Shape Mating (NSM) takes as input the point clouds of a pair of shapes and
+                                         predicts the mating configuration as output. NSM learns to mate shapes together with self-supervision and does not require semantic
+                                         information or target shapes as guidance at test time. Our method can be applied to various shape mating settings, including solid shape
+                                         mating (top row), shell shape mating (middle row), and form fitting (bottom row).
+
+                                                                   Abstract                                        compare it with several point cloud registration methods and
+                                                                                                                   one part assembly baseline. Extensive experimental results
+                                            Learning to autonomously assemble shapes is a crucial                  and ablation studies under various settings demonstrate the
+                                         skill for many robotic applications. While the majority of                effectiveness of the proposed algorithm. Additional material
+                                         existing part assembly methods focus on correctly posing                  is available at: https://neural-shape-mating.github.io/.
+                                         semantic parts to recreate a whole object, we interpret as-
+                                         sembly more literally: as mating geometric parts together                 1. Introduction
+                                         to achieve a snug fit. By focusing on shape alignment rather
+                                         than semantic cues, we can achieve across-category gener-                    The human-built world is filled with objects that are
+                                         alization. In this paper, we introduce a novel task, pairwise             shaped to fit, snap, connect, or mate together. Reassem-
+                                         3D geometric shape mating, and propose Neural Shape Mat-                  bling a broken object and inserting a plug into a socket are
+                                         ing (NSM) to tackle this problem. Given the point clouds                  both instances of shape mating. This kind of geometric mat-
+                                         of two object parts of an unknown category, NSM learns                    ing has many practical applications and appears in domains
+                                         to reason about the fit of the two parts and predict a pair               ranging from computer graphics [29], 3D design [7, 18],
+                                         of 3D poses that tightly mate them together. We couple the                robotics [9, 47, 54, 55], and biology [42].
+                                         training of NSM with an implicit shape reconstruction task                   There have been many attempts that learn shape-to-shape
+                                         to make NSM more robust to imperfect point cloud obser-                   matching algorithms in application-specific domains: fur-
+                                         vations. To train NSM, we present a self-supervised data                  niture assembly [16, 28, 30], object assembly [1, 31], and
+                                         collection pipeline that generates pairwise shape mating                  object packing [47]. Most of these assembly algorithms
+                                         data with ground truth by randomly cutting an object mesh                 operate under the assumption that each shape corresponds
+                                         into two parts, resulting in a dataset that consists of 200K              to a recognizable semantic object part [16, 28, 30]. While
+                                         shape mating pairs from numerous object meshes with di-                   these results are promising, they rely heavily on semantic
+                                         verse cut types. We train NSM on the collected dataset and                information (e.g., part segmentation), target shapes [30] as
+guidance, and ground-truth part pose annotations [16, 30].          3. We compare NSM with several point cloud registration
+This reliance makes these methods application-specific, hard           methods and one part assembly baseline approach.
+to scale, and difficult to generalize.                              4. Experimental results and analysis support our design
+    In this paper, we consider shape mating from a geomet-             choices and demonstrate the robustness of NSM when
+ric perspective, without relying on semantic information               presented with realistically noisy observations.
+or prespecified target shapes as guidance. Specifically, we
+study the pairwise 3D geometric shape mating task, where
+                                                                    2. Related Work
+shape mating is done based solely on geometric cues. To
+achieve this, we propose Neural Shape Mating (NSM). As              3D shape assembly. A distinct, but related, line of work
+shown in Figure 1, given a pair of shapes in the form of point      investigates generative models that learn to represent objects
+clouds with random initial poses, NSM predicts a plausible          as concatenations of simple 3D shapes. [44] trains per-class
+mating configuration for them by reasoning about geomet-            models that generate objects by assembling volumetric prim-
+ric fits. The proposed task is challenging yet practical with       itives (cuboids). [24] trains a single model that can generate
+applications in robotics such as object kitting [9] and form fit-   cuboid primitives across all classes. [22] models objects
+ting [54] and in biology such as protein binding [42] (where        with ShapeAssembly programs, learned by a variational au-
+the binding between proteins requires reasoning about the           toencoder (VAE) [26], which can be executed to generate 3D
+geometric fit between two proteins), and can also be seen as        shapes as concatenations of cuboids. These methods provide
+an integral subroutine in the broader problem of multi-part         powerful abstractions and reveal correspondences between
+geometric assembly including applications in robotics [28]          objects by abstracting away details of local geometry. In
+and AR/VR [43].                                                     contrast, we consider the problem of discovering plausible
+    We formulate the proposed task as a pose prediction prob-       fits between shapes with complex geometry that do not corre-
+lem and develop a Transfomer-based network [45] that takes          spond to any semantic part or natural object decomposition.
+as input the point clouds of the two shapes, reasons about          The validity of a fit relies on the alignment of detailed local
+the fit by attending to asymmetric correlations between lo-         geometric features, which provide cues for shape mating.
+cal geometric cues, and predicts respective poses that bring            The task that comes closest to our own is part assem-
+them together. In addition, we adopt an adversarial learning        bly [15, 16, 21, 30, 51, 52], which aims at making a complete
+scheme that learns shape priors for evaluating the plausibility     object from a set of parts. [30] learns to predict translations
+of the predicted shape mating configurations. To account for        and rotations for part point clouds to assemble a target object
+imperfect point cloud observations (e.g., noisy point clouds),      specified by an image. [15, 16] frame the part assembly task
+we couple the training of NSM with an implicit shape recon-         as graph learning and learn to assemble parts into complete
+struction task [36, 41].                                            objects by iterative message passing. These methods use
+    To train NSM, we present a self-supervised data collec-         the PartNet [35] dataset, and thus the parts to assemble are
+tion pipeline that generates pairwise shape mating data with        always a reasonable semantic decomposition of the target
+ground truth by randomly cutting an object mesh into two            object. Shape is important in part assembly, but cues can
+parts with different types of cuts. We collect object meshes        also be taken from part semantics directly, bypassing the
+from the Thingi10K [57], Google Scanned Objects [14], and           geometric cues. In contrast, we consider the problem of
+ShapeNet [6] datasets and apply our data generation algo-           learning to fit together pieces with no particular semantics
+rithm to each object mesh. The resulting geometric shape            and without a provided target.
+mating dataset covers a diverse set of cut types applied to nu-
+merous object instances of 11 categories, combining a total         Pose estimation. Existing pose estimation methods pre-
+of 200K shape pairs suitable for studying the proposed task.        dict poses for known objects by aligning a provided model
+We train NSM on the collected dataset in a self-supervised          with an observation [4, 56]. Learning-based approaches pre-
+fashion and compare our method with several point cloud             dict poses for novel objects as bounding box corners [27]
+registration algorithms and one part assembly baseline ap-          or semantic keypoints [46, 53] or mappings to a normalized
+proach. Extensive experimental results and ablation studies         coordinate space [48]. Rather than independently estimating
+under various settings demonstrate the effectiveness of the         the current pose of a single observed object, our method
+proposed algorithm.                                                 leverages cross-shape information to predict a new pose for
+                                                                    each observed shape that assembles them into a whole object.
+Summary of contributions:
+1. We introduce a novel task of pairwise geometric shape            Learning shape priors. Our model includes an adversar-
+   mating and propose Neural Shape Mating that predicts             ial prior implemented by a discriminator that learns to dis-
+   mating configurations based on geometric cues.                   tinguish between ground-truth assembled shape pairs and
+2. We collect a large-scale geometric shape mating dataset          the predicted ones. Conditional generative adversarial net-
+   for studying the proposed task.                                  works [13, 34] have achieved impressive results on image
+generation tasks even when the paired ground truth is un-          SA and SB , where PA = {pA       N      A     3
+                                                                                                 i }i=1 , pi ∈ R is a point in
+                                                                                  B M      B     3
+available, as in unpaired image-to-image translation [59], or      PA , PB = {pj }j=1 , pj ∈ R is a point in PB , and N and
+when the ground truth is available but multiple plausible out-     M denote the number of points in point clouds PA and PB ,
+puts exist, as in MUNIT [17]. Even when the ground truth is        respectively. Shape SA and shape SB are the two parts of a
+available and a unimodal correct output exists, adversarial        whole object S. We aim to learn a model that takes as input
+losses lead to enhanced detail and more realistic outputs, e.g.,   the two point clouds PA and PB and predicts a canonical
+for super-resolution [32]. In our problem, we learn shape          SE(3) pose {(Rk , Tk ) | Rk ∈ R3×3 , Tk ∈ R3 } for each
+priors with an adversarial loss that encourages our model to       point cloud Pk , where Rk denotes the rotation matrix, Tk
+generate plausible shape mating configurations.                    is the translation vector, and k ∈ {A, B}.1 The predicted
+                                                                   SE(3) poses will then be applied to transform the pose of
+Implicit shape reconstruction. A core problem in com-
+                                                                   each respective input point cloud.     The union of the two
+puter vision is reconstructing 3D shapes from 2D observa-                                          S
+                                                                   pose-transformed point clouds k∈{A,B} Rk Pk + Tk forms
+tions. Rather than representing the reconstructed shapes as
+                                                                   the shape mating result.
+finite sets of points, voxels, or meshes, a recent line of work
+aims to represent them as implicit functions parameterized
+by neural networks. These encode shapes by their signed            4. Method: Neural Shape Mating
+distance functions (SDFs) [36, 41] or the indicator func-
+                                                                      We describe Neural Shape Mating and the loss functions
+tions [33], which are continuous, differentiable, and can be
+                                                                   used to train our model in this section.
+queried at arbitrary resolution. DeepSDF [36] learns SDFs
+for many shape classes with a feedforward neural network.
+                                                                   4.1. Algorithmic overview
+Further work [10, 11] adds an additional structure to im-
+prove reconstruction accuracy and memory efficiency. We                Given two point clouds PA and PB , our goal is to learn a
+follow a similar approach to [20, 23, 60], which take inspi-       model that predicts an SE(3) pose for each input point cloud.
+ration from implicit reconstruction to improve performance         We propose Neural Shape Mating, which comprises four
+on a pose prediction task. Specifically, as in [20, 60], we        components: 1) a point cloud encoder, 2) a pose estimation
+include implicit shape reconstruction as an auxiliary task and     network, 3) an adversarial shape prior module, and 4) an
+show, through ablation, that this improves performance on          implicit shape reconstruction network.
+our main shape mating task, suggesting significant synergies           As shown in Figure 2, we first apply the point cloud en-
+between shape mating and shape reconstruction.                     coder E to point clouds PA and PB to extract point features
+Point cloud registration. If we had access to additional           fA = E(PA ) = {fiA }N                                 B M
+                                                                                             i=1 and fB = E(PB ) = {fj }j=1 ,
+                                                                                           A     d       B     d
+information, our problem would reduce to point cloud reg-          respectively, where fi ∈ R and fj ∈ R . Next, the point
+istration [4, 5, 58]. Specifically, if we had a segmentation       features fA and fB are passed to the pose estimation network
+of the interface of each piece (the subset of its surface that     to reason about the fit between the two point clouds PA and
+contacts the other piece in the assembled pose), computing         PB and predict SE(3) poses {Rk , Tk } for k ∈ {A, B} for
+the assembled pose would reduce to aligning the paired in-         them. The point features fA and fB are also passed to the
+terfaces. If we were given correspondences between these           SDF network F for learning implicit shape reconstruction.
+interfaces, alignment would become a well-characterized            The predicted SE(3) poses are then applied to transform the
+optimization problem solvable with Procrustes. Without             pose of the respective input point clouds. The union of the
+correspondences, we would be left with a registration prob-        two pose-transformed point clouds forms the shape mating
+lem. Feature-free methods such as Iterative Closest Point          result Ppred . To learn plausible shape mating configurations,
+(ICP) [4] approximate correspondences simply as pairs of           we have a discriminator that takes as input the predicted
+closest points. Sparse ICP [5] improves robustness to noise        mating configuration Ppred and the ground truth PGT and dis-
+by distinguishing between inliers and outliers. Learning-          tinguishes whether the mating configurations look visually
+based methods seek to approximate correspondences in a             realistic or not.
+learned feature space [8, 12, 49]. Unlike registration meth-
+ods which aim to align two point clouds with (partial) over-       Point cloud encoder. There are several point cloud models
+lap, our method is designed to predict paired poses that bring     such as PointNet [39], PointNet++ [40], and DGCNN [50]
+two disjoint shapes together to form a single whole object.        that are applicable for learning point features. In this work,
+                                                                   we follow DCP [49] and adopt DGCNN as our point cloud
+3. Pairwise 3D Geometric Shape Mating                              encoder E. The dimension d of the point features fiA and
+                                                                   fjB is 1, 024 (i.e., fiA ∈ R1024 and fjB ∈ R1024 ). We refer
+   We formulate the pairwise 3D geometric shape mating             the reader to [50] for more details of DGCNN.
+task as a pose prediction problem. In this task, we assume             1 We follow recent methods [16, 30] and perform canonical pose estima-
+
+we are given the point clouds PA and PB of the two shapes          tion to ensure that the model is symmetric.
+                                                                                           Pose Estimation               Adversarial Shape Prior
+                                                                            𝐹"                 𝑅" ℒ
+                                               𝑇                                      𝑅             '()*
+                                                                            𝐻"                 𝑇"
+
+
+
+
+                                                                    …
+                    Encoder
+                                                                    ℎ"
+                       𝐸                                                    𝐹!
+
+
+
+
+                                 …
+                                                                                               𝑅!
+                                               𝑇                                      𝑅           ℒ
+                                     𝑓"                                     𝐻!                 𝑇! '()*
+
+
+
+
+                                                                    …
+          𝑃"                              Transformer               ℎ!            Regressor                      𝑃#$%&
+                                                                                                                               𝐷            ℒ!"#
+                                                                    SDF
+
+
+
+
+                                                        [𝑥, 𝑦, 𝑧]
+                       𝐸                           𝑝                                                                        Discriminator
+                                                                        𝐹        SDF(𝑝, 𝑆" )         ℒ$%&
+                                 …
+
+
+                                                   𝐹"
+                                     𝑓!
+          𝑃!
+
+                                                        [𝑥, 𝑦, 𝑧]
+                                                   𝑝
+                                                                        𝐹        SDF(𝑝, 𝑆! )         ℒ$%&
+                                                   𝐹!                                                            𝑃'(
+                                                                             Implicit Shape Reconstruction
+Figure 2. Overview of Neural Shape Mating. Neural Shape Mating is composed of four main components: a point cloud encoder E, a
+pose estimation module that consists of a Transformer network T and a regressor network R, an implicit shape reconstruction module that
+learns signed distance functions (SDFs), and a discriminator D for learning shape priors.
+
+Rotation representation. We follow prior work [30] and                                To guide the learning of the pose estimation network, we
+use quaternion to represent rotations.                                             have a pose prediction loss Lpose , which is defined as
+
+4.2. Pose estimation for shape assembly                                                              X
+                                                                                          Lpose =             kRk> RkGT − Ik + kTk − TkGT k,       (1)
+   To achieve shape mating, we predict an SE(3) pose for                                            k∈{A,B}
+each input point cloud. Unlike existing object pose estima-
+tion methods [46, 53] that independently predict a pose for                        where RkGT and TkGT denote the ground-truth rotation and
+each object, our task requires reasoning about the fit between                     translation, respectively, and I is the identity matrix.
+the two input point clouds for pose prediction. To achieve
+                                                                                   4.3. Adversarial learning of shape priors
+this, we have a feature correlation module T that captures
+cross-shape information for providing geometric cues and a                             To encourage NSM to predict plausible shape mating
+regressor R for predicting poses.                                                  results, we propose to learn global shape priors to further
+   We adopt a Transformer network [45] as our feature cor-                         constrain the prediction space. We exploit the idea that
+relation module T , as it allows the model to learn asym-                          when the two point clouds are mated together using the
+metric cross-shape information. Given the point features                           predicted poses, the mating configuration should look vi-
+fA = {fiA }N                      B M
+             i=1 and fB = {fj }j=1 as input, the feature                           sually realistic like an object. We cast this as an adver-
+correlation module T computes pairwise feature correlation                         sarial learning problem and introduce a discriminator D
+between each point feature fiA ∈ fA and each point feature                         that takes as input the predicted mating result Ppred =
+fjB ∈ fB to obtain feature hA = {hA        N
+                                                                                   S
+                                        i }i=1 for point cloud                        k∈{A,B} Rk Pk + Tk and the ground-truth mating config-
+                            B M
+PA and feature hB = {hj }j=1 for point cloud PB , where                            uration PGT = k∈{A,B} RkGT Pk + TkGT and distinguishes
+                                                                                                     S
+hA       d        B       d
+  i ∈ R and hj ∈ R . The details of the Transformer                                whether the input mating configurations look visually realis-
+network are provided in Appendix B.                                                tic like an object or not.
+   To predict SE(3) poses, we aggregate all features hA    i in                        To achieve this, we have a loss LG for training the gen-
+hA to obtain the feature HA ∈ Rd and all features hB   j in hB                     erator (i.e., the point cloud encoder and the pose prediction
+                                d
+to obtain the feature HB ∈ R . Similarly, we aggregate all                         network), which is defined as
+point features fiA in fA to obtain the feature FA ∈ Rd and all                                                               
+point features fjB in fB to obtain the feature FB ∈ Rd . We                                           LG = E kD(Ppred ) − 1k ,               (2)
+use max pooling for feature aggregation as in PointNet [39].
+                                                                                   and an adversarial loss Ladv for training the discriminator D,
+The features FA and HA are concatenated (resulting in a
+                                                                                   which is defined as
+feature of dimension 2d) and passed to the regressor R to
+predict a unit quaternion qA (which can be converted to                                                               
+                                                                                          Ladv = E kD(Ppred )k + E kD(PGT ) − 1k .
+                                                                                                                                        
+                                                                                                                                              (3)
+a rotation matrix RA ) and a translation vector TA . The
+prediction of qB (or RB ) and TB can be similarly derived.2                        Having this adversarial training scheme allows NSM to pre-
+  2 We normalize the predicted quaternion q    by its length so that               kqk k2 = 1 for k ∈ {A, B}.
+                                           k
+                                                                                               Shell Shape   Solid Shape
+               Object Meshes                           Different Cut Types                     Random Pose Configurations
+Figure 3. Dataset overview. (Left) Our dataset is composed of object meshes from 11 categories. (Middle) We define five different types of
+cut functions. Each object mesh can then be cut with many different ways using varying parametric cut functions. (Right) Each pair of parts
+can be randomized with an initial SE(3) pose. In our dataset, we also generate solid and shell variations of each shape when cutting a mesh
+to create different mating interfaces for the same problem instance.
+
+dict poses that result in plausible mating results. The details         tio remains the same. To cut the object, we use the mesh
+of adversarial learning are provided in Appendix C.                     boolean functions provided by libigl [19]. We construct
+                                                                        a heightfield that will be used to intersect the object mesh for
+4.4. Implicit shape reconstruction                                      mesh cutting. The heightfield can be parameterized by dif-
+   Since the same object can be described by different point            ferent functions. In our work, we define five different types
+clouds, we couple the training of NSM with an implicit shape            of functions, including a planar function, a sine function, a
+reconstruction task to account for the noise in point cloud             parabolic function, a square function, and a pulse function
+sampling. This is motivated by recent advances in implicit              (see Appendix D for more details). Each of these functions
+shape modeling [33, 37], where learning SDFs allows the                 will result in a type of cut. We generate two types of shapes
+model to learn more robust shape representations. Specif-               when performing cutting: the solid shape and the shell shape.
+ically, we have an SDF network F that takes as input the                To generate solid shape data, we use the heightfield to inter-
+aggregated features FA and FB , respectively, and a point               sect with each object mesh. To generate shell shape data, we
+p ∈ R3 , and predicts the signed distances between point p              first construct an offset surface at the −0.05 level set of an
+and shape SA and between point p and shape SB .                         object. We then compute the difference between the original
+   To train the SDF network, we have an SDF regression                  object mesh and the generated offset surface and use the
+loss LSDF , which is defined as                                         heightfield to intersect with it. We set the cut-off ratio to be
+                                                                        no less than 25% (each object part mesh has a volume of at
+                X                                                       least 25% of the uncut mesh). Figure 3 presents example
+    LSDF =             kSDF(p, Sk ) − SDFGT (p, Sk )k,         (4)
+                                                                        data generated by applying different types of cuts. More
+             k∈{A,B}
+                                                                        visual examples are provided in Appendix E.
+where SDF(p, Sk ) and SDFGT (p, Sk ) denote the predicted
+and the ground-truth signed distances between the point p               Point cloud sampling. We uniformly sample 1,024 points
+and the shape Sk , respectively.                                        on each object part mesh (i.e., N = 1, 024 and M = 1, 024).
+
+5. The Geometric Shape Mating Dataset                                   Signed distance ground truth. We use the Fast Winding
+                                                                        Numbers method [3] for computing ground-truth signed
+   To train NSM, we present a self-supervised method that               distances. For each part mesh, we sample 40,000 points that
+generates pairwise geometric shape mating data with ground              are close to the mesh surface.
+truth by randomly cutting an object mesh into two parts.
+Mesh cutting. We normalize each object mesh by the                      Pose transformation. Each point cloud is zero-centered.
+longest bounding box length such that the object mesh has               During training, we sample two rotation matrices on the fly
+a maximum bounding box length of 1 and the aspect ra-                   and apply them to transform the pose of the two input point
+                                                                        clouds, respectively.
+Table 1. Experimental results of geometric shape mating. R and T denote rotation and translation, respectively. Lower is better on all
+metrics. It is worth noting that many methods can get reasonably close in position, but be completely off in orientation as demonstrated by
+the RMSE error in rotation. NSM outperforms the best baseline in predicting the correct orientation by up to 4× in MAE.
+          Method                            Shape Matching Type   MSE (R)   RMSE (R)   MAE (R)    MSE (T )   RMSE (T )   MAE (T )
+          Solid Shape Mating                                                                      (×10−3 )   (×10−3 )    (×10−3 )
+          ICP (point-to-point) [4]                                9108.79      95.44     83.31      211.76     460.18      381.03
+          ICP (point-to-plane) [4]                                6748.62      82.15     74.31       82.15     286.61      203.17
+                                                   Local
+          Sparse ICP (point-to-point) [5]                         4751.34      68.93     65.44       33.89     184.09      152.63
+          Sparse ICP (point-to-plane) [5]                         3267.27      57.16     53.27       39.30     198.23      178.35
+          DCP [49]                                                3400.06      58.31     56.17       55.26     235.08      227.41
+          GNN Assembly [30]                       Global          1087.68      32.98     30.42       19.23     138.67      125.08
+          Neural Shape Mating (NSM)                                 94.67       9.73      7.61       15.48     124.40      110.44
+          Shell Shape Mating
+          ICP (point-to-point) [4]                                8725.43      93.41     89.07      608.81     780.26      747.32
+          ICP (point-to-plane) [4]                                6696.15      81.83     79.63      463.88     681.09      658.13
+                                                   Local
+          Sparse ICP (point-to-point) [5]                         5099.39      71.41     69.93      395.74     629.08      601.44
+          Sparse ICP (point-to-plane) [5]                         3517.68      59.31     56.62      327.91     572.63      556.74
+          DCP [49]                                                3861.38      62.14     59.03      336.53     580.11      653.02
+          GNN Assembly [30]                       Global          1662.19      40.77     38.49      113.69     337.18      320.01
+          Neural Shape Mating (NSM)                                290.02      17.03     14.52      107.60     328.03      301.19
+
+
+
+
+      Input          Ground Truth            ICP             Sparse ICP             DCP             GNN Assembly          NSM
+Figure 4. Visual results of pairwise geometric shape mating. NSM predicts poses to accurately mate the two shapes together to make a
+bag. ICP, Sparse ICP and DCP methods estimate a pose for the yellow point cloud that aligns with the blue one. Both GNN Assembly and
+NSM (our method) predict poses for both the yellow and the blue point clouds.
+
+Statistics. We use 11 shape categories: bag, bowl, box,                      root mean squared error (RMSE), and mean absolute error
+hat, jar, mug, plate, shoe, sofa, table, and toy                             (MAE) between the predicted rotation and translation values
+in initial dataset version due to computational reasons. We                  and the ground truth values. The unit of rotation is degree.
+note that the proposed procedural data generation can be ex-
+tended naively to other shape categories. The object meshes                  Baselines. We compare our model with several point cloud
+are collected from the Thingi10K [57], Google Scanned Ob-                    registration methods: ICP [4], Sparse ICP [5] and DCP [49]
+jects [14], and ShapeNet [6] datasets. The dataset statistics                as well as a graph-based part assembly approach adapted
+are provided in Appendix D.                                                  from [30], denoted as GNN Assembly. The three registration
+                                                                             methods are all correspondence-based. That is, they approx-
+6. Experiments                                                               imate correspondences between point clouds and then find
+                                                                             poses that minimize an energy based on those correspon-
+   We perform evaluations and analysis of NSM to answer                      dences. ICP estimates correspondences as closest points and
+the following questions:                                                     proceeds to iterate between updating poses (from the latest
+1. How well does NSM perform when compared to point                          correspondences) and updating correspondences (from the
+   cloud registration methods and graph network-based as-                    latest poses). Since ICP weighs all correspondences equally,
+   sembly baseline approaches?                                               it can be thrown off by a few bad points. Sparse ICP im-
+2. Can NSM generalize to unseen object categories and                        proves robustness to noise by downweighting outliers. We
+   unseen cut types?                                                         include two variants of ICP and Sparse ICP, one computing
+3. How does NSM perform when presented with more real-                       distances point-to-point and the other point-to-plane (using
+   istic, noisy point clouds?                                                ground-truth normals). DCP is a learning-based method,
+4. How much do the adversarial, reconstruction and pose                      which learns to compute correspondences from which a fi-
+   losses contribute to final performance?                                   nal pose is generated with SVD. GNN Assembly is another
+                                                                             learning-based method, but predicts rotations and transla-
+6.1. Experimental setup
+                                                                             tions with a message passing algorithm without correspon-
+Evaluation metrics. We follow the evaluation scheme                          dences (see Section 2 for more details). In each experiment,
+from DCP [49]. We compute the mean squared error (MSE),                      DCP, GNN Assembly, and NSM (our method) are all trained
+Table 2. Experimental results of model generalization. (a) Results of unseen category geometric shape mating. The test set contains
+shape pairs from the box and bag category. The training set contains shape pairs from the remaining 9 categories. (b) Results of unseen cut
+type geometric shape mating. The training set contains the planar, sine, square and pulse cut types. The test set contains the parabolic cut
+type. Results reported are in the solid shape mating setting.
+                                                    (a) Unseen category geometric shape mating.
+                     Method                         MSE (R)        RMSE (R)     MAE (R)       MSE (T )         RMSE (T )     MAE (T )
+                     Solid Shape Mating                                                       (×10−3 )         (×10−3 )      (×10−3 )
+                     DCP [49]                       6567.48            81.04        78.92       108.67           329.65        305.44
+                     GNN Assembly [30]              2413.76            49.13        46.52        55.30           235.16        214.96
+                     Neural Shape Mating (NSM)       266.34            16.32        13.74        55.22           234.98        212.57
+
+                                                        (b) Unseen cut type geometric shape mating.
+                      Method                        MSE (R)        RMSE (R)      MAE (R)      MSE (T )         RMSE (T )     MAE (T )
+                                                                                                      −3            −3
+                      Solid Shape Mating                                                      (×10         )   (×10      )   (×10−3 )
+                      DCP [49]                          5905.92        76.85        74.02         88.90           298.16       274.32
+                      GNN Assembly [30]                 2143.69        46.30        43.91         58.33           241.51       220.49
+                      Neural Shape Mating (NSM)          251.54        15.86        13.46         53.34           230.96       207.58
+
+
+
+
+        Input          Ground Truth                ICP                 Sparse ICP                DCP                  GNN Assembly      NSM
+Figure 5. Visual results of noisy point cloud pairwise geometric shape mating. The two part meshes are obtained by applying a planar
+cut to a nut mesh. Gaussian noise with mean 0.0 and standard deviation 0.05 is added to each point. When noisy point clouds are presented,
+our method is still able to predict plausible mating configurations.
+
+on the same training data.                                                         Quantiatively, results in both settings follow a similar
+                                                                                pattern. NSM achieves the best rotation MSE by an order
+Implementation details. We implement NSM using Py-                              of magnitude. For translation prediction, NSM and GNN
+Torch [38]. We use the ADAM [25] optimizer for training.                        Assembly both achieve strong results.
+The learning rate is set to 1×10−3 with a learning rate decay
+of 1 × 10−6 . We train NSM for 5,000 epochs using four                          Point cloud registration methods. NSM outperforms reg-
+NVIDIA P100 GPUs with 12GB memory each. The network                             istration methods by a large margin in rotation prediction.
+details are provided in Appendix A. We use the Open3D im-                       This may be surprising as shape mating and point cloud reg-
+plementation for ICP. The implementations of Sparse ICP3                        istration are similar problems. In fact, shape mating reduces
+and DCP4 are from their official GitHub repositories. We                        to point cloud alignment given an interface segmentation.
+use the codebase from [30] for GNN Assembly and remove                          Despite this, these results suggest that existing point cloud
+the part segmentation network branch.5                                          registration methods are insufficient for the shape mating
+                                                                                task. In our qualitative results, we can see registration meth-
+6.2. Performance evaluation and comparisons
+                                                                                ods often attempt to overlay pieces rather than mating them
+6.2.1     Comparison to existing approaches                                     together and this matches our hypothesis that the inferior
+                                                                                performance of registration methods is due to their corre-
+We compare the performance of our method with existing                          spondence assumptions. In point cloud registration, it is
+approaches on pairwise 3D geometric shape mating. In this                       assumed that the inputs correspond usually to a rigid trans-
+evaluation, we use 80% of the shape pairs for training, 10%                     formation and some observation noise. Even with outlier
+for validation and the remaining 10% for testing (metrics                       handling, they are unable to leave the non-interface portion
+are reported on this holdout set). Table 1 presents results for                 of the surface out of correspondence in order to precisely
+both solid and shell shape mating settings. Figure 4 presents                   align the interface portions. More surprisingly, this may be
+a visual comparison between methods. Figure 8 presents                          true even for learning-based methods like DCP, where the
+more visual comparisons.                                                        interpolation of correspondences may force consideration of
+   3 Sparse ICP: https://github.com/OpenGP/sparseicp.                           non-interface points. These results highlight that shape mat-
+   4 DCP: https://github.com/WangYueFt/dcp.                                     ing is a distinct problem from registration, requiring more
+   5 GNN Assembly: https://github.com/AntheaLi/3DPartAssembly.                  specialized method design.
+Table 3. Ablation study on Neural Shape Mating model design choices. Testing performance with each loss removed. The training and
+test sets remain the same as in the main experiment (as presented in Table 1).
+                     Method                MSE (R)   RMSE (R)    MAE (R)     MSE (T )   RMSE (T )   MAE (T )
+                     Solid Shape Mating                                                 (×10−3 )
+                     NSM                     94.67       9.73        7.61       15.48     124.40      110.44
+                     NSM w/o Ladv and LG    324.36      18.01       15.04       22.76     150.87      135.41
+                     NSM w/o LSDF           185.78      13.63       11.42       20.18     142.06      128.90
+                     NSM w/o Lpose         7826.94      88.47       85.09      710.75     843.06      776.43
+                     Shell Shape Mating
+                     NSM                    290.02      17.03       14.52      107.60     328.03      301.19
+                     NSM w/o Ladv and LG    446.90      21.14       18.63      133.83     365.83      341.07
+                     NSM w/o LSDF           418.61      20.46       17.44      111.74     334.27      311.07
+                     NSM w/o Lpose         9374.11      96.82       93.02      593.90     770.65      689.44
+
+
+Part assembly. NSM outperforms GNN Assembly on ro-                 is added to each point. As can be seen in Figure 5, while the
+tation prediction and performs similarly on translation pre-       performance of all methods, including ours, does decline,
+diction. The GNN Assembly architecture is designed for the         NSM is still able to predict reasonable mating poses. The
+part assembly task where semantic cues are available and           performance of correspondence-based methods (ICP, Sparse
+fine-grained geometric details are not as important for align-     ICP, and even learning-based DCP) all show large drops in
+ment. We hypothesize that our adversarial loss for learning        performance.
+shape priors and the Transformer architecture for capturing
+cross-shape information are better suited to the geometric         6.2.4    Ablation study: Contribution of loss functions
+shape mating task which relies on these details.
+    These results support our conviction that the proposed         To evaluate our design choices, we conduct an ablation study
+task is distinct from point cloud registration and part assem-     by removing one loss function at a time. Table 3 presents
+bly, and that progress will require further investigation into     the results of both solid and shell shape mating settings. The
+the geometric shape mating problem specifically.                   training and test sets remain the same as in the main experi-
+                                                                   ment (as presented in Table 1). Performance declines signif-
+                                                                   icantly without adversarial learning (i.e., without Ladv and
+6.2.2   Generalization to unseen categories and cut types
+                                                                   LG ), confirming our hypothesis that adversarial learning can
+Unseen category evaluations. To test the generalization            serve as a pose refinement or regularizer and improve predic-
+across categories, we test on the box and bag categories and       tions even when ground truth is available. Performance also
+train on the remaining 9 categories. Table 2a presents the         declines without learning implicit shape reconstruction (i.e.,
+results of the solid shape mating setting. Notably, NSM            without LSDF ), suggesting that there are useful synergies be-
+is category agnostic and relies mainly on aligning surface         tween shape mating and geometry reconstruction. Without
+geometry details rather than class-specific semantic cues.         the pose loss Lpose , the model does not learn shape mating at
+We expect strong generalization. Compared to in-category           all, which suggests adversarial training with implicit shape
+testing, while the performance degrades slightly, NSM still        reconstruction alone is not sufficient.
+performs favorably against existing methods.
+                                                                   7. Conclusions
+Unseen cut type evaluations. To test the generalization
+across different cut types, we test on the parabolic cuts and         This paper introduces a new problem with broad applica-
+train on the remaining 4 cut types. Table 2b presents the          tions, an insightful procedural data generation method, and
+results of the solid shape mating setting. As with unseen cut      an algorithmic architecture designed for the proposed task.
+types, the performance degrades for all methods, while NSM         The self-supervised data generation pipeline allows NSM to
+still achieves the best results.                                   learn shape mating without ground truth. Since NSM learns
+                                                                   to align geometric features rather than semantic ones, it is
+6.2.3   Evaluation on noisy point clouds                           able to generalize across categories and across surface cut
+                                                                   types. Experimental results show that NSM predicts plau-
+Real-world point cloud data, e.g., captured by depth cam-          sible mating configurations and outperforms all competing
+eras, contains measurement error that the point clouds in our      methods. An ablation study suggests that the novel adver-
+training set do not. For our framework to be applicable to         sarial training scheme significantly improves performance
+real-world problems, it must be robust to noise in the point       (even though ground truth is available) and the performance
+cloud observations. To test robustness to noise, we train and      benefits of an auxiliary implicit shape reconstruction task
+test each model on a noise-augmented version of our dataset.       suggest synergies between shape reconstruction and shape
+Gaussian noise with mean 0.0 and standard deviation 0.05           mating. We hope that this paper can convincingly estab-
+lish geometric shape mating as a meaningful task, distinct        layer to aggregate the point features of Ppred to derive the
+from semantic part assembly. Pairwise geometric shape mat-        shape feature Fpred . The shape feature FGT for PGT can be
+ing is a core task to solve multi-step reasoning required for     similarly derived. Next, the fully connected layer takes
+assembling parts to form an object. Natural extensions of         as input the shape features and predicts whether the input
+NSM would go beyond pairwise shape mating to consider             shape features look visually realistic like an object or not.
+the problem of mating multiple parts.
+                                                                  SDF network. We follow DeepSDF [37] and use eight
+Acknowledgments. We thank Ziyi Wu, Yuliang Zou, Shih-             fully connected layers for our SDF network. The first seven
+Yang Su and Tsun-Yi Yang for providing feedback to early draft.   fully connected layers have an output size of 256 and are
+Alec Jacobson is supported by Canada Research Chairs Program      all followed by a batch normalization layer and a ReLU
+and gifts by Adobe Systems. Animesh Garg is supported by CIFAR    activation function. The last fully connected layer has an
+AI Chair, NSERC Discovery Award, University of Toronto XSeed      output size of 1. Same as DeepSDF [37], we also use a
+award, and gifts from LG.                                         skip connection that bypasses the input to the fifth layer.
+                                                                  The bypassed feature and the output of the fourth layer are
+Appendix                                                          concatenated and then become the input to the fifth layer.
+A. Neural Shape Mating Model Details
+                                                                  B. Details of Transformer
+Point cloud encoder. We follow DCP [49] and adopt
+DGCNN [50] as our point cloud encoder E. The point cloud              Since our task requires reasoning about the fit between
+encoder E consists of one k nearest neighbor layer and five       the two input point clouds for pose estimation, we adopt a
+convolution layers. In our work, k is set to 20 as in DCP [49].   Transformer network [45] as our feature correlation module,
+The numbers of channels for each convolution layer are 64,        as it allows our model to learn asymmetric cross-shape infor-
+64, 128, 256, and 1, 024. Each convolution layer is followed      mation. Figure 6 and Figure 7 present the overview of the
+by a batch normalization layer and a LeakyReLU activation         Transformer network and the attention module, respectively.
+function with a negative solpe of 0.2.                                Given the point feature fA = {fiA }Ni=1 of point cloud PA
+                                                                  and the point feature fB = {fjB }M  j=1 of point cloud PB as
+Transformer network. The Transformer network consists             input, we first encode intra-shape information for each point
+of an encoder and a decoder. Both the encoder and the             cloud by passing the point features fA and fB to the encoder
+decoder consist of one attention module, respectively. Each       in the Transformer network, respectively. Specifically, we
+attention module is composed of three fully connected layers      first compute the query qA , the key kA , and the value vA for
+Q, K and V for encoding the input feature to the query q, the     point cloud PA by
+key k, and the value v, respectively. Each fully connected
+layer has an output size of 1, 024 and is followed by a ReLU                            qA = QE (fA ),                      (5)
+activation and a layer normalization layer [2].
+                                                                                      kA = KE (fA ), and                    (6)
+Regressor. Our regressor consists of one fully connected
+layer shared between the quaternion (rotation) prediction                                vA = VE (fA ),                     (7)
+head and the translation prediction head, and two fully con-
+                                                                  where QE , KE and VE denote the fully connected layers
+nected layers, one for predicting quaternion and the other
+                                                                  in the attention module of the encoder in the Transformer
+for predicting translation. The shared fully connected layer
+                                                                  network for computing the query, the key, and the value,
+has an output size of 256 and is followed by a batch normal-
+                                                                  respectively. The query qB , the key kB , and the value vB for
+ization layer and a LeakyReLU activation function with a
+                                                                  point cloud PB can be similarly derived.
+negative slope of 0.2. The fully connected layer in the quater-
+nion prediction head has an output size of 3. We apply an            Then, to encode intra-shape information, we compute the
+L2 normalization to the output of the quaternion prediction       feature sA for point cloud PA by
+head. The fully connected layer in the translation prediction                                               qA k >
+head has an output size of 3.                                       sA = Attention(qA , kA , vA ) = softmax( √ A )vA , (8)
+                                                                                                               d
+Discriminator. Our discriminator D contains a
+DGCNN [50] network (the same as that in the point                 where d is the dimension of the point features fiA and
+cloud encoder E) and a fully connected layer. The fully           fjB (which is 1, 024 in this work). Similarly, the fea-
+connected layer has an output size of 1 and is followed by        ture sB for point cloud PB can be computed by sB =
+a sigmoid activation function. We first pass the predicted        Attention(qB , kB , vB ).
+mating configuration Ppred and the ground-truth mating               The attention module in the encoder of the Transformer
+configuration PGT to the DGCNN network to encode                  network allows the model to capture intra-shape information,
+point features, respectively. We then apply a max pooling         which is encoded in the feature sA for point cloud PA and
+                                          Encoder                          Decoder
+
+                                          Attention                       Attention
+
+
+
+
+                                                                                                     …
+                      …
+                           𝑓!                                                                             ℎ!
+
+
+                                          Attention                       Attention
+                      …
+
+
+
+
+                                                                                                     …
+                                                                                                          ℎ"
+                           𝑓"
+                 Figure 6. Overview of Transformer. The Transformer network consists of an encoder and a decoder.
+
+
+                              𝑄       𝑞
+                                                 matmul               softmax
+                              𝐾       𝑘                                                    matmul
+                                𝑉     𝑣
+Figure 7. Overview of the attention module. The attention module consists of three fully connected layers Q, K and V for encoding the
+input to the quert q, the key k, and the value v, respectively.
+
+in the feature sB for point cloud PB .                               feature sA from point cloud PA and the feature sB from
+    Next, we have a decoder in the Transformer network that          point cloud PB and outputs features hA and hB that en-
+takes as input features sA and sB and outputs features hA            code cross-shape information for point clouds PA and PB ,
+and hB for point clouds PA and PB , which encode cross-              respectively.
+shape information for pose estimation, respectively. Specifi-           The features hA and hB are then passed to the regressor
+cally, we first compute the query qsA , the key ksA , and the        R for predicting poses for point clouds PA and PB , respec-
+value vsA for point cloud PA by                                      tively.
+
+                       qsA = QD (sA ),                      (9)      C. Details of Adversarial Training
+                    ksA = KD (sA ), and                    (10)         We adopt an adversarial training scheme to train our
+                       vsA = VD (sA ),                     (11)      model. Specifically, the model training process consists
+                                                                     of two alternating phases: 1) training the generator (i.e., the
+where QD , KD and VD denote the fully connected layers               point cloud encoder E, the pose estimation network and the
+in the attention module of the decoder in the Transformer            SDF network F ) with the parameters of the discriminator
+network for computing the query, the key, and the value,             being fixed and 2) training the discriminator D with the
+respectively. The query qsB , the key ksB , and the value vsB        parameters of the generator being fixed.
+for point cloud PB can be similarly derived.
+   To encode cross-shape information, we compute the fea-            Training the generator. In this phase, we train the gen-
+ture hA for point cloud PA by                                        erator with the parameters of the discriminator being fixed.
+                                                                     Specifically, we use the pose prediction loss Lpose (Equa-
+                                              qsA ks>B               tion (1)), the loss LG (Equation (2)), and the SDF regression
+ hA = Attention(qsA , ksB , vsB ) = softmax( √         )vsB ,
+                                                    d                loss LSDF (Equation (4)) to train the generator.
+                                                          (12)
+where d is the dimension of the point features fiA . Similarly,      Training the discriminator. In this phase, we train the
+the feature hB for point cloud PB can be derived by hB =             discriminator D with the parameters of the generator being
+Attention(qsB , ksA , vsA ).                                         fixed. Specifically, we use the adversarial loss Ladv (Equa-
+   The attention module in the decoder jointly considers the         tion (3)) to train the discriminator.
+Table 4. Dataset statistics. We summarize the number of shape pairs of the Geometric Shape Mating dataset. Our dataset contains a large
+number shape pairs, covering a diverse combination of different shape types, object categories, and cut types.
+                Number of                         Solid shape pairs                                           Shell shape pairs
+     Category
+                 objects       Plane   Parabola     Sine    Square     Pulse       All    Plane   Parabola      Sine     Square    Pulse      All
+     Bag            28           500       500       500       500       500     2,500      480       480        480        480      480    2,400
+     Bowl          157         2,800     2,800     2,400     2,400     2,400    12,800    2,100     2,100      2,100      2,100    2,100   10,500
+     Box           191         3,600     3,750     2,750     2,800     3,150    16,050    5,200     4,600      4,800      4,200    4,200   23,000
+     Hat            16           320       320       320       320       320     1,600      280       320        320        280      280    1,480
+     Jar           106         2,800     3,200     3,000     2,800     2,800    14,600    2,400     2,600      2,600      1,800    1,800   11,200
+     Mug            71         1,800     2,200     1,900     1,900     1,600     9,400    2,100     2,200      1,800      1,600    1,500    9,200
+     Plate          35           980       980       960       960       920     4,800      840       860        860        780      750    4,090
+     Shoe          168         3,100     3,200     2,800     2,800     3,200    15,100    2,400     2,800      2,400      2,100    1,800   11,500
+     Sofa          200         2,100     1,800     2,150     1,620     1,780     9,450    1,200     1,600      2,100      1,750    1,900    8,550
+     Table         196         2,500     2,200     2,100     1,600     1,800    10,200    2,200     1,600      1,550      1,350    1,750    8,450
+     Toy            78         1,650     1,650     1,650     1,450     1,450     7,850    1,520     1,350      1,480      1,260    1,260    6,870
+     All          1,246       22,150    22,600    20,530    19,150    19,920   104,350   20,720    20,510     20,490     17,700   17,820   97,240
+
+
+D. Dataset Details                                                             Square function.
+                                                                                                       (
+Planar function.                                                                                           h, if t ≥ x ≥ −t,
+                                                                                                  z=
+                           z = ax + by + c.                                                                0, otherwise.
+
+   For each shape pair, we randomly sample a set of numbers                       For each shape pair, we randomly sample a set of numbers
+for coefficients a, b, and c, subject to                                       for coefficients t and h, subject to
+
+                            10 ≥ a ≥ −10,                                                                1 ≥ t > 0 and
+
+                      10 ≥ b ≥ −10, and                                                                      1 ≥ h > 0.
+
+                             1 ≥ c ≥ −1.                                       Pulse function.
+                                                                                           (
+                                                                                             h, if t ≥ x ≥ −t and t ≥ y ≥ −t,
+Sine function.                                                                        z=
+                                                                                             0, otherwise.
+                 z = h sin(ax + by + c) + k.
+                                                                                  For each shape pair, we randomly sample a set of numbers
+   For each shape pair, we randomly sample a set of numbers                    for coefficients t and h, subject to
+for coefficients a, b, c, h, and k, subject to
+                                                                                                         1 ≥ t > 0 and
+                           100 ≥ a ≥ −100,
+                                                                                                             1 ≥ h > 0.
+                           100 ≥ b ≥ −100,
+                                                                               Mesh cutting time. The average time for generating a
+                             1 ≥ c ≥ −1,
+                                                                               solid shape pair is around 18 seconds. The average time for
+                           1 ≥ h ≥ −1, and                                     generating a shell/hollow shape pair is around 24 seconds.
+                                                                               We note that while our data generation scheme can be applied
+                             1 ≥ k ≥ −1.
+                                                                               at each training iteration to generate new shape pairs, for
+                                                                               the sake of efficiency, we choose to collect a dataset and
+Parabolic function.
+                                                                               train the model on the generated dataset with random poses
+                      z = ax2 + by 2 + c.                                      applied on the fly at each training iteration.
+
+                                                                               Dataset statistics. We summarize the statistics of the Ge-
+   For each shape pair, we randomly sample a set of numbers                    ometric Shape Mating dataset in Table 4.
+for coefficients a, b, and c, subject to
+
+                            10 ≥ a ≥ −10,                                      E. Dataset Visual Examples
+                                                                                  We present visual examples of the Geometric Shape Mat-
+                      10 ≥ b ≥ −10, and
+                                                                               ing dataset in Figure 9 (bag), Figure 10 (bowl), Figure 11
+                             1 ≥ c ≥ −1.                                       (box), Figure 12 (hat), Figure 13 (jar), Figure 14 (mug), Fig-
+ure 15 (plate), Figure 16 (shoe), Figure 17 (sofa), Figure 18                The perfect match: 3d point cloud matching with smoothed
+(table), and Figure 19 (toy).                                                densities. In CVPR, 2019. 3
+                                                                        [13] Ian Goodfellow, Jean Pouget-Abadie, Mehdi Mirza, Bing
+                                                                             Xu, David Warde-Farley, Sherjil Ozair, Aaron Courville, and
+F. Limitations and Future Work                                               Yoshua Bengio. Generative adversarial nets. In NeurIPS,
+   While pairwise geometric shape mating is a core task to                   2014. 2
+                                                                        [14] GoogleResearch. Google scanned objects, 2021. 2, 6
+solve multi-part assembly, our current method is designed               [15] Abhinav Narayan Harish, Rajendra Nagar, and Shanmu-
+for mating two object parts. Future work can be extending                    ganathan Raman. Rgl-net: A recurrent graph learning frame-
+pairwise shape mating to multi-part shape mating. On the                     work for progressive part assembly. In WACV, 2022. 2
+other hand, our method currently assumes access to full point           [16] Jialei Huang, Guanqi Zhan, Qingnan Fan, Kaichun Mo, Lin
+clouds. A limitation of our method is mating two shapes                      Shao, Baoquan Chen, Leonidas Guibas, and Hao Dong. Gen-
+given only partial point clouds. Furthermore, if there are                   erative 3d part assembly via dynamic graph learning. In
+multiple possible mating configurations for a given pair of                  NeurIPS, 2020. 1, 2, 3
+                                                                        [17] Xun Huang, Ming-Yu Liu, Serge Belongie, and Jan Kautz.
+shapes, our model will only predict one solution. Future
+                                                                             Multimodal unsupervised image-to-image translation. In
+work can be developing methods that learn the distribution                   ECCV, 2018. 3
+of all possible solutions and predict shape mating configura-           [18] Alec Jacobson. Generalized matryoshka: Computational
+tions conditioned on an input signal (i.e., conditional shape                design of nesting objects. Computer Graphics Forum, 2017.
+mating).                                                                     1
+                                                                        [19] Alec Jacobson, Daniele Panozzo, et al. libigl: A simple C++
+References                                                                   geometry processing library, 2018. 5
+                                                                        [20] Zhenyu Jiang, Yifeng Zhu, Maxwell Svetlik, Kuan Fang, and
+ [1] Maneesh Agrawala, Doantam Phan, Julie Heiser, John Hay-                 Yuke Zhu. Synergies between affordance and geometry: 6-
+     maker, Jeff Klingner, Pat Hanrahan, and Barbara Tversky.                dof grasp detection via implicit representations. In RSS, 2021.
+     Designing effective step-by-step assembly instructions. ACM             3
+     TOG, 2003. 1                                                       [21] Benjamin Jones, Dalton Hildreth, Duowen Chen, Ilya Baran,
+ [2] Jimmy Lei Ba, Jamie Ryan Kiros, and Geoffrey E Hinton.                  Vladimir G Kim, and Adriana Schulz. Automate: A dataset
+     Layer normalization. arXiv, 2016. 9                                     and learning approach for automatic mating of cad assemblies.
+ [3] Gavin Barill, Neil G Dickson, Ryan Schmidt, David IW Levin,             ACM TOG, 2021. 2
+     and Alec Jacobson. Fast winding numbers for soups and              [22] R Kenny Jones, Theresa Barton, Xianghao Xu, Kai Wang,
+     clouds. ACM TOG, 2018. 5                                                Ellen Jiang, Paul Guerrero, Niloy J Mitra, and Daniel Ritchie.
+ [4] Paul J Besl and Neil D McKay. Method for registration of                Shapeassembly: Learning to generate programs for 3d shape
+     3-d shapes. TPAMI, 1992. 2, 3, 6                                        structure synthesis. ACM TOG, 2020. 2
+ [5] Sofien Bouaziz, Andrea Tagliasacchi, and Mark Pauly. Sparse        [23] Korrawe Karunratanakul, Jinlong Yang, Yan Zhang, Michael
+     iterative closest point. Computer Graphics Forum, 2013. 3, 6            Black, Krikamol Muandet, and Siyu Tang. Grasping field:
+ [6] Angel X Chang, Thomas Funkhouser, Leonidas Guibas, Pat                  Learning implicit representations for human grasps. In 3DV,
+     Hanrahan, Qixing Huang, Zimo Li, Silvio Savarese, Manolis               2020. 3
+     Savva, Shuran Song, Hao Su, et al. Shapenet: An information-       [24] Salman H Khan, Yulan Guo, Munawar Hayat, and Nick
+     rich 3d model repository. arXiv, 2015. 2, 6                             Barnes. Unsupervised primitive discovery for improved 3d
+ [7] Xuelin Chen, Hao Zhang, Jinjie Lin, Ruizhen Hu, Lin Lu, Qi-             generative modeling. In CVPR, 2019. 2
+     Xing Huang, Bedrich Benes, Daniel Cohen-Or, and Baoquan            [25] Diederik P Kingma and Jimmy Ba. Adam: A method for
+     Chen. Dapper: decompose-and-pack for 3d printing. ACM                   stochastic optimization. In ICLR, 2014. 7
+     TOG, 2015. 1                                                       [26] Diederik P Kingma and Max Welling. Auto-encoding varia-
+ [8] Haowen Deng, Tolga Birdal, and Slobodan Ilic. Ppfnet:                   tional bayes. In ICLR, 2014. 2
+     Global context aware local features for robust 3d point match-     [27] Hei Law, Yun Teng, Olga Russakovsky, and Jia Deng.
+     ing. In CVPR, 2018. 3                                                   Cornernet-lite: Efficient keypoint based object detection. In
+ [9] Shivin Devgon, Jeffrey Ichnowski, Michael Danielczuk,                   BMVC, 2020. 2
+     Daniel S Brown, Ashwin Balakrishna, Shirin Joshi, Ed-              [28] Youngwoon Lee, Edward S Hu, Zhengyu Yang, Alex Yin,
+     uardo MC Rocha, Eugen Solowjow, and Ken Goldberg. Kit-                  and Joseph J Lim. Ikea furniture assembly environment for
+     net: Self-supervised learning to kit novel 3d objects into novel        long-horizon complex manipulation tasks. In ICRA, 2021. 1,
+     3d cavities. In CASE, 2021. 1, 2                                        2
+[10] Kyle Genova, Forrester Cole, Avneesh Sud, Aaron Sarna, and         [29] Honghua Li, Ibraheem Alhashim, Hao Zhang, Ariel Shamir,
+     Thomas Funkhouser. Local deep implicit functions for 3d                 and Daniel Cohen-Or. Stackabilization. ACM TOG, 2012. 1
+     shape. In CVPR, 2020. 3                                            [30] Yichen Li, Kaichun Mo, Lin Shao, Minhyuk Sung, and
+[11] Kyle Genova, Forrester Cole, Daniel Vlasic, Aaron Sarna,                Leonidas Guibas. Learning 3d part assembly from a single
+     William T Freeman, and Thomas Funkhouser. Learning shape                image. In ECCV, 2020. 1, 2, 3, 4, 6, 7
+     templates with structured implicit functions. In ICCV, 2019.       [31] Or Litany, Emanuele Rodolà, Alexander M Bronstein,
+     3                                                                       Michael M Bronstein, and Daniel Cremers. Non-rigid puzzles.
+[12] Zan Gojcic, Caifa Zhou, Jan D Wegner, and Andreas Wieser.               Computer Graphics Forum, 2016. 1
+[32] Alice Lucas, Santiago Lopez-Tapia, Rafael Molina, and Agge-            coordinate space for category-level 6d object pose and size
+     los K Katsaggelos. Generative adversarial networks and per-            estimation. In CVPR, 2019. 2
+     ceptual losses for video super-resolution. TIP, 2019. 3           [49] Yue Wang and Justin M Solomon. Deep closest point: Learn-
+[33] Lars Mescheder, Michael Oechsle, Michael Niemeyer, Se-                 ing representations for point cloud registration. In ICCV,
+     bastian Nowozin, and Andreas Geiger. Occupancy networks:               2019. 3, 6, 7, 9
+     Learning 3d reconstruction in function space. In CVPR, 2019.      [50] Yue Wang, Yongbin Sun, Ziwei Liu, Sanjay E Sarma,
+     3, 5                                                                   Michael M Bronstein, and Justin M Solomon. Dynamic
+[34] Mehdi Mirza and Simon Osindero. Conditional generative                 graph cnn for learning on point clouds. ACM TOG, 2019. 3,
+     adversarial nets. arXiv, 2014. 2                                       9
+[35] Kaichun Mo, Shilin Zhu, Angel X. Chang, Li Yi, Subarna            [51] Karl DD Willis, Pradeep Kumar Jayaraman, Hang Chu, Yun-
+     Tripathi, Leonidas J. Guibas, and Hao Su. PartNet: A large-            sheng Tian, Yifei Li, Daniele Grandi, Aditya Sanghi, Linh
+     scale benchmark for fine-grained and hierarchical part-level           Tran, Joseph G Lambourne, Armando Solar-Lezama, et al.
+     3D object understanding. In CVPR, 2019. 2                              Joinable: Learning bottom-up assembly of parametric cad
+[36] Jeong Joon Park, Peter Florence, Julian Straub, Richard New-           joints. In CVPR, 2022. 2
+     combe, and Steven Lovegrove. Deepsdf: Learning continuous         [52] Kangxue Yin, Zhiqin Chen, Siddhartha Chaudhuri, Matthew
+     signed distance functions for shape representation. In CVPR,           Fisher, Vladimir G Kim, and Hao Zhang. Coalesce: Compo-
+     2019. 2, 3                                                             nent assembly by learning to synthesize connections. In 3DV,
+[37] Jeong Joon Park, Peter Florence, Julian Straub, Richard New-           2020. 2
+     combe, and Steven Lovegrove. Deepsdf: Learning continuous         [53] Yang You, Yujing Lou, Chengkun Li, Zhoujun Cheng, Liang-
+     signed distance functions for shape representation. In CVPR,           wei Li, Lizhuang Ma, Cewu Lu, and Weiming Wang. Key-
+     2019. 5, 9                                                             pointnet: A large-scale 3d keypoint dataset aggregated from
+[38] Adam Paszke, Sam Gross, Francisco Massa, Adam Lerer,                   numerous human annotations. In CVPR, 2020. 2, 4
+     James Bradbury, Gregory Chanan, Trevor Killeen, Zeming            [54] Kevin Zakka, Andy Zeng, Johnny Lee, and Shuran Song.
+     Lin, Natalia Gimelshein, Luca Antiga, Alban Desmaison,                 Form2fit: Learning shape priors for generalizable assembly
+     Andreas Köpf, Edward Yang, Zach DeVito, Martin Raison,                 from disassembly. In ICRA, 2020. 1, 2
+     Alykhan Tejani, Sasank Chilamkurthy, Benoit Steiner, Lu           [55] Andy Zeng, Pete Florence, Jonathan Tompson, Stefan Welker,
+     Fang, Junjie Bai, and Soumith Chintala. Pytorch: An im-                Jonathan Chien, Maria Attarian, Travis Armstrong, Ivan
+     perative style, high-performance deep learning library. In             Krasin, Dan Duong, Vikas Sindhwani, et al. Transporter
+     NeurIPS, 2019. 7                                                       networks: Rearranging the visual world for robotic manipula-
+[39] Charles R Qi, Hao Su, Kaichun Mo, and Leonidas J Guibas.               tion. In CoRL, 2020. 1
+     Pointnet: Deep learning on point sets for 3d classification and   [56] Andy Zeng, Kuan-Ting Yu, Shuran Song, Daniel Suo, Ed
+     segmentation. In CVPR, 2017. 3, 4                                      Walker, Alberto Rodriguez, and Jianxiong Xiao. Multi-view
+[40] Charles R Qi, Li Yi, Hao Su, and Leonidas J Guibas. Point-             self-supervised deep learning for 6d pose estimation in the
+     net++: Deep hierarchical feature learning on point sets in a           amazon picking challenge. In ICRA, 2017. 2
+     metric space. In NeurIPS, 2017. 3                                 [57] Qingnan Zhou and Alec Jacobson. Thingi10k: A dataset of
+[41] Vincent Sitzmann, Eric R Chan, Richard Tucker, Noah                    10,000 3d-printing models. In SGP, 2021. 2, 6
+     Snavely, and Gordon Wetzstein. Metasdf: Meta-learning             [58] Qian-Yi Zhou, Jaesik Park, and Vladlen Koltun. Fast global
+     signed distance functions. In NeurIPS, 2020. 2, 3                      registration. In ECCV, 2016. 3
+[42] Freyr Sverrisson, Jean Feydy, Bruno E Correia, and                [59] Jun-Yan Zhu, Taesung Park, Phillip Isola, and Alexei A Efros.
+     Michael M Bronstein. Fast end-to-end learning on protein               Unpaired image-to-image translation using cycle-consistent
+     surfaces. In CVPR, 2021. 1, 2                                          adversarial networks. In ICCV, 2017. 3
+[43] Anna Syberfeldt, Oscar Danielsson, Magnus Holm, and Lihui         [60] Minghan Zhu, Maani Ghaffari, and Huei Peng.
+     Wang. Visual assembling guidance using augmented reality.              Correspondence-free point cloud registration with so
+     Procedia Manufacturing, 2015. 2                                        (3)-equivariant implicit shape representations. In CoRL, 2022.
+[44] Shubham Tulsiani, Hao Su, Leonidas J. Guibas, Alexei A.                3
+     Efros, and Jitendra Malik. Learning shape abstractions by
+     assembling volumetric primitives. In CVPR, 2017. 2
+[45] Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszko-
+     reit, Llion Jones, Aidan N Gomez, Łukasz Kaiser, and Illia
+     Polosukhin. Attention is all you need. In NeurIPS, 2017. 2,
+     4, 9
+[46] Chen Wang, Roberto Martín-Martín, Danfei Xu, Jun Lv,
+     Cewu Lu, Li Fei-Fei, Silvio Savarese, and Yuke Zhu. 6-pack:
+     Category-level 6d pose tracker with anchor-based keypoints.
+     In ICRA, 2020. 2, 4
+[47] Fan Wang and Kris Hauser. Stable bin packing of non-convex
+     3d objects with a robot manipulator. In ICRA, 2019. 1
+[48] He Wang, Srinath Sridhar, Jingwei Huang, Julien Valentin,
+     Shuran Song, and Leonidas J Guibas. Normalized object
+    Input Point Clouds                       Ground Truth                 GNN Assembly                        NSM
+Figure 8. Qualitative results of pairwise shape mating. NSM predicts poses that accurately mate the two shapes together.
+Figure 9. Dataset visual examples. We present visual examples of the shape pairs in the bag category.
+Figure 10. Dataset visual examples. We present visual examples of the shape pairs in the bowl category.
+Figure 11. Dataset visual examples. We present visual examples of the shape pairs in the box category.
+Figure 12. Dataset visual examples. We present visual examples of the shape pairs in the hat category.
+Figure 13. Dataset visual examples. We present visual examples of the shape pairs in the jar category.
+Figure 14. Dataset visual examples. We present visual examples of the shape pairs in the mug category.
+Figure 15. Dataset visual examples. We present visual examples of the shape pairs in the plate category.
+Figure 16. Dataset visual examples. We present visual examples of the shape pairs in the shoe category.
+Figure 17. Dataset visual examples. We present visual examples of the shape pairs in the sofa category.
+Figure 18. Dataset visual examples. We present visual examples of the shape pairs in the table category.
+Figure 19. Dataset visual examples. We present visual examples of the shape pairs in the toy category.
+

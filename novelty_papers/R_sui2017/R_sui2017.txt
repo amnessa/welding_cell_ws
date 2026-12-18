@@ -1,0 +1,527 @@
+                                                      SUM: Sequential Scene Understanding and Manipulation
+                                                            Zhiqiang Sui          Zheming Zhou            Zhen Zeng            Odest Chadwicke Jenkins
+
+
+                                            Abstract— In order to perform autonomous sequential ma-
+                                         nipulation tasks, perception in cluttered scenes remains a criti-
+                                         cal challenge for robots. In this paper, we propose a probabilistic
+                                         approach for robust sequential scene estimation and manip-
+                                         ulation - Sequential Scene Understanding and Manipulation
+                                         (SUM). SUM considers uncertainty due to discriminative object
+arXiv:1703.07491v1 [cs.RO] 22 Mar 2017
+
+
+
+
+                                         detection and recognition in the generative estimation of the
+                                         most likely object poses maintained over time to achieve a
+                                         robust estimation of the scene under heavy occlusions and
+                                         unstructured environment. Our method utilizes candidates from
+                                         discriminative object detector and recognizer to guide the
+                                         generative process of sampling scene hypothesis, and each scene
+                                         hypotheses is evaluated against the observations. Also SUM
+                                         maintains beliefs of scene hypothesis over robot physical actions
+                                         for better estimation and against noisy detections. We conduct
+                                         extensive experiments to show that our approach is able to
+                                         perform robust estimation and manipulation.
+
+                                                               I. I NTRODUCTION
+                                            Perception is a critical capability to enable purposeful
+                                         goal-directed manipulation for autonomous robots, partic-
+                                         ularly in cluttered environments. Truly autonomous robot
+                                         manipulators need to be able to perceive the world, reason            Fig. 1: (Top) a robot using SUM for scene perception in the sorting of a
+                                                                                                               cluttered set of objects on a table into cleaning (right bin) and non-cleaning
+                                         over manipulation actions towards the goal, and carry out             categories (left bin). SUM performs perception by using (bottom left) RGB
+                                         these actions in terms of physical motion. Closing this loop          object recogition to inform (bottom right) sequential pose estimation from
+                                         for autonomous scene-level manipulation is now within reach           3D point cloud observations and the feasible grasp poses on the manipulated
+                                                                                                               object.
+                                         given the current advances in capable mobile manipulation
+                                         platforms (such as the Fetch platform shown in Fig. 1 and
+                                                                                                                  Existing formulations of axiomatic scene estimation im-
+                                         tractable task and motion planning. Without the ability to
+                                                                                                               pose several limiting assumptions that must be relaxed for
+                                         perceive in common unstructured environments, however, au-
+                                                                                                               viable autonomous manipulation. First, existing axiomatic
+                                         tonomous manipulation will remain restricted to simulation
+                                                                                                               scene estimators assume the identification of objects ob-
+                                         and highly controlled environments.
+                                                                                                               served in a scene are given or provided by an idealized
+                                            Previously, we addressed the problem of perception
+                                                                                                               object detection and recognition system. Object detection and
+                                         for goal-directed manipulation as axiomatic scene estima-
+                                                                                                               recognition [15], [12], [11] has greatly improved towards
+                                         tion [32], [33], sharing similar aims to existing work in scene
+                                                                                                               feasible general use, due in part to the renaissance in
+                                         estimation for manipulation of rigid objects [22], [23], [19],
+                                                                                                               convolutional neural networks. However, such recognition
+                                         [17], [6]. These methods take a generative multi-hypothesis
+                                                                                                               methods remain subject to substantial and inherent errors
+                                         approach to robustly inferring a tree-structured scene graph,
+                                                                                                               in discriminating false positive and negative detections. As
+                                         as object poses and directed inter-object relations, from
+                                                                                                               such, our robots will need to handle uncertainty due to
+                                         cluttered scenes observed as 3D point clouds. The inferred
+                                                                                                               such recognition errors in both its scene estimation and task
+                                         scene graph estimate can be expressed as parameterized
+                                                                                                               execution.
+                                         axioms that allow for interoperable symbolic task and motion
+                                         planning towards goals expressed as desired scenes in world              Second, scenes have been assumed to be static, where
+                                         space. We posit this pattern of symbolic task-level reasoning         scene state at each moment in time is effectively decoupled
+                                         using estimates from probabilistic perception will be as              sequentially from its past state. This assumption can be
+                                         applicable to scenes for autonomous manipulation as it has            prohibitively costly in terms of computation, as the dimen-
+                                         been for autonomous navigation.                                       sionality of scene state space grows exponentially with the
+                                                                                                               number of scene objects. We posit that robots can manage
+                                           Z. Sui, Z. Zhou, Z. Zeng and O.C. Jenkins are with the              this complexity by maintaining a belief of scene state over
+                                         Department of Electrical Engineering and Computer Science,
+                                         University of Michigan, Ann Arbor, MI, USA, 48109-2121                time informed by past beliefs, a manipulation process model,
+                                         [zsui|zhezhou|zengzhen|ocj]@umich.edu                                 and current object detections, as well as incorporation of
+physical and contextual constraints [10].                         estimation and manipulation through matching of known
+   Lastly, existing scene estimation often assumes some scene     3D geometries with an observed point cloud. However,
+structure, such as a canonical object orientation, a large flat   this method takes a bottom-up approach using a RANSAC
+surface support, or “stacking” as a single support surface        algorithm with Iterative Closest Point registration that neither
+per object. By maintaining belief sequentially and managing       requires nor uses a model of uncertainty.
+computational burden, our robots will be able to perform
+tractable inference in cluttered scenes with full six degree-     B. Object Recognition and Pose Estimation
+of-freedom object poses and an arbitrary number inter-object         We consider two categories of traditional methods for
+contacts and supports.                                            model-based object recognition and pose estimation into
+   In this paper, we propose Sequential Scene Understanding       two categories. First, feature-based methods, also known as
+and Manipulation (SUM) as a model for scene perception            descriptor-based methods, aim to match key features in the
+from RGBD sensing in sequential manipulation tasks. SUM           models to the scenes. Key features can be comprised of local
+considers uncertainty due to discriminative object detection      or global descriptors [1]. Using local features [16], [28], [26],
+and recognition in the generative estimation of the most          the pose of the object is estimated by first matching a set
+likely object poses maintained over time. Towards this end,       of extracted features from object model to the scene. Then,
+SUM utilizes the output of modern convolutional neural            every matching pair will go through the filtering process to
+networks [12] for object detection and recognition to guide       generate the final transformation. In contrast, methods using
+the generative process of sampling scene hypotheses within        global features [2], [20], [27] attempt to match features with
+a pose estimation process. Pose estimation is modeled as          high resistance to the variance of the object pose. The object
+a recursive Bayesian filter [8], [36] to maintain a belief        pose can be estimated by comparing those pose-preserving
+over object poses across a sequence of robot actions. We          features from the training phase with the features computed
+demonstrate the effectiveness and robustness of SUM with          from test scene. A limitation of feature-based methods is that
+respect to both perception and manipulation errors in a           the estimation quality will degrade as the number of objects
+cluttered tabletop scenario for an object sorting task with       (and clutter) in the scene increases due to occlusion of key
+a Fetch mobile manipulator.                                       features.
+                                                                     Alternatively, generative methods (or analysis by synthe-
+                    II. R ELATED W ORK
+                                                                  sis) attempt to find the state estimate that best describes
+A. Perception for Manipulation                                    the observed sensor input through iterating over compar-
+   We summarize a relevant subset of existing work with           isons with state hypotheses rendered into sensor readings.
+respect to perception for manipulation. The PR2 interac-          The Render-Match-Refine paradigm of Stevens and Bev-
+tive manipulation pipeline [5] segments objects from a            eridge [30] applied iterative optimization method to find
+flat tabletop surface through clustering of surface normals.      a rendering that best explain the input. Their early work
+This pipeline can perform relatively robust pick-and-place        demonstrated Render-Match-Refine for 2D images, relying
+manipulation for isolated, non-occluded, and non-touching         upon low-level feature extraction. Recent work uses convo-
+objects. For cluttered scenes, Narayanaswamy et al. [24]          lutional neural networks (CNNs) to compare rendered and
+perform pose and structure estimation of toy parts for flexible   observed images. Among this work, Krull et al. [18] cast
+assembly of structures. MOPED [6] is a framework for              the CNN as a probabilistic model to output energy value,
+objects detection and pose estimation using clustering of         where as work by Gupta et al. [13] directly output a coarse
+features from multi-views. Joho et al. [17] use a probabilistic   object pose and use ICP to refine it later. However, these
+generative model to model the spatial arrangement of objects      methods do not address multi-object pose estimation such as
+on a flat surface in the context of a table setting task.         in cluttered scenes.
+   Narayanan et al. [22], [23] are similar to our work on            Similarly building on the renaissance in CNNs, object de-
+estimation where they integrate exhaustive global reasoning       tection and recognition has greatly improved towards feasible
+with discriminatively-trained algorithm to perform scene          general use. The Region-based Convolutional Neural Net-
+estimation. However, their work assume the identification of      work method (R-CNN) [12] is a two-stage object detection
+objects are given or provided by an idealized object detection    system that integrates a high capacity CNN with bottom-up
+and recognition system in order to perform A* search.             region proposal methods, which has demonstrated excellent
+   In terms of sequential manipulation, the KnowRob sys-          detection accuracy.
+tem [35] performs task-directed manipulation at the scale of
+entire buildings by integrating different knowledge sources                      III. P ROBLEM F ORMULATION
+from a perception system, an internal knowledge base and             Given past RGBD observations (z0 , . . . , zt ) and robot ma-
+Internet repositories. Srivastava et al. [29] perform jointly     nipulation actions (u0 , . . . , ut ), our aim is to estimate the
+task and motion planning for goal-directed manipulation           scene as a collection of k objects, with object labels o,
+relying upon a hard-coded perception system. Cogsun et            2D image-space bounding boxes bt , and six DoF object
+al. [7] performs sequential manipulation for placing objects      poses qt . Note, k is the number of objects recognized in
+in a scene where the objects are separating on a clear table.     the scene. Object labels are strings containing a semantic
+Similar to SUM , Papasov et al. [25] perform sequential scene     identifier assumed to be a human-intuitive reference. In our
+Fig. 2: An overview of our SUM framework. Given an observation of the scene, pre-trained R-CNN object detector and recognizer output bounding
+boxes and object labels along with their confidence. Assuming that every object is independent with each other, we estimate the state of the scene by
+estimating the state of each object individually. The numbers in the figure denotes the value of each term that composes to the posterior probability of
+a hypothesized object state. Multiple object pose estimator can originate from the same bounding box, for example, both the ”shampoo” and ”clorox”
+pose estimator originates from the same bounding box, and clorox is selected as the correct estimate since it has higher p(xti ). More detail is explained in
+Section III and Equation 3.
+
+
+
+experiments, the manipulation actions ut are pick-and-place                                 object pose. The object detection factor p(bti |zt ) denotes the
+actions, which will invoke a motion planning process. How-                                  probability of object i being observed within the bounding
+ever, our formulation is general such that ut also applies to                               box bti given observation zt . The object recognition factor
+low level motor commands represented by joint torques, such                                 p(oi |bti , zt ) denotes the probability of this object having label
+as in scenarios for object tracking. The state of an individual                             oi given the observation zt inside the bounding box bti . These
+object i in the scene is represented as xti = {qti , bti , oi }. We                         distributions are generated as the output of a pre-trained
+assume that every object is independent of all other objects,                               discriminative object detector and recognizer that evaluates
+which implies there will be only one object with a given                                    all possibilities. The implementation of these detectors and
+label in the eventual inferred scene estimate. Independence                                 recognizers is as explained in Section IV. The pose belief
+between objects allows us to state this scene estimation                                    factor for a particular object oi is modeled over time by a
+problem as:                                                                                 recursive Bayesian filter, as illustrated in Figure 3. The belief
+                                                                                            over the object pose qti at time t is estimated as:
+                                                         k
+              p(xt1 , · · · , xtk |z0:t , u1:t ) = ∏ p(xti |z0:t , u1:t )             (1)
+                                                       i=1
+                                                                                               Bel(qti ) ∝
+where, for each object, the posterior probability is                                                                    Z
+                                                                                               p(zt |qti , bti , oi )       p(qti |qt−1
+                                                                                                                                    i                          i
+                                                                                                                                        , ut , bti , oi ) Bel(qt−1    i
+                                                                                                                                                                   )dqt−1   (4)
+    p(xti |z0:t , u1:t )                                                                       |      {z           }     i
+                                                                                                                        qt−1 |        {z               }
+                                                                                               observation model                 action model
+                     =p(qti , bti , oi |z0:t , u1:t )
+                                                                                              Further explanations of the observation likelihood function
+                     =p(bti |z0:t , u1:t )p(oi |bti , z0:t , u1:t )·                        and the action model are in section IV.
+                           p(qti |bti , oi , z0:t , u1:t )                            (2)
+                                                                                            A. Data Association
+                     = p(bti |zt ) p(oi |bti , zt ) p(qti |bti , oi , z0:t , u1:t )   (3)
+                           | {z } |           {z       }|         {z             }            Across all objects, this Bayesian filtering framework also
+                           detection recognition               Bel(qti )
+                                                                                            requires a data association process to correspond previous
+   using the statistical chain rule and independence assump-                                object estimators with the current detection and recognition.
+tions to yield Equations 2 and 3, respectively. Equation 3                                  Data association for SUM maintains independent filters for
+represents the factoring of the scene estimation problem                                    each possible object, which are spawned or terminated based
+into object detection, object recognition, and belief over                                  on object detection and recognition. At the initial instance
+                                                                               B. Particle Filtering
+                                                                                  Particle filtering is employed with each object estimator
+                                                                               T i to infer the pose qti of object i. A particle filter is a
+                                                                               means of inference for the sequential Bayesian filter in Eq. 4
+                                                                               through an approximation consisting of n weighted particles,
+                                                                                  i     ( j)              ( j)            i
+                                                                               {qt j , wt }nj=1 . Weight wt for particle qt j is expressed as:
+
+                                                                                         Bel(qti ) ∝
+                                                                                                                            i
+                                                                                         p(zt |qti , bti , oi ) ∑ p(qt j |qt−1
+                                                                                                                            j   i
+                                                                                                                               , ut , bti , oi )Bel(qt−1
+                                                                                                                                                     i
+                                                                                                                                                         )    (6)
+                                                                                                                j
+
+                                                                                  as described by Dellaert et al. [8]. The initial belief of
+                                                                               object pose is uniform. At each time instance, the weight
+                                                                               of each hypothesis is computed, normalized to one, and
+Fig. 3: Graphical model for estimating pose of a particular object oi          resampled based on importance into an updated set of n
+given observations, actions. The bounding box and object label hypothesis
+at each frame is based on object detection, recognition and data association   particles:
+                                                                                                         ( j)   i     ij
+as explained in Section IV.                                                                     qti ∼ ∑ wt−1 p(qt j |qt−1 , ut )         (7)
+                                                                                                                    j
+of time t = 0, the number of objects k is estimated by                            Before each robot action, we apply iterated likelihood
+thresholding on the detection and recognition results for the                  weighting [21] to estimate the distribution of the object pose
+initial observation z0 . For each recognized object oi along                   given the bounding box and the object label. This serves as
+with its bounding box bi0 , we will assign an object pose                      a bootstrap filter, where the state transition in action model
+estimator to localize the object within the region defined by                  is replaced by a zero-mean Gaussian noise.
+bi0 . When the robot manipulates the objects in the scene for                     Our observation likelihood function measures how well a
+the next action u1 , the objects poses change as a result. To                  particle’s rendered point cloud explains the observation point
+decide within which region that each object pose estimator                     cloud. The observation model of this particle filter uses the
+should continue to localize the object oi , there is a data                                                                                 i
+                                                                               z-buffer of a 3D graphics engine to render each particle qt j
+association stage where it is associated to a bounding box
+                                                                               into a depth image for comparison with the observation. This
+bi1 detected at time t = 1 after the robot action. Thus after                                                ( j)
+                                                                               depth image, represented as ẑt , is backprojected into a point
+every robot action ut , the robot receives a new observation                           ( j)
+zt , a data association stage takes care of associating each                   cloud r̂t in the camera frame to simulate the camera model.
+object estimator T i with a bounding box bt detected in zt .                   The observation likelihood for each particle hypothesis with
+More details on data association and when to terminate or                      respect to the point cloud rt associated with the observation
+add an object estimator is discussed in section IV.                            zt is then expressed as:
+                                                                                                                                                 ( j)
+                                                                                        i
+                                                                                                             ∑a,b∈r̂( j) INLIERS(rt (a, b), r̂t (a, b))
+                        IV. M ETHODOLOGY                                         p(zt |qt j , bti , oi ) =              t
+                                                                                                                                                              (8)
+                                                                                                                                    Nzt
+A. Object Detection and Recognition                                            where a and b are 2D indices in the rendered point cloud
+                                                                                 ( j)
+                                                                               r̂t , Nzt is the total number of points in the observation point
+   The SUM model above is agnostic to the specific al-
+                                                                               cloud and
+gorithms for objects detection and recognition as long as                                                    (
+distributions of possible object bounding boxes b and labels                                                    1, if kp − p0 k2 < ε
+o can be generated. Specifically, each proposed detection of                               INLIERS(p, p0 ) =                                (9)
+                                                                                                                0, otherwise
+an object will have an bounding box in the image space
+with a probability of belonging to one of N object labels in                   Thus, if the Euclidean distance between an observed point
+the training database. For each generated bounding box at                      and a rendered point are within a certain sensor resolution
+time t, we filter out an object proposal ol , 1 ≤ l ≤ N, if its                ε, total number of inliers will increment by 1.
+confidence is smaller than a certain ratio σc of the maximum                      A robot manipulation action is represented by
+confidence in this bounding box:                                               u( j, φ pick , φ place ). This pick-and-place action is parametrized
+                                                                               by the target object index j, object pick and place pose
+                  p(ol |z0 , b) < max p(ol |z0 , b) · σc                (5)    φ pick , φ place . For a particular object oi , we use Gaussian
+                                    ol
+                                                                               components to model how the object pose qti will change
+                                                                               from qt−1  i    after a robot action ut ( j, φ pick , φ place ),
+where σc ∈ (0 . . . 1). The number of recognized objects k is
+determined by the above thresholding procedure. An object                        p(qti |qt−1
+                                                                                         i
+                                                                                             , ut ( j, φ pick , φ place ), bti , oi )
+pose estimator T i is associated to each recognized object i                            (
+and its corresponding bounding box bi0 and object label oi                                 w1 N (φ place , σ12 ) + w2 N (qt−1       i , σ 2 ), if i = j
+                                                                                                                                         2
+                                                                                                                                                             (10)
+                                                                                    ∝            i        2
+pair.                                                                                      N (qt−1 , σ3 ),                                     if i 6= j
+If the action ut is targeted on object oi , then either the
+action succeeds and the object is moved to the place pose
+φ place with uncertainty characterized by σ12 , or the action
+fails and the object stays at its previous pose qt−1 with
+uncertainty characterized by σ22 . If the action ut is not
+targeted on object oi , then we assume that the object stays at
+                   i
+its previous pose qt−1   with uncertainty characterized by σ32 .
+In cases where the action fails due the manipulated object
+                                                                                              (a)                                     (b)
+being accidentally mishandled, the new pose qt far from its
+previous pose qt−1 or its expected pose from manipulation
+success. This possibility is currently not modeled. Instead,
+data association will handle this object through the spawning
+of a new estimator.
+C. Data Association
+   Data association is needed to associate each currently de-
+tected object bounding box with at most one object estimator
+                                                                                              (c)                                     (d)
+at each moment in time. We use a greedy algorithm for
+our data association problem, which yields similar results                    Fig. 4: The SUM dataset objects (a). Eight of these objects in a cluttered
+at lower computational cost compared to the Hungarian                         scene (b) viewed as an observed depth image (c) and as ground truth (d).
+algorithm (as reported by Breitenstein et al. [4]). First, a
+matching score matrix S of every pair (T i , btl ) of object                     For particle filtering, we employed the CUDA-OpenGL
+estimator and bounding box is calculated, with the matching                   interoperation to render all particles in a single render buffer
+score defined as                                                              on the GPU and can be accessed by the CUDA kernels to
+                                                                              compute the weights for particles. The major computation
+         s(T i , btl ) = IoU(bt−1
+                              i
+                                  , btl )p(btl |zt )p(oi |btl , zt )   (11)
+                                                                              is operated on directly on GPU and there is very few data
+which consists of three factors: the overlap between btl and                  transfer between GPU and CPU memory. This provides a
+  i
+bt−1  by Intersection over Union (IoU), the likelihood of an                  tractable solution for us to employ more particles to sample
+object to be in bounding box btl , the likelihood of object                   hypothesized objects.
+                                                ∗    ∗
+oi inside the bounding box btl . The pair (T i , btl ) with the                  Manipulation actions used TRAC-IK [3] to generate the
+maximum score in S is selected as an established association.                 joint states of the arm given the pose of the end-effector
+                                                               ∗
+The rows and columns belonging to the object estimator T i                    and MoveIt![31] to perform motion planning afterwards.
+                          l ∗
+and the bounding box bt are removed from S. This process                      Based on methods proposed by ten Pas and Platt [34], a
+is repeated until no further pairing is possible. In the end, we              custom grasp planning pipeline was developed to evaluate
+only keep the established associations with a matching score                  all possible grasp candidates based on the Darboux frame
+above a chosen threshold. A new object estimator is spawned                   (surface normal and principal curvature axes) of each object
+for a bounding box btl not associated with any existing object                vertex.
+estimators. An object estimator will be terminated if it is
+not associated with any bounding boxes for K consecutive                                                  VI. R ESULTS
+frames.
+                                                                                 We first examined SUM on single scenes where estimates
+                      V. I MPLEMENTATION                                      static images without robot actions. We compare SUM with a
+   Our implementation of SUM uses R-CNN in a manner                           local descriptor, Fast Point Feature Histograms (FPFH) [27],
+that divides object detection problem into two stages: a)                     on 10 test scenes of cluttered unstructured environment.
+image proposal generation, and b) proposal classification. R-                 For sequential manipulation, eight experiments for sorting
+CNN was chosen because of its suitability for small datasets                  objects into two groups were performed with a Fetch mobile
+and relatively high accuracy. The baseline image proposals                    manipulation robot.
+generation method used by R-CNN, selective search [37],                          SUM was run on a Ubuntu 14.04 system with an Titan
+was replaced for Edge Boxes [38] due to its computational                     X Graphics card and CUDA 7.5with 625 particles and 25
+efficiency and recall [14]. The Edge Box method is an edge-                   resampling iterations for all trials. σc is set to 0.1. Sensor
+based proposal generation method which applies a score                        resolution ε is set to 0.008 in meters. σ1 , σ2 and σ3 are
+function to evaluate the completeness of contours that contain                set to 0.04, 0.02, 0.01 respectively. A custom dataset of 15
+in a certain bounding box. By implementing structured                         household objects (Figure 4) was used for testing, as well
+decision tree, the evaluation process for a huge number of                    as 3D model generation. For CNN training, 8-10 streams
+candidate boxes can be performed in a second. A Softmax                       of each object in the dataset was captured in a variety
+layer was used for the final label output layer rather than a                 of different poses with different backgrounds. The whole
+separate SVM.                                                                 training dataset contains 8366 ground truth images and 60563
+                                                                              B. Estimation and Manipulation on Sequential Scenes
+                                                                                 In the manipulation evaluation, the robot must sort object
+                                                                              on a cluttered tabletop into cleaning and non-cleaning cate-
+                                                                              gories by picking and placing the object into the right or left
+                                                                              bin. In order to make a natural unstructured scene, we avoid
+                                                                              manually placing objects in the scene by indiscriminately
+                                                                              pouring the objects onto the cluttered table. After scene
+                                                                              estimation by SUM , the object with the most likely estimate
+                 (a)                                       (b)
+                                                                              is selected to be grasped and sorted into the appropriate bin.
+                                                                              No matter whether the robot succeeds or not, SUM updates
+                                                                              the pose hypotheses by the action model, associates the
+                                                                              object estimators with current detection results and estimates
+                                                                              the scene iteratively.
+                                                                                 The manipulation results are shown in Table I. Each scene
+                                                                              contains five recognizable objects. We evaluate the method
+                                                                              by the completion ratio of each sequence shown in the last
+                                                                              row of the table. The completion ratio is how much the
+                 (c)                                       (d)
+                                                                              recognizable objects on the table are successfully sorted by
+Fig. 5: The plots compare the performance between our method SUM              the robot. The robot successfully completed six out of eight
+and FPFH with respect to the accuracy of correct poses. In each plot, there   sequences. In sequence(a), failure occured when robot was
+is a fixed translation error bound (1cm, 5cm, 10cm and 20cm), the x-axis      trying to pick up ”downy”, it swept ”sugar can” onto the
+is the changing rotation error bound and the y-axis is the percentage of
+the correct poses. Each point in the plot shows the accuracy of correctly     ground. In sequence(f), the robot failed to pick up “waterpot”
+localized objects with a fixed translation and rotation error bound.          as the feasible grasp poses are out of joint limits of the arm.
+                                                                              As shown in the second row, a manipulation action error
+background images. The Caffenet model [15] was used for                       occurs about once on average per trial. Despite such errors,
+network fine-tuning, which was trained on ImageNet [9].                       SUM performs robustly to not only detection uncertainties
+                                                                              but also manipulation failures. As shown in Figure 7, there
+A. Single Scene Estimation                                                    is a manipulation error in the fourth action of the sequence,
+                                                                              where the “spray bottle” slipped from the gripper. SUM
+   SUM was evaluated and compared with FPFH on 10
+                                                                              subsequently estimated this object again and the robot picked
+single scenes, with 10 trials each, with respect to the ac-
+                                                                              it up successfully.
+curacy of estimated object poses.We compute the accuracy
+of correct poses over all the test scenes and all the runs.
+                                                                                                      VII. C ONCLUSION
+Accuracy is defined as the number of correctly localized
+objects over the total number of detection true positives                        In this paper, we propose SUM as a combined gen-
+from the RCNN object detector, where a true positive has                      erative and discriminative approach to robust sequential
+IoU greater than 0.5 between estimated and ground truth                       scene estimation and manipulation. SUM utilizes output from
+bounding boxes. We deem an object as correctly localized                      discriminative object detector and recognizer to guide the
+if its translation error and rotation error fall with chosen                  generative process of sampling scene hypothesis for 6DOF
+error bounds. The translation error is the Euclidean distance                 pose estimation. By maintaining a belief over object poses
+between estimated object position (x, y, z) and ground truth                  over a sequence robot actions, SUM is able to perform robust
+pose (xgt , ygt , zgt ) and the orientation error is the shortest             estimation and manipulation in a cluttered and unstructured
+angle error between estimate object (roll, pitch, yaw) and                    tabletop scenario.
+ground truth (rollgt , pitchgt , yawgt ).
+   The four plots in Fig. 5 depict the comparison between                                                 R EFERENCES
+SUM and the baseline method. In each plot, there is a fixed
+                                                                               [1] A. Aldoma, Z.-C. Marton, F. Tombari, W. Wohlkinger, C. Potthast,
+translation error bound (1cm, 5cm, 10cm and 20cm) and the                          B. Zeisl, R. B. Rusu, S. Gedikli, and M. Vincze. Point cloud library.
+x-axis is the changing rotation error bound. The y-axis is                         IEEE Robotics & Automation Magazine, 1070(9932/12), 2012.
+the percentage of the correct poses. We can see in Fig. 5a,                    [2] A. Aldoma, F. Tombari, R. B. Rusu, and M. Vincze. Our-cvfh–
+                                                                                   oriented, unique and repeatable clustered viewpoint feature histogram
+5b and 5c, our method performs better than FPFH in the                             for object recognition and 6dof pose estimation. In Joint DAGM
+small error bounds (translation error smaller than 1cm, 5cm                        (German Association for Pattern Recognition) and OAGM Symposium,
+10cm). SUM can also reject false positives from detection                          pages 113–122. Springer, 2012.
+                                                                               [3] P. Beeson and B. Ames. Trac-ik: An open-source library for improved
+results. Fig 6 shows two examples of how SUM corrected                             solving of generic inverse kinematics. In IEEE-RAS International
+false positives from detection results. We also calculated the                     Conference on Humanoid Robots, 2015.
+mean ratio of rejected detection false positives. The mean                     [4] M. D. Breitenstein, F. Reichlin, B. Leibe, E. Koller-Meier, and
+                                                                                   L. Van Gool. Robust tracking-by-detection using a detector confidence
+ratio of rejected detection false positives over all the test                      particle filter. In Computer Vision, 2009 IEEE 12th International
+scenes is 0.84 and the standard error over 10 runs is 0.0126.                      Conference on, pages 1515–1522. IEEE, 2009.
+                           (a)                                                 (b)                                               (c)
+
+
+
+
+                          (d)                                                  (e)                                                (f)
+Fig. 6: (a)(d) The detection results from EgdeBox and R-CNN object detector . (b)(e) Intermediate results from SUM which contain false positive
+estimation (c) The scene estimate result of (a) after thresholding, correct the false positives: two ”spray bottle”, a ”shampoo” and a ”sugar”. (f) The scene
+estimate result of (d), correct the false positives: ”ranch”, ”waterpot”, ”spray bottle” and ”tide”.
+
+
+                         Sequence(a)      Sequence(b)     Sequence(c)      Sequence(d)         Sequence(e)      Sequence(f)    Sequence(g)      Sequence(h)
+       Number of
+      total objects
+                                 5              5               5                    5               5               5                  5             5
+     Number of
+  Manipulation Errors
+                                 1              1               2                    0               0               1                  1             0
+     Number of
+  Manipulation Trials
+                                 4              6               7                    5               5               5                  6             5
+      Completion
+        Ratio
+                                0.80           1.0             1.0                   1.0            1.0             0.8                 1.0          1.0
+
+
+TABLE I: The tables shows results of manipulation experiments for 8 sequences. The first row shows the number of object in each scene. Row two
+and three show the the count for the manipulation errors and trials for the sequence. The last row shows the ratio of how much the recognizable objects
+on the table are successfully sorted by the robot.
+
+
+
+ [5] M. Ciocarlie, K. Hsiao, E. G. Jones, S. Chitta, R. B. Rusu, and I. A.                32(9):1627–1645, 2010.
+     Şucan. Towards reliable grasping and manipulation in household                 [12] R. Girshick, J. Donahue, T. Darrell, and J. Malik. Rich feature
+     environments. In Experimental Robotics, pages 241–252. Springer                      hierarchies for accurate object detection and semantic segmentation.
+     Berlin Heidelberg, 2014.                                                             In Proceedings of the IEEE conference on computer vision and pattern
+ [6] A. Collet, M. Martinez, and S. S. Srinivasa. The moped framework:                    recognition, pages 580–587, 2014.
+     Object recognition and pose estimation for manipulation. Int. J. Rob.           [13] S. Gupta, P. Arbeláez, R. Girshick, and J. Malik. Inferring 3d object
+     Res., 30(10):1284–1306, Sept. 2011.                                                  pose in rgb-d images. arXiv preprint arXiv:1502.04652, 2015.
+ [7] A. Cosgun, T. Hermans, V. Emeli, and M. Stilman. Push planning                  [14] J. Hosang, R. Benenson, and B. Schiele. How good are detection
+     for object placement on cluttered table surfaces. In 2011 IEEE/RSJ                   proposals, really? arXiv preprint arXiv:1406.6962, 2014.
+     International Conference on Intelligent Robots and Systems, pages               [15] Y. Jia, E. Shelhamer, J. Donahue, S. Karayev, J. Long, R. Girshick,
+     4627–4632, 2011.                                                                     S. Guadarrama, and T. Darrell. Caffe: Convolutional architecture for
+ [8] F. Dellaert, D. Fox, W. Burgard, and S. Thrun. Monte carlo localization              fast feature embedding. In Proceedings of the 22nd ACM international
+     for mobile robots. In IEEE International Conference on Robotics and                  conference on Multimedia, pages 675–678. ACM, 2014.
+     Automation (ICRA 1999), May 1999.                                               [16] A. E. Johnson and M. Hebert. Using spin images for efficient object
+ [9] J. Deng, W. Dong, R. Socher, L.-J. Li, K. Li, and L. Fei-Fei. ImageNet:              recognition in cluttered 3d scenes. IEEE Transactions on pattern
+     A Large-Scale Hierarchical Image Database. In CVPR09, 2009.                          analysis and machine intelligence, 21(5):433–449, 1999.
+[10] K. Desingh, O. C. Jenkins, L. Reveret, and Z. Sui. Physically                   [17] D. Joho, G. D. Tipaldi, N. Engelhard, C. Stachniss, and W. Burgard.
+     plausible scene estimation for manipulation in clutter. In IEEE-RAS                  Nonparametric bayesian models for unsupervised scene analysis and
+     International Conference on Humanoid Robots (Humanoids 2016),                        reconstruction. In Proceedings of Robotics: Science and Systems,
+     2016.                                                                                Sydney, Australia, July 2012.
+[11] P. F. Felzenszwalb, R. B. Girshick, D. McAllester, and D. Ramanan.              [18] A. Krull, E. Brachmann, F. Michel, M. Ying Yang, S. Gumhold, and
+     Object detection with discriminatively trained part-based models.                    C. Rother. Learning analysis-by-synthesis for 6d pose estimation in
+     IEEE transactions on pattern analysis and machine intelligence,                      rgb-d images. In Proceedings of the IEEE International Conference
+                                                                                      domain. In Robotics and Automation (ICRA), 2011 IEEE International
+                                                                                      Conference on, pages 4854–4860. IEEE, 2011.
+                                                                                 [25] C. Papazov, S. Haddadin, S. Parusel, K. Krieger, and D. Burschka.
+                                                                                      Rigid 3d geometry matching for grasping of known objects in clut-
+                                                                                      tered scenes. The International Journal of Robotics Research, page
+                                                                                      0278364911436019, 2012.
+                                                                                 [26] R. B. Rusu, N. Blodow, and M. Beetz. Fast point feature histograms
+                                                                                      (fpfh) for 3d registration. In Robotics and Automation, 2009. ICRA’09.
+                                                                                      IEEE International Conference on, pages 3212–3217. IEEE, 2009.
+                                                                                 [27] R. B. Rusu, G. Bradski, R. Thibaux, and J. Hsu. Fast 3d recognition
+                                                                                      and pose using the viewpoint feature histogram. In Intelligent Robots
+                                                                                      and Systems (IROS), 2010 IEEE/RSJ International Conference on,
+                                                                                      pages 2155–2162. IEEE, 2010.
+                                                                                 [28] R. B. Rusu, Z. C. Marton, N. Blodow, and M. Beetz. Persistent point
+                                                                                      feature histograms for 3d point clouds. In Proc 10th Int Conf Intel
+                                                                                      Autonomous Syst (IAS-10), Baden-Baden, Germany, pages 119–128,
+                                                                                      2008.
+                                                                                 [29] S. Srivastava, L. Riano, S. Russell, and P. Abbeel. Using classical
+                                                                                      planners for tasks with continuous operators in robotics. In Proceed-
+                                                                                      ings of the ICAPS Workshop on Planning and Robotics (PlanRob),
+                                                                                      2013.
+                                                                                 [30] M. R. Stevens and J. R. Beveridge. Localized scene interpretation
+                                                                                      from 3d models, range, and optical data. Computer Vision and Image
+                                                                                      Understanding, 80(2):111–129, 2000.
+                                                                                 [31] I. A. Sucan and S. Chitta. Moveit! Online Availabl e: http://moveit.
+                                                                                      ros. org, 2013.
+                                                                                 [32] Z. Sui, O. C. Jenkins, and K. Desingh. Axiomatic particle filtering
+                                                                                      for goal-directed robotic manipulation. In International Conference
+                                                                                      on Intelligent Robots and Systems (IROS 2015), Hamburg, Germany,
+                                                                                      Oct 2015.
+                                                                                 [33] Z. Sui, L. Xiang, O. C. Jenkins, and K. Desingh. Goal-directed robot
+                                                                                      manipulation through axiomatic scene estimation. The International
+                                                                                      Journal of Robotics Research, 36(1):86–104, 2017.
+                                                                                 [34] A. Ten Pas and R. Platt. Localizing handle-like grasp affordances in
+                                                                                      3d point clouds. In Experimental Robotics, pages 623–638. Springer,
+                                                                                      2016.
+                                                                                 [35] M. Tenorth and M. Beetz. Knowrob: A knowledge processing infras-
+                                                                                      tructure for cognition-enabled robots. Int. J. Rob. Res., 32(5):566–590,
+                                                                                      Apr. 2013.
+                                                                                 [36] S. Thrun, W. Burgard, and D. Fox. Probabilistic robotics. MIT press,
+                                                                                      2005.
+                                                                                 [37] J. R. Uijlings, K. E. van de Sande, T. Gevers, and A. W. Smeulders.
+                                                                                      Selective search for object recognition. International journal of
+                                                                                      computer vision, 104(2):154–171, 2013.
+                                                                                 [38] C. L. Zitnick and P. Dollár. Edge boxes: Locating object proposals
+                                                                                      from edges. In European Conference on Computer Vision, pages 391–
+Fig. 7: Sequential manipulation by a robot to sort 5 objects on a cluttered           405. Springer, 2014.
+tabletop into two bins: cleaning (right bin) and non-cleaning (left bin). From
+the left to right is the detection results from RCNN object detector, most
+likely object from SUM , computed collision-free grasp poses and robot
+manipulating the object in action. Our system estimated and manipulated
+“tide”, “scotch brite”, “spray bottle”, “sugar” and “toy” sequentially.
+
+
+     on Computer Vision, pages 954–962, 2015.
+[19] Z. Liu, D. Chen, K. M. Wurm, and G. von Wichert. Table-top scene
+     analysis using knowledge-supervised mcmc. Robotics and Computer-
+     Integrated Manufacturing, 33:110 – 123, 2015. Special Issue on
+     Knowledge Driven Robotics and Manufacturing.
+[20] Z.-C. Marton, D. Pangercic, N. Blodow, and M. Beetz. Combined 2d–
+     3d categorization and classification for multimodal perception systems.
+     The International Journal of Robotics Research, 30(11):1378–1402,
+     2011.
+[21] S. J. McKenna and H. Nait-Charif. Tracking human motion using
+     auxiliary particle filters and iterated likelihood weighting. Image and
+     Vision Computing, 25(6):852–862, 2007.
+[22] V. Narayanan and M. Likhachev. Discriminatively-guided deliberative
+     perception for pose estimation of multiple 3d object instances. In
+     Proceedings of Robotics: Science and Systems, AnnArbor, Michigan,
+     June 2016.
+[23] V. Narayanan and M. Likhachev. Perch: perception via search for
+     multi-object recognition and localization. In Robotics and Automation
+     (ICRA), 2016 IEEE International Conference on, pages 5052–5059.
+     IEEE, 2016.
+[24] S. Narayanaswamy, A. Barbu, and J. M. Siskind. A visual language
+     model for estimating object pose and structure in a generative visual
+

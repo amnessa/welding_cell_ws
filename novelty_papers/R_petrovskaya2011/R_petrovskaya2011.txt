@@ -1,0 +1,1157 @@
+IEEE TRANSACTIONS ON ROBOTICS                                                                                                                            1
+
+
+
+
+               Global Localization of Objects via Touch
+                                                 Anna Petrovskaya and Oussama Khatib
+
+
+
+   Abstract—Humans are capable of manipulating objects based
+solely on the sense of touch. For robots to achieve the same
+feat in unstructured environments, global localization of objects
+via touch is required. Bayesian approaches provide means for
+coping with uncertainties of the real world, but estimation of the
+Bayesian posterior for the full 6DOF global localization problem
+is computationally prohibitive. We propose an efficient Bayesian
+approach termed Scaling Series. It is capable of solving the full
+problem reliably in real time. This is a Monte Carlo approach,
+that performs a series of successive refinements coupled with
+annealing. We also propose an analytical measurement model,
+which can be computed efficiently at run time for any object
+represented as a polygonal mesh. Extensive empirical evaluation
+shows that Scaling Series drastically outperforms prior ap-
+proaches. We demonstrate general applicability of the approach
+on five common solid objects, which are rigidly fixed during the
+experiments. We also consider 6DOF localization and tracking
+of free standing objects that can move during tactile exploration.
+
+   Index Terms—force and tactile sensing, localization, Bayesian             Fig. 1. In our experiments robots manipulate objects based solely on
+state estimation                                                             the sense of touch. Global initial uncertainty is assumed in 6DOF.
+                                                                             The photo shows the robot interacting with one of the five objects
+                                                                             used in our experiments: the cash register.
+                         I. I NTRODUCTION
+                                                                             (∼ 1 second) and reliably (≥ 99%). The approach is a
+I   N ORDER to carry out manipulation tasks in real world
+    environments, robots need to perceive objects around them
+based on sensory information. Although for robots the use
+                                                                             Bayesian Monte Carlo technique coupled with annealing. It
+                                                                             performs multiple iterations over the data, gradually scaling
+of vision has been studied in more depth [1], humans rely                    the precision from low to high. For each iteration, the number
+heavily on the sense of touch for manipulation tasks [2].                    of particles is selected automatically based on the complexity
+In fact humans are capable of manipulating objects based                     of the annealed posterior. 2
+solely on the sense of touch. Working towards this ability in                   We show that Scaling Series works in both fully-constrained
+robots, we consider global localization of solid objects via                 uni-modal scenarios and under-constrained multi-modal sce-
+touch (Fig. 1). Gaining this ability would allow robots to                   narios. The latter arise at early stages of tactile exploration,
+operate in environments where vision is not available, such                  when insufficient data have been collected to fully constrain
+as smoke filled rooms or muddy water, or it could be used in                 the problem. We also consider free-standing objects, which can
+combination with vision to improve overall perception.                       move during tactile exploration. To our knowledge, full 6DOF
+   Early tactile perception algorithms date back to the 1980s                Bayesian estimation for this case has not been addressed in
+(e.g. [3]–[5]) as we discuss in the next section. Recent work                prior art.
+has focused on tactile perception in uncertain environments.                    In addition, we present an analytical measurement model for
+However, in uncertain conditions object localization requires                tactile perception that can be used for any object represented
+the estimation of a probability distribution over the space of               as a polygonal mesh. Unlike sampling based models, this
+all 6DOF1 poses of the object. When initial uncertainty is                   model can be computed quickly at run time and does not
+high, this estimation is very expensive computationally. For                 require training ahead of time. Due to its differentiability, the
+this reason, most approaches limit the DOFs and/or initial                   presented model allows for efficient estimation.
+uncertainty [6]–[8].                                                            Our approach is easily applicable to any object represented
+   To overcome the computational challenge, we propose a                     as a polygonal mesh. We demonstrate its portability on five
+principled approach — termed Scaling Series (SS) — that                      common rigid objects (Fig. 2). High initial uncertainty is
+solves the full global 6DOF localization problem efficiently                 assumed in the experiments: 400mm in position with unre-
+   A. Petrovskaya and O. Khatib are with the Computer Science Department,      2 Earlier versions of this paper appeared at ICRA 2006 [9] and at an
+Stanford University, Stanford, CA 94305, USA e-mail: anya@cs.stanford.edu,   RSS workshop in 2007 [10]. In addition to the material presented in earlier
+ok@cs.stanford.edu.                                                          versions, we provide a sound theoretical foundation for the approach including
+   Manuscript received August 11, 2010; revised January 23, 2011; accepted   proofs of convergence and considerations for parameter selection. We also
+March 28, 2011. The official version of this paper is available online at    provide an in-depth evaluation of the algorithm features and significantly
+http://ieeexplore.ieee.org.                                                  expand comparisons to prior art. Moreover, we include results for three new
+   1 6DOF stands for six degrees of freedom.                                 complex objects and consider moving objects for the first time.
+IEEE TRANSACTIONS ON ROBOTICS                                                                                                       2
+
+
+
+stricted orientation. The presented approach produces highly           The workpiece localization problem is usually solved in
+accurate results (∼ 1mm) quickly and reliably, enabling the         least squares form using iterative optimization methods, in-
+robots to safely manipulate the objects. We also provide            cluding Hong-Tan method [21], Variational method [22], and
+extensive empirical evaluation of Scaling Series properties         Menq method [23]. Since these methods are prone to getting
+and provide comparisons to other methods, including particle        trapped in local minima, low initial uncertainty is usually
+filters, importance sampling, and APF.                              assumed to make sure the optimization algorithm is initialized
+    The paper is organized as follows. The next section dis-        near the solution. Some attempts have been made to solve
+cusses related work. Sect. III provides the necessary mathemat-     the global localization problem by re-running the optimization
+ical background. Sect. IV presents the algorithm together with      algorithm multiple times from pre-specified and random initial
+its discussion and analysis. Experimental results are presented     points [24]. Recent work has focused on careful selection
+in Sect. V. We conclude in Sect. VI. Mathematical derivations       of the home points to improve localization results [25]–[27]
+are provided in the Appendix.                                       and on improving localization efficiently with complex home
+                                                                    surfaces [28], [29].
+                     II. R ELATED W ORK
+                                                                    B. Bayesian Methods in Tactile Perception
+   Touch based perception has not been studied in as much
+depth as vision because standardized touch sensors are not             In the last decade there has been increased interest in
+as easily available. In many situations tactile sensors have to     Bayesian state estimation for the tactile object localization
+be hand crafted specifically for the robot and the task. This       problem [6]–[8], [30]. These methods estimate the probability
+complicates comparisons between methods and slows progress          distribution over all possible states (the posterior), which cap-
+in tactile perception. However, recently there has been a surge     tures the uncertainty resulting from noisy sensors, inaccurate
+of interest in the field due to the necessity of touch based        object models, and other effects present during the sensing
+perception in service applications [8], [11]–[13].                  process. Thus estimation of the posterior enables planning
+                                                                    algorithms that are resilient to the uncertainties of the real
+                                                                    world. Unlike workpiece localization, these methods do not
+A. Single Hypothesis Methods                                        assume known correspondence. In contrast to single hypoth-
+   Early methods for tactile object localization generally ignore   esis methods, posterior estimation methods can handle the
+the sensing process uncertainties and focus on finding a single     under constrained scenario, in which the data are insufficient
+hypothesis that best fits the measurements. For example, in         to fully localize the object. These methods can also work with
+1983 Gaston et al. used interpretation trees to efficiently find    moving objects and answer important questions, such as:“have
+the best match for 3DOF object localization [14]. Grimson           we localized the object completely?” and “where is the best
+et al. extended the approach to 6DOF [3]. Faugeras et al.           place to sense next?”.
+used least squares to perform geometrical matching between             The main challenge faced by posterior estimation ap-
+primitive surfaces [4]. In 1986 Shekhar et al. solved systems       proaches is computational complexity, which goes up expo-
+of weighted linear equations to localize an object held in a        nentially with the number of DOFs and the size of the initial
+robotic hand [5].                                                   uncertainty region. For this reason all of the approaches in this
+   Single hypothesis methods are also widely used to solve          category (except an earlier version of this paper [9]) restrict
+the workpiece localization problem in manufacturing appli-          the number of DOFs and/or initial uncertainty.
+cations for dimensional inspection [15], machining [16], and           The earliest known work in this category was in 2001 by
+robotic assembly [17]. In these applications the measurements       Gadeyne et al., who considered localization of a rectangular
+are taken by a coordinate measurement machine (CMM)                 box based on measurements taken by a force controlled robot
+[18] or by on-machine sensors [19]. Workpiece localization          [6]. The localization was performed in 3DOF with initial
+makes a number of restrictive assumptions, which make it            uncertainty of 300mm in position and 360◦ in orientation.
+inapplicable to autonomous robot operation in unstructured          They used a sampled measurement model that was stored in
+environments. One important restriction is that there is a          a look-up table.
+known correspondence between each measured data point and              In 2005 Chatpar et al. used particle filters for contact
+a point or patch on the object surface (called home point or        based object localization during peg-in-hole assembly tasks
+home surface respectively) [20]. In semi-automated settings         [7]. They considered 20mm initial uncertainty in 3DOF and
+the correspondence assumption is satisfied by having a human        utilized a measurement model based on sampling the object
+direct the robot to specific locations on the object. In fully-     in advance. Chatpar et al. also considered active localization,
+automated settings the object is placed on the measurement          where the most optimal next sensing action is chosen based
+table with low uncertainty to make sure each data point lands       on information from prior steps.
+near the corresponding home point.                                     An earlier version of this paper was published in 2006
+   Further restrictions include assumptions that the data are       [9]. We considered 6DOF localization with large uncertainty:
+sufficient to fully constrain the object, the object does not       400mm in position and 360◦ in orientation. We also introduced
+move, and there are no unmodeled effects (e.g. vibration,           an analytical measurement model and proposed the Scaling
+deformation, or temperature variation). All of these parameters     Series method.
+are carefully controlled for in the structured manufacturing           In 2010 Corcoran et al. used the annealed particle filter
+environments.                                                       (APF) to estimate 4DOF pose and radius of cylindrical objects
+IEEE TRANSACTIONS ON ROBOTICS                                                                                                                  3
+
+
+
+[30]. Initial uncertainty of up to 250mm in position with           fact Balan et al. argue for the use of standard particle filters
+unrestricted orientation was considered. They also extended         instead of APF for this very reason.
+the analytical measurement model we proposed in 2006 to
+include some negative information and to integrate over object                    III. M ATHEMATICAL BACKGROUND
+surface. Later in 2010, Platt et al. introduced sample based           We start out with a quick intuitive summary of the prob-
+models suitable for localization of deformable objects [31].        lem: tactile object localization requires estimation of state
+   Most recently Hsiao et al. used grids to estimate the            parameters based on a set of data obtained by touching the
+posterior in 3DOF with low-to-medium initial uncertainty (up        object. As we shall see in Sect. III-C this entails fitting the
+to 50mm Gaussian) [8]. The contribution of their approach           data to the object model using Mahalonobis distance in the
+was in optimizing data collection strategies and considering        6-D measurement space. In the case of moving objects, the
+free standing objects that could potentially move during data       estimation is performed via recursive filtering from one time
+collection. The measurement model used in their work is             step to the next.
+similar to the one we proposed in 2006, except that it also            Instead of producing a single set of parameter values,
+takes negative information into account.                            Bayesian approaches represent the uncertain knowledge by
+   We should also mention the rich literature on object shape       a probability distribution, which records how likely each
+reconstruction using tactile sensors [32]–[35]. Although this       state is based on sensor measurements. Estimating the entire
+work does not address localization of known objects, some           probability distribution over all the states is important because
+authors explicitly consider sensor uncertainties using Bayesian     initially the data are insufficient to disambiguate the object’s
+methods [36], [37].                                                 position. In fact, the shape of the probability distribution
+                                                                    (specifically the high likelihood regions, called modes) allows
+C. Bayesian Methods in Other Applications                           us to determine when enough data has been collected in order
+                                                                    to manipulate the object safely. The probability distribution is
+    Bayesian methods have been used in a variety of robotic         represented numerically by weighted points, called particles.3
+applications with great success. For example a recent book on          In the remainder of this section we formalize the above
+practical applications includes analysis of planetary ring struc-   intuitive description and introduce the required notation.
+ture, shape estimation, and target tracking to name a few [38].
+A recent textbook [39] provides an in-depth study of indoor
+robot localization and mapping, which bear some resemblance         A. Bayesian Problem Statement and Definitions
+to the problems considered in this paper. However, the global          We consider the class of problems where the state X has
+localization problems considered in the textbook are relatively     to be inferred from a set of sensor measurements D = {Yk }.
+low dimensional: 3DOF. The only high dimensional problem            Our goal is to estimate the probability distribution of the state
+considered in the textbook is simultaneous localization and         given the measurements, bel(X) := p(X|D), known as the
+mapping (SLAM), where global uncertainty does not need              posterior distribution, which represents our uncertain belief
+to be resolved. Moreover many SLAM methods effectively              about the state X.
+reduce dimensionality by utilizing problem structure [40].             For the general algorithm, we will assume that the state
+These techniques do not apply to the 6DOF object state              X is a vector of dimensionality dimX in RdimX . The mea-
+estimation problem, where this structure is not present.            surements are modeled as K random variables Yk , which are
+    There has been a lot of work on 6DOF object localization        drawn independently from conditional probability distributions
+in the vision community. See [41] for a recent survey by            p(Yk |X) with domains in RdimY . The conditional probability
+Lepetit and Fua. The most popular methods have been least-          distributions (CPDs) encode the measurement model, which is
+squares minimization [42], [43], RANSAC [44], Kalman filter         a probabilistic law that represents the measurement process.
+variants [45], [46], and particle filters [47]. These approaches    The measurement model depends non-linearly on the state
+tend to rely on manual initialization and assume small initial      X. In many applications, the CPDs are naturally given in
+uncertainty. As Lepetit and Fua point out, methods incapable        the log-linear form via measurement energy potentials vk :
+of dealing with global uncertainty tend to be inherently fragile    RdimX × RdimY 7→ R+ . Then the CPD for Yk can be written
+because they can not recover from tracking failures.                as                                            
+    One of the most successful variants of particle filters,                       p(Yk |X) = η exp −vk (X, Yk ) .                (1)
+the annealed particle filter (APF), has been introduced by
+                                                                    In the above equation and throughout the paper η denotes the
+Deutscher et al. in the context of articulated body tracking
+                                                                    normalization constant, whose value is such that the expression
+using vision [48], [49]. As we already mentioned above in
+                                                                    integrates to 1. We also define the total measurement energy
+Sect. II-B, this method has also been applied to the tactile                                     X
+localization problem [30]. Articulated object tracking is a very                       v(X) :=       vk (X, Yk ).               (2)
+high dimensional problem (up to 30DOF). However, usually                                               k
+low initial uncertainty is assumed in these applications, due to    Via Bayes rule the posterior bel(X) can be shown to be
+the use of manual initialization. Also these approaches do not      proportional to p(D|X)p(X). The first factor is the data
+run in real time. APF tends to outperform the standard particle     probability, which can be shown to be proportionate to
+filter in single-mode scenarios. However, it has been shown to
+be unstable in multi-modal situations by Balan et al. [50]. In        3 See [51] for further information on particle based Bayesian methods.
+IEEE TRANSACTIONS ON ROBOTICS                                                                                                                 4
+
+
+
+π(X) := exp(−v(X)). The second factor, bel(X) := p(X),                 of each other with both position and normal components
+is called the prior, which represents our belief about X before        corrupted by Gaussian noise. For each measurement, the
+obtaining measurements D. Hence with this notation we can              potential depends on the distance between the measurement
+write                                                                  and the object (hence the name “proximity”).
+                    bel(X) = ηπ(X)bel(X).                   (3)           Since the measurements contain both contact coordinates
+                                                                       and surface normals, this distance is taken in the 6-D space
+   1) Stationary systems: In stationary systems with global            of coordinates and normals (i.e. in the measurement space).
+initial uncertainty the prior bel(X) is uniform. Hence, the pos-       Let Ô be a representation of the object in this 6-D space.
+terior is proportional to the data probability: bel(X) = ηπ(X).        Let ô := (ôpos , ônor ) be a point on the object surface, and Y
+   2) Dynamic systems: In dynamic systems the state changes            be a measurement. Define DM (ô, Y ) to be the Mahalonobis
+over time. In this case, Xt and Dt denote the state and the            distance between ô and Y :
+set of sensor measurements for a time step t. The posterior,                                s
+belt , is defined as the probability of the current state given all                             ||ôpos − Y pos ||2   ||ônor − Y nor ||2
+                                                                          DM (ô, Y ) :=                 2
+                                                                                                                    +          2
+                                                                                                                                          , (7)
+measurements obtained up until this point:                                                              σpos                  σnor
+                belt (Xt ) := p (Xt |D1 , · · · , Dt ) .        (4)    where σpos2        2
+                                                                                     and σnor are Gaussian noise variances of posi-
+                                                                       tion and normal measurement components respectively. Then
+Measurement CPDs for step t are defined analogously to
+                                                                       the distance between a measurement Y and the object is
+Eqn. 1. Similarly define πt (Xt ) := exp(−vt (Xt )). Also let
+                                                                       DM (Ô, Y ) := minô DM (ô, Y ).
+belt (Xt ) be the prior at time t. For brevity we will drop the
+                                                                          Let ÔX denote the object in state X. For a measurement
+argument Xt and write belt , πt , and belt to denote the values
+                                                                       Yk , define the measurement error to be
+of these functions at time t.
+  In dynamic systems, the prior is the prediction distribution,                             uk (X) := DM (ÔX , Yk ).                      (8)
+belt := p (Xt |D1 , · · · , Dt−1 ), which predicts the current state
+Xt before taking into account the most recent sensor data Dt .         Then the measurement potential is computed as
+Hence the prior is computed as                                                                          1 2
+                                                                                             vk (X, Yk ) :=
+                                                                                                          u (X).                   (9)
+                      Z                                                                                 2 k
+             belt = p (Xt |Xt−1 ) belt−1 dXt−1 .                 (5)   Similarly to total measurement energy, we also define the total
+                                                                       measurement error to be
+Here p (Xt |Xt−1 ) encodes the dynamics of the system. This                                      sX
+probability is called the motion model. Combining Eqns. 3 and                           u(X) :=       DM2 (Ô , Y ).
+                                                                                                              X   k               (10)
+5 we obtain the Bayesian recursion equation:                                                            k
+                        Z
+          belt = η πt p (Xt |Xt−1 ) belt−1 dXt−1 .         (6)         Then, we can re-write π as
+                                                                                                           
+                                                                                                      1 2
+                                                                                          π(X) = exp − u (X) .                            (11)
+                                                                                                      2
+B. Problem Statement for Tactile Localization
+   Bayesian tactile localization is an instance of the general            While early Bayesian tactile localization work used sampled
+Bayesian problem defined in the previous section. Here the             measurement models [6], [7], the model described here is
+robot needs to determine the pose X of a known object O                analytical. Hence it can be computed efficiently on the fly and
+based on a set of tactile measurements D . The object is               without the need for prior training. As all proximity models,
+typically represented as a polygonal mesh (Fig. 2). The state          the model assumes that the closest point on the object caused
+X := (x, y, z, α, β, γ) is the 6DOF pose of the object —               the measurement. This is often referred to as a hard assignment
+including position (x, y, z) and orientation angles (α, β, γ)          meaning that the point causing the measurement is assigned to
+— in the manipulator coordinate frame. The measurements                be the closest point. Alternatively with a soft assignment, one
+D are obtained by touching the object with the robot’s end             considers the contribution from all points to the probability
+effector. Each measurement Yk := (Ykpos , Yknor ) consists of          of the measurement. Although the soft assignment model has
+the measured cartesian position of the contact point Ykpos and         been used for tactile object localization [30], we specifically
+the measured surface normal Yknor .                                    chose to use the hard assignment model for two reasons.
+   Note that unlike in the workpiece localization problem, here        First, the hard assignment model can be efficiently computed
+we do not assume known correspondence between measure-                 explicitly unlike the soft assignment model. Second, for an
+ments and points on the surface of the object. Hence the re-           unbiased application of the soft assignment model, one needs
+sulting problem is more complex than workpiece localization.           to compute a prior over all surface points, i.e. how likely each
+                                                                       surface point is to cause a measurement. However, this prior
+                                                                       is usually non-uniform and highly dependent on the object
+C. Measurement Model                                                   shape, the manipulator shape, and the probing motions.
+  To interpret the tactile measurements we use the proximity              Like all proximity models, the model described here does
+measurement model, which has been used in stereo vision [52]           not take negative information into account. In other words it
+and is known as “likelihood fields” in mobile robotics [39].           does not incorporate information that the robot was able to
+In this model the measurements are considered independent              move through some parts of space without making contact
+IEEE TRANSACTIONS ON ROBOTICS                                                                                                                                 5
+
+
+
+
+Fig. 2. The five objects used in our experiments: cash register, toy guitar, toaster, box, and door handle. Bottom row shows polygonal mesh models of the
+objects. Model complexity ranges from 6 faces (for the box) to over 100 faces (for the toaster).
+
+
+with the object. Negative information has been taken into
+account in [8] and [30]. However, incorporation of negative
+information leads to more complex measurement models and
+complicates inference. The proposed model is continuous and
+almost everywhere differentiable. Both of these properties
+would be lost with incorporation of negative information.
+Although we did not see a significant impact of negative
+information on accuracy and reliability of localization, it can
+be useful for active exploration strategies as in [8]. In these
+cases, the negative information can be superimposed on top
+of the posterior computed using the proximity model.
+
+D. Motion Model
+   Since free standing objects can move during probing, we
+need to define a motion model for this dynamic process. We
+assume the state of the object evolves via addition of Gaussian
+                                                                              Fig. 3. Top row: two plots of a simple posterior over [0, 1]. Top left: true
+noise. Hence, p(Xt |Xt−1 ) is a Gaussian with mean at Xt−1                    posterior. Top right: annealed posterior. Note that annealing increases peak
+                 2         2
+and variances σmet   and σang   along metric and angular axes                 width, and therefore improves the ratio of peak width to space width. Bottom
+respectively.                                                                 row: true (left) and annealed (right) posterior for localization of cash register.
+                                                                              The cash register model is shown as a wire frame. The small colored squares
+                                                                              represent high likelihood particles. Note that annealing makes the problem
+                   IV. I NFERENCE A LGORITHM                                  more ambiguous.
+
+   We start by introducing the required concepts and providing
+an intuitive description of the algorithm. A formal description
+                                                                              space. Let’s denote this ratio by 1/ρ. Hence in expectation we
+is given in Sect. IV-B. Sects. IV-C through IV-F provide
+                                                                              need to sample ρ particles from the entire space in order to
+detailed analysis of the algorithm’s features and properties.
+                                                                              get a particle from the support of the peak.
+                                                                                 The same is true for higher dimensional problems: the ratio
+A. Concepts and Intuition                                                     between the width of the peak and the width of the initial
+   As we have seen in Sect. II prior approaches have struggled                uncertainty dictates the necessary number of particles required
+to solve the full 6DOF object localization problem with global                for reliable state estimation.5
+uncertainty. The main challenge is computational complexity,                     Unfortunately ρ goes up exponentially with problem di-
+which is proportional to the number of particles used. As we                  mensionality. For the 3DOF tactile object localization with
+will see below, the number of particles required to solve the                 400mm initial uncertainty6 and sensor accuracy of 1mm, ρ
+problem reliably is exponential in the dimensionality of the                  comes out to be around 6 × 106 , whereas for the 6DOF
+problem.                                                                      problem it is approximately 3 × 1015 . To put the exponential
+   1) Required number of particles: As an example consider                    blowup in perspective, if we assume that the 3DOF problem
+a 1-D space [0,1]. We want to find the peak of the posterior by               takes 1 second to solve, then the 6DOF problem would take
+sampling particles from the space randomly4 (see Fig. 3 top                   approximately 1.5 years.
+left). When we sample a particle from the entire space, the                      Thinking in terms of peak width also helps understand
+probability of it hitting the support of the peak is equal to the             the following surprising fact about posterior estimation: the
+ratio between the width of the peak and the width of the entire
+                                                                                5 Of course, in 2-D the term “width” should be replaced by “area”, and in
+  4 More precisely: we want to sample the particles uniformly and indepen-    3-D and higher by “volume” of the supporting regions.
+dently.                                                                         6 Unrestricted orientation uncertainty is assumed.
+IEEE TRANSACTIONS ON ROBOTICS                                                                                                                          6
+
+
+
+problem actually becomes harder with more accurate sensors.                      the algorithm can compute the appropriate number of particles
+The reason is simple, more accurate sensors produce more                         to use at each refinement stage.
+narrow peaks, and therefore ρ increases. In the extreme, when
+the sensors are perfectly accurate, most Bayesian methods                        B. The Scaling Series Algorithm
+break mathematically.                                                               The goal of the algorithm is to compute an approximation of
+   2) Smoothing: In order to improve the peak width to                           the posterior bel by weighted particles. The initial uncertainty
+uncertainty ratio, many modern methods utilize smoothing                         is assumed to be uniform over the starting region. In this
+(also known as relaxation) [39]. Smoothing broadens the peaks                    case, the posterior is proportional to the data probability (see
+(Fig. 3 top right), and therefore reduces the number of particles                Sect. III-A1). Hence the weights can be computed via π.
+required to find it reliably. One of the most common smoothing                      The formal algorithm listing is given in Alg. 1. The algo-
+techniques is annealing, which is obtained by exponentiating                     rithm takes as input the initial uncertainty region, V0 , the data
+the measurement model to the power 1/τ , where τ is the                          set, D, and two user-specified parameters: M and δ∗ . M spec-
+temperature. Thus for τ = 1 the true measurement model is                        ifies the number of particles to maintain per δ-neighborhood.
+obtained and for τ > 1 the measurement model is “heated-up”.                     δ∗ specifies the terminal value of δ. The refinements stop
+The higher the temperature, τ , the broader the peaks. However,                  once the algorithm reaches this value. Selection of appropriate
+annealing (and any other type of smoothing) comes at a price.                    values for the two user-specified parameters is discussed in
+The estimates become less accurate and the state estimation                      Sect. IV-C.
+becomes more ambiguous (Fig. 3 bottom row). Intuitively                             Lines 1 – 3 set initial values. δ0 is selected so that one
+smoothing is analogous to blurred vision: the more blurry the                    δ0 -neighborhood contains the entire initial uncertainty region.
+vision, the harder it is to determine an object’s position or to                 The scaling factor zoom is set so that the volume of each
+disambiguate objects.                                                            δ-neighborhood is halved during scaling. The number of
+   3) Broad particles: Estimation of a posterior by particles                    iterations N is computed based on the ratio of initial to final
+would be impossible without some sort of local smoothness.                       volume. Sδ denotes a δ-neighborhood, R(· ) denotes the radius
+Indeed, if the value of the posterior at one point was com-                      and V ol(· ) denotes the volume of a region.
+pletely unrelated to its value at the neighboring points, then no                   The initialization is followed by a loop that performs the
+number of particles would be sufficient for accurate estimation.                 refinement iterations in lines 4 – 11. At each iteration n,
+Most particle based methods do not make this assumption                          δn is computed by applying the scaling factor to δn−1 . The
+explicit and define each particle as a single point. However, we                 corresponding temperature, τn , is computed based on the
+use broad particles, which represent regions of space around                     assumption that δ∗ corresponds to the temperature of τ = 1.
+them. We will call them δ-neighborhoods7 , where δ is the                        Line 7 draws a particle set X̄n uniformly from Vn−1 ensuring
+radius8 of the neighborhood. Of course the value of δ depends                    the required density of M particles per δ-neighborhood. A
+directly on the smoothness of the posterior: the smoother                        listing of this procedure is provided in Alg. 2. In line 8
+the posterior the larger the δ. “Heating-up” the measurement                     Compute Normalized Weights procedure weighs the particles
+model increases δ as it makes the posterior smoother. Thus δ                     by the annealed data probability, π(X)1/τn , at temperature τn .
+depends on the temperature during annealing.                                     This procedure also normalizes the weights so that they add
+   4) Intuitive algorithm description: The main idea is to have                  up to 1. Line 9 prunes low probability regions. A detailed
+the whole uncertainty region covered with δ-neighborhoods.                       discussion of this step is provided in Sect. IV-C. Line 10
+This way we are sure that we have a good approximation                           computes the resulting subregion Vn for this iteration. After
+of the posterior. At high temperature this can be easily done                    completion of the refinement steps, lines 12 and 13 draw the
+with just a few particles because δ is large. Of course this                     final particle set and compute weights at temperature τ = 1.
+will not produce accurate estimates, so we use an iterative                         The algorithm returns an approximation of the posterior
+refinement approach. First we solve the problem with a                           represented by a weighted particle set X , where the weights
+few very broad particles at high temperature. Prune out the                      W are set to the data probability at temperature τ = 1.
+low probability regions and keep the peaks. Then refine the                         For line 7, we need a procedure to sample uniformly from
+estimates at a lower temperature. Prune again and repeat until                   Vn−1 , which is represented as a union of δ-neighborhoods.
+the temperature reaches τ = 1. This way the final estimates                      During sampling we need to ensure that we draw M particles
+will be as accurate as the data and the model allow.                             from each δ-neighborhood. Thus in effect this is very similar
+   Both the uncertainty region and the peak width change                         to stratified sampling, except the sets comprising Vn−1 are
+during refinements. The uncertainty region changes due to                        not necessarily disjoint. One of the simplest implementations
+pruning. The peak width changes due to annealing. Therefore                      is based on rejection sampling (Alg. 2)9 .
+the ratio of peak width to uncertainty width also changes.
+Hence no single fixed number of particles will work well                         C. Discussion of Algorithm Features and Settings
+for all refinement stages. Instead of using a fixed number of                       1) Even density cover: Although this is one of the most
+particles, we specify the desired particle density by setting the                crucial features of Scaling Series, at first it may seem counter-
+number of particles to maintain per δ-neighborhood. This way                     intuitive to call the Even Density Cover procedure (line 7 of
+  7 In earlier versions of the paper, δ-neighborhoods were called δ-spheres.       9 A historical note: the original implementation of this step was more
+  8 Radius of a region can be defined as half the diameter, where the diameter   complicated. The use of rejection sampling for this purpose was proposed
+is the largest distance between two points contained in the region.              by an anonymous reviewer at ICRA 2006.
+IEEE TRANSACTIONS ON ROBOTICS                                                                                                                     7
+
+
+
+Input: V0 - initial uncertainty region, D - data set, M -               ously. In fact the posterior can even have entire regions of high
+    number of particles per δ-neighborhood, δ∗ - terminal               probability (see Fig. 4). Estimating the multi-modal posterior
+    value of δ.                                                         at early stages of exploration is important for making safe and
+ 1: δ0 ← R(V0 )                                                         informed decisions about future sensing actions. Second, note
+ 2: zoom ← 2−1/dimX                                                     that most iterations of Alg. 1 compute the annealed posterior.
+ 3: N ← log2 (V ol(Sδ0 )/V ol(Sδ∗ ))                                    The higher the temperature the more ambiguous the posterior
+ 4: for n = 1 to N do                                                   becomes (see bottom row of Fig. 3). Hence multiple modes
+ 5:   δn ← zoom · δn−1                                                  are often present during early iterations of Scaling Series as
+ 6:   τn ← (δn /δ∗ )2                                                   we show in Sect. V-E1 experimentally.
+ 7:   X̄n ← Even Density Cover(Vt−1 , M )                                  One other important reason for the Even Density Cover
+ 8:   Wn ← Compute Normalized Weights(X̄n , τn , D)                     step is that without it we would be double-counting the
+ 9:   Xn ← Prune(X̄n )                                                  data and hence the estimate would not converge to the true
+10:   Vn ← Union Delta Neighborhoods(Xn , δn )                          posterior.
+11: end for                                                                2) Pruning: The purpose of the pruning step (line 9 of
+12: X ← Even Density Cover(VN , M )                                     Alg. 1) is to remove low probability regions from consider-
+13: W ← Compute Normalized Weights(X , 1, D)                            ation. This way the computational resources can be focused
+Output: (X , W) - a weighted particle set approximating the             on the more interesting high probability regions. This step
+    posterior.                                                          removes particles with relatively low weights from the particle
+  Alg. 1: Scaling Series algorithm for posterior estimation.            set. This is achieved via weighted resampling. See [53] for a
+                                                                        listing of a weighted resampling algorithm. During this step
+Input: V - sampling region represented as a union of δ-                 the value of M is ignored. Instead this procedure draws the
+    neighborhoods {Si }, M - number of particles to sample              same number of particles as there were prior to this step.
+    per δ-neighborhood.                                                 The weights are set to be uniform after the resampling oper-
+ 1: X ← {}                                                              ation. Although weighted resampling is likely to discard low
+ 2: for i = 1 to |{Si }| do                                             probability particles, from theoretical viewpoint the resulting
+ 3:   for m = 1 to M do                                                 particle set encodes the same probability distribution as the
+ 4:      sample a point X from Si                                       weighted particle set prior to resampling.
+ 5:      reject X if it is in S1 ∪ . . . ∪ Si−1                            3) Selecting δ∗ : The value for δ∗ should be selected so
+ 6:      otherwise add X to X                                           that the posterior changes only a small amount within a δ-
+ 7:   end for                                                           neighborhood of any particle. This can be done using the
+ 8: end for                                                             Lipschitz constant.10 For the global localization case, the
+Output: X - a set of particles that evenly cover V .                    posterior is proportional to π(X) = exp(− 12 u2 (X)) (see
+                                                                        Eqn. 11), so we set
+Alg. 2: Even Density Cover: procedure for uniform sampling
+                                                                                                            1
+from a region represented as a union of δ-neighborhoods with                                        δ∗ :=     ,                      (12)
+density M per δ-neighborhood.                                                                              λπ
+                                                                        where λπ is the Lipschitz constant √ of π. It can be easily
+                                                                        shown that λπ is bounded by λu / e (see Appendix A), and
+Alg. 1). Indeed the particle set comprising Vn−1 is already             so Eqn. 12 relates δ∗ to λu . Thinking in terms of u gives δ∗
+weighted by the annealed data probability. Why not perform a            a physical meaning: it is the largest radius, within
+                                                                                                                         √ which the
+weighted resample? The weights already resemble the poste-              total measurement error can change by at most e. Lipschitz
+rior distribution, so why should we discard them and sample             constant computations for the measurement model described
+particles uniformly instead?                                            in Sect. III-C are provided in Appendix A.11
+   It turns out this step is critical for reliable handling of multi-      The measurement model described in Sect. III-C is con-
+modal posteriors. This is easiest to understand by considering a        tinuous with bounded derivatives almost everywhere. Thus
+simple example. Suppose we have a posterior with two modes              it is guaranteed to have a Lipschitz constant. However, for
+of even height. We draw two particles: one near each mode. If           some measurement models the Lipschitz constant may not
+one of the particles is slightly closer to a mode than the other,       exist or be cumbersome to compute. In these cases, one can
+the weights will be uneven. Hence during weighted resampling            set the value of δ∗ to a good guess, which works well in
+we will favor one mode over the other. If we perform several            most areas of state space. Increasing the value of M will
+iterations, this error compounds and hence we are quite likely          help compensate for an imperfect setting of δ∗ , as these two
+to discard one of the two modes. Even Density Cover avoids              parameters complement each other.
+this problem. If a particle survived the pruning step, it will be
+given full consideration at the next iteration.                           10 For a function f (X), the Lipschitz constant, λ , is defined to be the
+                                                                                                                             f
+   The multi-modal case is important for two reasons. First,            maximum slope between any two points.
+                                                                          11 These derivations provide upper bounds that hold for all objects and
+multi-modal posteriors arise naturally during tactile object ex-
+                                                                        data sets. Although these values are not necessarily optimal for a specific
+ploration because at early stages the number of measurements            object and data set, they serve as a good guide and can be further optimized
+is insufficient to determine the object’s location unambigu-            experimentally (see Sect. V-E4).
+IEEE TRANSACTIONS ON ROBOTICS                                                                                                                               8
+
+
+
+
+                 (a) after 1 measurement                          (b) after 2 measurements                          (c) after 3 measurements
+Fig. 4. During exploration the posterior evolves as additional measurements arrive. The particles in this figure approximate high likelihood regions of the
+evolving posterior. Each particle is shown by a small square at the hypothesized position of the first data point on the surface of the object. The normal of
+each square corresponds to the sensed normal transformed to the object coordinate frame based on the hypothesized object pose.
+
+
+   4) Shape of δ-neighborhood: So far we have not specified                        Second, while APF is known to handle poorly in multi-
+what shape a δ-neighborhood takes. In early versions of                         modal scenarios [50], Scaling Series handles these very well
+the paper [9], we termed the neighborhoods δ-spheres and                        due to the use of Even Density Cover. For this reason APF
+defined them to be hyper-spheres of radius δ. However, we                       does not converge to the true posterior, whereas Scaling Series
+also mentioned that when coordinates are not homogenous                         does as we show in Sect. IV-F.
+(e.g. position vs. orientation), scaling factors may be needed.                    Third, the Scaling Series annealing schedule is derived from
+Hence, the obtained shape is actually a hyper-ellipsoid. The                    the mathematical properties of the posterior. This allows for
+scaling factors can have a significant impact on performance.                   much more efficient and straightforward annealing than APF,
+Analogously to using the Lipschitz constant of π, the neigh-                    which relies on survival rate. Scaling Series also derives the
+borhood dimensions along each axis can be set based on the                      relationship between temperature and δ, which is analogous
+partial Lipschitz constants of π, which are defined as the                      to the APF diffusion rate. In APF, the diffusion rate is
+                                                  ∂π
+maximum partial derivatives. If λπ,i := sup | ∂x    i
+                                                      |, then we                disassociated from the temperature, which can lead to non-
+set the radius of the neighborhood along i-th axis to be                        optimal diffusion. Empirical comparison to APF is provided
+                                                                                in Sects. V-E2, V-E3, and V-D.
+                              ri := 1/λπ,i .                           (13)
+In this case we assume that δ∗ := r1 to avoid ambiguity. See
+                                                                                D. Algorithm Variations
+Appendix A for a derivation of the partial Lipschitz constants
+for the model described in Sect. III-C.                                            1) Zoom factor: The standard version of Scaling Series
+   5) Annealing schedule: During iterations we compute the                      algorithm sets zoom, so that the volume of a δ-neighborhood
+annealed data probability: π 1/τ (X) = exp(−u2 (X)/τ ), and                     is halved at each iteration. However, it is possible to zoom
+so τ acts on u2 (X). Since δ∗ is proportional to change in                      faster or slower, reducing the volume for example to 10%
+u(X), τ should be adjusted in proportion to δ 2 rather than                     or 90% each time. Note that if zoom factor is changed, the
+linearly with δ. This computation takes place in line 6 of                      number of iterations also needs to be changed in line 3,
+Alg. 1.                                                                         where the base of the log is the factor, by which the volume
+   6) Selecting M : The number of particles to maintain per                     is reduced per iteration. Faster zooming will require fewer
+δ-neighborhood is a user-specified parameter, which affects                     iterations, slower will require more. Empirical evaluation in
+reliability, efficiency, and accuracy. As we already mentioned                  Sect. V-E5 shows that zoom factor of the original algorithm
+it complements the value of δ∗ . The higher the value of M ,                    is optimal.
+the higher the accuracy and reliability, and also the higher the                   2) Alternative pruning strategies: One alternative strategy
+computational cost. In practice, if δ∗ is chosen as described                   for pruning is thresholding based on a preset percentage of
+above, M values between 3 and 6 tend to give good results,                      the top weight in the particle set. Unlike weighted resampling,
+although in rare cases M can be set as low as 2. A higher                       thresholding can be carried out based on log of the weights
+value of M is needed if the Lipschitz constants have been                       (i.e. directly on v). This can significantly improve numerical
+underestimated or if these constants do not exist. An empirical                 stability in situations where the data does not match the model
+evaluation of dependence on M is provided in Sect. V-E4.                        very well — a common scenario in the presence of unmodeled
+   7) Comparison to APF: At a first glance Scaling Series                       effects.12 A threshold of ξ corresponds to ln ξ in terms of v.
+may seem very similar to APF, which also uses iterative                         Thus any particle whose v exceeds the minimum v in the
+annealing. However there are three important distinctions.                      particle set by more than ln ξ can be pruned. A reasonable
+First, while APF has a fixed number of particles to use at                      choice is to prune out everything that is further than one
+each iteration, Scaling Series selects the number of particles                  standard deviation away from the solution. Since π is Gaussian
+automatically and dynamically for each refinement stage. The                    in u, this results in ξ = √1e ≈ 60%. Empirical evaluation in
+selection takes into account the smoothness of the posterior,                   Sect. V-E6 shows that this is indeed the optimal setting.
+the total uncertainty volume, and the width of the neighbor-
+                                                                                  12 Although thresholding in log space does not change the mathematical
+hood each particle can represent. Thus, the optimal number
+                                                                                outcome of the operation in principle, in practice when the probability of the
+of particles is used at each iteration for efficient and accurate               data is extremely low, the weights come out to be zero due to limited floating
+representation.                                                                 point exponent range.
+IEEE TRANSACTIONS ON ROBOTICS                                                                                                         9
+
+
+
+   3) Time limit: One practical approach is to limit the amount       Input: (Xt−1 , Wt−1 ) - weighted particle set from prior time
+of time allotted for estimation based on a single data set. This          step, Vt - initial uncertainty region, Dt - data set for time
+is especially helpful at early stages of exploration, when the            step t, M - number of particles per δ-neighborhood, δ∗ -
+posterior is highly ambiguous (Fig. 4). See Sect. V-B2 for an             terminal value of δ.
+example.                                                               1: (Xt , Wt ) ← Scaling Series(Vt , Dt , M, δ∗ )
+   4) Compensating for object symmetries: Many man-made                2: for each (Xt , wt ) ∈ (Xt , Wt ) do
+objects have symmetries that can not be resolved no matter             3:    s←0
+how much data is collected. These objects always produce               4:    for each (Xt−1 , wt−1 ) ∈ (Xt−1 , Wt−1 ) do
+multi-modal posteriors. In order to reduce the number of               5:       s ← s + p(Xt |Xt−1 )wt−1
+particles to represent the modes, a simple strategy is to take         6:    end for
+each state X modulo the symmetries.                                    7:    wt ← wt s
+                                                                       8: end for
+E. Tracking Dynamic Objects                                            9: normalize weights Wt
+   So far we have only considered estimation of posteriors            Output: (Xt , Wt ) - a weighted particle set approximating
+with a uniform prior. This works well for stationary objects.             the posterior at time step t.
+However, free standing objects can shift during tactile probing.      Alg. 3: SS-DYN3: algorithm for tracking a dynamic state with
+Hence we need a method for tracking the state of dynamic              Scaling Series.
+objects. In these cases the prior is not uniform as it encodes the
+information from prior sensing actions and possible motions
+of the object. Hence we need a way to extend Scaling Series           away from the proposed current state, the probability of the
+to tracking of dynamic objects.                                       object transitioning from one state to the other is very low.
+   First let us consider how a standard particle filter (PF) solves   Thus the contribution of this term to the integral in line 5 is
+this problem (see [39] for details). At each time step t, PF per-     negligible. Hence, the loop in lines 4 – 6 can be restricted to
+forms a motion update followed by a measurement update. The           particles Xt−1 that are close enough to Xt .
+motion update performs a resample followed by application of             Second, we can initialize Vt to the high probability regions
+the motion model. The measurement update incorporates the             of the prior belt . In other words, we can focus on areas, where
+most recent data by setting importance weights proportional           the object is likely to move based on prior information. We
+to πt . Note, that the measurement update is similar to Scaling       can compute the prior using the motion update step of standard
+Series, except the prior is non-uniform in this case.                 particle filters. Hence we perform a weighed resampling from
+   We consider three possible ways of extending Scaling Series        (Xt−1 , Wt−1 ) followed by application of the motion model
+to the tracking problem. The first algorithm, SS-DYN1, simply         with randomly sampled noise parameters. The result is an
+runs Scaling Series during the first time step (when the prior is     unweighted particle set representing belt . Then Vt can be
+uniform), and then follows by standard particle filter updates        set to the union of δ-neighborhoods centered at the obtained
+for the rest of the time steps.                                       particles, where δ should be set broad enough to accommodate
+   The second algorithm, SS-DYN2, is the same as SS-DYN1,             for the error due to having a finite number of particles. In line
+except that it uses Scaling Series during each measurement            1 of Scaling Series, δ0 should be set to the value of δ used for
+update. To do so, it uses the particle set generated by the           Vt . Note that this efficiency improvement does not double-
+motion update of the previous step and sets δ0 broad enough           count the prior, due to the Even Density Cover step at the
+to encompass motion noise. Of course, this does not fully             beginning of Scaling Series.
+take the prior into account, so we end up “forgetting” some
+information from prior time steps.
+   The third algorithm, SS-DYN3, runs Scaling Series on each          F. Algorithm Analysis
+data set using a uniform prior, and then adjusts the weights to          In this section we analyze convergence of the proposed
+capture the motion model via the Bayesian recursion equation          algorithms. In short, we show that Scaling Series, SS-DYN1
+(Eqn. 6). This way it does not “forget” any information from          and SS-DYN3 converge to the true posterior. However, SS-
+prior steps. Formal listing of SS-DYN3 is provided in Alg. 3.         DYN2 does not converge.
+The algorithm takes as input the posterior from the prior time           Scaling Series estimates of the posterior converge as M
+step represented as a set of weighted particles. The rest of the      tends to ∞. The convergence is understood in the same sense
+parameters are analogous to Alg. 1. In line 1 the algorithm           as for importance sampling. Namely, we want to estimate the
+approximates πt with a set of weighted particles using Scaling        expected value E[f ; bel] of some function of interest f (X)
+Series (Alg. 1). Lines 4 – 6 compute the integral that appears        with respect to the posterior distribution. Let the estimate
+in Eqn. 6. Line 7 multiplies the weights by the integral. The         produced by importance sampling be denoted by
+weights are then normalized in line 9. The algorithm outputs                                         X
+the resulting weighted particle set, which approximates the                              ISJ (f ) :=   f (Xj )wj ,             (14)
+                                                                                                      j
+posterior at time step t.
+   Note that due to efficiency of Scaling Series, SS-DYN3             where Xj are particles and wj are normalized importance
+algorithm is tractable as is. However, two efficiency improve-        weights. Then we know that ISJ (f ) → E[f ; bel] almost surely
+ments can be implemented. First, if the prior state is too far        (a.s.) as J → ∞ [54].
+IEEE TRANSACTIONS ON ROBOTICS                                                                                                                           10
+
+
+
+ Similarly, let the estimate produced by Scaling Series with
+M particles per δ-neighborhood be denoted by
+                              X
+                  SSM (f ) :=    f (Xj )wj ,            (15)
+                                      j
+
+where Xj are particles in the final set X with normalized
+weights wj . Then analogously to importance sampling we have
+the following convergence result.
+Theorem 1: SSM → E[f ; bel] a.s. as M → ∞.
+Proof: Let us consider the first iteration of Scaling Series
+(Alg. 1). Particles in X̄1 a.s. completely cover V0 as M → ∞,
+and so particles in X1 also a.s. completely13 cover V0 . The
+same reasoning can be applied to all N iterations. Hence, VN
+a.s. completely covers V0 because N does not depend on M .
+When VN covers V0 , lines 12 & 13 of Scaling Series are
+equivalent to importance sampling with a uniform prior and                     Fig. 5. The nine poses used during localization experiments (three poses per
+                                                                               object). These poses where selected randomly from the uncertainty region.
+with J > M particles. Thus by convergence of importance                        The poses in the top row were also used to run object manipulation scenarios
+sampling we get the desired convergence result for Scaling                     (see videos). All pictures were taken from the same vantage point.
+Series.                                                      
+   Similarly we can derive convergence of SS-DYN1 and SS-                         Each object model included feature points: buttons, levers,
+DYN3 from the convergence of particle filters (PF) [55].                       grasp points, etc. Once localization is performed, the features
+However, SS-DYN2 does not converge to the true posterior                       are transformed into robot coordinates so that the manipulation
+because the Even Density Cover step after propagating the                      scenarios could be carried out. Videos of the experiments, code
+particles discards some information from the prior, and SS-                    and other supplemental materials are available on our website
+DYN2 does not compensate for this information loss. This is                    [56].
+similar to the behavior of APF, which also does not converge to                   The remainder of this section is organized as follows.
+the true posterior due to information loss caused by annealing.                Sects. V-A, V-B, and V-C cover real robot experiments with
+In practice, however, these algorithms can be very useful (as                  the five objects mentioned above. Sects. V-D and V-E cover
+we show in Sect. V-D).                                                         experiments performed in simulation. Sect. V-D considers
+Theorem 2: SS-DYN1M converges a.s. as M → ∞.                                   tracking of a free standing box that moves during tactile
+Proof: SS-DYN1 consists of SS followed by PF, so the result                    exploration. Sect. V-E provides extensive empirical evaluation
+follows from their convergence.                                               of Scaling Series features and parameters.
+Theorem 3: SS-DYN3M converges a.s. as M → ∞.
+Proof: In SS-DYN3, line 1 computes πt and lines 4 – 6
+                                                                               A. Experiments with Cash Register, Guitar, and Toaster
+compute the prior belt using Eqn. 5. Line 7 multiplies the
+weights by the prior, and hence by Bayesian recursion the                         In this set of experiments we evaluated the algorithm on
+resulting weights are proportional to the posterior belt .                    three common objects: cash register, guitar, and toaster. The
+                                                                               manipulator used was a 6DOF PUMA robot, equipped with a
+                                                                               6-D JR3 force/torque sensor at the wrist. In these experiments
+                   V. E XPERIMENTAL R ESULTS
+                                                                               we used a long end effector of 300mm length and 6mm
+   We performed extensive evaluation of Scaling Series with                    diameter. Since the initial uncertainty was large, the long end
+both real and simulated data. Two implementations were                         effector was necessary to ensure that the robot always made
+used: the old and the new one. The old implementation was                      contact with the tip of the end effector and not some other
+in Java running on a 1.2GHz laptop computer. The new                           non-sensing part of the robot. The end effector had a semi-
+implementation is in C++ running on a 2GHz laptop computer.                    spherical tip of 5mm radius.
+   We constructed polygonal mesh models of five everyday                          The sources of error included: mesh model inaccuracies,
+objects: cash register, guitar, toaster, box, and door handle                  object deformation (especially noticeable for the guitar), robot
+(Fig. 2). The mesh models of the first three objects were                      positioning error, end effector deformation (significant due to
+constructed based on measurements taken with the robot’s                       the long length), and error due to unknown position of the
+end effector. Models for the last two objects were constructed                 contact on the tip of the end effector. Although it is difficult
+from ruler measurements. The accuracy of models ranges from                    to determine exact amount of noise produced by all of these
+5mm for the first three objects to 1mm for the last two objects.               errors, we estimated the contact position noise to be roughly
+Accuracy of surface normals is quite poor near edges, corners,                 σpos = 5mm. Sensed normals were extremely noisy due to
+and other non-flat parts of the objects.                                       polygonal model inaccuracy and long end effector length. We
+                                                                               used σnor = 50◦ . The experiments were carried out using
+   13 This statement is true as long as bel(X) > 0 for all X. Without loss
+                                                                               our C++ implementation of Scaling Series with thresholding.
+of generality we can assume that this is the case. Otherwise, we can simply
+exclude from V0 points at which bel(X) = 0 as these points do not contribute   We set the threshold to ξ = 60% and used M = 6 particles
+to the expectation of f .                                                      per neighborhood. The rest of the parameters were set in
+IEEE TRANSACTIONS ON ROBOTICS                                                                                                               11
+
+
+                                                              TABLE I
+    R ESULTS OF THE NINE EXPERIMENTS WITH CASH REGISTER , GUITAR , AND TOASTER . C ARTESIAN COORDINATES AND ERRORS ARE LISTED IN
+  MILLIMETERS . O RIENTATION ANGLES AND ERRORS ARE LISTED IN DEGREES . L OCALIZATION ERRORS ARE REPORTED WITH RESPECT TO GROUND
+                                           TRUTH POSES OBTAINED FROM THE K UKA ROBOT.
+
+                                                           Pose                           No.        Data    xyz      αβγ
+                     No.     Object      x     y      z         α        β         γ     Probes     Points   Error    Error    δ∗
+                       1     Register   393   542   -285      -60◦      22◦      16◦       24         12      2.9     3.5◦     2.4
+                       2     Register   131   635   -350     128◦       67◦      41◦       24         11      6.8     4.3◦     2.5
+                       3     Register   364   520   -275      -18◦      8◦       -33◦      26         14      2.1     1.7◦     2.2
+                       4     Guitar     468   500   -255      -34◦     -32◦      -30◦      27         10      5.6     2.3◦     2.6
+                       5     Guitar     219   528   -335     -166◦      -4◦      31◦       36         11      9.2     5.2◦     2.5
+                       6     Guitar     273   678   -186      76◦       70◦      -68◦      60         17      4.8     3.0◦     2.0
+                       7     Toaster    380   445   -310     127◦      161◦      -11◦      20         11      4.2     2.4◦     2.5
+                       8     Toaster    576   271   -286      -25◦      1◦        -7◦      23         11      6.1     1.2◦     2.5
+                       9     Toaster    180   614   -204      85◦      101◦      39◦       22         14      5.5     3.3◦     2.2
+                             Min        131   271   -350     -166◦     -32◦      -68◦      20         10      2.1     1.2◦     2.0
+                             Average    —     —      —         —         —         —       29        12.3     5.2     3.0◦     2.1
+                             Max        576   678   -186     128◦      161◦      41◦       60         17      9.2     5.2◦     2.6
+
+
+accordance with the derivations in Sect. IV-C and Appendix A.                 B. Manipulating a Box
+Specifically, we set δ∗ , rpos , and rori so that:
+                                                                                 In the second set of experiments, we applied the Java
+                                    p                                         implementation of our approach to the task of localizing,
+                   δ∗      = σpos e/K,                                        grasping and picking up a rectangular box (see Fig. 6). As in
+                 rpos      = δq
+                              ∗,                                     (16)     the previous set of experiments, we used the PUMA robot with
+            rpos /rori     =    R2 (O) + σpos
+                                          2 /σ 2 .
+                                              nor                             the JR3 sensor. This time the robot’s end-effector included a
+                                                                              gripper and robotic finger combination, so that the robot could
+   The initial uncertainty for all objects was 400mm along                    perform both probing and grasping tasks. The finger was much
+x, y, z with unrestricted orientation. We randomly selected                   shorter and thicker (75mm length, 25mm diameter) with a
+nine poses from this uncertainty region: three poses per object               spherical end of 15mm radius. This configuration resulted in
+(Fig. 5). The objects were held in place by a Kuka LWR robot.                 much more accurate data because the end effector did not
+We used the joint angles of the Kuka robot to generate ground                 deform. Shorter length of the finger also resulted in more
+truth for all nine poses.                                                     accurate measured normals. The rectangular box was 56mm
+   Prior to experiments we generated a set of safe probing                    x 159mm x 238mm in size. The size of the mesh model was
+trajectories, which took joint limits and collisions with the                 inflated by the radius of the spherical end-effector, so that
+environment into account. During experiments, data collection                 the end-effector tip could be reduced to a single point in
+procedure randomly selected probing trajectories from the pre-                computations. Due to higher accuracy of the measurements,
+generated set. All probing trajectories moved the robot along                 we set σpos = 1mm and σnor = 5◦ . The rest of the parameters
+the direction of the end effector, so that the end effector tip was           were set as before.
+the first part to make contact. Each probe took approximately                    We used the same initial uncertainty region: 400mm in
+10s. The Scaling Series algorithm was run on all data points                  x, y, z with unrestricted orientation. This time the probe was
+collected up to that time step. The algorithm was allowed                     too short to safely explore the large uncertainty region without
+to compute until the next measurement arrived. Once the                       touching the object with non-sensing surfaces. Therefore for
+algorithm determined that the posterior had a single mode and                 data collection we developed a custom active sensing pro-
+all particles were within 10mm of each other, the probing pro-                cedure specific to the box object. Although the procedure
+cedure stopped and the mean pose was used as the estimated                    restricted the set of poses in which the data collection could
+pose. In experiments 1, 4, and 7, the localization procedure                  be successful, localization was still performed on the full
+was followed by a manipulation scenario: using the cash                       uncertainty region without taking the restrictions into account.
+register, playing the guitar, and toasting bagels respectively.               The box was fixed using brackets so that it remained relatively
+Videos are available on our website [56].                                     stationary during the experiments, although it still shifted and
+   Localization results for the nine experiments are summa-                   deformed during probing as can be seen in the videos.
+rized in Tbl. I. Overall, localization was quite accurate: the                   1) Fully-constrained case: In fully-constrained experi-
+average localization error was 5.2mm and 3◦ . We believe this                 ments, we collected five measurements using the above prob-
+was an important factor in the success of the manipulation                    ing procedure. These five points were used to perform lo-
+scenarios. Localization was the most accurate for the cash                    calization of the box using Scaling Series. Two grasp points
+register (3.9mm average error) because its shape consists                     were manually defined on the box model, each consisting of
+of planar surfaces that are easy to model accurately. The                     3 points: one for each side of the gripper and one for the
+toaster has many curved surfaces, which are more difficult                    wrist position. Thus each grasp point fully defined position
+to model and hence the localization error is slightly higher:                 and orientation of the gripper. After localization, the grasp
+5.3mm on average. Localization was the least accurate for the                 point with the highest z-coordinate was selected14 . The gripper
+guitar (6.5mm average error) because this object deformed
+significantly during probing as can be seen in the videos.                      14 z-coordinates increase vertically upwards
+IEEE TRANSACTIONS ON ROBOTICS                                                                                                                                 12
+
+
+
+
+                                                                                   Fig. 7. Examples of under-constrained solution estimation for data sets
+                                                                                   consisting of 2 measurements (includes symmetry compensation). Left: With
+                                                                                   δ =11mm, 4,000 particles were generated by Scaling Series. Right: With
+         (a) sensing                            (b) grasping                       δ =1mm 29,000 particles were generated. As before each particle is shown
+Fig. 6. The stages of the box manipulation experiment. (a) Sensing the box         by a square indicating the location of the first data point on object surface.
+with a robotic finger. (b) Grasping the box. The position and orientation of the   The size of each square is δ.
+box were estimated from the data obtained during sensing stage. The grasping
+configuration is defined as part of the box model. Note the precise fit required
+to perform the grasp. The last stage (not shown) is manipulation of the box.
+
+
+
+orientation, position and approach vector were derived from
+the selected grasp point and estimated parameters. Note the
+precise fit required for grasping in Fig. 6.
+   We performed 30 trials of fully-constrained experiments
+on the real robot. The sensing procedure took 30 seconds.
+Localization was performed in less than 1 second. Out of the                             (a) door handle experiments              (b) free standing objects
+30 trials, the data collection procedure failed in 9 trials15 .
+These trials were aborted. In all of the remaining 21 trials,                      Fig. 8. (a) Harmonic Arm robot operating the door handle in one of the
+                                                                                   experiments. (b) Accuracy of object tracking over 10 time steps starting with
+the robot successfully localized, grasped, and manipulated the                     global uncertainty. Each algorithm was given 1s of computation time per step.
+box.                                                                               Dashed lines show how the tracking improves if 60s per step are allotted for
+   2) Early stages of exploration: To evaluate the algorithm                       algorithms of the corresponding color. The results are averaged over 100 runs.
+performance at early stages of exploration, we took data sets
+consisting of 2 - 3 measurements from different sides of the                       C. Door Handle Operation
+box. These data sets do not fully constrain the problem, and so
+the modes of the resulting posterior form ridges in the state                         In the third set of real robot experiments, we performed
+space (Fig. 7). For real robot experiments, we took subsets                        door handle manipulation with a mobile manipulator consist-
+of measurements from our completed real robot trials. We                           ing of a Segway platform and a 5DOF Harmonic Arm 6M
+verified that the estimated region included the true state of                      manipulator (see Fig. 8(a)). Once the robot navigates to the
+the object, as it was estimated from complete data sets. We                        area in front of a door (using its laser sensors for approximate
+also examined the estimated region visually to make sure it                        localization), we use tactile feedback to accurately estimate
+corresponded to the correct solution region in each under-                         the position and orientation of the door and the door handle.
+constrained scenario. In addition, we performed 100 simulated                      The Harmonic Arm manipulator used in these experiments
+trials where ground truth was available. The true state was                        has about 1mm end-effector positioning precision. Since all
+included in the resulting solution set in all 100 trials.                          door handles in the building are mounted at the same height
+   Since the number of solutions is infinite, high precision                       and always in horizontal position, the height of the handle as
+settings result in large numbers of particles. However, it is                      well as two orientation angles were fixed, which reduced the
+possible to exit out of iterations early based on a time limit                     localization task to a 3DOF problem. Our algorithm used a
+setting as discussed in Sect. IV-D3. For example for a data                        2-D model of the door that was constructed by hand using
+set consisting of two measurements, Scaling Series generated                       ruler measurements. Specifically, we took door handle depth
+4,000 particles for δ =11mm and 29,000 particles for δ =1mm                        measurements every 10mm along its length in a horizontal
+(Fig. 7). The running time increases with the number of                            plane through the center of the handle. This resulted in a 2-D
+particles generated. For our Java implementation, operations                       model consisting of line segments (Fig. 2). The grasping point
+with a few thousand particles take a few seconds, but 29,000                       was defined near the tip of the door handle. The sensing used
+particles take 40-50 seconds to process. Thus it is possible to                    in this experiment gave only position measurements, and did
+trade off precision of estimation for running time. As more                        not include surface normals.
+measurements arrive, the solution region shrinks and higher                           For each experimental trial, the robot took 6 measurements
+precision can be achieved with fewer particles.                                    in a 30◦ span (at 0◦ , 6◦ , . . . , 30◦ ). Each data point thus
+                                                                                   consisted of range to the contact point and an orientation angle.
+   15 During these experiments the PUMA robot was experiencing intermittent        The sensing procedure took between 1 and 2 minutes. Using
+sudden jolts possibly due to faulty encoders. These jolts resulted in large        these six measurements, our algorithm was able to localize
+force measurements registered on the JR3 sensor and hence were interpreted
+as phantom contact readings. Trials during which these jolts were experienced      the door and the door handle in a fraction of a second using
+were aborted.                                                                      our Java implementation. In these experiments, we restricted
+IEEE TRANSACTIONS ON ROBOTICS                                                                                                                   13
+
+
+
+the dimensions of the state space (to 60mm x 60mm x 30◦ )                        if an algorithm has high average error, it may have accurately
+because of the limited operational range of the manipulator.                     localized on some of the runs.
+Out of 100 independent trials, our algorithm successfully                           PF was unable to locate and/or track the object as the
+completed the sensing in 98 trials. In all of these 98 trials,                   average error is over 140mm even with 60s per update. Still,
+our algorithm then successfully localized, grasped, and turned                   the average error improves from 1s to 60s, so with more time
+the door handle, and opened the door. The two failures during                    per update, PF is likely to perform even better. APF converges
+sensing were caused by a hardware glitch in communication                        to 68mm error, which improves to 53mm if 60s per update
+with the robot.                                                                  are allotted. SS-APF ends up with 27mm average error, which
+                                                                                 improves to 7mm with 60s per update. SS-DYN1 starts off
+                                                                                 well due to initialization via SS at first time step, however
+D. Free Standing Objects                                                         over time SS-DYN1 diverges and approaches APF error. These
+   When estimating the state of a dynamic system, it is im-                      results are in line with [50], where APF was compared to well
+portant that the information gained via measurements exceeds                     initialized PF.
+the information lost due to noisy motion at each time step.                         Both SS-DYN2 and SS-DYN3 performed very well, quickly
+Otherwise the state will only become more uncertain over time                    converging to 1.5mm average error. There was no significant
+making localization impossible. Since in our hardware setup                      difference in performance of these two algorithms. This is
+the robot only has one finger, little information is obtained at                 likely because in our case little is known about how the
+each time step placing a very tight restriction on the amount                    object moves. It is possible that in applications with more
+of motion allowed. Hence to evaluate tracking of moving                          informed motion models, SS-DYN3 will show an improvement
+objects, we assume that the robot possesses a multi-fingered                     over SS-DYN2. The difference in performance between SS-
+hand capable of measuring at least three data points per time                    DYN3 and SS-APF clearly underscores the importance of
+step16 . We evaluated this scenario in simulation by sampling                    the Even Density Cover step for estimation of multi-modal
+three contacts randomly from the surface of the box using the                    posteriors.
+same box model as in Sect. V-B. The object was tracked over
+ten time steps, starting with global 6DOF uncertainty (400mm                     E. Algorithm Evaluation
+in position, 360◦ in orientation). We simulated measurement
+noise of σpos = 1mm and σnor = 5◦ as well as considerable                           In this section we evaluate the impact of Scaling Series
+motion noise: σmet = 20mm and σang = 10◦ . The rest of the                       features and parameters on performance, as well as compare
+parameters for Scaling Series were set as follows: δ∗ = 1mm,                     Scaling Series to other algorithms. These experiments are
+rpos = 1mm, rori = 1◦ , M = 6, ξ = 60%.                                          carried out on simulated data for the box localization problem.
+                                                                                 The same box model was used as in the real data experiments
+   Using the C++ implementation, we compared SS-DYN1,
+                                                                                 (Sect. V-B). Unless otherwise noted we used the following
+SS-DYN2, SS-DYN3, two variants of APF, and PF (Fig. 8(b)).
+                                                                                 settings: target resolution δ∗ = 1mm, hyper-ellipsoid neigh-
+The two APF variants were: APF and SS-APF. The standard
+                                                                                 borhoods with rpos = 1mm and rori√ = 1◦ , M = 6 parti-
+APF used 100 layers and survival rate α = 90% with anneal-
+                                                                                 cles per neighborhood, zoom = 1/ 6 2, measurement noise
+ing schedule selected as in [48]. These settings performed the
+                                                                                 σpos = 1mm and σnor = 5◦ . Fully-constrained data sets (with
+best for APF. SS-APF used 20 layers and its annealing sched-
+                                                                                 5 measurements) were used, unless stated otherwise. Results
+ule was selected using Scaling Series methodology. Hence,
+                                                                                 shown are averages over 100 runs of the algorithms. Most
+SS-APF is in between SS and APF algorithms. It uses the
+                                                                                 experiments were carried out with our C++ implementation
+same annealing schedule as SS, but like APF it is missing the
+                                                                                 and used Scaling Series with thresholding on ξ = 60%.
+Even Density Cover step of SS. All algorithms were given
+                                                                                    In experiments we compare several algorithms, including:
+1s of computation time per time step. Dashed lines show how
+                                                                                 Scaling Series (SS), importance sampling (IS), annealed par-
+the performance improves with 60s per time step. The results
+                                                                                 ticle filter (APF), and a variant of APF with Scaling Series
+are averaged over 100 runs.
+                                                                                 annealing schedule (SS-APF).
+   Note, that with three measurements per data set, the poste-
+                                                                                    1) Scaling Series evolution over iterations: First we eval-
+rior is multi-modal during the first several time steps. Hence
+                                                                                 uate how the search space and estimation error change during
+it is not possible to fully localize the object initially. The
+                                                                                 iterations of Scaling Series (Fig. 9). In the plots, the progres-
+ambiguity is gradually resolved as additional measurements
+                                                                                 sion of the series is from left to right, with corresponding δ
+arrive. Also, note that the average error is to a large extent
+                                                                                 values noted in meters on the horizontal axis (in log scale).
+a function of reliability. In other words whether or not a
+                                                                                 The plots clearly show that the volume of the search space
+particular algorithm found the object at each time step. The
+                                                                                 shrinks drastically with iterations. At the same time estimation
+lower the reliability, the higher the average error. Thus, even
+                                                                                 error falls. The number of particles remained small throughout
+   16 One possibility is a hand with three fingers, each consisting of three
+                                                                                 all of the experiments, with the absolute maximum being
+phalanges with a tactile sensor on each phalange. Thus in principle this hand    below 600. The number of particles is highest for δ values
+is capable of making nine contacts during a single grasp of the object. If       between 30 and 100mm. At these settings the distribution is
+the hand is operated compliantly (either in software or hardware), then it can   multi-modal, corresponding to 6 possible sides of the box.
+close around the object without knowing its exact location. As it closes it
+will make multiple contacts. Since the blind grasp may not be very good, we      As these possibilities are ruled out, the number of particles
+assume that only three out of possible nine contacts are sensed.                 goes down. The multi-modality is particularly noticeable on
+IEEE TRANSACTIONS ON ROBOTICS                                                                                                                              14
+
+
+
+
+      (a) search space volume                  (b) number of particles
+
+
+                                                                                 Fig. 10. Comparison of SS, SS-APF, APF, and IS on single mode posteriors.
+                                                                                 Left: reliability vs. computation time. Right: accuracy vs. computation time.
+
+
+
+
+          (c) position error                    (d) orientation error
+
+Fig. 9. Performance of Scaling Series on simulated data set during 100
+experiments. Each graph shows progression of the series from left to right.
+Corresponding value of δ is noted on the horizontal axis in meters, log scale.
+Vertical bars represent absolute min/max values during all 100 runs.
+
+
+
+the orientation error plot (Fig. 9(d)). These experiments used                             (a) multi-modal                    (b) neighborhood shape
+our Java implementation.                                                         Fig. 11. (a) Comparison of SS, SS-APF, APF, and IS on multi-modal poste-
+   2) Single mode estimation: In this set of experiments we                      riors. The plot shows percentage of successful runs, in which each algorithm
+used fully-constraining data sets (5 measurements from differ-                   found all modes. (b) Impact of changing δ-neighborhood shape on reliability
+                                                                                 of Scaling Series. Hyper-ellipse radius along orientation angles, rori , was
+ent sides of the box), so that the resulting posterior was uni-                  changed during these experiments, while we kept δ∗ = rpos = 1mm.
+modal. We compared reliability and accuracy of SS, IS, APF,                      The legend shows rori values in degrees. Computation time was varied by
+and SS-APF (Fig. 10). For SS-APF, we show performance                            changing M .
+with 20 layers, which worked the best. For APF, we used 100
+layers and survival rate α = 90%, which was optimal. For                         modes, with SS-APF taking 20s, and SS being approximately
+IS the computation time is controlled by the total number of                     15 times faster (1.5s). APF was not completely reliable even
+particles. For SS-APF and APF it is controlled by number of                      after 10 minutes of computation, but it did reach reliability of
+particles per layer. For SS the running time is controlled via                   88%. APF was approximately 100 times slower than SS-APF
+setting of M between 3 and 6. Reliability is the percentage                      and 1500 times slower than SS. We suspect the difference
+of experiments that localized the box successfully, i.e. had at                  in performance would be even greater with more modes or
+least one particle within 1mm and 1◦ of the true pose.                           whenever multiple modes need to be tracked over time.
+   IS was unable to localize the box even after several minutes                     4) Neighborhood size and shape: We evaluated the effect
+of computation. SS and SS-APF were able to localize the                          of δ∗ and hyper-ellipse shape on the performance of Scaling
+box within several seconds (0.3s and 5s respectively), with SS                   Series. The hyper-ellipse shape is controlled by the position
+being approximately 15 times faster than SS-APF. APF local-                      radius, rpos , and the orientation radius, rori . We kept rpos = δ∗
+ized the box within 100 seconds, which is approximately 300                      in all experiments. Fig. 11(b) shows the effect of changing
+times slower than SS and 20 times slower than SS-APF. These                      rori . The value computed via the Lipschitz constant (from
+comparisons underline the impact of the Even Density Cover                       Appendix A) was 0.5◦ (bright red line), with performance
+step (SS vs. SS-APF) and annealing schedule methodology                          close to optimal. Optimal performance was achieved with
+(SS-APF vs. APF).                                                                rori = 1◦ (bright blue line). This is likely due to the fact
+   3) Multi-mode estimation: In this set of experiments we                       that measurements tend to land in the interior of box faces,
+used data sets with 3 measurements from three adjacent sides                     hence the effective radius for Lipschitz constant computations
+of the box. Such data sets do not fully constrain the problem                    is smaller than the actual box radius.
+and the resulting posterior has four modes. We evaluated                            Fig. 12 shows the impact of δ∗ and M on accuracy. In the
+reliability of SS, SS-APF, APF, and IS (Fig. 11(a)). An                          left plot, each curve keeps δ∗ constant, and varies running time
+experiment was considered successful if the approximation had                    by changing M . The performance with the predicted δ∗ =
+at least one particle within 1mm and 1◦ of each of the four                      0.7mm is optimal and remains optimal with δ∗ in the 0.7 to
+modes. For SS, the running time was varied by setting M = 5                      1.5mm range.
+to 7. Again, IS was unable to find all the modes even after                         In the right plot, each curve keeps M constant and varies
+several minutes. SS and SS-APF both were able to find all the                    δ∗ . M = 6 was optimal converging to the minimum average
+IEEE TRANSACTIONS ON ROBOTICS                                                                                                                   15
+
+
+
+                                                                                 from low to high. Our approach does not utilize any special
+                                                                                 properties of the manipulated objects and can be easily applied
+                                                                                 to any object represented as a polygonal mesh. We have
+                                                                                 demonstrated its portability by applying it to five different
+                                                                                 everyday objects on two robotic platforms.
+                                                                                     For fully-constraining data sets, our approach performs the
+                                                                                 estimation in real time (under 1s) with very high reliability
+                                                                                 (≥ 99%). At early stages of exploration, when the data set does
+                                                                                 not fully constrain the object, the resulting posterior is multi-
+                                                                                 modal. Running time in these cases depends on the precision
+                                                                                 desired and the size of the high probability region. However,
+Fig. 12.   Impact of δ∗ (left) and M (right) on accuracy of SS.                  our approach allows us to trade off precision of estimation for
+                                                                                 running time. Coarse estimates can be obtained quickly. As
+                                                                                 additional measurements arrive, the ambiguities are resolved
+                                                                                 and so more precise estimates can be obtained in a timely
+                                                                                 fashion.
+                                                                                     We have provided analysis of convergence of the proposed
+                                                                                 algorithm along with strategies for parameter selection. We
+                                                                                 have also compared Scaling Series to a number of prior
+                                                                                 approaches. The results show that the proposed method out-
+                                                                                 performs prior art and is much more stable in multi-modal
+                                                                                 cases.
+                                                                                     Similarly to [3], we expect that our approach can be
+           (a) zoom factor                     (b) pruning strategies            extended to perform object identification from a set of known
+                                                                                 objects. Also, due to its stable performance with multi-modal
+Fig. 13.      (a) Effect of zoom factor on reliability. Legend shows             posteriors that arise during exploration, we expect our ap-
+V ol(Vn )/V ol(Vn−1 ) ratio. (b) Reliability for two different pruning strate-
+gies: resampling and thresholding. For thresholding, the legend shows the        proach to be particularly well suited for active exploration
+threshold ξ.                                                                     strategies that derive the optimal next sensing action based on
+                                                                                 prior data as in [7], [8].
+                                                                                     The Scaling Series algorithm can be used with other appli-
+error of 1.5mm with δ∗ = 1mm in 0.3s.                                            cations and sensors. For example, in [57] we used Scaling
+   5) Zoom factor: The plot in Fig. 13(a) shows reliability vs.                  Series for mobile manipulation during building navigation
+time for varying settings of zoom. The results are reported                      based on 2D laser range finders. In [58] we used Scaling
+in terms of V ol(Vn )/V ol(Vn−1 ) ratio, which is easier to                      Series for vehicle tracking based on 3D range data. In both
+understand than zoom itself. Ratio of 50% was optimal, which                     cases, Scaling Series provided a significant improvement over
+corresponds to zoom setting shown in Alg. 1. However, ratios                     state-of-the-art inference methods. In both of these works we
+of 12.5% to 80% worked well.                                                     included additional parameters in the Scaling Series filter. In
+   6) Pruning: We compared the performance of Scaling                            [57] we used an articulated model of a door and estimated
+Series with resampling and thresholding pruning strategies                       its opening angle along with robot’s position. In [58], we
+(Fig. 13(b)). For thresholding the legend shows values of ξ.                     estimated the number of moving vehicles in a previously
+Although not visible in the figure, different settings of M                      unknown environment, as well as estimated vehicles’ shape,
+result in the same running time for the two different strategies.                position, and velocity. Similar techniques can be applied to
+SS with resampling needs somewhere between M = 2 and                             touch based object localization when less information about
+M = 3 particles per δ-neighborhood. It is possible to extend                     the object shape is available a priori or when working with
+Even Density Cover to work with non-integer values of M ,                        articulated objects.
+which would allow for better performance with resampling                             Although in this paper we focused on the sense of touch
+pruning strategy. SS with thresholding on ξ = 30% to 70%                         exclusively, the presented approach can be naturally combined
+needs M = 3 to 14 respectively. The optimal threshold was                        with other sensing modalities. For example, if a prior pose
+ξ = 60% (with M = 6) as predicted in Sect. IV-D2.                                estimate is available from a vision system, it can be used
+                                                                                 to initialize samples of Scaling Series. If several sensing
+                          VI. C ONCLUSIONS                                       modalities are to be used simultaneously, one can perform
+   We have considered the problem of global object localiza-                     sensor updates for each sensor within the same Scaling Series
+tion via touch. Bayesian posterior estimation for objects in                     filter.
+6DOF has been known to be computationally expensive for                              A number of aspects of the presented approach can be
+this problem [6]. We have proposed an efficient approach,                        improved upon in future work. The running time of the
+termed Scaling Series, that approximates the posterior by par-                   algorithm depends linearly on the complexity of objects (i.e.
+ticles. It performs the estimation by successively refining the                  number of faces in the mesh model). However, it is possible to
+high probability region and scaling granularity of estimation                    implement efficiency improvements that only consider a small
+IEEE TRANSACTIONS ON ROBOTICS                                                                                                                         16
+
+
+
+subset of faces during each measurement evaluation. So far                                              R EFERENCES
+experiments with moving objects have only been carried out                [1] D. Kragic and H. I. Christensen, “Survey on visual servoing for
+in simulation, and so this aspect warrants further attention,                 manipulation,” Royal Institute of Technology (KTH), Tech. Rep. ISRN
+although better hardware is likely to be required. Additional                 KTH/NA/P–02/01–SE, 2002.
+                                                                          [2] J. R. Flanagan, M. C. Bowman, and R. S. Johansson, “Control strategies
+considerations will be needed if the object to be localized is                in object manipulation tasks,” Current Opinion in Neurobiology, 2006.
+placed into a cluttered environment, where the correspondence             [3] W. E. L. Grimson and T. Lozano-Perez, “Model-based recognition and
+problem of measurements to objects will need to be solved.                    localization from sparse range or tactile data,” Journal of Robotics
+                                                                              Research, 1983.
+More work can go into devising better sensing procedures in               [4] O. Faugeras and M. Hebert, “A 3-d recognition and positioning algo-
+order to reduce sensing time. In particular, it is possible to                rithm using geometrical matching between primitive surfaces.” in Eighth
+use compliant motions during exploration to reduce the time                   Intl. Joint Conf. on Artificial Intelligence, Los Altos, CA, 1983, pp. 996–
+                                                                              1002.
+the robot has to travel to and from the object. However, more             [5] S. Shekhar, O. Khatib, and M. Shimojo, “Sensor fusion and object
+sophisticated sensor configuration will be required to make                   localization,” in Proc. of ICRA, 1986.
+sure the robot does not contact the object with non-sensing               [6] K. Gadeyne and H. Bruyninckx, “Markov techniques for object local-
+                                                                              ization with force-controlled robots,” in ICAR, 2001.
+surfaces during exploration.                                              [7] S. Chhatpar and M. Branicky, “Particle filtering for localization in
+                                                                              robotic assemblies with position uncertainty,” in IROS, 2005.
+                                                                          [8] K. Hsiao, L. Kaelbling, and T. Lozano-Perez, “Task-driven tactile ex-
+                      A PPENDIX A                                             ploration,” in Proceedings of Robotics: Science and Systems, Zaragoza,
+   L IPSCHITZ C ONSTANTS FOR TACTILE M ANIPULATION                            Spain, June 2010.
+                                                                          [9] A. Petrovskaya, O. Khatib, S. Thrun, and A. Y. Ng, “Bayesian estimation
+   In this section we provide bounds on Lipschitz constants of                for autonomous object manipulation based on tactile sensors,” in IEEE
+π and u. These bounds are used as explained in Sect. IV-C4                    International Conference on Robotics and Automation (ICRA), Orlando,
+                                                                              Florida, USA, May 2006, pp. 707–714.
+to set the shape of δ-neighborhoods. Theorem A1 relates the              [10] ——, “Touch based perception for object manipulation,” in Robotics:
+Lipschitz constants of π and u. Theorem A2 computes bounds                    Science and Systems (RSS), Robot Manipulation Workshop, Atlanta, GA,
+on partial Lipschitz constants of u. For proof of Theorem A2                  USA, June 2007.
+                                                                         [11] C. Kemp, A. Edsinger, and E. Torres-Jara, “Challenges for robot
+see [59].                                                                     manipulation in human environments [grand challenges of robotics],”
+Theorem A1: If λπ and λu are       √ Lipschitz constants of π and u           IEEE Robotics & Automation Magazine, vol. 14, no. 1, pp. 20–29, 2007.
+respectively, then λπ ≤ λu / e. The same relationship holds              [12] A. Jain and C. Kemp, “Behavior-based door opening with equilibrium
+                                                                              point control,” in RSS Workshop: Mobile Manipulation in Human
+for partial Lipschitz constants of π and u.                                   Environments, 2009.
+Proof: We have π(X) = exp(−u2 (X)/2). Hence π can                        [13] M. Prats, P. Sanz, and A. del Pobil, “Reliable non-prehensile door
+be expressed as a composition: π = g ◦ u, where g(u) :=                       opening through the combination of vision, tactile and force feedback,”
+                                                                              Autonomous Robots, vol. 29, no. 2, pp. 1–18, August 2010.
+exp(−u2 /2). Using chain rule, all partial derivatives of π              [14] P. C. Gaston and T. Lozano-Perez, “Tactile recognition and localization
+can be written as ∂x  ∂π
+                        i
+                          = g 0 (u(X)) ∂x∂u
+                                           i
+                                             . The (partial) Lipschitz        using object models,” MIT, AIM-705, Tech. Rep., 1983.
+constant can be computed as maximum (partial) derivative. For            [15] H. Yau and C. Menq, “An automated dimensional inspection environ-
+                                 0                                            ment for manufactured parts using coordinate measuring machines,”
+g(u) we have λg = sup   √ u |g (u)|. As one can easily compute,               International journal of production research, vol. 30, no. 7, pp. 1517–
+this works out to 1/ e. Thus using chain rule we obtain the                   1536, 1992.
+desired result.                                                         [16] K. Gunnarsson and F. Prinz, “CAD model-based localization of parts in
+                                                                              manufacturing,” Computer;(United States), vol. 20, no. 8, 1987.
+Theorem A2: The partial Lipschitz constants of u(X) are                  [17] K. Gunnarsson, “Optimal part localization by data base matching
+bounded by:                                                                   with sparse and dense data,” Ph.D. dissertation, Dept. of Mechanical
+                                    √                                         Engineering, Carnegie Mellon Univ., May 1987.
+        λu,x , λu,y , λu,z ≤          K σ1                               [18] H. Pahk and W. Ahn, “Precision inspection system for aircraft parts
+                                    √ qposR2 (O)                  (17)        having very thin features based on CAD/CAI integration,” The Interna-
+        λu,α , λu,β , λu,γ ≤          K      σ2   + σ21 .                     tional Journal of Advanced Manufacturing Technology, vol. 12, no. 6,
+                                           pos       nor
+                                                                              pp. 442–449, 1996.
+                                                                         [19] M. Cho and T. Seo, “Inspection planning strategy for the on-machine
+                                                                              measurement process based on CAD/CAM/CAI integration,” The Inter-
+                                                                              national Journal of Advanced Manufacturing Technology, vol. 19, no. 8,
+                      ACKNOWLEDGMENTS                                         pp. 607–617, 2002.
+                                                                         [20] Z. Xiong, “Workpiece Localization and Computer Aided Setup System,”
+   We are grateful to Jaeheung Park, Irena Paschenko, Dongjun                 Ph.D. dissertation, The Hong Kong University of Science and Technol-
+Shin, and Peter Thaulad for their help with the PUMA robot                    ogy, 2002.
+and to Peter Varvak, Torsten Kroeger, Alan Asbeck, and                   [21] J. Hong and X. Tan, “Method and apparatus for determining position and
+                                                                              orientation of mechanical objects,” May 4 1993, uS Patent 5,208,763.
+Morgan Quigley for their help with the most recent set of                [22] B. Horn, “Closed-form solution of absolute orientation using unit
+experiments. We give warm thanks to Jimmy Zhang, David                        quaternions,” JOSA A, vol. 4, no. 4, pp. 629–642, 1987.
+Li, Jamie Schulte, and Francois Conti for help with the STAIR            [23] C. Menq, H. Yau, and G. Lai, “Automated precision measurement of
+                                                                              surface profile in CAD-directed inspection,” Robotics and Automation,
+robot. Our sincere thanks to Sebastian Thrun, Andrew Y. Ng,                   IEEE Transactions on, vol. 8, no. 2, pp. 268–278, 1992.
+David Stavens, Daphne Koller, Luis Sentis, and Vincent De                [24] Y. Chu, “Workpiece localization: Theory, algorithms and implementa-
+Sapio for their feedback on earlier versions of this paper.                   tion,” Ph.D. dissertation, The Hong Kong University of Science and
+                                                                              Technology, 1999.
+We also thank anonymous reviewers for their insightful com-              [25] Z. Xiong, M. Wang, and Z. Li, “A near-optimal probing strategy for
+ments and one ICRA2006 anonymous reviewer in particular                       workpiece localization,” Robotics, IEEE Transactions on, vol. 20, no. 4,
+for proposing a simpler version of the Even Density Cover                     pp. 668–676, 2004.
+                                                                         [26] Y. Huang and X. Qian, “An Efficient Sensing Localization Algorithm for
+algorithm presented in this version of the paper. This work                   Free-Form Surface Digitization,” Journal of Computing and Information
+was supported by the Honda Motor Company.                                     Science in Engineering, vol. 8, p. 021008, 2008.
+IEEE TRANSACTIONS ON ROBOTICS                                                                                                                                17
+
+
+
+[27] L. Zhu, H. Luo, and H. Ding, “Optimal Design of Measurement Point            [55] N. Gordon, “Bayesian methods for tracking,” Ph.D. dissertation, Uni-
+     Layout for Workpiece Localization,” Journal of Manufacturing Science              versity of London, 1993.
+     and Engineering, vol. 131, p. 011006, 2009.                                  [56] A. Petrovskaya, Robotic Perception via Contact. http://cs.stanford.edu/
+[28] L. Zhu, Z. Xiong, H. Ding, and Y. Xiong, “A distance function                     people/petrovsk/tactile.html, 2011.
+     based approach for localization and profile error evaluation of complex      [57] A. Petrovskaya and A. Ng, “Probabilistic mobile manipulation in dy-
+     surface,” Journal of manufacturing Science and Engineering, vol. 126,             namic environments, with application to opening doors,” in International
+     p. 542, 2004.                                                                     Joint Conference on Artificial Intelligence (IJCAI), Hyderabad, India,
+[29] Y. Sun, J. Xu, D. Guo, and Z. Jia, “A unified localization approach               January 2007.
+     for machining allowance optimization of complex curved surfaces,”            [58] A. Petrovskaya and S. Thrun, “Model based vehicle detection
+     Precision Engineering, vol. 33, no. 4, pp. 516–523, 2009.                         and tracking for autonomous urban driving,” Autonomous Robots,
+[30] C. Corcoran and R. Platt, “A measurement model for tracking handob-               vol. 26, no. 2, pp. 123–139, April 2009. [Online]. Available:
+     ject state during dexterous manipulation,” in ICRA, 2010.                         http://dx.doi.org/10.1007/s10514-009-9115-1
+[31] R. Platt Jr, F. Permenter, and J. Pfeiffer, “Inferring hand-object config-   [59] A. Petrovskaya, “Towards dependable robotic perception,” Ph.D. disser-
+     uration directly from tactile data,” in Mobile Manipulation Workshop at           tation, Stanford University, Stanford, CA, June 2011.
+     ICRA, 2010.
+[32] M. Charlebois, K. Gupta, and S. Payandeh, “Curvature based shape
+     estimation using tactile sensing,” in IEEE International Conference on
+     Robotics and Automation, 1996, pp. 3502–3507.
+[33] A. Bicchi, A. Marigo, and D. Prattichizzo, “Dexterity through rolling:
+     Manipulation of unknown objects,” in ICRA, 1999, pp. 1583–1588.
+[34] M. Kaneko and T. Tsuji, “Pulling motion based tactile sensing,” in
+     Algorithmic and computational robotics: new directions: the fourth
+     Workshop on the Algorithmic Foundations of Robotics. AK Peters,
+     Ltd., 2001, p. 157.
+[35] M. Moll, “Shape Reconstruction Using Active Tactile Sensors,” Ph.D.
+     dissertation, University of California, 2002.
+[36] P. Slaets, J. Rutgeerts, K. Gadeyne, T. Lefebvre, H. Bruyninckx, and
+     J. De Schutter, “Construction of a geometric 3-D model from sensor
+     measurements collected during compliant motion,” in Proc. of ISER,
+     2004.
+[37] M. Schaeffer and A. M. Okamura, “Methods for intelligent localization
+     and mapping during haptic exploration,” in Proc. of the IEEE Interna-
+     tional Conference on Systems, Man and Cybernetics, 2003.
+[38] A. Doucet and N. De Freitas, Sequential Monte Carlo Methods in
+     Practice. Springer, 2001.
+[39] S. Thrun, W. Burgard, and D. Fox, Probabilistic Robotics. MIT Press,
+     2005.
+[40] M. Montemerlo, “Fastslam: A factored solution to the simultaneous
+     localization and mapping problem with unknown data association,”
+     Ph.D. dissertation, Robotics Institute, Carnegie Mellon University, 2003.
+[41] V. Lepetit and P. Fua, “Monocular model-based 3D tracking of rigid
+     objects,” Foundations and Trends R in Computer Graphics and Vision,
+     vol. 1, no. 1, pp. 1–89, 2005.
+                                                                                                           Anna Petrovskaya received her Doctorate degree in
+[42] C. Harris, “Tracking with Rigid Objects,” Active Vision, pp. 59–73, 1993.                             Computer Science from Stanford University, Stan-
+[43] T. Drummond and R. Cipolla, “Real-time visual tracking of complex                                     ford, CA, USA, in 2011. Her research focuses on
+     structures,” IEEE Transactions on Pattern Analysis and Machine Intel-                                 model based Bayesian perception for robotic appli-
+     ligence, vol. 24, no. 7, pp. 932–946, 2002.                                                           cations. She has developed new efficient algorithms
+[44] M. Fischler and R. Bolles, “Random sample consensus: A paradigm                                       for tactile object localization, mobile manipulation
+     for model fitting with applications to image analysis and automated                                   and vehicle tracking. Her contributions to Robotics
+     cartography,” Communications of the ACM, vol. 24, no. 6, pp. 381–395,                                 have been recognized by the Stanley Scholar fel-
+     1981.                                                                                                 lowship and the Achievement Rewards for College
+[45] A. Rahimi and T. Darrell, “Location Estimation with a Differential                                    Scholars fellowship.
+     Update Network,” in NIPS, 2002, pp. 1049–1056.
+[46] A. Davison, “Real-Time Simultaneous Localisation and Mapping with
+     a Single Camera,” in ICCV, 2003.                                                                      Oussama Khatib received his Doctorate degree
+[47] M. Isard and A. Blake, “A smoothing filter for condensation,” Computer                                in Electrical Engineering from SupAero, Toulouse,
+     Vision—ECCV’98, pp. 767–781, 1998.                                                                    France, in 1980. He is Professor of Computer
+[48] J. Deutscher, A. Blake, and I. Reid, “Articulated body motion capture                                 Science at Stanford University. His work on ad-
+     by annealed particle filtering,” in CVPR, 2000.                                                       vanced robotics focuses on methodologies and tech-
+[49] J. Deutscher and I. Reid, “Articulated body motion capture by stochastic                              nologies in human-centered robotics including hu-
+     search,” International Journal of Computer Vision, vol. 61, no. 2, pp.                                manoid control architectures, human motion syn-
+     185–205, 2005.                                                                                        thesis, interactive dynamic simulation, haptics, and
+[50] A. Balan, L. Sigal, and M. Black, “A quantitative evaluation of video-                                human-friendly robot design. He is Co-Editor of the
+     based 3D person tracking,” in ICCCN, vol. 5, 2005, pp. 349–356.                                       Springer Tracts in Advanced Robotics series, and has
+[51] D. J. C. MacKay, “Introduction to Monte Carlo methods,” in Learning in                                served on the Editorial Boards of several journals as
+     Graphical Models, ser. NATO Science Series, M. I. Jordan, Ed. Kluwer         well as the Chair or Co-Chair of numerous international conferences. He co-
+     Academic Press, 1998, pp. 175–204.                                           edited the Springer Handbook of Robotics, which received the PROSE Award
+[52] C. Olson, “Probabilistic self-localization for mobile robots,” IEEE          for Excellence in Physical Sciences & Mathematics and was also the winner
+     Transactions on Robotics and Automation, vol. 16, no. 1, pp. 55–66,          in the category Engineering & Technology. He is a Fellow of IEEE and has
+     2000.                                                                        served RAS as a Distinguished Lecturer, as a member of the Administrative
+[53] S. Arulampalam, S. Maskell, N. Gordon, and T. Clapp, “A tutorial on          Committee, and as the Program Chair of ICRA 2000. He is the President of
+     particle filters for on-line non-linear/non-gaussian bayesian tracking,”     the International Foundation of Robotics Research (IFRR) and a recipient of
+     IEEE Transactions on Signal Processing, 2002.                                the Japan Robot Association (JARA) Award in Research and Development.
+[54] J. Geweke, “Bayesian inference in econometric models using Monte             Professor Khatib received the 2010 IEEE RAS Pioneer Award in Robotics and
+     Carlo integration,” Econometrica: Journal of the Econometric Society,        Automation for his fundamental pioneering contributions in robotics research,
+     pp. 1317–1339, 1989.                                                         visionary leadership, and life-long commitment to the field.
+

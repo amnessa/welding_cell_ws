@@ -1,0 +1,640 @@
+                   This article has been accepted for publication in IEEE Robotics and Automation Letters. This is the author's version which has not been fully edited and
+                                             content may change prior to final publication. Citation information: DOI 10.1109/LRA.2021.3119379
+
+IEEE ROBOTICS AND AUTOMATION LETTERS. PREPRINT VERSION. ACCEPTED OCTOBER, 2021                                                                                                            1
+
+
+
+
+                    ROFT: Real-time Optical Flow-aided
+                   6D Object Pose and Velocity Tracking
+            Nicola A. Piga1,2 , Yuriy Onyshchuk1 , Giulia Pasquale1 , Ugo Pattacini1 , and Lorenzo Natale1
+
+
+
+    Abstract—6D object pose tracking has been extensively studied              that, in case of limited computational resources or due to
+in the robotics and computer vision communities. The most                      architectural complexity, large computation times induce non-
+promising solutions, leveraging on deep neural networks and/or                 negligible delays and sparsity in the output, which negatively
+filtering and optimization, exhibit notable performance on stan-
+dard benchmarks. However, to our best knowledge, these have                    affect the overall tracking process. Additionally, dedicating
+not been tested thoroughly against fast object motions. Tracking               large amount of computing solely to perform object tracking
+performance in this scenario degrades significantly, especially                may be impractical because this task is typically only one
+for methods that do not achieve real-time performance and                      among the several that have to be executed simultaneously on
+introduce non negligible delays. In this work, we introduce ROFT,              a robot.
+a Kalman filtering approach for 6D object pose and velocity
+tracking from a stream of RGB-D images. By leveraging real-time                   In this paper, we propose to combine real-time optical flow
+optical flow, ROFT synchronizes delayed outputs of low frame                   with low frame rate Convolutional Neural Networks (CNNs)
+rate Convolutional Neural Networks for instance segmentation                   for instance segmentation and 6D object pose estimation to
+and 6D object pose estimation with the RGB-D input stream to                   achieve real-time 6D object pose and velocity tracking from
+achieve fast and precise 6D object pose and velocity tracking.                 RGB-D images. Our contributions are the following:
+We test our method on a newly introduced photorealistic dataset,
+Fast-YCB, which comprises fast moving objects from the YCB                        • We show how to exploit real-time optical flow to synchro-
+model set, and on the dataset for object and hand pose estimation                    nize delayed instance segmentation and 6D object pose
+HO-3D. Results demonstrate that our approach outperforms                             estimation streams with a given RGB-D input stream.
+state-of-the-art methods for 6D object pose tracking, while also                  • We combine optical flow and the aforementioned synchro-
+providing 6D object velocity tracking. A video showing the
+                                                                                     nized streams in a Kalman filtering approach that tracks
+experiments is provided as supplementary material.
+                                                                                     both the 6D pose and the 6D velocity of a given object.
+    Index Terms—RGB-D Perception, Visual Tracking, Kalman                         • We propose a synthetic photorealistic dataset, Fast-YCB,
+Filtering, Deep learning-aided filtering
+                                                                                     comprising scenes with fast moving objects from the YCB
+                                                                                     model set [9] with linear velocities up to 63 cm/s and
+                            I. I NTRODUCTION                                         rotational velocities up to 266 degrees/s.
+                                                                                  We validate our method experimentally on two datasets: the
+T      HE ability to visually identify objects in the scene and
+       estimate their pose is fundamental for autonomous robotic
+systems. Several approaches have been proposed to tackle the
+                                                                               newly
+                                                                               dataset
+                                                                                       introduced Fast-YCB dataset and the publicly available
+                                                                                         for object and hand pose estimation HO-3D [10].
+problems of 6D object pose estimation [1], [2], [3], refinement                Experiments     show that our method outperforms the output of
+[4], [5] and tracking [6], [7].                                                the 6D   pose  estimation   network alone and, more importantly,
+    Although object pose estimation might suffice to initiate an               state-of-the-art   methods  for object pose tracking.
+interaction with the environment, the ability to track the pose                   The   Fast-YCB    dataset   will be published together with the
+and the velocity of the object over consecutive frames is of                   software   implementation     to ensure reproducibility.
+paramount importance for purposeful object manipulation [8].                      The  rest of  the paper is  organized as follows. After a section
+                                                                               on related work, we present our pipeline, followed by a section
+    Recent works on 6D object pose tracking, based on deep
+                                                                               on experimental evaluations and a conclusion.
+learning [7] or on its combination with Kalman and particle
+filtering [6], showed remarkable performance on standard                                              II. R ELATED W ORK
+datasets such as YCB-Video [1]. Nevertheless, these datasets
+                                                                                  Recent works addressing the 6D object pose tracking
+comprise scenes with slowly moving object poses that might
+                                                                               problem from RGB-D images rely on deep neural networks.
+be inadequate for benchmarking 6D object pose tracking
+                                                                               se(3)-TrackNet [7] is an end-to-end network which provides
+algorithms. Furthermore, most methods overlook the fact
+                                                                               the relative pose given the current RGB-D observation and
+   Manuscript received: June, 4, 2021; Revised August, 1, 2021; Accepted       a synthetic rendering of the previous estimate. Tracking is
+September, 29, 2021.                                                           performed by propagating over time a given initial condition
+   This paper was recommended for publication by Editor Cesar Cadena upon      using the predicted relative poses. PoseRBPF [6] combines
+evaluation of the Associate Editor and Reviewers’ comments.
+   1 Nicola A. Piga, Yuriy Onyshchuk, Giulia Pasquale, Ugo Pattacini and       particle filtering with a deep autoencoder in order to estimate
+Lorenzo Natale are with Istituto Italiano di Tecnologia, Via San Quirico, 19   the full object pose distribution. These methods either do not
+D, Genoa, Italy name.surname@iit.it                                            model the object motion using a specific motion prior or adopt
+   2 Nicola A. Piga is also with Università di Genova, Via All’Opera Pia, 13,
+Genoa, Italy                                                                   a simple constant velocity model that might be inadequate in
+   Digital Object Identifier (DOI): see top of this page.                      case of fast object motions.
+
+
+                   © 2021 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission.See https://www.ieee.org/publications/rights/index.html for more information.
+                 This article has been accepted for publication in IEEE Robotics and Automation Letters. This is the author's version which has not been fully edited and
+                                           content may change prior to final publication. Citation information: DOI 10.1109/LRA.2021.3119379
+
+2                                                                   IEEE ROBOTICS AND AUTOMATION LETTERS. PREPRINT VERSION. ACCEPTED OCTOBER, 2021
+
+
+
+
+                                         Fig. 1: Overview of our pipeline for 6D object pose tracking.
+
+
+   In this respect, other methods have been proposed that                                    We are interested in the scenario where the network out-
+integrate information on actual pixels motion, obtained from                               puts are only available at low frame rate resulting in non-
+optical flow, within 6D object pose tracking. Early works that                             synchronized and delayed streams {Mkd } and {Tkd }.
+use contour-based 2D-3D correspondences to track the 6D                                      Our pipeline consists of three stages that we detail in the
+object pose over time [11], [12] propose to use optical flow                               sections III-A, III-B and III-C. An overview of our pipeline is
+to improve contour matching from current to the next frame                                 depicted in Fig. 1.
+even in presence of large object displacements.
+   Considering the integration between deep neural networks
+and optical flow, DeepIM [13] leverages the FlowNet [14]                                   A. Optical flow-aided instance segmentation
+network for optical flow prediction to iteratively refine 6D                                  Given an input RGB stream {Ik }, we exploit the optical flow
+object poses, similarly to [7]. Following a different path, Zhang                          frames {Fk } synchronized with {Ik } and a low frame rate and
+et al. [15] combine recent advances in CNNs for instance                                   non-synchronized stream of segmentation masks {Mkd } to pro-
+segmentation, optical flow and depth information to track ego                              duce a stream of masks {Mk } that is synchronized with {Ik }.
+and object 6-DoF motion and linear velocity. However, their                                   Let M  F be the operator
+work mostly focuses on automotive scenarios that are quite
+different from those considered in this work.                                                           M  F = {(u, v) + F (u, v) ∀(u, v) ∈ M },                                    (1)
+   In our work, we combine CNNs with filtering algorithms,
+similarly to PoseRBPF [6]. However, we explicitly take                                     which propagates the pixels coordinates in the mask M
+into account information from optical flow to alleviate the                                according to the flow vectors F (u, v) ∈ R2 .
+weaknesses of simple constant velocity motion models. Inspired                                We initialize the stream {Mk } using the the first available
+by [15], we combine instance segmentation and optical flow                                 mask M0d , under the assumption that the object is stationary at
+for 6D object pose tracking. However, we explicitly account                                time k = 0. In order to provide a continuous and synchronized
+for delayed and low frame rate instance segmentation in case                               stream of masks {Mk }, we propagate it over time using the
+of limited computational resources, and we propose an optical                              optical flow
+flow-based synchronization mechanism. Differently from all the                                                   Mk = Mk−1  Fk ,                       (2)
+mentioned works, our approach provides an explicit estimate
+                                                                                           until a new mask M d from the network is available. Meanwhile
+of the linear and angular velocities of the object, that have
+                                                                                           we store the frames Fk in a buffer BF . After Ns steps, we
+been shown to be valuable for closed-loop control and object
+                                                                                           assume that a new mask Mkd , associated to the RGB frame
+manipulation [8].
+                                                                                           Ik−Ns , is available. Since the received mask is associated to
+                      III. M ETHODOLOGY                                                    a past RGB frame, we iteratively propagate it forward using
+                                                                                           the buffered flow frames from BF up to time k
+   Given an input stream of RGB {Ik } and depth {Dk } images
+and an initial estimate of the object pose, the aim of our pipeline                                         Mkd  Fk−Ns +1  . . .  Fk−1  Fk , (3)
+                                                                                                                                          
+                                                                                                  Mk =
+is to track the 6D pose and the 6D velocity of the object with
+respect to the camera frame for every frame k. We compute                                  thus obtaining a synchronized mask Mk . From here, we
+a stream of optical flow frames {Fk } from consecutive RGB                                 proceed again with the propagation scheme in Eq. (2), until
+frames Ik−1 , Ik , and assume that the following are available: i)                         a new mask from the network is available again. The overall
+a stream of segmentation masks {Mk } of the object of interest,                            process is illustrated in the “Synchronization” block in Fig. 1.
+ii) a stream of pose measurements {Tk ∈ SE(3)}.                                               We remark that the synchronized masks might be discontin-
+   Mk and Tk can be obtained using either separate deep                                    uous due to the noise in the optical flow vectors. Nevertheless,
+learning-based networks for segmentation and 6D object pose                                our approach relies more on the availability of pixel coordinates
+estimation, or a single network which performs both tasks                                  in the image Ik belonging to the surface of the object rather
+jointly [1], [2].                                                                          than the exact shape of the segmentation mask.
+
+
+                 © 2021 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission.See https://www.ieee.org/publications/rights/index.html for more information.
+                 This article has been accepted for publication in IEEE Robotics and Automation Letters. This is the author's version which has not been fully edited and
+                                           content may change prior to final publication. Citation information: DOI 10.1109/LRA.2021.3119379
+
+PIGA et al.: ROFT: REAL-TIME OPTICAL FLOW-AIDED 6D OBJECT POSE AND VELOCITY TRACKING                                                                                                    3
+
+
+
+B. 6D object velocity tracking                                                             where ∆T is the time elapsed between consecutive frames.
+   Having at disposal a stream of depth images {Dk }, optical                                 4) Kalman filtering: Models in Eqs. (5) and (8) are linear
+flow frames {Fk } and synchronized segmentation masks                                      in the state Vk , hence they can be employed within a linear
+{Mk }, we track the 6D object velocity V from optical flow                                 Kalman Filter [17] in order to track the object velocity Vk .
+measurements using a linear Kalman Filter.                                                 The state update equations are not reported for brevity and can
+   1) State definition: We draw from the Screw Theory [16]                                 be found in [17].
+and we define the state V as
+                                                                                           C. 6D object pose tracking
+                                   
+                        V = vO ω                          (4)
+where ω ∈ R3 is the angular velocity of the object and vO ∈ R3                                In this section we present the last stage of our pipeline which
+is the velocity of a point which coincides with the origin of the                          fuses non-synchronized pose measurements {Tkd }, available at
+camera instantaneously and moves as it was rigidly attached                                low frame rate, with the estimated velocities {Vk }, available
+to the object.                                                                             for all frames, using an Unscented Kalman Filter in order to
+   2) Motion model: We assume that the underlying dynamics                                 track the 6D pose of the object. In the following subsections
+of the state vector V is described by the simple motion model                              we detail the filtering process.
+                                                                                              1) State definition: We define the state x to be tracked over
+                  Vk = Vk−1 + w,                                                           time as
+                                                                                  (5)
+                   w ∼ N (0, diag(Qv , Qω ))                                                                         x = [t, v, q, ω]                    (10)
+where velocity increments Vk − Vk−1 are Gaussian with
+                                                                       which comprises the Cartesian position t ∈ R3 , a unitary
+covariances Qv ∈ R3×3 and Qω ∈ R3×3 associated to the
+                                                                       quaternion q for the 3D orientation, the linear velocity v ∈ R3 ,
+linear and angular velocity respectively.
+                                                                       not to be confused with the pixel coordinate v, and the angular
+   3) Measurement model: We define the optical flow mea-
+                                                                       velocity ω ∈ R3 .
+surements as the vector
+                                                                        2) Motion model: We assume that the state xk evolves
+                                 ···                                   according to the following constant velocity model
+         F
+        yk (Fk , Mk−1 ) = Fk (u, v) (u, v) ∈ Mk−1                (6)                                            
+                                 ···                                                    tk         tk−1 + vk−1 ∆T
+                                                                                      vk               vk−1       
+collecting the flow vectors Fk (u, v) ∈ R2 for all the pixels                         qk   Aq (ωk−1 )qk−1  + w,
+                                                                                      =                           
+                                                                                                                                   (11)
+belonging to the segmentation mask. We use the mask at time
+                                                                                       ωk                 ωk−1
+k − 1, instead of time k, because the optical flow vector field
+describes the motion of points from frame k − 1 to frame k.                                w ∼ N (0, diag(Qt , 0, Qq ))
+In order to relate the measurements in Eq. (6) to the state Vk , where Aq (ω) is the standard quaternion kinematics transition
+we build upon the standard pinhole camera model                        matrix [18] and Qt ∈ R6×6 , Qq ∈ R3×3 are the noise covari-
+                                 c + xf
+                                           
+                          u                                            ance matrix for the translational and rotational components of
+                               = x yd x                            (7) the state respectively. Following prior work [18], the process
+                          v      cy + d fy
+                                                                       noise affects the quaternion q only indirectly via the angular
+that relates a pixel (u, v) in the RGB image with its 3D
+                                                                       velocity ω.
+counterpart (x, y, d) where d ∈ R is the depth associated to the
+                                                                          3) Measurement model: We collect pose and velocity
+pixel (u, v) extracted from the stream {Dk }. Differentiating
+                                                                       measurements in a vector
+both sides of Eq. (7) with respect to time and assuming the
+                                                                                                              p(Tkd )
+                                                                                                                     
+rigidity of the object, it can be shown that the measurements
+ykF can be predicted as                                                                                      q(T d ) 
+                                                                                           yk (Tkd , Vk ) =     k 
+                                                                                                            vO (Vk )             (12)
+
+           ykF = hF (Vk , Mk−1 ) = J(Mk−1 )Vk + ν,                                                            ω(Vk )
+                                                                   (8)
+             ν ∼ N (0, RF )                                            where p(Tkd ) ∈ R3 , q(Tkd ) are the Cartesian position and the
+                                                                                                                         d
+   where ν represents additive Gaussian noise with measure- quaternion components of the measured pose Tk and vO (Vk ) ∈
+                                                                         3             3
+ment noise covariance RF . The jacobian J(M ) ∈ R2|M |×6 R , ω(Vk ) ∈ R are the linear and angular velocity components
+maps the 6D velocity of the object to the flow vectors for all of the measured velocity Vk . The measurement model relating
+the pixels in the mask M and is given by                               yk with the state vector xk is expressed as
+                                                                                                            
+                ···                                                                                      tk
+    J(M )= Ju,v  (u, v) ∈ M,                                     (9)                                  qk    
+                                                                                                                ⊕ ν,
+                                                                                   yk (xk ) = 
+                ···                                                                             vk + tk × ωk                     (13)
+                                         "
+                                           fx       −(u−c  x )
+                                                               #                                        ω k
+                                               0
+     Ju,v = JvO Jω ∆T , JvO = d fy −(v−c                d
+                                                           y)
+                                                                 ,                        ν ∼ N (0, diag(Rt , Rq , Rv , Rω ))
+                                            0    d      d
+                                                                       with R∗ ∈ R3×3 the noise covariance matrix associated to
+                                                              
+                −(u−cx )(v−cy )    fx2 +(u−cx )2   −(v−cy )fx
+      Jω =  −f 2 −(v−cfy
+                              2
+                                         fx           fy              each component and ⊕ representing the operation of adding
+                    y       y)    (u−cx )(v−cy )   (u−cx )fy
+                       fy                fx           fx               noise taking into account the quaternion arithmetic [18]. We
+
+
+                 © 2021 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission.See https://www.ieee.org/publications/rights/index.html for more information.
+                 This article has been accepted for publication in IEEE Robotics and Automation Letters. This is the author's version which has not been fully edited and
+                                           content may change prior to final publication. Citation information: DOI 10.1109/LRA.2021.3119379
+
+4                                                                   IEEE ROBOTICS AND AUTOMATION LETTERS. PREPRINT VERSION. ACCEPTED OCTOBER, 2021
+
+
+
+remark that if pose measurements are not available at time          Since all the aforementioned methods were originally trained
+k, the equation simplifies to the last two rows resulting in a on purely synthetic images comprising the objects of interest,
+measure of the object velocity only.                             we do not retrain DOPE, PoseRBPF and se(3)-TrackNet and
+    4) Unscented Kalman filtering: Actual tracking of the state use the original weights provided by the authors.
+xk is performed using a quaternion-based Unscented Kalman
+Filter [18]. This choice is dictated by the non-linearity of the A. Evaluation datasets
+models in Eqs. (11), (13) and the adoption of quaternions in
+both the state and the measurements.                                Several standard datasets for 6D object pose estimation
+    At each step k, the previous state is propagated through the have    been proposed in the literature such as T-LESS [24],
+motion model in Eq. (11) to obtain the predicted state xk .   −  LineMOD        [25] and YCB-Video [1]. Among them, YCB-Video
+Then, a correction step incorporates the measurements yk in      has   also   been   adopted to benchmark 6D object pose trackers
+the state belief xk according to the measurement model in        such   as   PoseRBPF     and se(3)-TrackNet. However, the provided
+Eq. (13). The UKF state update equations are not reported for    sequences      are  characterized     by slowly varying poses and low
+brevity and can be found in [18], [19].                          velocities,    hence  not ideal   to benchmark  6D object pose tracking
+                                                                 algorithms.
+    5) Synchronization of pose measurements: Pose measure-
+ments {Tkd } are available at low frame rate. We assume that        Fast-YCB. For these reasons, we created a new dataset1 , that
+a new pose is available each every Np steps, hence it is we called Fast-YCB, consisting of six photorealistic synthetic
+associated to the RGB frame Ik−Np and could not be used sequences, each comprising fast motions of a single object
+directly as measurement at time k. For this reason, when a taken from the YCB model set [9] in a tabletop scenario. The
+new pose measurement Tkd becomes available, we reset the six objects have been selected in order to consider a variety
+filter to the previous state xk−Np and we perform a UKF of shapes (box, cylinders or irregular), sizes (small, medium
+update using Tkd and the velocity Vk−Np as measurements. We and large) and textures (see Fig. 2). Each sequence is rendered
+assume that previous velocity measurements are stored in a with bright static light conditions and provided with 30 frames
+buffer BV . We then perform additional UKF updates using the per second (fps) 1280x720 RGB-D frames and exact ground-
+buffered velocities from BV up to time k in order to obtain truth 6D object poses and velocities. Optical flow frames are
+a synchronized estimate xk . The process is illustrated in the also provided as part of the dataset. We remark that object
+“Synchronization” block in Fig. 1.                               trajectories, used in the rendering process, were captured from
+                                                                 real-world hand-object manipulation using a marker board
+    6) Rejection of pose measurements outliers: Pose mea-
+                                                                 attached to the manipulated object.
+surements {Tkd } from CNNs are often affected by outliers
+                                                                    HO-3D. We extend our analysis on real-world data by
+which might induce biases in the estimates xk . To overcome
+                                                                 considering      the public HO-3D [10] dataset, comprising real
+this issue, when using Tkd as a measurement, we actually
+                                                                 images of hand-held YCB objects that are involved in chal-
+perform two UKF updates, one considering both pose and
+                                                                 lenging rotational motions. Furthermore, this dataset presents
+velocity measurements, the other considering only the velocity.
+                                                                 more variability in terms of background, object occlusion and
+Assuming that a 3D mesh of the object is available, we then
+                                                                 lightning conditions. Each sequence is provided with 30 fps
+render two synthetic depth maps, DV,T and DV , for both
+                                                                 640x480 RGB-D frames. This dataset offers ground-truth 6D
+estimates, and compare to the measured depth Dk−Np . If
+                                                                 object pose labels for benchmarking while it lacks annotations
+the resulting errors e(D) differ considerably, according to
+                                                                 of the 6D object velocity.
+a threshold γ, the pose Tkd is marked as outlier and skipped.
+                                                                    We selected 18 among all the HO-3D sequences, excluding
+For additional details and the definition of e(D) we refer to
+                                                                 those showing YCB objects for which a DOPE weight was
+the “Outlier rejection” block in Fig. 1.
+                                                                 not available and those containing discontinuities in the pose
+                                                                 trajectory, hence not suitable for tracking purposes. We refer
+                  IV. E XPERIMENTAL SETUP                        to our public software implementation2 for more details.
+    Our pipeline relies on segmentation and pose estimation as      For further qualitative evaluation, we provide real unlabeled
+                                                d
+inputs. As source of segmentation masks {Mk }, we adopt the      sequences       acquired with an Intel RealSense D415 camera,
+state-of-the-art Mask R-CNN instance segmentation network        representing      a scenario similar to that of Fast-YCB.
+[20] pre-trained on the COCO dataset [21]. In order to obtain
+a segmentation model for the objects of interest from the YCB B. Implementation details
+model set [9], we fine-tuned the network on a synthetic dataset
+                                                                    We assume that the RGB-D input stream is available at
+which was generated using the BOP BlenderProc renderer
+                                                                 30   fps. To obtain flow frames {Fk } we use the readily
+[22]. Object poses {Tkd } are obtained using the 6D object
+                                                                 available NVIDIA Optical Flow SDK which provides real-time
+pose estimation network DOPE, originally trained on purely
+                                                                 performance with small CUDA cores utilization [26]. Since we
+synthetic data, which has shown the ability to generalize to
+                                                                 consider a scenario where the output of the segmentation and
+novel environments [23].
+                                                                 pose estimation networks is only available at low frame rate,
+    In our experiments we compare our pipeline against two
+                                                                 we run Mask R-CNN and DOPE at 5 fps. This configuration
+recent deep learning-based methods for 6D object pose tracking
+from RGB-D images, recognized as the state of the art:             1 https://github.com/hsp-iit/fast-ycb
+
+PoseRBPF [6] and se(3)-TrackNet [7].                               2 https://github.com/hsp-iit/roft
+
+
+
+
+                 © 2021 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission.See https://www.ieee.org/publications/rights/index.html for more information.
+                   This article has been accepted for publication in IEEE Robotics and Automation Letters. This is the author's version which has not been fully edited and
+                                                content may change prior to final publication. Citation information: DOI 10.1109/LRA.2021.3119379
+
+PIGA et al.: ROFT: REAL-TIME OPTICAL FLOW-AIDED 6D OBJECT POSE AND VELOCITY TRACKING                                                                                                      5
+
+
+
+    TABLE I: Results on the Fast-YCB dataset: ADD-AUC and RMSE Cartesian and angular errors for several methods.
+    metric                                 ADD-AUC (%)                                           RMSE et (cm)                                          RMSE ea (deg)
+                                                                    se(3)-                                              se(3)-                                                 se(3)-
+                           DOPE       ROFT          PoseRBPF                      DOPE       ROFT       PoseRBPF                     DOPE           ROFT     PoseRBPF
+    method                                                         TrackNet                                            TrackNet                                               TrackNet
+                            [23]       (ours)           [6]           [7]          [23]      (ours)         [6]           [7]         [23]          (ours)       [6]             [7]
+    003 cracker box        54.92       78.50           68.94         63.02          5.1       2.5           2.6           7.9        28.325          7.545     38.455          31.729
+    004 sugar box          60.01       81.15           82.78         73.70          5.1       2.4           1.9           4.4        34.636          8.391     17.073          31.623
+    005 tomato soup can    64.14       79.00           75.93         80.82          4.7       2.9           1.1           3.3        29.556         16.571     63.811          26.282
+    006 mustard bottle     57.20       73.10           82.92         74.83          8.6       3.1           2.0          11.9        36.132         13.292     18.418          35.480
+    009 gelatin box        60.01       74.26           11.32         69.00         34.4       4.7          13.3          35.5        27.936         16.368     65.857          32.311
+    010 potted meat can    57.03       73.87           87.29         71.30          6.1       3.1           1.2          19.2        31.444         10.838     23.758          44.712
+    ALL                    58.83       76.59           68.10         72.06         15.1       3.2           5.7          17.6        31.491         12.675     42.979          34.155
+
+
+
+corresponds to a delay of 200 ms or, equivalently, to a value
+of Ns = Np = 6. The actual values of the covariance matrices
+Q∗ and R∗ were chosen empirically in order to ensure a fast
+response with minimal overshoot, residual oscillations and
+noise in the output. They can be found in our public software
+implementation2 . The same set of parameters has been used
+in all the experiments independently of the considered dataset                                Fig. 2: Sample frames taken from the Fast-YCB dataset. The
+or object.                                                                                    time length of the reported frames is approximately 1 second.
+   We performed our experiments on a mobile computer
+equipped with an Intel Core i9-10980HK CPU and an NVIDIA
+RTX 2080S GPU.                                                       robotics applications where perception is used to close the
+                                                                     control loop. Velocity RMSE tracking errors are also discussed
+                                                                     for the Fast-YCB dataset for which ground-truth velocities are
+C. Comparison with the State of the Art                              available. Furthermore, we provide an ablation study where
+   We compare our method against two state-of-the-art object we selectively disable key components of our pipeline, and
+pose trackers from RGB-D images: PoseRBPF and se(3)- considerations on computation times. Qualitative results are
+TrackNet. Although the authors suggest that se(3)-TrackNet also provided in Fig. 3.
+can be executed without periodic re-initialization, we experi-
+mentally observed that it looses track on both the considered A. Results on Fast-YCB
+datasets. For this reason, and in order to have a fair comparison
+with our method, we exploit DOPE predictions, delayed and at            1) Performance of 6D object pose tracking: In Table I, we
+low frame rate, to re-initialize it periodically. We remark that the compare     the performance of our pipeline against the state of
+re-initialization stage does not affect the real-time performance.   the  art in  6D object pose tracking from RGB-D images. We
+Differently from se(3)-TrackNet, PoseRBPF cannot run in real-        also  compare      against the pose estimation network DOPE (also
+time and it is reported to achieve the highest frame rate of         our  pose    measurements        input) running at 5 fps as baseline
+17.5 fps in the configuration with 50 particles [6]. In our setup,   (we   compare      the  ground-truth    signal at each k with the last
+this configuration could not achieve more than 13.5 fps, which       available   output    from   the network).   We remark that the RMSE
+implies to execute a filtering step every 2.2 frames. As this is     pose   error  is  split in  two  terms,  the Cartesian error et and the
+not feasible due to the discrete nature of a dataset sampled at 30   angular   error    e a evaluated    as the  geodesic   [27] between the
+fps, we executed a filtering step every 2 frames. The resulting      ground-truth     and   the estimated   orientation  in [0, π). We do not
+configuration corresponds to an equivalent frame rate of 15          consider    the   the  ADI-AUC       metric  [1] for symmetric   objects
+fps. Similarly to se(3)-TrackNet, we observed that PoseRBPF          given   that  all  the  considered   objects   are not  symmetric.
+can lose the track. However, the provided mechanism for re-             Considering all the objects on average, our method achieves
+initialization requires more than 2 seconds on average, due to       the best performance according to all the metrics and gets an
+the need for exploring the state space, making it incompatible       average   Cartesian error in the order of few centimeters and an
+with the claimed frame rate. For this reason we could not            average   angular    error of approximately 13 degrees. Remarkably,
+perform the re-initialization in our experiments.                    our method     outperforms     the others in terms of angular error not
+   We initialize all the methods using the first available pose      only   on  average     but  when   considering each object separately.
+from the DOPE pose estimation network.                               The   angular    error  is reduced   by approximately 71%, 63% and
+                                                                     60% on average with respect to PoseRBPF, se(3)-TrackNet
+                                                                     and DOPE respectively.
+                  V. E XPERIMENTAL RESULTS                              We recall that our experiments with se(3)-TrackNet involve
+   In this section we perform a quantitative evaluation of the re-initialization from DOPE predictions once they are available
+performance of the proposed method on the Fast-YCB and (at 5 fps). Although we could have run the algorithm while
+HO-3D datasets. The analysis includes the standard ADD-AUC avoiding re-initialization, we found that this configuration leads
+metric[1], as well as the pose RMSE (root mean square) [17] to early loss of tracking, with an average ADD-AUC percentage
+tracking error. The latter is more susceptible to spikes in the of 50.55% (i.e. 21.5 points less than the performance achievable
+output trajectory, and we deem important to consider it for with re-initialization).
+
+
+                   © 2021 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission.See https://www.ieee.org/publications/rights/index.html for more information.
+                 This article has been accepted for publication in IEEE Robotics and Automation Letters. This is the author's version which has not been fully edited and
+                                           content may change prior to final publication. Citation information: DOI 10.1109/LRA.2021.3119379
+
+6                                                                   IEEE ROBOTICS AND AUTOMATION LETTERS. PREPRINT VERSION. ACCEPTED OCTOBER, 2021
+
+
+
+
+Fig. 3: Qualitative results for the object “003 cracker box”. On the left: frames from Fast-YCB. On the right: frames acquired
+with a RealSense D415 camera. The time length of the object motion is ≈ 1 second. The red contour in the Segmentation row
+represents the stream of delayed masks {M d }, the green dots represent the masks {M } propagated using the optical flow.
+
+
+   2) Performance of 6D object velocity tracking: In Table TABLE II: Results on the Fast-YCB dataset: RMSE linear and
+II we report the RMSE errors for the linear and angular angular velocity errors.
+velocities V estimated as described in Sec. III-B. We compare          metric         RMSE ev (cm/s)         RMSE eω (deg/s)
+the obtained performance with and without the optical flow-                                   ROFT                    ROFT
+                                                                       method    ROFT                    ROFT
+                                                                                         w/o segm. sync.         w/o segm. sync.
+aided segmentation mechanism that we presented in Sec. III-A.          003        5.237        8.469     18.250      38.163
+   In terms of absolute errors, our method gets approximately          004        8.500       15.996     24.949      65.321
+11 cm/s and 32 deg/s errors on average. We deem these results          005        9.592       21.033     41.212      78.006
+                                                                       006        7.227       16.409     26.553      65.494
+as fairly accurate considering that the objects motion reaches         009       22.277       32.428     46.374      94.324
+velocities up to 63 cm/s and 266 deg/s. With respect to the            010        6.388       23.194     26.083      67.406
+scenario in which we use non-synchronized masks (w/o segm.             ALL       11.409       20.931     32.119      70.164
+sync.), when using segmentation masks refined with the optical
+flow, the tracking errors reduce considerably (on average, 45%
+and 54% less error for the linear and angular parts respectively). flow which solves the simpler task of estimating the motion
+   3) Qualitative results: In Fig. 3, we provide qualitative of pixels in 2D space. This information is later converted to
+results for the object “003 cracker box”. We compare pose the 6D domain using a filtering based approach that does not
+predictions by superimposing the textured mesh of the object, require training.
+transformed according to the estimated pose, on the input             In the second row of the same figure we represent the stream
+                                                                                                       d
+frames. Our method provides well-synchronized estimates in of non-synchronized masks {Mk } from Mask R-CNN (red
+case of fast motions from both a Fast-YCB sequence and one silhouette) and compare it with the output of the optical flow-
+acquired in a real setting using a RealSense D415 camera. The aided mask synchronization mechanism as described in III-A
+estimates from DOPE (also our pose measurements) and se(3)- (green pixels). It can be noticed that, although the obtained
+TrackNet show lack of synchronization especially in terms masks are discontinuous, they provide a reasonable source of
+of orientation. The performance of PoseRBPF is similar to pixel coordinates belonging to the object as required by the
+ours on the synthetic sequence, but it looses track on the real 6D velocity tracking stage described in Sec. III-B.
+sequence.                                                             4) Ablation study: In Table IV, we analyze the effect of
+   These results can be largely attributed to the usage of the selectively disabling key features of our pipeline and using
+optical flow via the object velocity V. The velocity conveys the ground-truth segmentation (GT segm.) and/or pose mea-
+the 6D direction of motion to the Unscented Kalman filter surements (GT pose). The comparison also includes delayed
+that is valuable in presence of fast motions. Methods based on DOPE predictions at 5 fps (indicated as “DOPE”) and DOPE
+particle filtering, as PoseRBPF, usually do not employ this kind predictions on all the frames at 30 fps without delay (indicated
+of information and explore the state space via random walks. as “DOPE (ideal)”).
+Conversely, end-to-end approaches for object tracking, as se(3)-      Excluding DOPE (ideal) and experiments with ground-truth
+TrackNet, predict the relative 6D pose between consecutive time inputs, our full pipeline reaches the best performance according
+steps directly from images. This task is rather complex to be to the ADD-AUC (76.59%) and RMSE angular error metrics
+accomplished and might result in underestimation of the actual (12.675 deg). While the pose synchronization mechanism
+motion or tracking loss. Our approach, instead, uses optical increases the RMSE Cartesian error by only 0.2 cm, it reduces
+
+
+                 © 2021 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission.See https://www.ieee.org/publications/rights/index.html for more information.
+                    This article has been accepted for publication in IEEE Robotics and Automation Letters. This is the author's version which has not been fully edited and
+                                                content may change prior to final publication. Citation information: DOI 10.1109/LRA.2021.3119379
+
+PIGA et al.: ROFT: REAL-TIME OPTICAL FLOW-AIDED 6D OBJECT POSE AND VELOCITY TRACKING                                                                                                       7
+
+
+
+    TABLE III: Results on the HO-3D dataset: ADD-AUC and RMSE Caretesian and angular errors for several methods.
+    metric                                 ADD-AUC (%)                                           RMSE et (cm)                                         RMSE ea (deg)
+                                                                    se(3)-                                              se(3)-                                                  se(3)-
+                            DOPE       ROFT         PoseRBPF                     DOPE       ROFT         PoseRBPF                     DOPE          ROFT     PoseRBPF
+    method                                                         TrackNet                                            TrackNet                                                TrackNet
+                             [23]      (ours)          [6]            [7]         [23]       (ours)         [6]           [7]          [23]       (ours)          [6]             [7]
+    003 cracker box         48.81      70.52          54.21          52.07         9.8        3.3           3.8           6.8         45.918      23.085        67.665          42.743
+    004 sugar box           60.28      73.80          60.87          67.20        10.5        3.1           2.8           8.9         47.169      27.243        71.168          45.790
+    006 mustard bottle      36.32      56.29          59.09          51.89        17.0        6.6           2.9          16.3         78.987      40.107        86.246          76.446
+    010 potted meat can     43.27      46.23          53.87          53.67        13.1        9.0           3.2          14.1         57.547      41.618       107.586          54.454
+    ALL                     49.34      63.31          57.82          58.36        12.7        5.7           3.1          11.9         57.761      33.437        83.318          55.462
+
+
+
+TABLE IV: Performance of our pipeline on the Fast-YCB                                         TABLE V: ADD-AUC and RMSE errors averaged on all the
+dataset when key components are selectively disabled.                                         selected HO-3D sequences when ground-truth inputs are used.
+                                         ADD-AUC              RMSE         RMSE                                                              ADD-AUC           RMSE             RMSE
+   variant                                                                                            variant
+                                            (%)               et (cm)     ea (deg)                                                              (%)            et (cm)         ea (deg)
+   ROFT w/ GT segm. and pose               84.51                 2.5       10.591                     ROFT                                     63.31             5.7            33.437
+   ROFT w/ GT pose                         83.97                 2.6       11.507                     ROFT w/ GT segm.                         62.54             5.5            34.693
+   ROFT w/ GT segm.                        77.08                 3.1       11.901                     ROFT w/ GT pose                          82.00             2.3            15.820
+   ROFT                                    76.59                 3.2       12.675                     ROFT w/ GT segm. and pose                81.86             2.1            16.238
+   ROFT w/o pose sync.                     74.83                 3.0       17.060
+   ROFT w/o outlier rej.                   74.79                10.8       14.248
+   ROFT w/o segm. sync.                    64.69                 5.4       27.497
+   ROFT w/o velocity                       54.23                19.8       36.492             PoseRBPF and se(3)-TrackNet predictions and of the inputs to
+   ROFT w/o pose                           13.27                15.9       80.012             our pipeline reduces considerably.
+   DOPE [23] (ideal)                       84.94                 8.7       16.277
+   DOPE [23]                               58.83                15.1       31.491
+                                                                                                 According to the ADD-AUC metric, even the best perfor-
+                                                                                              mance, reached by our pipeline, stops at approximately 64%.
+                                                                                              The best performance in terms of RMSE Cartesian error is
+the average angular error by approximately 5 degrees. On the                                  instead obtained by PoseRBPF. On the other hand, our pipeline
+other hand, the outlier rejection mechanism mostly affects the                                still achieves the best performance in terms of RMSE angular
+Cartesian error, reducing it by approximately 7 cm. Remarkably,                               error for each object, with average reductions in the error by
+our pipeline achieves better RMSE errors even when compared                                   approximately 60%, 44% and 40% compared to PoseRBPF,
+with the DOPE (ideal). This phenomenon can be explained by                                    DOPE and se(3)-TrackNet respectively.
+the presence of the outlier rejection mechanism.                                                 Notably, as shown in Table V, the performance of our method
+   If velocity measurements {Vk } are not used, the performance                               improves by increasing the quality of the inputs. E.g., using
+degrades considerably because the filtering process performs                                  ground-truth poses leads to an increase of more than 18 points
+corrections based on a new pose every Np steps only. Also,                                    of the ADD-AUC metric and a reduction of both the RMSE
+using DOPE alone at 5 fps would give better results in this                                   errors to less than half the original error.
+scenario. This result confirms the importance of using the
+optical flow via the object velocity V. Conversely, when C. Limitations
+velocities are used without pose measurements {Tkd }, the
+performance of our method is the lowest due to the noise            We have observed that out-of-plane object rotations (see Fig.
+in the velocities, which gets integrated over time.              4a)  can sometimes result in the underestimation of the optical
+   Overall, these results show that each component of our        flow   motion vectors Fk . The difficulty to track the pixels
+pipeline contributes to the overall performance. Remarkably,     motion    comes from object self-occlusions and causes less
+only a combination of pose and velocity measurements justifies   precise  tracking   of the angular velocity ωk (Vk ) and, therefore,
+the necessity to use a Kalman filtering approach for information of the  object  pose.  We provide an example of the phenomenon
+fusion.                                                          in Fig. 4b.  Nevertheless,   we observed that this condition mainly
+   Experiments with ground-truth inputs show that the perfor-    affects  the  magnitude     of  the angular velocity rather than its
+mance of our pipeline can be further increased. This suggests    direction,  as the  final orientation  of the object in Fig.4b shows.
+that pipelines with a certain degree of modularity, as the one   We   expect  that an  online   adaptation  of the covariance matrices
+proposed, where each component plays a clear and explainable     R ∗  in Eq.  (13)  could   help  improve   the tracking performance
+role, can be more conveniently improved by possibly replacing    by  giving  more   importance    to the velocity measurements when
+some of their components with better ones.                       required.  We   plan   to investigate  the  design and the validation
+                                                                 of such adaptation scheme in future research.
+                                                                    The proposed tracking framework has been designed to track
+B. Results on HO-3D                                              the relative pose and the relative velocity between the camera
+   In Table III we compare the performance of our method reference frame and the reference frame attached to the object
+against the baseline (DOPE) and the state of the art on the of interest. This choice implies that it can also be used in the
+HO-3D dataset. Given the considerable amount of occlusions presence of a moving camera. Nevertheless, our experiments
+due to the interaction between objects and the human hand, this have been conducted on the Fast-YCB and HO-3D datasets,
+dataset poses more challenges to DNNs for object segmentation, which have been acquired using a stationary camera and do
+pose estimation and tracking. As a result, the quality of the not include camera ego-motion. We plan to further investigate
+
+
+                    © 2021 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission.See https://www.ieee.org/publications/rights/index.html for more information.
+                       This article has been accepted for publication in IEEE Robotics and Automation Letters. This is the author's version which has not been fully edited and
+                                                 content may change prior to final publication. Citation information: DOI 10.1109/LRA.2021.3119379
+
+8                                                                         IEEE ROBOTICS AND AUTOMATION LETTERS. PREPRINT VERSION. ACCEPTED OCTOBER, 2021
+
+
+
+                                                                                                  [5] D. Bauer, T. Patten, and M. Vincze, “VeREFINE: Integrating object pose
+                                                                                                      verification with physics-guided iterative refinement,” IEEE Robotics and
+                                                                                                      Automation Letters, vol. 5, no. 3, pp. 4289–4296, 2020.
+                                                                                                  [6] X. Deng, A. Mousavian, Y. Xiang, F. Xia, T. Bretl, and D. Fox,
+                                                                                                      “PoseRBPF: A rao–blackwellized particle filter for 6-D object pose
+                                                                                                      tracking,” IEEE Transactions on Robotics, pp. 1–15, 2021.
+                                                                                                  [7] B. Wen, C. Mitash, B. Ren, and K. E. Bekris, “se(3)-TrackNet: Data-
+                                                                                                      driven 6D pose tracking by calibrating image residuals in synthetic
+                                                                                                      domains,” in IEEE/RSJ International Conference on Intelligent Robots
+                                                                                                      and Systems (IROS), Las Vegas, NV, 10/2020 2020.
+                                                                                                  [8] N. A. Piga, F. Bottarel, C. Fantacci, G. Vezzani, U. Pattacini, and
+                                                                                                      L. Natale, “MaskUKF: An instance segmentation aided unscented kalman
+         (a)                                           (b)                                            filter for 6D object pose and velocity tracking,” Frontiers in Robotics
+                                                                                                      and AI, vol. 8, p. 38, 2021.
+Fig. 4: Example of out-of-plane object rotation. (b) Top: input                                   [9] B. Calli, A. Singh, A. Walsman, S. Srinivasa, P. Abbeel, and A. M. Dollar,
+images. Bottom: example of imprecise estimates in presence                                            “The YCB object and model set: Towards common benchmarks for
+of out-of-plane object rotations.                                                                     manipulation research,” in 2015 International Conference on Advanced
+                                                                                                      Robotics (ICAR), July 2015, pp. 510–517.
+                                                                                                 [10] S. Hampali, M. Rad, M. Oberweger, and V. Lepetit, “HOnnotate: A
+                                                                                                      method for 3D annotation of hand and object poses,” in CVPR, 2020.
+the effect of ego-motion on the proposed pipeline in future                                      [11] T. Brox, B. Rosenhahn, D. Cremers, and H.-P. Seidel, “High accuracy
+                                                                                                      optical flow serves 3-D pose tracking: Exploiting contour and flow based
+research.                                                                                             constraints,” in Computer Vision – ECCV 2006. Berlin, Heidelberg:
+                                                                                                      Springer Berlin Heidelberg, 2006, pp. 98–111.
+                                                                                                 [12] M. Pressigout, E. Marchand, and E. Memin, “Hybrid tracking approach
+D. Computation time                                                                                   using optical flow and pose estimation,” in 2008 15th IEEE International
+   In our setup, ROFT achieves 96.2 fps compared to 142.4 fps                                         Conference on Image Processing. IEEE, 2008, pp. 2720–2723.
+                                                                                                 [13] Y. Li, G. Wang, X. Ji, Y. Xiang, and D. Fox, “DeepIM: Deep iterative
+obtained by se(3)-TrackNet and 13.5 fps achieved by PoseRBPF                                          matching for 6D pose estimation,” in Proceedings of the European
+(with 50 particles). The frame rate has been evaluated as the                                         Conference on Computer Vision (ECCV), 2018, pp. 683–698.
+inverse of the mean iteration time averaged on all the sequences                                 [14] A. Dosovitskiy, P. Fischer, E. Ilg, P. Hausser, C. Hazirbas, V. Golkov,
+                                                                                                      P. Van Der Smagt, D. Cremers, and T. Brox, “FlowNet: Learning
+of both Fast-YCB and HO-3D datasets. All the methods have                                             optical flow with convolutional networks,” in Proceedings of the IEEE
+been executed on the same hardware. Our method and se(3)-                                             international conference on computer vision, 2015, pp. 2758–2766.
+TrackNet exceed the real-time performance requirement (30                                        [15] J. Zhang, M. Henein, R. Mahony, and V. Ila, “Robust ego and object
+                                                                                                      6-DoF motion estimation and tracking,” in IEEE/RSJ International
+fps).                                                                                                 Conference on Intelligent Robots and Systems (IROS). IEEE, 2020.
+                                                                                                 [16] R. Featherstone, Rigid body dynamics algorithms. Springer, 2014, ch. 2,
+                                                                                                      pp. 10–13.
+                              VI. C ONCLUSION                                                    [17] Y. Bar-Shalom, T. Kirubarajan, and X.-R. Li, Estimation with Applications
+   In this work, we proposed a Kalman filtering-based approach                                        to Tracking and Navigation: Theory, Algorithms and Software. USA:
+                                                                                                      John Wiley & Sons, Inc., 2002.
+(ROFT) for 6D object pose and velocity tracking of fast-                                         [18] A. C. Chiella, B. O. Teixeira, and G. A. S. Pereira, “Quaternion-based
+moving objects from RGB-D sequences. ROFT exploits real-                                              robust attitude estimation using an adaptive Unscented Kalman Filter,”
+time optical flow to synchronize, track and filter predictions                                        Sensors, vol. 19, no. 10, p. 2372, 2019.
+                                                                                                 [19] E. A. Wan and R. V. D. Merwe, “The Unscented Kalman Filter for
+from low frame-rate deep networks for instance segmentation                                           nonlinear estimation,” in Proceedings of the IEEE 2000 Adaptive Systems
+and 6D pose estimation running in a scenario with limited                                             for Signal Processing, Communications, and Control Symposium (Cat.
+computational resources. We introduced a novel dataset (Fast-                                         No.00EX373), 2000, pp. 153–158.
+                                                                                                 [20] K. He, G. Gkioxari, P. Dollár, and R. Girshick, “Mask R-CNN,” in 2017
+YCB) comprising fast object motions, which provides ground-                                           IEEE International Conference on Computer Vision (ICCV), Oct 2017,
+truth 6D object pose and velocity annotations. Experiments                                            pp. 2980–2988.
+on the Fast-YCB and HO-3D datasets showed that our                                               [21] T.-Y. Lin, M. Maire, S. Belongie, J. Hays, P. Perona, D. Ramanan,
+                                                                                                      P. Dollár, and C. L. Zitnick, “Microsoft coco: Common objects in context,”
+approach allows improving the pose tracking performance,                                              in Computer Vision – ECCV 2014. Cham: Springer International
+when compared against the state-of-the-art object pose tracking                                       Publishing, 2014, pp. 740–755.
+algorithms (se(3)-TrackNet and PoseRBPF).                                                        [22] M. Denninger, M. Sundermeyer, D. Winkelbauer, Y. Zidan, D. Olefir,
+                                                                                                      M. Elbadrawy, A. Lodhi, and H. Katam, “BlenderProc,” 2019.
+                                                                                                 [23] J. Tremblay, T. To, B. Sundaralingam, Y. Xiang, D. Fox, and S. Birchfield,
+                                  R EFERENCES                                                         “Deep object pose estimation for semantic robotic grasping of household
+                                                                                                      objects,” in Conference on Robot Learning, 2018, pp. 306–316.
+    [1] Y. Xiang, T. Schmidt, V. Narayanan, and D. Fox, “PoseCNN: A                              [24] T. Hodan, P. Haluza, Š. Obdržálek, J. Matas, M. Lourakis, and X. Zabulis,
+        convolutional neural network for 6D object pose estimation in cluttered                       “T-LESS: An RGB-D dataset for 6D pose estimation of texture-less
+        scenes,” in Proceedings of Robotics: Science and Systems, Pittsburgh,                         objects,” in 2017 IEEE Winter Conference on Applications of Computer
+        Pennsylvania, June 2018.                                                                      Vision (WACV). IEEE, 2017, pp. 880–888.
+    [2] S. Peng, Y. Liu, Q. Huang, X. Zhou, and H. Bao, “PVnet: Pixel-wise                       [25] S. Hinterstoisser, V. Lepetit, S. Ilic, S. Holzer, G. Bradski, K. Konolige,
+        voting network for 6DoF pose estimation,” in 2019 IEEE/CVF Conference                         and N. Navab, “Model based training, detection and pose estimation of
+        on Computer Vision and Pattern Recognition (CVPR). IEEE, 2019, pp.                            texture-less 3D objects in heavily cluttered scenes,” in Proceedings of
+        4556–4565.                                                                                    the 11th Asian conference on Computer Vision-Volume Part I, 2012, pp.
+    [3] C. Song, J. Song, and Q. Huang, “HybridPose: 6D object pose                                   548–562.
+        estimation under hybrid representations,” in Proceedings of the IEEE/CVF                 [26] “NVIDIA         optical     flow   SDK,”      https://developer.nvidia.com/
+        Conference on Computer Vision and Pattern Recognition, 2020, pp. 431–                         opticalflow-sdk.
+        440.                                                                                     [27] D. Q. Huynh, “Metrics for 3D rotations: Comparison and analysis,”
+    [4] K. Park, A. Mousavian, Y. Xiang, and D. Fox, “LatentFusion: End-to-                           Journal of Mathematical Imaging and Vision, vol. 35, no. 2, pp. 155–
+        end differentiable reconstruction and rendering for unseen object pose                        164, Oct 2009.
+        estimation,” in 2020 IEEE/CVF Conference on Computer Vision and
+        Pattern Recognition (CVPR), 2020, pp. 10 707–10 716.
+
+
+                       © 2021 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission.See https://www.ieee.org/publications/rights/index.html for more information.
+
