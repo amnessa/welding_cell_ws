@@ -26,6 +26,7 @@ from .conventions import (LABEL_ENV, M_PER_MM, object_label, usd_camera_matrix,
 WORLD = "/World"
 CAMERA_PATH = "/World/cam"
 SUBSTRATE_PATH = "/World/substrate"
+SURFACE_PATH = "/World/surface"
 
 
 @dataclass
@@ -106,7 +107,7 @@ def _textured_pbr(stage, path: str, rec: dict, assets_dir: str, uv_rotation_deg:
 
 
 def _pbr(stage, path: str, base=(0.45, 0.45, 0.47), metallic=1.0, roughness=0.45, texture: str | None = None,
-         st_scale: tuple[float, float] | None = None):
+         st_scale: tuple[float, float] | None = None, wrap: str = "mirror"):
     from pxr import Gf, Sdf, UsdShade
     mat = UsdShade.Material.Define(stage, path)
     sh = UsdShade.Shader.Define(stage, path + "/pbr")
@@ -120,8 +121,8 @@ def _pbr(stage, path: str, base=(0.45, 0.45, 0.47), metallic=1.0, roughness=0.45
         rd.CreateInput("varname", Sdf.ValueTypeNames.Token).Set("st")
         tx = UsdShade.Shader.Define(stage, path + "/tex"); tx.CreateIdAttr("UsdUVTexture")
         tx.CreateInput("file", Sdf.ValueTypeNames.Asset).Set(str(texture))
-        tx.CreateInput("wrapS", Sdf.ValueTypeNames.Token).Set("mirror")
-        tx.CreateInput("wrapT", Sdf.ValueTypeNames.Token).Set("mirror")
+        tx.CreateInput("wrapS", Sdf.ValueTypeNames.Token).Set(wrap)
+        tx.CreateInput("wrapT", Sdf.ValueTypeNames.Token).Set(wrap)
         tx.CreateInput("st", Sdf.ValueTypeNames.Float2).ConnectToSource(rd.ConnectableAPI(), "result")
         tx.CreateOutput("rgb", Sdf.ValueTypeNames.Float3)
         sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).ConnectToSource(tx.ConnectableAPI(), "rgb")
@@ -209,10 +210,42 @@ def _mesh_prim(stage, path: str, mesh, label: int, material, st: np.ndarray | No
     return um
 
 
+def _surface_prim(stage, surface, roughness: float, floor: dict | None):
+    """The reconstructed table (`render.surface.SurfaceItem`, world frame): its height-map mesh
+    with the ortho texture, clamped - nothing of it repeats - and a plain floor far below it,
+    so a camera looking past the table edge sees a floor and not the sky."""
+    from pxr import Gf, Sdf, UsdGeom, UsdShade, Vt
+    um = UsdGeom.Mesh.Define(stage, SURFACE_PATH)
+    um.GetPointsAttr().Set(Vt.Vec3fArray.FromNumpy(np.ascontiguousarray(surface.vertices * M_PER_MM, dtype=np.float32)))
+    um.GetFaceVertexCountsAttr().Set(Vt.IntArray.FromNumpy(np.full(len(surface.faces), 3, np.int32)))
+    um.GetFaceVertexIndicesAttr().Set(Vt.IntArray.FromNumpy(np.ascontiguousarray(surface.faces, dtype=np.int32).ravel()))
+    um.GetSubdivisionSchemeAttr().Set("none")
+    pv = UsdGeom.PrimvarsAPI(um.GetPrim()).CreatePrimvar("st", Sdf.ValueTypeNames.TexCoord2fArray, UsdGeom.Tokens.vertex)
+    pv.Set(Vt.Vec2fArray.FromNumpy(np.ascontiguousarray(surface.st, dtype=np.float32)))
+    um.GetPrim().CreateAttribute("weldgen:label", Sdf.ValueTypeNames.Int).Set(int(LABEL_ENV))
+    mat = _pbr(stage, WORLD + "/mat_surface", metallic=0.0, roughness=roughness, texture=surface.texture, wrap="clamp")
+    UsdShade.MaterialBindingAPI.Apply(um.GetPrim()).Bind(mat)
+    paths = [SURFACE_PATH]
+    if floor is not None:
+        half = float(floor.get("half_m", 6.0)); zf = (surface.T_world_surface[2, 3] - float(floor["drop_mm"])) * M_PER_MM
+        cx, cy = surface.vertices[:, :2].mean(0) * M_PER_MM
+        pl = UsdGeom.Mesh.Define(stage, SURFACE_PATH + "_floor")
+        pl.GetPointsAttr().Set([Gf.Vec3f(cx + x, cy + y, zf) for x, y in ((-half, -half), (half, -half), (half, half), (-half, half))])
+        pl.GetFaceVertexCountsAttr().Set([4]); pl.GetFaceVertexIndicesAttr().Set([0, 1, 2, 3])
+        pl.GetSubdivisionSchemeAttr().Set("none")
+        fm = _pbr(stage, WORLD + "/mat_floor", base=tuple(floor.get("base", (0.36, 0.35, 0.33))), metallic=0.0,
+                  roughness=float(floor.get("roughness", 0.85)))
+        UsdShade.MaterialBindingAPI.Apply(pl.GetPrim()).Bind(fm)
+        paths.append(SURFACE_PATH + "_floor")
+    return paths
+
+
 def build_stage(parts, meshes, *, substrate: dict | None = None, dome: dict | None = None,
-                key_light: dict | None = None, material_for=None, clutter=None) -> StageHandles:
+                key_light: dict | None = None, material_for=None, clutter=None, surface=None,
+                surface_look: dict | None = None) -> StageHandles:
     """Populate the live stage. `parts`/`meshes` from `geom.from_object` / `.mesh()`;
-    `clutter` = placed `render.clutter.ClutterItem`s (world frame) or None.
+    `clutter` = placed `render.clutter.ClutterItem`s (world frame) or None; `surface` = a placed
+    `render.surface.SurfaceItem` INSTEAD of the substrate plane (`surface_look`: roughness, floor).
 
     substrate: {"photo": path | None, "span_m": (Lx, Ly), "rotation_rad": a, "roughness": r,
                 "half_m": 2.0} or None for no plane (the void - never for a dataset view).
@@ -277,7 +310,11 @@ def build_stage(parts, meshes, *, substrate: dict | None = None, dome: dict | No
             h.clutter_by_path[path] = int(item.instance)
 
     h.z_table_mm = float(min(m.vertices[:, 2].min() for m in meshes))
-    if substrate is not None:
+    if surface is not None:
+        look = surface_look or {}
+        for path in _surface_prim(stage, surface, float(look.get("roughness", 0.75)), look.get("floor")):
+            h.label_by_path[path] = LABEL_ENV
+    elif substrate is not None:
         sub = {"photo": None, "span_m": (1.5, 1.0), "rotation_rad": 0.0, "roughness": 0.7, "half_m": 2.0, **substrate}
         half = float(sub["half_m"]); h.substrate_half_m = half
         cxy = np.mean([m.vertices[:, :2].mean(0) for m in meshes], 0) * M_PER_MM

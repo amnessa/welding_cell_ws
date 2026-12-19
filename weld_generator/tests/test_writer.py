@@ -38,3 +38,31 @@ def test_rerunning_the_same_seed_range_replaces_its_rows_rather_than_doubling_th
     write_index(tmp_path, [{"emitted": True, "seed": 1, "config_id": "xyz", "n": 3}])
     rows = [json.loads(ln) for ln in (tmp_path / "index.jsonl").read_text().splitlines()]
     assert len(rows) == 2
+
+
+def test_only_a_scene_folder_written_whole_counts_as_complete(tmp_path):
+    """`complete_scene_digest` is what a resumed build trusts instead of regenerating, so
+    every way a stopped write can leave a folder must read as incomplete (2026-12-18)."""
+    import numpy as np
+
+    from weldgen.writer import complete_scene_digest, write_scene
+
+    scene = {"scene_id": "abcd1234-0000000007", "seed": 7, "provenance": {"x": 1}}
+    arrays = {"cloud.npz:xyz": np.arange(30, dtype=np.float32).reshape(10, 3),
+              "seams.npz:seam_0": np.ones((4, 3))}
+    d = write_scene(tmp_path, scene, arrays)
+    digest = (d / "scene.sha256").read_text().strip()
+    assert complete_scene_digest(d) == digest
+
+    (d / "scene.sha256").unlink()                                   # stopped before the hash
+    assert complete_scene_digest(d) is None
+    d = write_scene(tmp_path, scene, arrays)
+    (d / "seams.npz").write_bytes((d / "seams.npz").read_bytes()[:40])   # an array cut short
+    assert complete_scene_digest(d) is None
+    d = write_scene(tmp_path, scene, arrays)
+    (d / "cloud.npz").unlink()                                      # an array never written
+    assert complete_scene_digest(d) is None
+    d = write_scene(tmp_path, scene, arrays)
+    (d / "scene.json").write_text(json.dumps({**scene, "seed": 8}))  # rewritten, hash not yet
+    assert complete_scene_digest(d) is None
+    assert complete_scene_digest(tmp_path / "missing") is None

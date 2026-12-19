@@ -324,10 +324,14 @@ def _rays(points, lift, cam):
 
 
 def place_clutter(rng, ccfg: dict, scene: dict, parts, meshes, views: list, cloud: dict, seams: dict,
-                  clutter_assets: dict | None, render_assets: dict | None, mats: dict) -> tuple[list, dict]:
+                  clutter_assets: dict | None, render_assets: dict | None, mats: dict,
+                  free_at=None) -> tuple[list, dict]:
     """Draw and place a scene's clutter. Returns `(items, record)`; the record is JSON-able.
 
     `views` are `draws.draw_views` output, `seams` are `draws.primary_seams` output.
+    `free_at(xy, margin_mm) -> bool array` (a placed `render.surface.SurfaceItem`'s) limits the
+    footprints to the free table of a reconstructed surface: an object may not stand in one of
+    the surface's own. Without it nothing changes.
     """
     rec = {"rule": RULE, "present": False, "n_drawn": 0, "placed": [], "skipped": []}
     present = float(rng.uniform()) < float(ccfg.get("probability", 1.0))
@@ -392,6 +396,11 @@ def place_clutter(rng, ccfg: dict, scene: dict, parts, meshes, views: list, clou
                 why = "ring"; continue
             if any(polygon_distance(fp, it.footprint) < gap for it in items):
                 why = "overlaps clutter"; continue
+            if free_at is not None:
+                probe = np.concatenate([fp, 0.5 * (fp + np.roll(fp, 1, axis=0)), fp.mean(0)[None],
+                                        0.5 * (fp + fp.mean(0))])
+                if not free_at(probe, gap).all():
+                    why = "on the surface's own objects"; continue
             eq = ConvexHull(hull_w).equations
             if len(cams) and (cams @ eq[:, :3].T + eq[:, 3]).max(1).min() < margin:
                 why = "camera"; continue

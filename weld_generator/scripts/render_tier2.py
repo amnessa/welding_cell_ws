@@ -43,6 +43,7 @@ from weldgen.render.config import (base_config, hashable_config, load_background
                                    load_render_assets, load_render_config, render_id)
 from weldgen.render.draws import draw_appearance, draw_views, primary_seams, render_rng, retry_rng  # noqa: E402
 from weldgen.render.gate import format_report, twin_gate  # noqa: E402
+from weldgen.render.surface import load_surfaces, place_surface  # noqa: E402
 from weldgen.render.masks import seam_and_tack_masks  # noqa: E402
 from weldgen.render.hdr import dome_intensity_for  # noqa: E402
 from weldgen.render.materials import recipe  # noqa: E402
@@ -74,14 +75,20 @@ def main() -> int:
     cfg = load_render_config(args.config)
     bgs = load_backgrounds(cfg, ROOT); assets = load_render_assets(cfg, ROOT)
     ccfg = cfg.get("clutter"); clutter_assets = load_clutter_assets(cfg, ROOT)
-    rid = render_id(cfg, bgs, assets, clutter_assets); hcfg = hashable_config(cfg, bgs, assets, clutter_assets)
-    bcfg = base_config(cfg); base_rid = render_id(bcfg, bgs, assets) if ccfg else rid
+    scfg = cfg.get("surface"); surfaces = load_surfaces(cfg, ROOT)
+    rid = render_id(cfg, bgs, assets, clutter_assets, surfaces); hcfg = hashable_config(cfg, bgs, assets, clutter_assets, surfaces)
+    bcfg = base_config(cfg); base_rid = render_id(bcfg, bgs, assets) if (ccfg or scfg) else rid
+    # the surface is placed from the id of the config with the surface and without the clutter
+    surf_rid = render_id(base_config(cfg, ("clutter",)), bgs, assets, None, surfaces) if scfg else None
     asset_note = "none" if assets is None else f"{len(assets['hdris'])} HDRIs / {len(assets['textures'])} surface sets ({assets['set_hash']})"
     print(f"render_id {rid} ({cfg['_source']}), backgrounds {len(bgs['photos'])} photos / {len(bgs['_panoramas'])} panoramas, "
           f"assets: {asset_note}", flush=True)
     if ccfg:
         print(f"clutter {ccfg['rule']}: base render_id {base_rid}, "
               f"{len((clutter_assets or {}).get('assets', []))} models ({(clutter_assets or {}).get('set_hash')})", flush=True)
+    if scfg:
+        print(f"surface {scfg['rule']}: {len(surfaces['surfaces'])} reconstructed surfaces ({surfaces['set_hash']}): "
+              f"{', '.join(s['name'] for s in surfaces['surfaces'])}", flush=True)
     tex_by_id = {t["asset_id"]: t for t in (assets or {}).get("textures", [])}
     hdri_by_name = {h["name"]: h for h in (assets or {}).get("hdris", [])}
 
@@ -110,14 +117,24 @@ def main() -> int:
         seams = primary_seams(scene, seams_npz)
         views = draw_views(rng, bcfg, scene, seams, parts, args.views,
                            retry=lambda k, sid=scene["scene_id"]: retry_rng(sid, base_rid, k))
+        surf = None
+        if scfg:      # the reconstructed table the assembly stands on, instead of the photo plane
+            surf, draws["surface"] = place_surface(render_rng(scene["scene_id"], surf_rid + "|surface"), scfg, scene,
+                                                   parts, meshes, views, cloud, seams, surfaces)
+            if surf is None:
+                n_fail += 1
+                print(f"{sd.parent.name}/{sd.name}: NO PLACE on any surface: {draws['surface']['tried']} - skipped", flush=True)
+                continue
         clutter = []
         if ccfg:
             clutter, draws["clutter"] = place_clutter(render_rng(scene["scene_id"], rid), ccfg, scene, parts, meshes, views,
-                                                      cloud, seams, clutter_assets, assets, cfg["materials"])
+                                                      cloud, seams, clutter_assets, assets, cfg["materials"],
+                                                      free_at=surf.free_at if surf is not None else None)
         sub = draws["substrate"]; dome = draws["dome"]; key = draws["key_light"]
         clear_stage()
-        h = build_stage(parts, meshes,
-                        substrate={"photo": str(pathlib.Path(bgs["_dir"]) / sub["photo"]),
+        h = build_stage(parts, meshes, surface=surf,
+                        surface_look={"roughness": draws["surface"]["roughness"], "floor": scfg.get("floor")} if surf is not None else None,
+                        substrate=None if surf is not None else {"photo": str(pathlib.Path(bgs["_dir"]) / sub["photo"]),
                                    "span_m": (sub["span_m"], sub["span_m_y"]), "rotation_rad": np.radians(sub["rotation_deg"]),
                                    "roughness": sub["roughness"], "half_m": sub["plane_half_m"]},
                         dome={"texture": (str(pathlib.Path(assets["_dir"]) / dome["file"]) if dome["kind"] == "hdri" else dome["file"]),
@@ -137,7 +154,7 @@ def main() -> int:
             out = renderer.render(h.label_by_path, extra_labels=h.clutter_by_path if ccfg else None)
             ms, mt, mstats = seam_and_tack_masks(scene, seams_npz, parts, v["K"], v["T_world_cam"], W, H,
                                                  cfg["masks"]["seam_width_mm"], cfg["masks"]["tack_width_mm"],
-                                                 occluders=clutter or None)
+                                                 occluders=clutter or None, surface=surf)
             if ccfg:      # the analytic seam mask against the rendered clutter: should be ~0 off silhouettes
                 mc = out["mask_clutter"]
                 mstats.update(clutter_pixels=int((mc > 0).sum()), seam_px_on_clutter=int(((ms > 0) & (mc > 0)).sum()))
@@ -150,7 +167,7 @@ def main() -> int:
                                                             "sensor": {"profile": scene["noise_model"].get("profile"), "rule": "D16 deterministic validity; realisation via render.sensor.realise",
                                                                        "realisation_seed": int(scene["noise_model"]["seed"]) + int(v["view"])}},
                                       sensor_valid=sv, mask_clutter=out.get("mask_clutter")))
-        meta = {"render_id": rid, **({"base_render_id": base_rid} if ccfg else {}),
+        meta = {"render_id": rid, **({"base_render_id": base_rid} if (ccfg or scfg) else {}),
                 "scene_id": scene["scene_id"], "backend": {"name": "isaac_replicator", "kit": kit_ver},
                 "draws": draws, "twin_gate": gate,
                 "provenance": {"created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "config_source": cfg["_source"]}}
@@ -159,7 +176,10 @@ def main() -> int:
         if ccfg:
             print(f"   clutter: {len(clutter)} placed of {draws['clutter']['n_drawn']} drawn "
                   f"({', '.join(it.record.get('asset_id', it.kind) for it in clutter)})", flush=True)
-        print(f"{sd.parent.name}/{sd.name}: {n_ok}/{len(views)} views, alloy {draws['alloy']}, {sub['photo']}, "
+        if scfg:
+            print(f"   surface: {surf.name}, yaw {draws['surface']['yaw_deg']:.0f} deg, attempt {draws['surface']['attempts']}, "
+                  f"seam hidden per view {draws['surface']['seam_hidden_fraction']}", flush=True)
+        print(f"{sd.parent.name}/{sd.name}: {n_ok}/{len(views)} views, alloy {draws['alloy']}, {surf.name if surf is not None else sub['photo']}, "
               f"{format_report(gate)}  sensor agree={gate['sensor']['agreement']:.3f} (t1 {gate['sensor']['tier1_valid_fraction']:.3f} vs t2 {gate['sensor']['tier2_valid_fraction_at_those_pixels']:.3f} on {gate['sensor']['compared_points']} pts)  "
               f"render.sha256 {digest[:12]}  [{time.time() - t0:.1f}s]", flush=True)
         if not gate["pass"]:

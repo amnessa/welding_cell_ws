@@ -19,7 +19,7 @@ import numpy as np
 from scipy import ndimage
 
 from ..camera import project
-from ..visibility import occluded, visible_mask
+from ..visibility import SURFACE_EPS_MM, occluded, visible_mask
 
 
 def stamp(mask: np.ndarray, uv: np.ndarray, z: np.ndarray, fx: float, width_mm: float,
@@ -41,7 +41,7 @@ def stamp(mask: np.ndarray, uv: np.ndarray, z: np.ndarray, fx: float, width_mm: 
 
 def seam_and_tack_masks(scene: dict, seams_npz, parts, K, T_world_cam, width: int, height: int,
                         seam_width_mm: float = 2.0, tack_width_mm: float = 3.0,
-                        occluders=None) -> tuple[np.ndarray, np.ndarray, dict]:
+                        occluders=None, surface=None) -> tuple[np.ndarray, np.ndarray, dict]:
     K = np.asarray(K, float); T = np.asarray(T_world_cam, float); fx = float(K[0, 0])
     mseam = np.zeros((height, width), np.uint8); mtack = np.zeros((height, width), np.uint8)
     tacks = scene.get("tacks") or {}
@@ -49,6 +49,8 @@ def seam_and_tack_masks(scene: dict, seams_npz, parts, K, T_world_cam, width: in
     stats = {"seams_drawn": 0, "tacks_drawn": 0, "tacks_total": len(t_seam)}
     if occluders:
         stats.update(seam_points_visible_without_clutter=0, seam_points_hidden_by_clutter=0)
+    if surface is not None:      # a reconstructed surface (render/surface.py): its objects hide too
+        stats.update(seam_points_hidden_by_surface=0)
     for s in scene["seams"]:
         if not s["weldable"]:
             continue
@@ -60,6 +62,12 @@ def seam_and_tack_masks(scene: dict, seams_npz, parts, K, T_world_cam, width: in
             hid = occluded(pts[idx], T[:3, 3], occluders, ap[idx])
             stats["seam_points_visible_without_clutter"] += int(len(idx))
             stats["seam_points_hidden_by_clutter"] += int(hid.sum())
+            vis[idx[hid]] = False
+        if surface is not None and vis.any():
+            idx = np.flatnonzero(vis)
+            o = pts[idx] + ap[idx] * SURFACE_EPS_MM; v = T[:3, 3][None, :] - o; dist = np.linalg.norm(v, axis=1)
+            hid = surface.hides(o, v / dist[:, None], dist)
+            stats["seam_points_hidden_by_surface"] += int(hid.sum())
             vis[idx[hid]] = False
         if not vis.any():
             continue

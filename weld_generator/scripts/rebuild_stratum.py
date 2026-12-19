@@ -23,6 +23,15 @@ rows and its manifest counts are those of the sequential run; seeds evaluated pa
 are discarded unwritten. `--archive DIR` moves the retired scene folders (renders included)
 to `DIR/<joint_type>/` with their index rows, instead of deleting them.
 
+`--reuse` (2026-12-18) resumes a run that was stopped: the index and manifest are written
+only at the end, so a stopped run leaves scene folders no index lists. A seed whose folder
+is complete (`writer.complete_scene_digest`: its scene.sha256 matches its files) is taken as
+it is instead of being evaluated again (and gets its rule blocks if it was stopped before
+them); every other seed is evaluated as usual, and a folder cut short mid-write is simply
+written over. Seeds are deterministic, so the stratum and its rows are those of an
+uninterrupted run; only the manifest's `seconds` counts this run alone (`reused` says how
+many scenes it took over).
+
 The presets leave `emit_*` off, as the corpora were built, so a new scene has no `mps` /
 `tacks` block. `--rule-blocks` applies them scene by scene as it is written - the per-scene
 step of `scripts/apply_rule_blocks.py`, on the scene read back from disk, so the result is
@@ -40,10 +49,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import sys
 import time
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import Future, ProcessPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,11 +65,11 @@ from baselines.dataset import load_scene  # noqa: E402
 from make_bench6b import (  # noqa: E402
     ATTEMPT_CAP, BASE_SEED, STRATA, _curved, _plate, source_seeds,
 )
-from weldgen.hashing import content_hash  # noqa: E402
+from weldgen.hashing import config_id, content_hash  # noqa: E402
 from weldgen.mps import RULE_VERSION as MPS_VERSION, mps_rule  # noqa: E402
 from weldgen.scene import SceneRejected  # noqa: E402
 from weldgen.tacks import RULE_VERSION as TACK_VERSION, tack_rule  # noqa: E402
-from weldgen.writer import write_scene  # noqa: E402
+from weldgen.writer import complete_scene_digest, write_scene  # noqa: E402
 
 
 def _apply_rule_blocks(d: Path) -> str:
@@ -73,6 +84,14 @@ def _apply_rule_blocks(d: Path) -> str:
 
 
 _GEN: dict = {}
+
+
+def _write_atomic(path: Path, text: str) -> None:
+    """Write `path` whole or not at all: a stop mid-write must not leave a cut-short index
+    or manifest for a resumed run to trust (2026-12-18)."""
+    tmp = path.with_name(path.name + ".part")
+    tmp.write_text(text)
+    os.replace(tmp, path)
 
 
 def _evaluate(jt: str, name: str, seed: int):
@@ -91,26 +110,45 @@ def _evaluate(jt: str, name: str, seed: int):
     return seed, (scene, arrays), None
 
 
-def _results(jt: str, name: str, seeds, workers: int):
+@dataclass(frozen=True)
+class _Reused:
+    """A complete scene folder a stopped run of this command left (`--reuse`)."""
+    path: Path
+    digest: str
+
+
+def _results(jt: str, name: str, seeds, workers: int, ready=None):
     """(seed, built, reason) in SEED ORDER; with workers > 1, evaluated ahead in a pool.
-    The caller stops iterating at its stop rule; what was evaluated past it is dropped."""
+    `ready(seed)`, if given, returns a result to take without evaluating the seed (`--reuse`)
+    or None. The caller stops iterating at its stop rule; what was evaluated past it is dropped.
+
+    The look-ahead is 6 x workers seeds (3 x until 2026-12-18): one slow seed holds up the
+    commit while the others run on, and at 3 x a 1.5 h box-saddle seed (a 2.24 M-point cloud)
+    left 8 of 9 workers idle for an hour. Only the seeds running at the stop are wasted -
+    queued ones are cancelled - so the cost of a longer queue is the memory of the results
+    it holds."""
+    def done(seed):
+        return ready(seed) if ready is not None else None
     if workers <= 1:
         for seed in seeds:
-            yield _evaluate(jt, name, seed)
+            yield done(seed) or _evaluate(jt, name, seed)
         return
-    ahead = 3 * workers
+    ahead = 6 * workers
     with ProcessPoolExecutor(max_workers=workers) as ex:
         pending = []
         try:
             for seed in seeds:
-                pending.append(ex.submit(_evaluate, jt, name, seed))
+                pending.append(done(seed) or ex.submit(_evaluate, jt, name, seed))
                 if len(pending) >= ahead:
-                    yield pending.pop(0).result()
+                    p = pending.pop(0)
+                    yield p.result() if isinstance(p, Future) else p
             while pending:
-                yield pending.pop(0).result()
+                p = pending.pop(0)
+                yield p.result() if isinstance(p, Future) else p
         finally:
             for f in pending:
-                f.cancel()
+                if isinstance(f, Future):
+                    f.cancel()
 
 
 def main():
@@ -126,6 +164,9 @@ def main():
                     help="move retired scene folders here (DIR/<joint_type>/) instead of deleting them")
     ap.add_argument("--rule-blocks", action="store_true",
                     help="apply the mps / tacks rule blocks to each new scene (apply_rule_blocks.py's step)")
+    ap.add_argument("--reuse", action="store_true",
+                    help="resume a stopped run: take the complete scene folders it left instead "
+                         "of evaluating their seeds again (same result)")
     args = ap.parse_args()
     root = Path(args.corpus)
     class_dir = root / args.joint_type
@@ -181,16 +222,34 @@ def main():
     where = f" (moved to {args.archive})" if args.archive else ""
     print(f"retired {len(old_ids)} scenes of {args.joint_type}/{name}{where}", flush=True)
 
-    new_rows, emitted, attempts, t0 = [], 0, 0, time.time()
+    ready, cid = None, None
+    if args.reuse:
+        cid = config_id((_plate(loader[1]) if loader[0] == "plate" else _curved(loader[1]))[0])
+
+        def ready(seed):
+            d = class_dir / f"{cid}-{seed:010d}"
+            digest = complete_scene_digest(d) if d.is_dir() else None
+            return (seed, _Reused(d, digest), None) if digest else None
+
+    new_rows, emitted, attempts, reused, t0 = [], 0, 0, 0, time.time()
     cap = ATTEMPT_CAP * target
     results = _results(args.joint_type, name, source_seeds(args.joint_type, name, base_seed),
-                       args.workers)
+                       args.workers, ready)
     while not (emitted >= target or attempts >= cap):      # the builder's stop rule
         seed, built, reason = next(results)
         attempts += 1
         row = {"seed": seed, "source": name, "emitted": False}
         if built is None:
             row["reason"] = reason
+        elif isinstance(built, _Reused):
+            d = built.path
+            row.update(emitted=True, scene_id=d.name)
+            if args.rule_blocks:
+                scene = json.loads((d / "scene.json").read_text())
+                has = scene.get("mps") is not None and scene.get("tacks") is not None
+                row["content_hash"] = built.digest if has else _apply_rule_blocks(d)
+            emitted += 1
+            reused += 1
         else:
             scene, arrays = built
             d = write_scene(class_dir, scene, arrays)
@@ -203,23 +262,29 @@ def main():
             print(f"  [{args.joint_type}/{name}] {emitted}/{target} after {attempts} seeds "
                   f"({time.time() - t0:.0f}s)", flush=True)
     results.close()                     # drops the seeds evaluated past the stop
+    if args.reuse:
+        listed = {r["scene_id"] for r in new_rows if r.get("emitted")}
+        stray = sorted(p.name for p in class_dir.glob(f"{cid}-*") if p.name not in listed)
+        if stray:
+            print(f"WARNING: {len(stray)} folders of config {cid} are not in the index: "
+                  f"{stray[:5]}{' ...' if len(stray) > 5 else ''}", flush=True)
     # seed order, as `make_bench6b.merge_indexes` writes it: the batch reads scenes in index
     # order (`scene_dirs`), so a rebuilt corpus lists its scenes as a fresh build would
     kept_rows = sorted([r for r in rows if r["source"] != name] + new_rows, key=lambda r: r["seed"])
-    with open(class_dir / "index.jsonl", "w") as f:
-        for r in kept_rows:
-            f.write(json.dumps(r) + "\n")
+    _write_atomic(class_dir / "index.jsonl", "".join(json.dumps(r) + "\n" for r in kept_rows))
     manifest["classes"][args.joint_type]["sources"][name] = {
         "config": list(loader), "residues": residues, "target": target,
         "emitted": emitted, "attempts": attempts,
         "seconds": round(time.time() - t0, 1), "workers": args.workers,
         "rebuilt": time.strftime("%Y-%m-%d"),
+        **({"reused": reused} if args.reuse else {}),
         **({"rule_blocks": {"mps": MPS_VERSION, "tacks": TACK_VERSION, "applied": "at rebuild"}}
            if args.rule_blocks else {})}
-    (root / "manifest.json").write_text(json.dumps(manifest, indent=2))
+    _write_atomic(root / "manifest.json", json.dumps(manifest, indent=2))
     status = "OK" if emitted >= target else "SHORT"
     print(f"[{args.joint_type}/{name}] {emitted}/{target} in {attempts} attempts "
-          f"({time.time() - t0:.0f}s) {status}", flush=True)
+          f"({time.time() - t0:.0f}s{f', {reused} reused' if args.reuse else ''}) {status}",
+          flush=True)
     return 0 if emitted >= target else 1
 
 

@@ -28,6 +28,8 @@ from ..hashing import canonical_json
 PATH_KEYS = ("backgrounds_manifest", "panoramas_dir", "render_assets_manifest")
 #: path keys of the `clutter:` block, likewise outside the id (its manifest's set_hash is inside)
 CLUTTER_PATH_KEYS = ("assets_manifest",)
+#: path keys of the `surface:` block (render/surface.py), likewise; the surface set's hash is inside
+SURFACE_PATH_KEYS = ("surfaces_manifest",)
 
 
 def _deep_merge(base: dict, over: dict) -> dict:
@@ -50,9 +52,11 @@ def load_render_config(path: str | Path) -> dict[str, Any]:
     return cfg
 
 
-def base_config(cfg: dict[str, Any]) -> dict[str, Any]:
-    """The config without its `clutter:` block: the render the clutter is added to."""
-    return json.loads(json.dumps({k: v for k, v in cfg.items() if k != "clutter"}))
+def base_config(cfg: dict[str, Any], drop: tuple[str, ...] = ("clutter", "surface")) -> dict[str, Any]:
+    """The config without its option blocks (`clutter:`, `surface:`): the render they are added
+    to, whose id seeds the appearance and camera draws. `drop=("clutter",)` keeps the surface:
+    the id that seeds the surface placement, shared by a surface render and its cluttered one."""
+    return json.loads(json.dumps({k: v for k, v in cfg.items() if k not in drop}))
 
 
 def load_clutter_assets(cfg: dict[str, Any], root: str | Path) -> dict[str, Any] | None:
@@ -92,7 +96,7 @@ def load_render_assets(cfg: dict[str, Any], root: str | Path) -> dict[str, Any] 
 
 
 def hashable_config(cfg: dict[str, Any], backgrounds: dict[str, Any] | None, assets: dict[str, Any] | None = None,
-                    clutter_assets: dict[str, Any] | None = None) -> dict[str, Any]:
+                    clutter_assets: dict[str, Any] | None = None, surfaces: dict[str, Any] | None = None) -> dict[str, Any]:
     out = json.loads(json.dumps({k: v for k, v in cfg.items() if not k.startswith("_")}))
     env = dict(out.get("environment", {}))
     for k in PATH_KEYS:
@@ -103,6 +107,10 @@ def hashable_config(cfg: dict[str, Any], backgrounds: dict[str, Any] | None, ass
         if clutter_assets is not None:
             out["clutter_assets_set_hash"] = clutter_assets["set_hash"]
             out["clutter_assets_version"] = clutter_assets.get("version")
+    if "surface" in out:
+        out["surface"] = {k: v for k, v in out["surface"].items() if k not in SURFACE_PATH_KEYS}
+        if surfaces is not None:
+            out["surfaces_set_hash"] = surfaces["set_hash"]
     if backgrounds is not None:
         out["backgrounds_set_hash"] = backgrounds["set_hash"]
         out["panoramas"] = [Path(p).name for p in backgrounds["_panoramas"]]
@@ -113,5 +121,5 @@ def hashable_config(cfg: dict[str, Any], backgrounds: dict[str, Any] | None, ass
 
 
 def render_id(cfg: dict[str, Any], backgrounds: dict[str, Any] | None, assets: dict[str, Any] | None = None,
-              clutter_assets: dict[str, Any] | None = None) -> str:
-    return hashlib.sha256(canonical_json(hashable_config(cfg, backgrounds, assets, clutter_assets)).encode()).hexdigest()[:8]
+              clutter_assets: dict[str, Any] | None = None, surfaces: dict[str, Any] | None = None) -> str:
+    return hashlib.sha256(canonical_json(hashable_config(cfg, backgrounds, assets, clutter_assets, surfaces)).encode()).hexdigest()[:8]

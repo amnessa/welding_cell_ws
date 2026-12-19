@@ -16,7 +16,8 @@
     "render_schema_version": {
       "enum": [
         "1.0.0",
-        "1.1.0"
+        "1.1.0",
+        "1.2.0"
       ],
       "description": "1.0.0 = a plain render; 1.1.0 = a render with clutter (base_render_id, draws.clutter, mask_clutter.png per view)"
     },
@@ -70,6 +71,15 @@
             "skipped"
           ],
           "description": "clutter renders only (render/clutter.py): one record per placed object, and the objects that found no place"
+        },
+        "surface": {
+          "type": "object",
+          "required": [
+            "rule",
+            "placed",
+            "tried"
+          ],
+          "description": "surface renders only (render/surface.py, 1.2.0): the reconstructed table the assembly stands on INSTEAD of the substrate photo plane (draws.substrate is still drawn, from the base stream, and not used): its name and hash, T_world_surface (mm), the yaw and spot drawn, the attempts, and the share of each drawn view's visible seam it hides"
         }
       }
     },

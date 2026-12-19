@@ -22,12 +22,22 @@ Usage:
         --sources T/line,edge/line --archive out/bench_phase4_fx_pre_limits
         # after rebuild_stratum.py: retire those sources' twins (rows out of the index,
         # folders to the archive) and replay them from the rebuilt base (2026-12-17)
+
+`--reuse` (2026-12-18) resumes a run that was stopped. Index rows and manifest are written
+only at the end, so a stopped run leaves twin folders no index lists - and, with
+`--replace`, sources whose old rows it already retired. A seed whose twin folder is complete
+(`writer.complete_scene_digest`) is taken as it is instead of being replayed; every other
+seed is replayed, a folder cut short mid-write simply written over. A `--replace` source
+with no rows left whose retired rows are already in the archive is recorded as replaced, as
+the stopped run would have recorded it. The rows are those of an uninterrupted run; the
+manifest's `seconds` counts this run alone and `reused` says how many twins it took over.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import sys
 import time
@@ -39,18 +49,37 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from make_bench6b import STRATA, _curved, _plate  # noqa: E402
+from weldgen.hashing import config_id  # noqa: E402
 from weldgen.scene import SceneRejected  # noqa: E402
-from weldgen.writer import write_scene  # noqa: E402
+from weldgen.writer import complete_scene_digest, write_scene  # noqa: E402
 
 
-def _replay(jt: str, name: str, loader: list, seeds: list[int], class_dir: str):
-    """One source: replay its emitted seeds with the fixture on. Returns the index rows."""
+def _write_atomic(path: Path, text: str) -> None:
+    """Write `path` whole or not at all: a stop mid-write must not leave a cut-short index or
+    manifest - a source with some rows reads as done to `--append` (2026-12-18)."""
+    tmp = path.with_name(path.name + ".part")
+    tmp.write_text(text)
+    os.replace(tmp, path)
+
+
+def _replay(jt: str, name: str, loader: list, seeds: list[int], class_dir: str,
+            reuse: bool = False):
+    """One source: replay its emitted seeds with the fixture on. Returns the index rows
+    (and, last, how many twins `reuse` took from complete folders instead of replaying)."""
     cfg, gen = _plate(loader[1]) if loader[0] == "plate" else _curved(loader[1])
     cfg["fixture_present"] = True
     keep = next(k for n, ld, *_r, k in STRATA[jt] if n == name)
-    rows, t0 = [], time.time()
+    cid = config_id(cfg)                     # the scene id is f"{cid}-{seed:010d}"
+    rows, t0, reused = [], time.time(), 0
     for seed in seeds:
         row = {"seed": seed, "source": name, "emitted": False}
+        d = Path(class_dir) / f"{cid}-{seed:010d}"
+        if reuse and d.is_dir() and complete_scene_digest(d):
+            scene = json.loads((d / "scene.json").read_text())
+            row.update(emitted=True, scene_id=scene["scene_id"], twin_key=scene["twin_key"])
+            rows.append(row)
+            reused += 1
+            continue
         try:
             scene, arrays = gen(cfg, seed)
         except SceneRejected as e:
@@ -62,7 +91,7 @@ def _replay(jt: str, name: str, loader: list, seeds: list[int], class_dir: str):
                 write_scene(Path(class_dir), scene, arrays)
                 row.update(emitted=True, scene_id=scene["scene_id"], twin_key=scene["twin_key"])
         rows.append(row)
-    return jt, name, rows, round(time.time() - t0, 1)
+    return jt, name, rows, round(time.time() - t0, 1), reused
 
 
 def main():
@@ -73,13 +102,16 @@ def main():
                     help="which strata to replay (default all twelve)")
     ap.add_argument("--append", action="store_true",
                     help="add to an existing _fx corpus; sources already in its index are skipped")
-    ap.add_argument("--workers", type=int, default=6, help="one source per worker")
+    ap.add_argument("--workers", type=int, default=6, help="processes; seeds are replayed in parallel")
     ap.add_argument("--sources", default=None,
                     help="comma list of joint_type/source to replay (default: every source --only selects)")
     ap.add_argument("--replace", action="store_true",
                     help="with --append and --sources: retire those sources' twins first, then replay them")
     ap.add_argument("--archive", default=None,
                     help="with --replace: move the retired twins here (DIR/<joint_type>/) instead of deleting them")
+    ap.add_argument("--reuse", action="store_true",
+                    help="resume a stopped run: take the complete twin folders it left instead of "
+                         "replaying their seeds (same rows)")
     args = ap.parse_args()
     base = Path(args.base)
     out = Path(args.out) if args.out else base.parent / (base.name + "_fx")
@@ -98,6 +130,12 @@ def main():
         rows = [json.loads(ln) for ln in idx.read_text().splitlines()] if idx.exists() else []
         old = [r for r in rows if r["source"] == name]
         if not old:
+            # a stopped --replace run already retired them: rows gone, rows and twins archived
+            arch_rows = Path(args.archive or "") / jt / f"index_{name}_retired.jsonl"
+            if args.reuse and args.archive and arch_rows.exists():
+                manifest.get("classes", {}).get(jt, {}).get("sources", {}).pop(name, None)
+                replaced.append(f"{jt}/{name}")
+                print(f"[{jt}/{name}] retired by the stopped run (rows in {arch_rows})", flush=True)
             continue
         if args.archive:
             arch = Path(args.archive) / jt
@@ -116,10 +154,7 @@ def main():
                 shutil.move(str(d), str(dest))
             else:
                 shutil.rmtree(d)
-        with open(idx, "w") as f:
-            for r in rows:
-                if r["source"] != name:
-                    f.write(json.dumps(r) + "\n")
+        _write_atomic(idx, "".join(json.dumps(r) + "\n" for r in rows if r["source"] != name))
         manifest.get("classes", {}).get(jt, {}).get("sources", {}).pop(name, None)
         replaced.append(f"{jt}/{name}")
         print(f"[{jt}/{name}] retired {sum(1 for r in old if r.get('emitted'))} twins"
@@ -148,26 +183,38 @@ def main():
     print(f"{len(jobs)} sources, {sum(len(j[3]) for j in jobs)} seeds, {args.workers} workers", flush=True)
 
     with ProcessPoolExecutor(max_workers=args.workers) as ex:
-        futs = [ex.submit(_replay, *j) for j in jobs]
+        # one job per SEED (2026-12-17; was one per source): every seed is replayed and writes
+        # only its own folder, so the seeds of a source run in parallel and their rows are
+        # reassembled in seed order - the index is the one the per-source run wrote
+        futs = [[ex.submit(_replay, jt, name, loader, [s], cdir, args.reuse) for s in seeds]
+                for jt, name, loader, seeds, cdir in jobs]
         results = []
-        for f in futs:                                    # submission order: deterministic index
-            jt, name, rows, sec = f.result()
-            results.append((jt, name, rows, sec))
-            print(f"[{jt}/{name}] {sum(r['emitted'] for r in rows)}/{len(rows)} twins ({sec:.0f}s)", flush=True)
+        for (jt, name, *_), fs in zip(jobs, futs):        # submission order: deterministic index
+            parts = [f.result() for f in fs]
+            rows = [r for p in parts for r in p[2]]
+            sec = round(sum(p[3] for p in parts), 1)      # summed per-seed seconds
+            reused = sum(p[4] for p in parts)
+            results.append((jt, name, rows, sec, reused))
+            print(f"[{jt}/{name}] {sum(r['emitted'] for r in rows)}/{len(rows)} twins ({sec:.0f}s"
+                  f"{f', {reused} reused' if args.reuse else ''})", flush=True)
 
     loaders = {(jt, n): ld for jt, srcs in STRATA.items() for n, ld, *_ in srcs}
-    for jt, name, rows, sec in results:
-        with open(out / jt / "index.jsonl", "a") as index:
-            for row in rows:
-                index.write(json.dumps(row) + "\n")
+    appended: dict[str, list[str]] = {}
+    for jt, name, rows, sec, reused in results:
+        appended.setdefault(jt, []).extend(json.dumps(row) + "\n" for row in rows)
         cls = manifest["classes"].setdefault(jt, {"sources": {}})
         cls["sources"][name] = {"config": list(loaders[(jt, name)]), "base_seeds": len(rows),
-                                "emitted": sum(r["emitted"] for r in rows), "seconds": sec}
+                                "emitted": sum(r["emitted"] for r in rows), "seconds": sec,
+                                **({"reused": reused} if args.reuse else {})}
     manifest.setdefault("history", []).append(
         {"utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "only": args.only,
          "append": bool(args.append), "sources": [f"{jt}/{n}" for jt, n, *_ in results],
+         **({"reuse": True} if args.reuse else {}),
          **({"replaced": replaced, "archive": args.archive} if replaced else {})})
-    man_path.write_text(json.dumps(manifest, indent=2))
+    for jt, lines in appended.items():         # each class index rewritten whole, then the manifest
+        idx = out / jt / "index.jsonl"
+        _write_atomic(idx, (idx.read_text() if idx.exists() else "") + "".join(lines))
+    _write_atomic(man_path, json.dumps(manifest, indent=2))
     print("done:", out)
 
 

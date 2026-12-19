@@ -57,6 +57,29 @@ def write_scene(
     return root
 
 
+def complete_scene_digest(root: str | Path) -> str | None:
+    """The digest of a scene folder `write_scene` finished, or None.
+
+    `write_scene` writes scene.json, then the arrays, then scene.sha256 last, and is not
+    atomic: a run stopped mid-write leaves a folder with some files missing or cut short.
+    A folder whose scene.sha256 equals the content hash recomputed from its files was
+    written whole (or rewritten whole, as `apply_rule_blocks.py` does). Used to resume an
+    interrupted build without regenerating the scenes it finished (2026-12-18).
+    """
+    root = Path(root)
+    try:
+        want = (root / "scene.sha256").read_text().strip()
+        scene = json.loads((root / "scene.json").read_text())
+        arrays: dict[str, np.ndarray] = {}
+        for npz in sorted(root.glob("*.npz")):
+            with np.load(npz) as z:
+                for k in z.files:
+                    arrays[f"{npz.name}:{k}"] = z[k]
+    except Exception:                       # missing, truncated or unparsable: not complete
+        return None
+    return want if want and content_hash(scene, arrays) == want else None
+
+
 def index_row(scene: Mapping[str, Any], digest: str) -> dict[str, Any]:
     """One denormalised `index.jsonl` row — SCHEMA.md §5.3.
 
