@@ -128,6 +128,8 @@ def main():
     ap.add_argument("--redo", default="", help="comma list of stages to run again (frames,sfm,align,export,dense,mesh)")
     ap.add_argument("--until", default="mesh", help="stop after this stage")
     ap.add_argument("--dense-args", default="", help="extra arguments for surface_dense.py")
+    ap.add_argument("--prune-above-mm", type=float, default=40.0,
+                    help="what stands higher than this is taken off the table (weldgen.surface.mesh.prune_tall); 0 keeps everything")
     args = ap.parse_args()
     d = pathlib.Path(args.out) / args.name; d.mkdir(parents=True, exist_ok=True)
     redo = set(filter(None, args.redo.split(","))); log = {}
@@ -172,13 +174,13 @@ def main():
     if due("dense", "dsm.npz") or redo & {"export", "align", "sfm"}:
         cmd = [ISAAC_PYTHON, str(ROOT / "scripts" / "surface_dense.py"), str(d)] + args.dense_args.split()
         r = subprocess.run(cmd, cwd="/tmp", capture_output=True, text=True)
-        print("\n".join(ln for ln in r.stdout.splitlines() if ln.startswith(("sweep", "dsm"))), flush=True)
+        print("\n".join(ln for ln in r.stdout.splitlines() if ln.startswith(("sweep", "stereo", "table", "support", "specks", "dsm"))), flush=True)
         if r.returncode:
             sys.exit(r.stderr[-3000:])
     if args.until == "dense":
         return
     from weldgen.surface.mesh import build_surface, write_manifest
-    info = build_surface(d, name=args.name)
+    info = build_surface(d, name=args.name, prune_above_mm=args.prune_above_mm or None)
     print(f"mesh: {info}", flush=True)
     m = write_manifest(d.parent)
     print(f"manifest: {len(m['surfaces'])} surfaces, set_hash {m['set_hash']}", flush=True)

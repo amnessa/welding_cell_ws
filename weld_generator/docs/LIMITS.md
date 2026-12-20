@@ -10,10 +10,11 @@ How it was checked: each limit was read from the code that draws it (`weldgen/co
 the standard's page in `notes/` (ISO 9692-1:2013 Tables 1 to 4, ISO 5817:2023 Table 1 and
 Table B.1, ISO 17659:2004 clause 3, ISO 6520-1 nos. 507, 508, 617; for the hollow sections
 EN 10219-2:2019 and EN 1993-1-8:2005, added to `notes/` on 2026-12-17). Counts are from
-`out/bench_phase4` (720 scenes, 60 per stratum).
+`out/bench_phase4` as it stood at the audit (720 scenes, 60 per stratum).
 
 The audit changed nothing. The decisions taken on it the same day, and what the code does
-since, are in §4; the corpora on disk are still as the audit found them.
+since, are in §4. The corpora were regenerated and relabelled on 2026-12-17/19 (§7 item 3);
+the counts of §1 to §3 describe the corpus before that.
 
 The same table as data, which a test holds the generator to: `weldgen/limits.py`
 (`DRAW_LIMITS`, one row per draw with its source) and `tests/test_limits.py`, which samples
@@ -212,8 +213,9 @@ right for the depth noise formula; it is not the K of a real frame.
 
 ## 4. Decisions of 2026-12-17, and what the code does now
 
-The user's decisions on §1. The code and the presets are changed; **no stored scene is**. The
-corpora are regenerated and relabelled once every fix to the generator is in.
+The user's decisions on §1. The code and the presets were changed first, with no stored scene
+touched; the corpora were regenerated and relabelled on 2026-12-17/19, once every fix to the
+generator was in (§7 item 3).
 
 | # | Decision | In the code |
 |---|---|---|
@@ -364,10 +366,17 @@ Left:
    change (not the geometry: `twin_key` does not see it). Proposed: keep the name, and say
    in the paper and the release notes that the profile is the D430 depth module's, which
    the D435 and the D435i share.
-3. **The regeneration itself**, once every fix to the generator is in: T line, edge, butt
+3. ~~**The regeneration itself**~~. Done 2026-12-17/19 for the scenes, the fixture twins
+   and the seven-method table; the renders of `train_v1` are on hold (1070 of the 2100 new
+   scenes rendered) until the reconstructed table surfaces are final. `bench_phase4` holds
+   840 scenes (300 rebuilt, 120 new, 420 relabelled), its twins 761, `train_v1` 4200 (1500
+   rebuilt, 600 new, 2100 relabelled); all verify, and `bench_phase4` passes the D28 gate
+   at 0.34 and the D34 gate. The retired scenes are in `out/*_pre_limits`. What was planned:
+   T line, edge, butt
    grooved and the box profile in `bench_phase4`, its fixture twins and `train_v1` (with
    their renders); then `scripts/relabel_derived.py --write` on the three corpora for the
-   eight strata that stay. In the same pass the two strata of §8 are built for the first
+   eight strata that stay (seven in the end: A12 added the tilted pipe to the rebuilt
+   ones). In the same pass the two strata of §8 are built for the first
    time (`scripts/rebuild_stratum.py <corpus> T rounded_rect_cut --add`, and `box_saddle`).
 4. The cell's `scan_primitives.DRAW_RANGES` is a hand copy of four strata of
    `weldgen/limits.py` and has no row for the box profiles yet; `weldgen/limits.py` now has

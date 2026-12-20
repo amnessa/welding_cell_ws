@@ -8,8 +8,11 @@ md(r"""
 # Phase 4 results — the seven-method comparison on `bench_phase4`
 
 Every figure in this notebook is a `groupby` over **one file**,
-`out/phase4_batch/phase4_batch.csv.gz` (268 320 rows: the 2026-09-12/14 re-run of the six curved strata under the corrected visibility test, then the 2026-09-14 fidelity audit that recomputed five methods' chunks with corrected readings and added 14 labelled rungs — see the addendum below and `notes/phase8_plan.md` §1.2.4), produced by
-`scripts/run_phase4_batch.py` over the corpus `out/bench_phase4` (720 scenes, 60 per
+`out/phase4_batch/phase4_batch.csv.gz` (315 840 rows: the table of the 2026-09-14 fidelity
+audit — first addendum below, `notes/phase8_plan.md` §1.2.4 — with the rows of the seven
+strata that the regeneration of 2026-12-17/19 rebuilt or added computed anew — second
+addendum), produced by
+`scripts/run_phase4_batch.py` over the corpus `out/bench_phase4` (840 scenes, 60 per
 family) and its fixture twins `out/bench_phase4_fx`. **No cell here runs a method.** If a
 number needs recomputing, delete the chunk file and re-run the batch script; if a stratum
 is rebuilt, `--retire` + `--append-missing` repair the dataframe in place.
@@ -25,20 +28,20 @@ buried interior faces is truth only, never a method input.
 **Reading rules, fixed before any table.**
 
 * **Report per stratum, never pooled.** The corpus is homogeneous per *family* (60 each),
-  so the classes are unequal by design: T holds six families (360 scenes), butt three
+  so the classes are unequal by design: T holds eight families (480 scenes), butt three
   (180), corner/lap/edge one (60). A pooled mean would be a statement about the corpus
   composition, not about a method.
 * **`lit-ransac` rows are distributions** (30 seeds per scene). Every figure shows its
   spread; every table takes the median over seeds *per scene* first, then the statistic
-  over scenes. The other five are deterministic — *measured* zero spread (`verify_seeds =
+  over scenes. The other six are deterministic — *measured* zero spread (`verify_seeds =
   2`), not assumed.
 * **Each method runs on its own paper's coarse stage at L0** (its published segmentation,
   supplied as an oracle from truth). The L1 arm withholds it. The L0→L1 delta prices that
   unpublished stage; it is the ladder, not a fairness violation.
 * **`lit-modelreg` is constitutively L0-with-CAD** — its seam is transferred from the
-  registered model, never detected — and its CAD samplers cover slab/prism plates only, so
-  it is absent (NaN) on curved families and grooved butts. Its rows sit in every table
-  with that label.
+  registered model, never detected. Since 2026-09-14 the model is built from the scene's
+  own meshes on every stratum, so it has a cell everywhere; read its column as a
+  registration ceiling, never as a detection result.
 * **`ours` (radius-PCA) is excluded by ruling** (2026-09-03): the project's own
   contribution is the improvement built on whichever published method wins here.
 * **`lit-quadric` was added after the first run** (2026-09-08, notebook 11) and runs with
@@ -79,7 +82,8 @@ METHODS = ["lit-ransac", "lit-regiongrow", "lit-lobb", "lit-ppf", "lit-pcaslice"
 SHORT = {"lit-ransac": "ransac", "lit-regiongrow": "regiongrow", "lit-lobb": "lobb",
          "lit-ppf": "ppf", "lit-pcaslice": "pcaslice", "lit-modelreg": "modelreg", "lit-quadric": "quadric"}
 ORDER_JT = ["T", "corner", "butt", "lap", "edge"]
-ORDER_STRATA = ["T/line", "T/circle", "T/ellipse", "T/saddle", "T/rounded_rect", "T/swept_path",
+ORDER_STRATA = ["T/line", "T/circle", "T/ellipse", "T/saddle", "T/rounded_rect", "T/rounded_rect_cut",
+                "T/box_saddle", "T/swept_path",
                 "corner/line", "butt/line", "butt/line_grooved", "butt/arc_butt",
                 "lap/line", "edge/line"]
 STRAIGHT = {"T/line", "corner/line", "butt/line", "butt/line_grooved", "lap/line", "edge/line"}
@@ -103,7 +107,7 @@ def heat(tbl, title, cmap=SEQ, vmin=0, vmax=1, fmt="{:.2f}", ax=None, cbar_label
     if ax is None:
         fig, ax = plt.subplots(figsize=(0.62 * tbl.shape[1] + 2.6, 0.36 * tbl.shape[0] + 1.6))
     im = ax.imshow(tbl.values.astype(float), cmap=cmap, vmin=vmin, vmax=vmax, aspect="auto")
-    ax.set_xticks(range(tbl.shape[1])); ax.set_xticklabels([SHORT.get(c, c) for c in tbl.columns], rotation=0)
+    ax.set_xticks(range(tbl.shape[1])); ax.set_xticklabels([SHORT.get(c, c) for c in tbl.columns], rotation=0, fontsize=7.5)
     ax.set_yticks(range(tbl.shape[0])); ax.set_yticklabels(tbl.index)
     ax.grid(False)
     for i in range(tbl.shape[0]):
@@ -119,7 +123,7 @@ def heat(tbl, title, cmap=SEQ, vmin=0, vmax=1, fmt="{:.2f}", ax=None, cbar_label
     plt.colorbar(im, ax=ax, shrink=0.85, label=cbar_label)
     return ax
 
-print(f"{BATCH}: {len(DF):,} rows, {DF.scene_id.nunique()} scenes (720 base + 40 fixture-arm twins), {DF.chunk.nunique()} chunks")
+print(f"{BATCH}: {len(DF):,} rows, {DF.scene_id.nunique()} scenes ({FACTS.scene_id.nunique()} base + {DF.scene_id.nunique() - FACTS.scene_id.nunique()} fixture-arm twins), {DF.chunk.nunique()} chunks")
 print(DF.groupby(DF.chunk.str.split("_").str[0]).size().rename("rows").to_string())
 """)
 
@@ -131,30 +135,69 @@ md(r"""
 >
 > | method | what was wrong | now | earlier reading as rung |
 > |---|---|---|---|
-> | `lit-pcaslice` | the slicer was given a whole closed ring; the paper sees one open arc per view, stitches four, fits a closed NURBS | closed bands split into four arcs, stitched, periodic spline (circle 0,85 / ellipse 0,66 / rounded rect 0,65) | `pcaslice_whole_ring_*` (≤ 0,07) |
-> | `lit-regiongrow` | crop kept 54–97 % of the cloud; the paper's keypoint-prompted crop keeps 12,7 % (Table II) | `keypoint_crop` oracle + §III-D curvature gate + label-boundary test (T line 0,58, corner 0,51, grooved 0,47) | `regiongrow_surface_crop_full_exterior` (≤ 0,28) |
+> | `lit-pcaslice` | the slicer was given a whole closed ring; the paper sees one open arc per view, stitches four, fits a closed NURBS | closed bands split into four arcs, stitched, periodic spline (circle 0,85 / ellipse 0,73 / rounded rect 0,64) | `pcaslice_whole_ring_*` (≤ 0,06 on the closed strata) |
+> | `lit-regiongrow` | crop kept 54–97 % of the cloud; the paper's keypoint-prompted crop keeps 12,7 % (Table II) | `keypoint_crop` oracle + §III-D curvature gate + label-boundary test (T line 0,62, corner 0,51, grooved 0,47) | `regiongrow_surface_crop_full_exterior` (≤ 0,28) |
 > | `lit-quadric` | selected points were projected onto the fitted intersection; the paper keeps the measured points | `output="points"` (rings/saddles 1,7–2,5 mm RMSE) | `quadric_projected_*` (0,01 mm) |
-> | `lit-lobb` | flat K-means instead of the T-ASE hierarchy; 3 mm edge ball where the paper's window is 3×3 px ≈ 1,5 spacings | hierarchical split, l ≥ w ≥ h, window 1,5 × spacing (edge 0,63; corner 0,00 — cannot cross the root gap) | `lobb_flat_3mm_full_exterior` (corner 1,00, edge 0,22) |
+> | `lit-lobb` | flat K-means instead of the T-ASE hierarchy; 3 mm edge ball where the paper's window is 3×3 px ≈ 1,5 spacings | hierarchical split, l ≥ w ≥ h, window 1,5 × spacing (edge 0,52; corner 0,00 — cannot cross the root gap, §9) | `lobb_flat_3mm_full_exterior` (corner 1,00, butt 0,60, edge 0,68) |
 > | `lit-ppf` | 15° orthogonality tolerance invented; per-pair seam emission | tolerance and pair rule switchable; dedup + dominant cluster (changes little: the curved-strata phantoms are top/bottom-face creases 8 mm apart) | `ppf_tol30/tol45/intersecting/perpair_full_exterior` |
 > | `lit-ransac` | 30° gate on the corpus's 60°/120° edge; fixed 2 mm threshold vs "3× resolution"; eq. 9 filter skipped | defaults unchanged | `ransac_intersecting/thresh3x/outlierfilter_full_exterior` |
 > | `lit-modelreg` | slab/prism model only; no §3.3 B-spline; truth-guided edge features | model from D34 meshes on every stratum; B-spline; classical edge detector rung | `modelreg_edge_features` |
 >
-> Prose below that predates the audit and quotes a superseded number is marked *(pre-audit)*
-> where it could not be recomputed in place; the tables and figures are all current.
+> The numbers quoted in this table are from the current dataframe.
+""")
+
+md(r"""
+> **Regeneration addendum (2026-12-19).** After the limits audit (`docs/LIMITS.md` §4, §5,
+> §8) the corpus was regenerated on 2026-12-17/19. Five strata were drawn again under new
+> scene ids and two are new; the other seven keep their scenes, and their rows in the
+> dataframe are the September ones, untouched.
+>
+> | stratum | what changed in the draw |
+> |---|---|
+> | `T/line` | included angle 70–100°, the range of the ISO 9692-1 fillet rows (was 60–120°) |
+> | `edge/line` | thickness 1–12 mm, as the other plate strata (was 1–2 mm) |
+> | `butt/line_grooved` | the groove is drawn at the joint's thickness (sampler fix) |
+> | `T/ellipse` | pipe tilt 10–30° (was 10–40°, of which the torch rule let nothing above 30,6° through) |
+> | `T/rounded_rect` | wall first, corner radius from EN 10219-2 Table 3 |
+> | `T/rounded_rect_cut` (new) | a rectangular tube with a mitred end on a plate |
+> | `T/box_saddle` (new) | a box profile coped onto a pipe (EN 1993-1-8 validity range) |
+>
+> Every table and figure below is of the regenerated corpus, and **every reading was
+> rewritten against it on 2026-12-19**; a number in the prose is printed by a cell of this
+> notebook. The version behind the ICRA submission is commit `38e8c21` (a rendered copy:
+> `15_phase4_results.html`); the rows of the retired scenes are kept in
+> `out/phase4_batch/retired_rows_retired_*_2026-12-17_scene_ids.csv.gz`.
+>
+> **What moved, in one list.** (1) The seven kept strata did not move at all. (2) Grooved
+> butts and the tilted pipe moved by at most 0,07 in any cell of the coverage table: both findings stand on a
+> second, independent draw. (3) **The edge joint is a different stratum now** — on 1–12 mm
+> plate the registration and the slicer gain (0,36 → 0,63, 0,37 → 0,50), the crease
+> detector and the region grower lose (0,63 → 0,52, 0,72 → 0,58), and RANSAC's answer
+> starts to depend on its seed (§4). (4) **`lit-ppf`'s collapse on angle joints was a
+> property of the 60–70° band**, which ISO 9692-1's fillet rows do not contain: inside
+> 70–100° it loses 0,13, all of it below 75° (§9). (5) The two new box profiles behave as
+> the box on a plate and the saddle do, and they are where `lit-quadric` stops leading
+> (§2). (6) Read per stratum, the covariates show one clean effect that the September text
+> missed: **a root gap above 1 mm is where the crease detector stops** (§9). (7) The `sec`
+> column of the new rows was measured on a loaded machine and is left out of §10.
 """)
 
 md(r"""
 ## 1. What the corpus is
 
 Before any method number: what it was scored on. `bench_phase4` is the Phase 6 generator
-at full width — five joint types, seven seam families (straight lines are family 1; the
-six curved families are circle, ellipse, saddle, rounded rectangle, swept path, arc butt),
+at full width — five joint types, nine seam shapes (the straight line, and eight curved
+families: circle, ellipse, saddle, rounded rectangle, the mitred rectangular tube
+`rounded_rect_cut`, the box saddle, swept path, arc butt),
 Phase 6a polygon outlines and in-plane yaw on every plate so the seam is never
 axis-aligned with a free edge (the D28 anti-shortcut gate passes at 0,34 terminal-bin mass
-against 0,44 allowed), ISO 9692-1 groove preparations on a third of the butts, three sensor
+against 0,44 allowed, rerun on the regenerated corpus), ISO 9692-1 groove preparations on a
+third of the butts, three sensor
 profiles, four ISO 5817 quality bands. Within the T class the ISO 17659 taxonomy further
-splits **T-joints (3.10, 90°)** from **angle joints (3.12)** — the included angle is
-sampled, and the stored term is what the split below uses.
+splits **T-joints (3.10)** from **angle joints (3.12)** — the included angle is
+sampled, and the stored term is what the split below uses. Since the regeneration the
+straight T is drawn at 70–100° (21 of its 60 scenes are angle joints, all between 71° and
+79°), and the hollow sections follow EN 10219-2 and EN 1993-1-8.
 """)
 
 code(r"""
@@ -167,19 +210,27 @@ print("\nsensor profiles:", FACTS.sensor_profile.value_counts().to_dict())
 print("quality levels :", FACTS.quality_level.value_counts().to_dict())
 print("T class by ISO 17659 term:", FACTS[FACTS.joint_type == "T"].iso_17659_term.value_counts().to_dict())
 
-fig, ax = plt.subplots(figsize=(8, 2.6))
+fig, ax = plt.subplots(figsize=(11, 2.8))
 left = np.zeros(len(ORDER_JT))
-fam_order = ["line", "line_grooved", "circle", "ellipse", "saddle", "rounded_rect", "swept_path", "arc_butt"]
+fam_order = ["line", "line_grooved", "circle", "ellipse", "saddle", "rounded_rect", "rounded_rect_cut", "box_saddle",
+             "swept_path", "arc_butt"]
+# one hue per seam shape, never a ninth: the two cut-end box profiles (2026-12) take the hue of the
+# shape they vary - the mitred box that of the box on a plate, the box saddle that of the saddle -
+# and a hatch; every segment is also named in place
 fam_col = {"line": "#2a78d6", "line_grooved": "#86b6ef", "circle": "#eb6834", "ellipse": "#1baf7a",
-           "saddle": "#eda100", "rounded_rect": "#e87ba4", "swept_path": "#008300", "arc_butt": "#4a3aa7"}
+           "saddle": "#eda100", "rounded_rect": "#e87ba4", "rounded_rect_cut": "#e87ba4", "box_saddle": "#eda100",
+           "swept_path": "#008300", "arc_butt": "#4a3aa7"}
+fam_hatch = {"rounded_rect_cut": "////", "box_saddle": "////"}
 for fam in fam_order:
     vals = np.array([((FACTS.joint_type == jt) & (FACTS.family == fam)).sum() for jt in ORDER_JT])
-    ax.barh(ORDER_JT, vals, left=left, color=fam_col[fam], edgecolor="white", linewidth=2, label=fam, height=0.62)
+    ax.barh(ORDER_JT, vals, left=left, color=fam_col[fam], edgecolor="white", linewidth=2, label=fam, height=0.62,
+            hatch=fam_hatch.get(fam))
     for k, v in enumerate(vals):
-        if v: ax.text(left[k] + v / 2, k, fam if v >= 60 else "", ha="center", va="center", fontsize=7.5, color="white")
+        if v: ax.text(left[k] + v / 2, k, fam.replace("rect_cut", "rect\ncut") if v >= 60 else "", ha="center", va="center", fontsize=7.5,
+                      color="white", bbox=dict(facecolor=fam_col[fam], edgecolor="none", pad=1.2) if fam in fam_hatch else None)
     left += vals
 ax.invert_yaxis(); ax.set_xlabel("scenes"); ax.set_title("corpus composition — 60 scenes per family, classes unequal by design", loc="left")
-ax.legend(ncol=4, fontsize=7.5, loc="lower right"); ax.grid(axis="y", visible=False)
+ax.legend(ncol=5, fontsize=7.5, loc="lower right"); ax.grid(axis="y", visible=False)
 plt.tight_layout(); plt.show()
 """)
 
@@ -197,80 +248,109 @@ def cov_table(view, col="f1"):
     s = scene_level(cov[cov.condition == view], col)
     return s.pivot_table(index="stratum", columns="method", values=col, aggfunc="median").reindex(ORDER_STRATA)[METHODS]
 T_full = cov_table("full_exterior"); T_single = cov_table("single")
-fig, axes = plt.subplots(1, 2, figsize=(13, 5.4))
+fig, axes = plt.subplots(1, 2, figsize=(13, 6.2))
 heat(T_full, "Task 1 · full_exterior · median F1", ax=axes[0])
 heat(T_single, "Task 2 input · single view · median F1", ax=axes[1])
 plt.tight_layout(); plt.show()
 print("full_exterior"); print(T_full.round(2).to_string()); print("\nsingle"); print(T_single.round(2).to_string())
+for m in ("lit-ppf", "lit-lobb", "lit-ransac"):       # how each of the three fails: precision, recall, candidates
+    pr = pd.DataFrame({c: scene_level(cov[(cov.condition == "full_exterior") & (cov.method == m)], c).groupby("stratum")[c].median()
+                       for c in ("precision", "recall", "n_pred_seams")}).reindex(ORDER_STRATA).round(2)
+    print(f"\n{m}, full_exterior: median precision, recall, predicted seams"); print(pr.to_string())
 """)
 
 md(r"""
 **Reading the table.**
 
 * **The plane-intersection collapse is total where curvature is constant.** `lit-ransac`
-  (plane RANSAC + pairwise intersection) holds 0,98 on straight T seams, **0,00 on four of
-  the five curved families and both curved-butt strata** — recall zero, i.e. no candidate
-  emitted, not a near miss — and 0,77 on the gently swept stiffener, which a plane fits
-  piecewise. `lit-ppf` (point-pair features voting for plane pairs) degrades more
-  gracefully on curved fillets (~0,27–0,42: a saddle or ring is locally a plane pair for
-  short runs, so its recall stays ≥ 0,47 while its precision never exceeds 0,28 — the
-  phantoms are the top-face and bottom-face creases, 8 mm apart through the thickness)
-  and dies on butts. This is the answer to the plan's question
+  (plane RANSAC + pairwise intersection) holds 0,96 on straight T seams and **0,00 on five
+  of the seven curved T families and on all three butt strata** — recall zero, i.e. no
+  candidate emitted, not a near miss — and 0,77 on the gently swept stiffener, which a
+  plane fits piecewise. The box saddle is the instructive case: the profile's flat walls
+  give it planes, so it emits a median six candidates per scene, and 0,02 of them land.
+  `lit-ppf` (point-pair features voting for plane pairs) degrades more
+  gracefully on curved fillets (0,27–0,42: a saddle or ring is locally a plane pair for
+  short runs, so its recall stays between 0,44 and 0,98 while its precision never exceeds
+  0,28 — the phantoms are the top-face and bottom-face creases, 8 mm apart through the
+  thickness) and dies on butts (≤ 0,03). This is the answer to the plan's question
   *"where does the plane-intersection baseline stop working"*: at the first non-planar
   member, and there is no partial credit.
-* **`lit-lobb` is the only method with a nonzero median on every stratum except grooved.**
-  Its local-bounding-box flatness feature is a crease detector, which is exactly the
-  invariant that survives curvature. Its full-view scores on the cut pipe, the saddle and the
-  rectangular tube (0,12 / 0,13 / 0,10) are *worse* than its single-view ones (0,43 / 0,57 /
-  0,34): the full exterior cloud includes the far side of the tube and the bore crease,
-  both real creases it faithfully reports — a precision failure of the mechanism, not a
-  detection failure. (Before the visibility fix the plain circle showed the same
-  inversion, 0,06 vs 0,41; with the corrected far-side flags it is 0,41 vs 0,38.)
+* **`lit-lobb` has a nonzero median on every stratum but two, corner and grooved butt**,
+  and both zeros are the root gap, not the joint (§9: on corners with a gap up to 0,25 mm
+  it scores 1,00). Its local-bounding-box flatness feature is a crease detector, which is
+  exactly the invariant that survives curvature. On the cut pipe, the saddle and the two
+  box profiles on a plate its full-view scores (0,32 / 0,32 / 0,22 / 0,23) are *lower* than
+  its single-view ones (0,38 / 0,39 / 0,39 / 0,34): the full exterior cloud includes the far
+  side of the tube and the bore crease, both real creases it faithfully reports — on the
+  box on a plate it returns ten candidates at a precision of 0,17. That is a precision
+  failure of the mechanism, not a detection failure. The plain circle and the box saddle do
+  not show the inversion (0,45 vs 0,31, 0,50 vs 0,31).
 * **Grooved butts are a wall for five of the six detecting methods in full view** (≤ 0,03);
   the region grower, whose keypoint crop is drawn around the seam so that the groove walls
-  become the region boundary it looks for, reaches 0,47, and the registration ceiling 0,97. The groove
+  become the region boundary it looks for, reaches 0,47, and the registration ceiling 0,98. The groove
   walls put two long parallel creases either side of the root, and crease detectors
   return the wrong lines; the plane-pair methods find the bevel faces and intersect them
   above the joint. In single view the slicer's per-instance masks recover part of it (0,47).
-  This finding stands on *decorrelated* geometry: the stratum was rebuilt with polygon
-  outlines and re-run, and every number is unchanged from the rectangular version
-  (`notes/dataset_plan.md`, step 3) — the groove is what defeats them, not the outline.
-* **`lit-modelreg` posts 0,95–0,99 wherever it runs**, which is what a CAD-registration
-  method should do when the CAD is the truth. It is the ceiling of the L0-with-CAD rung
-  and a warning about how that rung is reported in the literature.
-* **Straight plate seams are not solved either** — by the first six. Edge joints
-  (0,29–0,37) and lap joints (crease at a thickness step, 0,37–0,84) remain hard for them
-  on plain rectangles.
-* **`lit-quadric` leads or ties every stratum but grooved** (notebook 11; added after the
-  first run): 0,97 circle, 0,88 ellipse, 0,91 saddle at 1,7–2,5 mm RMSE on the paper's measured points (0,01 mm on the projected rung) — the quadric families
+  This finding now stands on three draws: the stratum was rebuilt with polygon outlines
+  (`notes/dataset_plan.md`, step 3) and again in 2026-12 with the groove drawn at the
+  joint's thickness, and no cell of its row moved by more than 0,01 in full view either
+  time — the groove is what defeats them, not the outline and not the plate.
+* **`lit-modelreg` posts 0,95–1,00 on ten of the fourteen strata**, which is what a
+  CAD-registration method should do when the CAD is the truth. It is the ceiling of the
+  L0-with-CAD rung and a warning about how that rung is reported in the literature. The
+  four where it does not are the plain circle (0,83), the box on a plate (0,63), the lap
+  (0,67) and the edge joint (0,63); the cause was not examined here.
+* **Straight plate seams are not solved either** — by the first six. On the edge joint
+  the five detectors among them span 0,00–0,58 and on the lap 0,00–0,84. The edge row is
+  the one the regeneration changed most: on 1–12 mm plate instead of 1–2 mm sheet the
+  region grower and the crease detector lose (0,72 → 0,58, 0,63 → 0,52) and the slicer,
+  the point-pair voter and the registration gain (0,37 → 0,50, 0,34 → 0,40, 0,36 → 0,63).
+  In single view three of them go the other way and further: the region grower
+  0,31 → 0,04, the crease detector 0,25 → 0,05, the slicer 0,24 → 0,05, while the
+  point-pair voter rises from 0,04 to 0,28.
+* **`lit-quadric` leads the detecting methods on eleven of the fourteen strata** (notebook
+  11; added after the first run): 0,97 circle, 0,91 ellipse, 0,91 saddle at 1,7–2,5 mm RMSE
+  on the paper's measured points (0,01 mm on the projected rung) — the quadric families
   are inside its surface model where they are outside everyone else's — and 0,99 butt,
-  0,90 edge, 0,88 lap on the plates. Read its L1 row (§5) before crowning it: its L0
+  0,93 edge, 0,87 lap on the plates. The three it does not lead are the grooved butt
+  (0,00) and **the two box profiles on a plate** (0,51 and 0,58, against the region
+  grower's 0,77 and 0,76). Read its L1 row (§5) before crowning it: its L0
   stage, per-face surfaces with part membership, is the richest oracle in the ladder.
+* **The two new box profiles take after their parents.** The mitred tube's row is the box
+  on a plate's row to within 0,07 in every cell but the registration's (0,95 against 0,63).
+  The box saddle sits beside the pipe saddle for the plane methods and the slicer, but is
+  harder for `lit-quadric` (0,71 against 0,91) and easier for the crease detector (0,50
+  against 0,32).
 """)
 
 md(r"""
 ### 2.1 The straight-to-curved gap, per method
 
 The same numbers as a dumbbell, holding the joint type fixed: each method's median F1 on
-the straight T seam (`T/line`) against the mean of its medians over the five curved T
+the straight T seam (`T/line`) against the mean of its medians over the seven curved T
 families. Same joint, same fillet, same L0 stage — only the seam's curvature changes, so
 the length of the line is the price of the mechanism's planarity assumption and nothing
 else. (`lit-modelreg` is given the model on every stratum — analytic plates, and since
 2026-09-14 the exact D34 meshes for tubes, swept bands and prepared plates — so its line
 is the price of *registration* under curvature, not of a planarity assumption.)
 
-**Reading it.** The plane fit loses almost everything to curvature (RANSAC 0,98 → 0,15)
-and the crease detector half (0,80 → 0,43); the slicer, given the paper's per-view arcs,
-keeps most of it (0,96 → 0,72), the region grower, given the paper's crop, even gains
-(0,58 → 0,67: the crop is drawn around the seam and a curved seam has no long straight
-rim to over-detect), and the two surface models barely move — `lit-quadric` 0,99 → 0,86,
-`lit-modelreg` 0,99 → 0,91. `lit-ppf`'s line is short (0,46 → 0,33): the point-pair voter
-decides *locally*, and a ring or a saddle is a plane pair over any short run. In single view the ranking reverses (§2) — which is the
-view a robot has.
+**Reading it.** The plane fit loses almost everything to curvature (RANSAC 0,96 → 0,11)
+and the crease detector half (0,78 → 0,41); the slicer, given the paper's per-view arcs,
+keeps most of it (0,97 → 0,68), the region grower, given the paper's crop, all of it
+(0,62 → 0,63: the crop is drawn around the seam and a curved seam has no long straight
+rim to over-detect), and of the two surface models the registration does not move
+(`lit-modelreg` 0,99 → 0,91) while `lit-quadric` gives up 0,19 (0,99 → 0,80) — all of it
+on the three box profiles (0,51–0,71); on the quadric families and the swept path it holds
+0,91–0,98. `lit-ppf` loses 0,27 (0,59 → 0,32): the point-pair voter
+decides *locally*, and a ring or a saddle is a plane pair over any short run; its
+straight score is higher than in September (0,46) because the straight T no longer
+contains the angles its orthogonality tolerance rejects (§9). In single view — the
+view a robot has — the order is different (§2): the slicer falls to 0,04 or less on every
+T stratum, and `lit-quadric` leads all seven curved ones.
 """)
 
 code(r"""
-curvedT = ["T/circle", "T/ellipse", "T/saddle", "T/rounded_rect", "T/swept_path"]
+curvedT = ["T/circle", "T/ellipse", "T/saddle", "T/rounded_rect", "T/rounded_rect_cut", "T/box_saddle", "T/swept_path"]
 straight = T_full.loc["T/line"]; curved = T_full.loc[curvedT].mean()
 fig, ax = plt.subplots(figsize=(7.5, 2.9))
 for i, m in enumerate(METHODS):
@@ -283,7 +363,7 @@ for i, m in enumerate(METHODS):
     else:
         ax.text(a + 0.02, i, f"{a:.2f}  (no curved coverage by scope)", va="center", fontsize=8, color=INK2)
 ax.set_yticks(range(len(METHODS))); ax.set_yticklabels([SHORT[m] for m in METHODS]); ax.invert_yaxis()
-ax.set_xlim(0, 1.25); ax.set_xlabel("median F1, full_exterior, T joint  (filled = straight seam, hollow = mean over the five curved families)")
+ax.set_xlim(0, 1.25); ax.set_xlabel("median F1, full_exterior, T joint  (filled = straight seam, hollow = mean over the seven curved families)")
 ax.set_title("the price of assuming planes — same joint, curved seam", loc="left"); ax.grid(axis="y", visible=False)
 plt.tight_layout(); plt.show()
 print(pd.DataFrame({"T/line": straight, "curved T (mean of medians)": curved}).round(2).to_string())
@@ -303,27 +383,32 @@ nothing has no localization to report.
 
 code(r"""
 L = cov_table("full_exterior", "rmse_med")
-fig, ax = plt.subplots(figsize=(8.2, 5.2))
+fig, ax = plt.subplots(figsize=(8.2, 6.0))
 heat(L, "localization · matched-path RMSE (mm) · full_exterior", cmap=SEQ, vmin=0, vmax=6, fmt="{:.1f}", ax=ax, cbar_label="median RMSE (mm), lower is better")
 plt.tight_layout(); plt.show()
 t_line = scene_level(cov[(cov.condition == "full_exterior")], "rmse_med")
 t_line = t_line[t_line.stratum == "T/line"].groupby("method").rmse_med.median()
 print("T/line median RMSE (mm):", t_line.round(2).to_dict())
+print("\nmedian matched-path RMSE (mm), full_exterior:"); print(L.round(2).to_string())
 """)
 
 md(r"""
 **Reading it.** On the straight T seam the plane-intersection method sits in its paper's
-regime — `lit-ransac` 0,75 mm median RMSE against constructed truth, next to the paper's
-0,64 mm against a taught path with its own ~0,5 mm error budget; `lit-modelreg` 0,66 mm
-is the registration residual. The crease detector is a coarser localizer: `lit-lobb`
-places the straight T seam at 1,7 mm, and 1–2 mm elsewhere — the crease is a band of
+regime — `lit-ransac` 0,63 mm median RMSE against constructed truth, next to the paper's
+0,64 mm against a taught path with its own ~0,5 mm error budget; `lit-ppf` 0,66 mm and
+`lit-modelreg` 0,70 mm (the registration residual) are beside it. The crease detector
+places the straight T seam at 1,0 mm, the plate seams at 0,5–1,3 mm, most curved seams at
+1,1–1,5 mm and the plain ring and the two box profiles on a plate at 2,4–2,8 mm — the crease is a band of
 points a few millimetres wide and its fitted curve sits inside that band, which is the
-precision cost the F1 column already hinted at. `lit-ppf` 1,9 mm; `lit-pcaslice` 2,2 mm
-(the per-slice centre of a masked strip); `lit-regiongrow` 56 mm — its "seam" is a
-region boundary, and on a T the growing regions meet far from the crease. The RMSE table
+precision cost the F1 column already hinted at. `lit-quadric` 1,5 mm; `lit-pcaslice`
+2,1 mm (the per-slice centre of a masked strip). `lit-regiongrow` is the surprise of the
+table: 1,8 mm on the straight T but 0,5–0,9 mm on six of the seven curved T families — where
+its crop finds the seam, the region boundary is the best-placed curve of any detector.
+The RMSE table
 therefore separates the mechanisms along a different axis from F1: the plane methods
-fail by **not finding** curved seams and place the ones they find best; the crease
-detector finds more and places it worse.
+fail by **not finding** curved seams and place the straight ones they find best (a cell
+on a stratum where F1 is zero is the rare matched candidate, not a localization); the
+crease detector finds more and places it at about a millimetre.
 """)
 
 md(r"""
@@ -348,12 +433,12 @@ dataset does not force the choice: both alternatives ship as arrays, and re-scor
 against either is a one-line change in `ground_truth(curve=...)`. What it does force is
 that the choice be *stated*, because the spread between them is O(gap): about one gap for
 `root`, half for `gap_mid`, and — once the included angle is sampled (D18) — angle-dependent
-(the ratio is 0,96 at acute fillets and 1,25 at obtuse ones), so no formula is published
+(the ratio is 0,96 at acute fillets and 1,26 at obtuse ones), so no formula is published
 and the offsets are read off per scene. Grooved butts carry `_grooveroot` instead (D36).
 """)
 
 code(r"""
-demos = [("T", "9a8eb697-0002000012"), ("butt", "80c0b152-0002000356"), ("lap", "539cd8ca-0002000096")]
+demos = [("T", "36f04739-0002000012"), ("butt", "80c0b152-0002000356"), ("lap", "539cd8ca-0002000096")]
 OBJ = ["#86b6ef", "#f0a58a", "#9dbf8e"]
 fig, axes = plt.subplots(1, 3, figsize=(13, 4.2))
 for ax, (jt, sid) in zip(axes, demos):
@@ -416,8 +501,8 @@ md(r"""
 **What the choice costs, in the numbers above.** A method that returns the *root* line
 on a scene with a 1 mm gap is charged ~1 mm of lateral error against `nominal` — inside
 the 3 mm F1 tolerance, so the coverage table is insensitive to the choice, but visible
-in the RMSE column at the 0,6–1 mm level. And it is not a corner case: the root offset exceeds
-the 3 mm tolerance for **23% of butt centrelines, 14% of fillets and 6% of lap/edge
+in the RMSE column at the 0,6–1 mm level (the median root offset is 0,8–1,2 mm per seam class). And it is not a corner case: the root offset exceeds
+the 3 mm tolerance for **23% of butt centrelines, 15% of fillets and 6–7% of lap/edge
 seams** (median root offset ≈ one gap, maximum 7 mm), and on those seams the choice of
 curve flips a match. Two consequences for the paper: (1) state the curve in every table
 caption (this notebook: `nominal`, always); (2) when comparing to a published number,
@@ -430,7 +515,7 @@ md(r"""
 ## 4. Repeatability — what a seed is worth
 
 `lit-ransac` is the one randomised method. The box plots the advisor asked for: per scene,
-the spread of F1 over 30 RANSAC seeds, grouped by joint type. The deterministic five are
+the spread of F1 over 30 RANSAC seeds, grouped by joint type. The deterministic six are
 included as a *measurement*: their max spread over the verify seeds must be exactly zero.
 """)
 
@@ -450,17 +535,24 @@ ax = axes[1]
 det = cov[(cov.condition == "full_exterior") & (cov.method != "lit-ransac")]
 mx = det.groupby(["method", "scene_id"]).f1.agg(lambda x: x.max() - x.min()).groupby("method").max().reindex([m for m in METHODS if m != "lit-ransac"])
 ax.barh([SHORT[m] for m in mx.index], mx.values, color=[COLOR[m] for m in mx.index], height=0.55)
-ax.set_xlim(0, 0.05); ax.set_xlabel("max F1 spread over verify seeds (must be 0)"); ax.set_title("the deterministic five · measured zero spread", loc="left"); ax.grid(axis="y", visible=False); ax.invert_yaxis()
+ax.set_xlim(0, 0.05); ax.set_xlabel("max F1 spread over verify seeds (must be 0)"); ax.set_title("the deterministic six · measured zero spread", loc="left"); ax.grid(axis="y", visible=False); ax.invert_yaxis()
 plt.tight_layout(); plt.show()
 print("lit-ransac: fraction of scenes with spread > 0,25:", (sp.spread > 0.25).groupby(level="joint_type").mean().round(2).to_dict())
 print("deterministic max spread:", mx.round(4).to_dict())
+sps = r.groupby(["stratum", "scene_id"]).f1.agg(lambda x: x.max() - x.min())
+print("lit-ransac, share of scenes with spread > 0,25 per stratum:", (sps > 0.25).groupby(level="stratum").mean().reindex(ORDER_STRATA).round(2).to_dict())
 """)
 
 md(r"""
 **Reading it.** A single-draw number for `lit-ransac` is not a measurement: on a sizeable
-share of scenes the same cloud gives F1 anywhere from failure to success depending on
-the RANSAC seed alone. Every `lit-ransac` cell in this notebook is therefore a median
-over seeds *per scene*, and the paper's box plot should be this figure. The five
+share of scenes — 35% of the T scenes, 44% of the butts, 45% of the laps, 58% of the edge
+joints, 82% of the corners — the same cloud gives F1 values more than 0,25 apart depending on
+the RANSAC seed alone. The share is zero only where the method returns nothing at all
+(the circle and the cut pipe); the swept stiffener (83%) and the box saddle (72%) are as
+seed-dependent as the corner. The edge joint is new in this list: on 1–2 mm sheet it had
+no spread because it had no candidates, and on 1–12 mm plate it finds planes on some
+seeds. Every `lit-ransac` cell in this notebook is therefore a median
+over seeds *per scene*, and the paper's box plot should be this figure. The six
 deterministic methods show exactly zero spread — a property the generator can measure
 and the field does not report.
 """)
@@ -486,6 +578,8 @@ fig, ax = plt.subplots(figsize=(7.5, 3.2))
 heat(d, "L1 − L0 · median F1 change when the paper's coarse stage is withheld", cmap=DIV, vmin=-0.6, vmax=0.6, fmt="{:+.2f}", ax=ax, cbar_label="ΔF1 (blue = better without the oracle)")
 plt.tight_layout(); plt.show()
 print("L0 / L1 medians by joint type:"); print(tbl.round(2).to_string())
+print("\npooled over all scenes (median):"); print(lad.groupby("method")[["L0", "L1"]].median().round(2).T.to_string())
+print("\nL1 median F1 per stratum:"); print(lad.groupby(["stratum", "method"]).L1.median().unstack("method").reindex(ORDER_STRATA).round(2).to_string())
 ppf_ex = scene_level(DF[DF.chunk == "ppf_exact_normals_full_exterior"], "f1").groupby("joint_type").f1.median()
 ppf_l0 = l0[l0.method == "lit-ppf"].groupby("joint_type").L0.median()
 print("\nlit-ppf exact-normals rung (ΔF1 vs estimated normals):", (ppf_ex - ppf_l0).reindex(ORDER_JT).round(2).to_dict())
@@ -501,28 +595,33 @@ for k, v in mr.items(): print(f"lit-modelreg {k}:", v)
 """)
 
 md(r"""
-**Reading it.** The steepest drop belongs to the new leader: **`lit-quadric` goes from a
-pooled 0,87 to 0,00 without its surfaces**, and so does the slicer (0,64 → 0,00) and,
-nearly, the region grower (0,58 → 0,11) — the three broadest methods are the three whose
+**Reading it.** The steepest drop belongs to the leader: **`lit-quadric` goes from a
+pooled 0,82 to 0,00 without its surfaces**, and so does the slicer (0,62 → 0,00) and,
+nearly, the region grower (0,58 → 0,10) — the three broadest methods are the three whose
 coarse stage carries the most; on thin
 plates the grown regions merge through the thickness, and a wrong surface partition yields
 wrong pairs and no seams. The mechanism is exact given the welding surfaces, and finding the
 welding surfaces is the entire problem. The same story holds, at lower altitude, for the
-crease detector: **`lit-lobb` goes from 0,40 to 0,03 without its masks** — the K-Net segmentation in the original paper is what confines
+crease detector: **`lit-lobb` goes from 0,38 to 0,03 without its masks** — the K-Net segmentation in the original paper is what confines
 the crease detector to the parts, and without it every crease in the scene (plate edges,
 the bore, the outline corners) is a seam. That matters for how the paper frames any
 improvement: a modification that helps lobb at L0 must be checked at L1, or it may be
-inheriting the oracle's work. `lit-ransac` and `lit-regiongrow` move slightly *up* at
-L1 on some classes: their L0 band excludes the fixture and off-class regions but also
-constrains them to a 40 mm corridor, and on the classes where they fail anyway the
+inheriting the oracle's work. `lit-ransac` is the one method whose pooled median goes *up*
+at L1 (0,00 → 0,12): it loses a third on the straight T (0,96 → 0,64) and gains 0,18–0,25
+on the rings and box profiles on a plate, where its L0 band — which excludes the fixture
+and off-class regions but also confines it to a 40 mm corridor — left it nothing to
+intersect; the region grower does the same on the corner (0,51 → 0,55). On the classes
+where they fail anyway the
 corridor was the more binding constraint. `lit-ppf`'s exact-normals rung prices normal
-estimation on its own, and the price is the whole of its coplanar failure: with the
-generator's analytic normals its butt F1 rises by 0,50 and edge by 0,41 — the mechanism
-is sound, the estimated normals on a thin coplanar pair are not. `lit-modelreg`'s
+estimation on its own, and the price is its butt failure: with the
+generator's analytic normals its butt F1 rises by 0,49 — the mechanism
+is sound, the estimated normals on a coplanar pair are not. In September the same rung
+was worth 0,42 on the edge joint; on 1–12 mm plate it is worth 0,04, so that part was a
+property of 1–2 mm sheet. `lit-modelreg`'s
 `dense` arm (raw surfaces as target features) is where its registration slides along the
-seam — butt 0,97 → 0,11 — and the `global` arm (init outside the roughly-positioned
-envelope) is where near-symmetric assemblies register onto their mirror image (butt 0,78,
-lap 0,57).
+seam — butt 0,98 → 0,15 — and the `global` arm (init outside the roughly-positioned
+envelope) is where near-symmetric assemblies register onto their mirror image (butt 0,77,
+lap 0,57, edge 0,48).
 """)
 
 md(r"""
@@ -532,7 +631,7 @@ md(r"""
 2 = twice it), realised on the single view — noise on a cloud no sensor returns would be
 a condition without an interpretation. Small multiples per sensor profile (`d435i`,
 `stereo_good`, `stereo_poor` differ in baseline/focal/subpixel), one line per method,
-the winner in colour.
+the crease detector in colour.
 """)
 
 code(r"""
@@ -551,22 +650,29 @@ for ax, prof in zip(axes, ["d435i", "stereo_good", "stereo_poor"]):
         ax.text(g.columns[-1] + 0.05, g.loc[m].iloc[-1], SHORT[m], fontsize=7.5, va="center", color=COLOR[m] if emph else INK2)
     ax.set_title(prof, loc="left"); ax.set_xticks([0, 1, 2]); ax.set_xticklabels(["clean", "1×σ", "2×σ"]); ax.set_xlim(-0.15, 2.6); ax.grid(axis="x", visible=False)
 axes[0].set_ylabel("median F1, single view")
-fig.suptitle("F1 against sensor noise — the winner degrades, the plane methods die", x=0.01, ha="left", fontsize=10.5, fontweight="bold")
+fig.suptitle("F1 against sensor noise — the crease detector holds, the plane methods die", x=0.01, ha="left", fontsize=10.5, fontweight="bold")
 plt.tight_layout(); plt.show()
 g = N.groupby(["method", "ns", "scene_id"]).f1.median().groupby(["method", "ns"]).median().unstack("ns")
-print(g.round(2).to_string())
+print("all profiles pooled:"); print(g.round(2).to_string())
+for prof in ["d435i", "stereo_good", "stereo_poor"]:
+    gp = N[N.sensor_profile == prof].groupby(["method", "ns", "scene_id"]).f1.median().groupby(["method", "ns"]).median().unstack("ns")
+    print(f"\n{prof}:"); print(gp.round(2).to_string())
 """)
 
 md(r"""
-**Reading it.** `lit-quadric` is essentially noise-immune (0,58 → 0,44 → 0,50 pooled;
-the dip at 1σ is the profile mix, not a trend — `stereo_good` 0,63 → 0,50 → 0,58): a
+**Reading it.** `lit-quadric` loses a quarter at the stored profile and nothing more at
+twice it (0,60 → 0,44 → 0,49 pooled; `stereo_good` 0,64 → 0,48 → 0,56, `d435i`
+0,59 → 0,42 → 0,49): a
 least-squares surface fit over thousands of points averages the sensor noise out, and the
-intersection inherits the averaged surfaces. The crease detector and the region grower do
-not degrade at all (`lit-lobb` 0,22 → 0,26 → 0,30, `lit-regiongrow` 0,09 → 0,19 → 0,22
+intersection inherits the averaged surfaces. Of the six detectors it is still the best at
+every noise level on every profile. The crease detector and the region grower do
+not degrade at all (`lit-lobb` 0,24 → 0,27 → 0,31, `lit-regiongrow` 0,09 → 0,18 → 0,21
 pooled): the model's grazing-incidence dropout removes the rim points that feed their
 phantom creases, so the noise arm is, for them, a mild cleaning step — a sensor-model
 property worth stating, not a robustness claim. The plane
-methods go to zero at the stored profile: RANSAC's inlier threshold and PPF's normal estimation are both tuned for
+methods go to zero at the stored profile on `d435i` and `stereo_poor` (pooled: RANSAC
+0,24 → 0,02 → 0,00, PPF 0,32 → 0,04 → 0,00) and keep about half on `stereo_good`
+(0,28 → 0,17, 0,34 → 0,14): RANSAC's inlier threshold and PPF's normal estimation are both tuned for
 CAD-clean clouds, and the derived σ_z of a real stereo sensor at these standoffs is
 already outside their operating window. This is a table the literature could not produce
 — its clouds are either CAD or a single physical sensor — and it is the argument for the
@@ -602,6 +708,7 @@ heat(sel.T, "Task 2 · selection: MPS seam matched (rate)", ax=axes[0], cbar_lab
 heat(loc.T, "Task 2 · localization on the matched MPS seam (mm)", cmap=SEQ, vmin=0, vmax=8, fmt="{:.1f}", ax=axes[1], cbar_label="median RMSE (mm)")
 plt.tight_layout(); plt.show()
 print("selection rate:"); print(sel.round(2).to_string()); print("\nlocalization RMSE (mm) on matched:"); print(loc.round(1).to_string())
+print("\nselection rate per stratum:"); print(t2.groupby(["method", "stratum", "scene_id"]).mps_matched.mean().groupby(["method", "stratum"]).mean().unstack("method").reindex(ORDER_STRATA)[METHODS].round(2).to_string())
 print("\nclosed-ring rows with a finite end_error (must be 0):", int(np.isfinite(t2[t2.mps_closed.astype(str).str.lower() == "true"].end_error_mm).sum()))
 """)
 
@@ -617,18 +724,20 @@ fillet and the outside corner are the same physical line), **saddle → 0** (a s
 weldable seam once the bore is confined). The `approach_cone` camera regime (6c(b))
 raises the graded share on the classes where geometry permits; this corpus was generated
 under `uniform_sphere`, so what is shown is the unassisted distribution. The figure shows
-the pinning directly: `T/line`, `T/saddle` and `butt/arc_butt` sit at exactly 0 (one
-visible seam), `corner/line` and both straight butt strata at ~1 (two seams of equal
+the pinning directly: `T/saddle`, `T/box_saddle` and `butt/arc_butt` have no graded scene
+at all and `T/line` and the two box profiles on a plate almost none (0,03–0,07);
+`corner/line` and both straight butt strata sit at ~1 (two seams of equal
 visible length — the corner's inside and outside lines, the butt's two coplanar
-centrelines), and only the closed rings (circle, ellipse, rounded rectangle) and the
-edge/lap strata spread across (0, 1).
+centrelines); and only the open-faced rings (circle, ellipse), the swept stiffener and
+the edge/lap strata spread across (0, 1).
 """)
 
 code(r"""
 mm = t2.drop_duplicates("scene_id")[["scene_id", "stratum", "joint_type", "mps_margin", "mps_class"]]
-fig, ax = plt.subplots(figsize=(9.5, 3.2))
+fig, ax = plt.subplots(figsize=(11.5, 3.4))
 xs = [mm[mm.stratum == s].mps_margin.dropna().values for s in ORDER_STRATA]
-bp = ax.boxplot(xs, tick_labels=[s.split("/")[1] if s.count("/") else s for s in ORDER_STRATA], widths=0.55, patch_artist=True, showfliers=False)
+bp = ax.boxplot(xs, tick_labels=[s.split("/")[1].replace("rounded_rect", "rounded\nrect").replace("_cut", "\ncut").replace("box_", "box\n").replace("line_", "line\n").replace("swept_", "swept\n").replace("arc_", "arc\n")
+                                 for s in ORDER_STRATA], widths=0.55, patch_artist=True, showfliers=False)
 for b, s in zip(bp["boxes"], ORDER_STRATA): b.set(facecolor="#cde2fb", edgecolor="#2a78d6", linewidth=1.1)
 for k in ("whiskers", "caps", "medians"):
     for l in bp[k]: l.set(color="#2a78d6", linewidth=1.1)
@@ -636,7 +745,11 @@ for i, s in enumerate(ORDER_STRATA):
     v = mm[mm.stratum == s].mps_margin.dropna().values
     ax.scatter(np.random.default_rng(0).normal(i + 1, 0.06, len(v)), v, s=6, color="#1c5cab", alpha=0.35, zorder=3)
 ax.set_ylabel("MPS margin (runner-up / winner)"); ax.set_title("how much of a choice the single view leaves, per stratum", loc="left"); ax.grid(axis="x", visible=False)
-ax.text(0.5, -0.32, "T strata            corner   butt strata                  lap    edge", transform=ax.transAxes, ha="center", fontsize=8, color=INK2)
+jts = [s.split("/")[0] for s in ORDER_STRATA]
+for jt in ORDER_JT:                                   # the joint type under each group of strata
+    ii = [i + 1 for i, j in enumerate(jts) if j == jt]
+    ax.text(np.mean(ii), -0.36, jt, transform=ax.get_xaxis_transform(), ha="center", fontsize=8, color=INK2)
+    if ii[-1] < len(jts): ax.axvline(ii[-1] + 0.5, color="#c9c8c3", linewidth=0.8)
 plt.tight_layout(); plt.show()
 print("share of scenes with a graded margin (0 < m < 1):")
 print(mm.groupby("stratum").mps_margin.apply(lambda x: ((x > 0) & (x < 1)).mean()).reindex(ORDER_STRATA).round(2).to_string())
@@ -646,16 +759,20 @@ print(pd.crosstab(mm.joint_type, mm.mps_class).reindex(ORDER_JT).to_string())
 
 md(r"""
 **Reading it.** `lit-quadric` localizes the MPS seam at 1,2–1,6 mm on every class with the
-paper's measured points, while its selection is mid-pack (0,25 corner to 0,93 T): it finds
-the seam it finds and misses the rest outright. `lit-lobb` now localizes best where it
-selects (0,6–1,2 mm) but selects poorly on the gapped classes (0,30 corner, 0,29 butt: the
-faithful window cannot cross the root gap); the region grower selects broadly (0,57–0,83)
-at 0,5–6 mm;
-`lit-ransac` is the precision specialist — exact where its planes exist, matched barely
-half the time; `lit-regiongrow`'s high match rate dissolves into 5–20 mm localization
-(it finds *something* near the MPS, not the seam). **Corner is the selection trap**
-(lobb 0,35): the rule breaks the inside-fillet/outside-corner tie by fold, which no
-detector knows. The MPS crosstab is a result in itself: butt names an off-class `lap_toe`
+paper's measured points, while its selection is mid-pack (0,25 corner to 0,94 T): it finds
+the seam it finds and misses the rest outright. `lit-lobb` localizes best where it
+selects (0,6–1,1 mm) but selects poorly on the gapped classes (0,30 corner, 0,29 butt: the
+faithful window cannot cross the root gap, §9), and on the edge joint its selection fell
+with the regeneration (0,80 → 0,52: on 1–12 mm plate the edge joint carries the same
+gaps); the region grower selects broadly (0,57–0,83)
+at 0,5–6,2 mm;
+`lit-ransac` is the precision specialist — exact where its planes exist (corner 0,0 mm,
+T 0,8 mm), matched 0,36–0,85 of the time; `lit-ppf` selects the T seam as often as
+`lit-quadric` does (0,94) and places it at 5,6 mm. **Corner is the selection trap**
+(lobb 0,30, quadric 0,25): the rule breaks the inside-fillet/outside-corner tie by fold, which no
+detector knows. Per stratum the two new box profiles are among the easiest selections of
+the corpus (0,93–1,00 for every detector but the region grower): one closed seam, and it
+is the one in view. The MPS crosstab is a result in itself: butt names an off-class `lap_toe`
 (the thickness step) in 20 of 180 scenes — D25's "weldable, not primary" doing real work.
 """)
 
@@ -700,31 +817,40 @@ ax.set_xlabel("median extra predicted seams with the fixture on"); ax.set_title(
 plt.tight_layout(); plt.show()
 print(d.groupby("method").agg(pairs=("dF1", "size"), dF1_med=("dF1", "median"), dPrec_med=("dPrec", "median"), extra_seams=("dN", "median")).reindex(METHODS).round(2).to_string())
 print("\nmedian ΔF1 by joint type:"); print(d.pivot_table(index="joint_type", columns="method", values="dF1", aggfunc="median").reindex(ORDER_JT)[METHODS].round(2).to_string())
+# the twin yield: how many of each stratum's 60 seeds survive with the fixture on, and why the others do not
+yl = []
+for jt in ORDER_JT:
+    for ln in pathlib.Path(f"../out/bench_phase4_fx/{jt}/index.jsonl").read_text().splitlines():
+        r = json.loads(ln); yl.append(dict(stratum=f"{jt}/{r.get('source')}", outcome="twin" if r.get("emitted") else str(r.get("reason"))))
+print("\ntwin yield per stratum:"); print(pd.crosstab(pd.DataFrame(yl).stratum, pd.DataFrame(yl).outcome).to_string())
 """)
 
 md(r"""
 **Reading it.** The prediction was wrong in direction, and the measurement says why: the
-plane methods' L0 band oracle excludes the fixture region, so they never see the contact
-(Δ ≈ 0). The price lands on the crease detector — **`lit-lobb` returns a median 22 extra
+plane methods' L0 band oracle excludes the fixture region, so they hardly see the contact
+(Δ = 0,00 for RANSAC and −0,01 for PPF over the 40 pairs; −0,09 and −0,17 for RANSAC on T
+and corner). The price lands on the crease detector — **`lit-lobb` returns a median 24 extra
 seams with the fixture on** (its ΔF1 is 0,00 only because at the faithful window it returns
-nothing on the gapped twins in either arm), the region grower loses 0,14 (8,5 extra seams)
-— and on the slicer (`lit-pcaslice` −0,20 overall: fixture points inside its per-instance
-band drag the slice centres). `lit-modelreg` and
-`lit-regiongrow` are unmoved. And the **largest price of all seven is `lit-quadric`'s, ΔF1
-−0,29 (precision −0,47)**: its L0 part membership counts the fixture as a part, so every plate-face ×
+nothing on the gapped twins in either arm), the region grower loses 0,15 (8 extra seams)
+— and, on the lap and the edge joint, on the slicer (`lit-pcaslice` −0,23 and −0,16: fixture
+points inside its per-instance
+band drag the slice centres; over all pairs −0,05). `lit-modelreg` is unmoved. And the
+**largest price of all seven is `lit-quadric`'s, ΔF1
+−0,35 (precision −0,54)**: its L0 part membership counts the fixture as a part, so every plate-face ×
 fixture-face pair with a contact band becomes a "seam" along the table — the paper's
 two-part world has no fixture, and the mechanism has no notion that a seam lies between
-*workpieces* (D13, the rule the generator applies to its own candidates). The 274-of-360
-twin yield is itself a D12 result: the
-fixture arm loses seeds by occluding the last visible seam (corner worst at 36/60) and
-butt loses 13 to a contact under the root closing the joint.
+*workpieces* (D13, the rule the generator applies to its own candidates). The twin yield
+is itself a D12 result: 281 of the 360 plate seeds keep a twin (all 480 curved ones do);
+the fixture arm loses seeds by occluding the last visible seam (corner worst at 36 of 60,
+lap and square butt 40 of 60) and
+the butts lose 13 to a contact under the root closing the joint.
 """)
 
 md(r"""
-## 9. Covariates — what the winner is sensitive to
+## 9. Covariates — what the crease detector and the plane baseline are sensitive to
 
 The nine "first results" plots the plan asked for, condensed to the ones that carry a
-finding for the winner and the plane baseline: thickness, root gap, sampling density,
+finding for the crease detector (in colour, with the plane baseline): thickness, root gap, sampling density,
 camera elevation and occlusion (single view), and the ISO 17659 T-joint / angle-joint
 split. Binned medians over scenes; straight strata only, so the family effect is not
 confounded with the covariate.
@@ -748,44 +874,103 @@ for ax, (dd, col, lab, bins) in zip(axes, panels):
         ax.plot(range(len(g)), g.values, marker="o", markersize=4, linewidth=2 if emph else 1.2, color=COLOR[m] if emph else GRAY, label=SHORT[m], zorder=3 if emph else 2)
     ax.set_xticks(range(len(g))); ax.set_xticklabels([f"{iv.left:g}–{iv.right:g}" for iv in g.index], rotation=45, fontsize=7.5)
     ax.set_title(lab, loc="left", fontsize=9); ax.grid(axis="x", visible=False)
-axes[0].set_ylabel("median F1 (straight strata)"); axes[0].legend(fontsize=7.5, loc="upper left")
+axes[0].set_ylabel("median F1 (straight strata)")
+fig.legend(*axes[0].get_legend_handles_labels(), ncol=6, fontsize=8, loc="lower center", bbox_to_anchor=(0.5, -0.08))
 plt.tight_layout(); plt.show()
+
+# the same panels read per stratum: which pooled effect is a stratum reappearing, and which is not
+GAPS = [0, 0.25, 0.5, 1, 2, 4]
+sg = s.assign(gap=pd.cut(s.root_gap_mm, GAPS))
+print("scenes per straight stratum and root-gap bin (mm):"); print(sg[sg.method == "lit-lobb"].groupby(["stratum", "gap"], observed=True).size().unstack("gap").fillna(0).astype(int).to_string())
+for m in ("lit-lobb", "lit-quadric"):
+    print(f"\n{m}: median F1 per straight stratum and root-gap bin, full_exterior"); print(sg[sg.method == m].groupby(["stratum", "gap"], observed=True).f1.median().unstack("gap").round(2).to_string())
+lb = sg[sg.method == "lit-lobb"]
+print("\nlit-lobb over the straight strata, gap up to 1 mm / above:", lb.groupby(lb.root_gap_mm > 1).f1.agg(["size", "median"]).round(2).rename(index={False: "up to 1 mm", True: "above 1 mm"}).to_dict("index"))
+print("median root gap (mm) per gauge bin:", {str(k): round(v, 2) for k, v in lb.groupby(pd.cut(lb.t_min_mm, [0, 2, 4, 6, 8, 12, 20]), observed=True).root_gap_mm.median().items()})
+print("lit-lobb, median F1 per gap bin and density bin (pts/mm²):"); print(lb.groupby(["gap", pd.cut(lb.density_per_mm2, [0, 0.5, 1, 2, 4])], observed=True).f1.median().unstack().round(2).to_string())
+print("scenes per straight stratum and elevation bin, single view:"); print(ss[ss.method == "lit-lobb"].groupby(["stratum", pd.cut(ss[ss.method == "lit-lobb"].elevation_deg, [0, 20, 40, 60, 80, 90])], observed=True).size().unstack().fillna(0).astype(int).to_string())
+print()
 
 ang = scene_level(cov[(cov.condition == "full_exterior") & (cov.joint_type == "T")], "f1").merge(FACTS[["scene_id", "angled", "family"]], on="scene_id")
 tbl = ang[ang.family == "line"].groupby(["method", "angled"]).f1.median().unstack("angled").rename(columns={False: "T-joint (3.10)", True: "angle joint (3.12)"}).reindex(METHODS)
 print("T/line: T-joint vs angle joint (ISO 17659), median F1 full_exterior"); print(tbl.round(2).to_string())
 angc = ang[ang.family != "line"].groupby(["method", "angled"]).f1.median().unstack("angled").rename(columns={False: "T-joint (3.10)", True: "angle joint (3.12)"}).reindex(METHODS)
 print("\nT curved families: T-joint vs angle joint"); print(angc.round(2).to_string())
+# the straight T by included angle: where each drop of the split comes from
+tl = FACTS[FACTS.stratum == "T/line"][["scene_id", "angled", "included_angle_deg", "root_gap_mm"]]
+print("\nT/line included angle per ISO 17659 term:", tl.groupby("angled").included_angle_deg.agg(["size", "min", "max"]).round(1).rename(index={False: "T-joint", True: "angle joint"}).to_dict("index"))
+ABINS = [69, 75, 80, 85, 95, 101]
+pa = {c: scene_level(DF[DF.chunk == c], "f1").merge(tl, on="scene_id").assign(b=lambda x: pd.cut(x.included_angle_deg, ABINS)).groupby("b", observed=True).f1.median()
+      for c in ("coverage_lit-ppf_full_exterior", "ppf_tol30_full_exterior")}
+print("lit-ppf on T/line per included-angle bin (°): 15° orthogonality tolerance against the 30° rung"); print(pd.DataFrame(pa).assign(scenes=tl.groupby(pd.cut(tl.included_angle_deg, ABINS), observed=True).size()).round(2).to_string())
+for m in ("lit-lobb", "lit-regiongrow"):
+    x = ang[(ang.family == "line") & (ang.method == m)].merge(tl[["scene_id", "root_gap_mm"]], on="scene_id")
+    print(f"{m} on T/line, median F1 by term and gap:", {("angle joint" if a else "T-joint") + (", gap > 1 mm" if g else ", gap ≤ 1 mm"): (round(float(v.f1.median()), 2), len(v)) for (a, g), v in x.groupby([x.angled, x.root_gap_mm > 1])})
 """)
 
 md(r"""
 **Reading it — with the confound named first.** Over the straight strata the covariate
-bins are not independent of the stratum: the thinnest bin (t < 2 mm) is the edge-joint
-stratum, the thickest (12–20 mm) and the largest root gaps (2–4 mm, the ISO 9692-1 row
-gaps) are the grooved butts, and the lowest occlusion bin is lap/edge. So the two
-collapses of the winner at the extremes of the gauge and gap panels are the edge and
-grooved strata reappearing, not a thickness effect — the paper's version of these plots
-must be per stratum. What survives the confound: **sampling density is a clean monotone
-gain for the crease detector** (0,38 → 0,67 from < 0,5 to 2–4 pts/mm²) and irrelevant to
-the plane methods; **camera elevation has the expected sweet spot** — the crease detector
-is best at grazing views (0,49 at 0–20°) and near zero looking straight down (80–90°),
-where the crease flattens into the image plane; and the plane-intersection method is
-near zero on straight strata in *every* bin because its zeros on butt/lap/edge dominate
-the pooled straight set (its T/line 0,98 is in §2).
+bins are not independent of the stratum: the thickest bin (12–20 mm) is the grooved butt
+alone, the largest root gaps (2–4 mm, the ISO 9692-1 row gaps) are grooved butts in 47 of
+113 scenes, and the high-occlusion bins are lap and edge. (The edge joint is no longer the
+thinnest bin: since the regeneration it spans the same 1–12 mm as the other plates.) The
+pooled panels are a first look; every claim below was checked per stratum, and the
+tables under the figure are those checks.
 
-The ISO 17659 split is worth a row of its own in the paper: an **angle joint is not a
-harder T-joint for the crease detector** (`lit-lobb` 0,81 → 0,79) or for the model
-registration, and barely for RANSAC (0,99 → 0,93) — but **`lit-ppf` falls from 0,63 to
-0,03**: its corner-detection heuristics assume the 90° dihedral, and the standard's own
-taxonomy is what exposes it.
+* **The root gap is the crease detector's cliff.** Pooled, `lit-lobb` holds 0,77–0,78 up
+  to a gap of 1 mm and 0,00 above it, and this is not a stratum reappearing: in *every*
+  straight stratum it scores 0,55–1,00 below 1 mm and 0,00 at 2–4 mm, and at 1–2 mm only
+  the T (0,71) and the edge joint (0,29) are left. 204 of the 360 straight scenes have a
+  gap above 1 mm, and its median over them is 0,00. The faithful window is 1,5 point
+  spacings; a gap wider than the window leaves two rims and no crease. This one effect is
+  behind its two zero medians in §2 (on corners with a gap up to 0,25 mm it scores 1,00;
+  every grooved butt has a gap above 1 mm), its poor Task-2 selection on corner and butt
+  (§7), and the drop in the gauge panel after 4 mm — the median gap is 0,24 mm in the
+  thinnest gauge bin and 1,3–1,7 mm from 4 to 12 mm. The earlier reading with a 3 mm ball
+  crosses the gap (`lobb_flat_3mm` rung: corner 1,00, butt 0,60) and pays on the curved
+  strata.
+* **`lit-quadric` has the same cliff one bin later**: 0,79–1,00 through 2 mm in every
+  square-prepared stratum, and at 2–4 mm 0,64 on the T, 0,31 on the edge joint and 0,00
+  on corner, butt and lap — consistent with the contact band its face pairing uses.
+* **Sampling density is not a finding.** The pooled crease-detector curve (0,00 below
+  2 pts/mm², 0,41 above) is the gap again: at a fixed gap bin up to 1 mm it scores
+  0,59–0,88 at every density above 0,5 pts/mm², and the bin below that holds 19 scenes in
+  all. The September text read a monotone gain here; per gap bin there is none.
+* **The single-view panels carry no trend that survives the split.** The extreme
+  elevation bins hold 2 to 8 scenes per stratum, and the pooled curves are the stratum
+  mix: the plane-intersection method's hump between 20° and 80° is its T and corner
+  scenes diluted by its zeros on butt, lap and edge (its T/line 0,96 is in §2).
+
+**The ISO 17659 split, after the regeneration.** With the straight T drawn at 70–100° its
+angle joints are the 21 scenes between 71° and 79°; the T-joints run from 80° to 99°. The
+slicer, the registration and `lit-quadric` do not notice (≥ 0,95 on both sides) and
+neither does RANSAC (0,94 → 1,00). **`lit-ppf` loses 0,13 (0,63 → 0,50), and the angle
+bins say exactly where: 0,04 below 75° and 0,52–0,66 from 75° to 100°.** That is its
+orthogonality gate seen as a threshold — the 15° tolerance the audit marked as invented —
+and the `ppf_tol30` rung removes it (0,61 below 75°). In September, when the stratum
+reached 60° and 120°, the same split read 0,62 → 0,03; that collapse belonged to angles
+ISO 9692-1's fillet rows do not contain. The crease detector's and the region grower's
+drops (0,83 → 0,60, 0,67 → 0,49) are not the angle but the gap: at a gap up to 1 mm
+`lit-lobb` scores 0,96 on T-joints and 0,88 on angle joints, above it 0,00 on both, and
+this draw's angle joints simply carry more wide gaps (13 of 21 against 15 of 39). On the
+curved families the split is a family comparison — every cut pipe and every mitred tube
+is an angle joint and no ring is — so that table prices the families, not the angle.
 """)
 
 md(r"""
 ## 10. Cost
 
 Median seconds per *run* per method (`sec` measures the method call only — not oracle
-preparation, not scoring). Two readings: single-view clouds are 3–5× cheaper than full
-exterior for every method, and withholding the oracle costs the crease detector 20× (10,4 s
+preparation, not scoring), **on the seven strata whose rows were timed in September on an
+idle machine**. The rows of the seven rebuilt or new strata were computed in December
+while the machine was also generating scenes and rendering, and their clock is not
+comparable: a `T/line` scene stored at 2,0 s for `lit-lobb` took 0,16 s when timed again
+alone (2026-12-19). They are printed separately and not read. No accuracy number depends
+on `sec`.
+
+Two readings: single-view clouds are 2–3,5× cheaper than full
+exterior for the six detectors (the registration's cost is its model, not the cloud:
+5,2 s against 4,7 s), and withholding the oracle costs the crease detector 20× (10,2 s
 against 0,5 s: it must examine every point instead of the masked parts). Note what this
 column does **not** explain: the L1 `lit-ransac` chunk dominated the batch wall-clock
 (15,2 h against 1,6 h for its oracle sibling in the 2026-09-12 re-run) while its method time barely moved — the
@@ -795,8 +980,12 @@ what that method emits without its stage.
 """)
 
 code(r"""
-cost = DF[DF.chunk.str.startswith(("coverage", "l1_"))].groupby(["method", "arm", "condition"]).sec.median().unstack(["arm", "condition"]).reindex(METHODS).round(2)
-print(cost.to_string())
+DECEMBER = ["T/line", "T/ellipse", "T/rounded_rect", "T/rounded_rect_cut", "T/box_saddle", "butt/line_grooved", "edge/line"]
+cc = DF[DF.chunk.str.startswith(("coverage", "l1_")) & DF.stratum.notna()]
+def cost_table(d):
+    return d.groupby(["method", "arm", "condition"]).sec.median().unstack(["arm", "condition"]).reindex(METHODS).round(2)
+print("the seven strata timed in September on an idle machine:"); print(cost_table(cc[~cc.stratum.isin(DECEMBER)]).to_string())
+print("\nthe seven strata computed in December on a loaded machine (not comparable, not read):"); print(cost_table(cc[cc.stratum.isin(DECEMBER)]).to_string())
 """)
 
 md(r"""
@@ -806,32 +995,49 @@ md(r"""
 cannot express half the joint taxonomy: every plane-intersection method (the dominant
 mechanism in the literature and in this project's own robot) scores zero on every
 curved family of constant curvature, and the one mechanism that survives curvature — the crease detector —
-pays for it with precision, on closed rings, near fixtures, and above all without the
+pays for it with precision, on closed sections and near fixtures, stops at a root gap of
+a millimetre, and depends above all on the
 segmentation masks its paper did not release.
 
 **Two winners, and the question between them.** With the seventh method the table has
 two leaders that fail in opposite ways. `lit-quadric` finds the seam wherever its welding
-surfaces are given — 0,87 pooled F1, 1,7–2,5 mm on rings and saddles with the paper's
-measured points (0,01 mm on the projected rung), immune to sensor noise —
-and collapses to 0,00 the moment they are not; its failures are all *segmentation*
+surfaces are given — 0,82 pooled F1, 1,7–2,5 mm on rings and saddles with the paper's
+measured points (0,01 mm on the projected rung), the best detector at every noise level —
+and collapses to 0,00 the moment they are not. With the surfaces in hand it has three
+limits: the grooved butt (0,00), a root gap above 2 mm (§9), and — new with the
+regeneration — **the box profiles** (0,51–0,71), the one family where another detector,
+the region grower, leads it. Without them its failures are all *segmentation*
 failures (thin plates merging through the thickness, the fixture read as a part). `lit-lobb`
-never needs to know what a surface is and survives every condition at half the accuracy;
-its failures are all *precision* failures. So the improvement with the highest ceiling is
-no longer a two-body prior for the crease detector: it is **a welding-surface segmentation
-good enough to feed the quadric intersection** — everything downstream of it is already
-exact — evaluated at L1, on the fixture twins, and on thin plates, which is where every
-unsupervised partition measured here breaks. The crease detector's route remains the
-fallback that needs no segmentation at all. Before the seventh method, `lit-lobb` was the method to improve:
-the only nonzero profile across strata, the best Task-2 selection and localization, the
-most noise-robust. Its failures are all *precision* failures of the same kind — real
-creases that are not seams: (1) the far side and bore creases of closed rings in full
-view (0,06 vs 0,41 single-view on T/circle); (2) the corner class in Task 2 (0,35), where
-the inside fillet and outside corner are one physical line and the rule's fold tie-break is
-unknown to it; (3) fixture-contact lines (+23 phantom seams, corner ΔF1 −0,49). All three
-share a physical prior the detector lacks — *a weld seam lies between two workpieces* —
-which makes a single modification (crease acceptance conditioned on two-body membership,
-rather than on flatness alone) the natural candidate for the project's own contribution,
-to be evaluated at L1 as well as L0.
+never needs to know what a surface is and survives every condition at half the accuracy.
+Its precision failures are of one kind — real creases that are not seams: (1) the far
+side and bore creases of closed sections in full view (cut pipe, saddle and box on a
+plate: 0,22–0,32 against 0,34–0,39 in single view); (2) the corner class in Task 2 (0,30),
+where the inside fillet and outside corner are one physical line and the rule's fold
+tie-break is unknown to it; (3) fixture-contact lines (24 phantom seams per scene). All
+three share a physical prior the detector lacks — *a weld seam lies between two
+workpieces* — which keeps a single modification (crease acceptance conditioned on
+two-body membership, rather than on flatness alone) a natural candidate for the project's
+own contribution, to be evaluated at L1 as well as L0. Read per stratum, the covariates
+add a failure of the other kind, and a larger one: **at the paper's window it returns
+nothing across a root gap above 1 mm**, which is 204 of the 360 straight scenes (§9). A
+two-body prior does not repair that; a window tied to the gap instead of the point
+spacing might, and the 3 mm rung shows both the gain (corner 1,00) and the price on
+curved strata.
+
+So the improvement with the highest ceiling is still **a welding-surface segmentation
+good enough to feed the quadric intersection** — everything downstream of it is exact on
+plates and quadric surfaces — evaluated at L1, on the fixture twins, on thin plates, which
+is where every unsupervised partition measured here breaks, and now on box profiles, where
+the intersection itself is not yet enough. The crease detector's route remains the
+fallback that needs no segmentation at all.
+
+**What the regeneration changed in the conclusions.** Nothing in the first sentence. Two
+readings of September are withdrawn: `lit-ppf`'s collapse on angle joints is its 15°
+gate meeting the 60–70° band, not a property of angle joints inside the ISO range; and
+sampling density is not a covariate of the crease detector once the gap is held fixed.
+One is new: the root-gap cliff. And one stratum, the edge joint on 1–12 mm plate, is
+harder for the crease detector and the region grower and easier for the registration
+than the 1–2 mm sheet it replaces.
 
 **What the corpus contributed that the literature could not.** The straight-to-curved
 dumbbell (§2.1) exists only because the curved families were constructed with exact truth;
@@ -851,7 +1057,11 @@ own geometry, from the D34 meshes on the curved and prepared strata since 2026-0
 so its row is a registration ceiling, never a detection result. (d) The corpus is synthetic, tier 1: no sensor artefacts
 beyond the analytic stereo model; Phase 8 renders and the Phase 9 real subset are the
 next two rungs of that ladder. (e) The MPS label is a geometric proxy by decision, and
-this notebook never claims otherwise.
+this notebook never claims otherwise. (f) A rebuilt stratum is a new draw of 60 scenes:
+on the two strata whose draw rule barely changed (grooved butt, cut pipe) no coverage
+cell moved by more than 0,07, which is the size of difference a redraw alone produces
+here. (g) The dataframe joins rows from two runs, September and December, of the same
+code; only the `sec` column differs between them in kind (§10).
 
 **The paper's tables, in order.** §2 (coverage, both views, seven methods) · §2.1 (the gap) · §3
 (localization) · §4 (repeatability) · §5 (the ladder) · §6 (noise × profile) · §7 (Task 2,

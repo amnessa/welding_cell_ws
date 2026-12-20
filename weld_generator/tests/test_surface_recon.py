@@ -111,3 +111,36 @@ def test_triangulation_and_the_similarity_recover_a_scaled_turned_scene():
     assert abs(s * s_true - 1.0) < 2e-3, "the scale, mm per SfM unit"
     back = s * (Rm @ np.array(got).T).T + tm
     assert np.sqrt(np.mean(np.sum((back - want) ** 2, axis=1))) < 0.6, "corners back in the board frame, mm"
+
+
+def test_tall_objects_are_taken_off_the_table_and_low_clutter_stays():
+    """prune_tall: a spike is levelled, a tall object is removed with its margin, a side that
+    tall objects occupy is trimmed, and a low object keeps its heights."""
+    from weldgen.surface.mesh import prune_tall
+    r = 2.0; h = np.zeros((200, 300), np.float32); valid = np.ones_like(h, bool)
+    h[40:60, 40:120] = 20.0                      # a low object ...
+    h[49:51, 79:81] = 150.0                      # ... with a spike on it
+    h[110:150, 150:190] = 100.0                  # a tall object in the middle of the table
+    h[0:200, 286:300] = 120.0                    # a wall of tall objects along the +x side
+    out, v, removed, info = prune_tall(h, valid, r, above_mm=40.0)
+    assert out.max() <= 40.0 and info["spike_cells_levelled"] >= 4
+    assert np.array_equal(out[40:60, 40:120], np.full((20, 80), 20.0, np.float32))       # the low object: spike gone, corners kept
+    assert removed[110:150, 150:190].all() and removed[104:156, 144:196].sum() > 40 * 40  # the tall object and a margin
+    assert not removed[40:60, 40:120].any()
+    assert not v[:, 286:].any() and v[:, :270].all()                                     # the walled side is off the table
+    assert sum(info["sides_trimmed_mm"]) >= 28.0 and info["tall_regions"] == 2
+    assert not removed[~v].any() and (out[~v] == 0).all()
+
+
+def test_a_removed_object_is_painted_over_with_table_and_nothing_else_changes():
+    from weldgen.surface.mesh import fill_texture
+    rng = np.random.default_rng(0)
+    rgb = np.clip(rng.normal(150, 12, (160, 200, 3)), 0, 255).astype(np.uint8)            # a plain, grainy table
+    hole = np.zeros((160, 200), bool); hole[60:100, 80:130] = True
+    rgb[hole] = (220, 20, 20)                                                             # the object: red
+    out = fill_texture(rgb, hole, ~hole)
+    inner = out[64:96, 84:126].astype(int)
+    assert (np.abs(inner - 150).mean() < 30) and (inner[..., 0] - inner[..., 1]).mean() < 20   # table, not red
+    far = ~cv2.dilate(hole.astype(np.uint8), np.ones((31, 31), np.uint8)).astype(bool)
+    assert np.array_equal(out[far], rgb[far])
+    assert np.array_equal(fill_texture(rgb, hole, ~hole), out)                            # the same fill every time

@@ -22,9 +22,12 @@ Method - multi-baseline stereo per frame, fused by voting (2026-12-18):
      (a 2.5-D surface shows its top), and needs votes from several frames;
   3. cells with no vote (no texture: a plain table top, a smooth pipe) take the heights
      around them, and the table top where there are none;
-  4. the table top becomes z = 0 (a plane through the dominant low level), cells within
-     `--snap-mm` of it are put on it, raised specks under `--min-object-cells` across are dropped
-     (a repeating pattern still wins a few false votes at its crossings);
+  4. the table top becomes z = 0: a plane through the dominant low level, then the slow rise
+     the reconstruction leaves on a flat table (`weldgen/surface/flatten.py`, up to 8 mm
+     across the cell table) is taken out; cells within `--snap-mm` of it are put on it, raised
+     specks under `--min-object-cells` across are dropped (a repeating pattern still wins a
+     few false votes at its crossings; the footprint is round - a square one left square steps),
+     and so are raised regions under `--min-object-mm2` or barely over the snap (`flatten.drop_specks`);
   5. the colour of a cell is taken at its height from the frames that see it unoccluded (a
      ray march over the height map): of the nine most frontal and nearest ones, the median by
      brightness - a reflection of a lamp is in a different place in every frame.
@@ -35,11 +38,15 @@ modelled; a side is a steep slope carrying the texture of the top edge.
 import argparse
 import math
 import pathlib
+import sys
 import time
 
 import numpy as np
 import torch
 import torch.nn.functional as F
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+from weldgen.surface.flatten import disc, drop_specks, table_swell  # noqa: E402  (numpy and scipy only)
 
 
 def gauss_blur(x: torch.Tensor, sigma: float) -> torch.Tensor:
@@ -88,6 +95,8 @@ def main():
     ap.add_argument("--texture-only", action="store_true", help="keep the heights of the dsm.npz already there; redo the colour")
     ap.add_argument("--tex-views", type=int, default=9, help="best views kept per texture cell; the colour is the median one's")
     ap.add_argument("--snap-mm", type=float, default=5.0, help="a cell this close to the table top IS the table top")
+    ap.add_argument("--no-flatten", action="store_true", help="keep the slow rise of the table top (as before 2026-12-19)")
+    ap.add_argument("--min-object-mm2", type=float, default=700.0, help="raised regions smaller than this go back on the table top (0: keep)")
     args = ap.parse_args()
     d = pathlib.Path(args.dir); dev = torch.device("cuda")
     z = np.load(d / "dense_in.npz")
@@ -212,9 +221,19 @@ def main():
             A, zz = A[keepp], zz[keepp]
         plane_rms = float(torch.sqrt(torch.mean((zz - A @ coef) ** 2)))
         hsm = hsm - (coef[0] * gx + coef[1] * gy + coef[2])
+        hplane = hsm.clone()                                                             # above the plane, nothing snapped yet
+        swell = torch.zeros_like(hsm)
+        if not args.no_flatten:        # a table top is flat: what still rises slowly on it is the reconstruction's
+            swell = torch.from_numpy(table_swell(hsm.cpu().numpy(), (valid & known).cpu().numpy(), r)).float().to(dev)
+            hsm = hsm - swell
+            sv = swell[valid & known & (hplane.abs() < 15.0)]
+            print(f"table top flattened: its slow rise was {float(sv.min()):+.1f} to {float(sv.max()):+.1f} mm "
+                  f"(p5 {float(sv.quantile(0.05)):+.1f}, p95 {float(sv.quantile(0.95)):+.1f})", flush=True)
         raised = (hsm > args.snap_mm).float()[None, None]
-        ko = args.min_object_cells                                                       # erode, then dilate
-        opened = F.max_pool2d(-F.max_pool2d(-raised, ko, 1, ko // 2), ko, 1, ko // 2)[0, 0] > 0
+        kd = torch.from_numpy(disc(args.min_object_cells)).float().to(dev)[None, None]   # erode, then dilate, round
+        pd = kd.shape[-1] // 2
+        eroded = (F.conv2d(raised, kd, padding=pd) >= kd.sum() - 0.5).float()
+        opened = F.conv2d(eroded, kd, padding=pd)[0, 0] > 0.5
         hsm = torch.where(opened & valid, hsm, torch.zeros_like(hsm))
         print(f"table plane: {float(coef[2]):+.2f} mm from the board plane, tilt "
               f"{math.degrees(math.atan(float(torch.hypot(coef[0], coef[1])))):.2f} deg, rms {plane_rms:.2f} mm over {len(zz)} cells; "
@@ -242,6 +261,10 @@ def main():
     n_drop = int(unsup.sum())
     hsm = torch.where(sup | (hsm <= args.snap_mm), hsm, torch.zeros_like(hsm))
     print(f"support: {n_drop} raised cells without it put back on the table top", flush=True)
+    if args.min_object_mm2 and not args.texture_only:
+        hs, n_speck = drop_specks(torch.where(hsm > args.snap_mm, hsm, torch.zeros_like(hsm)).cpu().numpy(), valid.cpu().numpy(), r, args.min_object_mm2)
+        hsm = torch.where(torch.from_numpy(hs > 0).to(dev) | (hsm <= args.snap_mm), hsm, torch.zeros_like(hsm))
+        print(f"specks: {n_speck} cells of raised regions under {args.min_object_mm2:.0f} mm2 put back on the table top", flush=True)
 
     # 5. colour at the surface, from unoccluded frontal views. The frame poses are in the
     # board frame, so the 3-D points are the height map plus the plane.
@@ -309,6 +332,9 @@ def main():
            "tex_valid": (wsum > 0).cpu().numpy(), "tex_spread": (spread.clamp(0, 1) * 255).round().byte().cpu().numpy(), "bounds_mm": np.array([x0, x1, y0, y1], np.float32),
            "cell_mm": np.float32(r), "tex_mm": np.float32(rt), "snap_mm": np.float32(args.snap_mm),
            "plane": np.array([float(c) for c in coef] + [plane_rms], np.float32)}
+    if not args.texture_only:
+        out["height_plane_mm"] = hplane.cpu().numpy().astype(np.float32)        # above the plane, nothing flattened or snapped
+        out["swell_mm"] = swell.cpu().numpy().astype(np.float32)                 # the slow rise taken out of it
     np.savez_compressed(d / "dsm.npz", **out)
     hv = out["height_mm"][out["views_seen"] >= args.min_views]
     print(f"dsm: {Hg}x{Wg} cells at {r} mm, texture {Ht}x{Wt} at {rt} mm; height p50/p99/max = "

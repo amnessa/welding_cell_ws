@@ -212,8 +212,8 @@ def _mesh_prim(stage, path: str, mesh, label: int, material, st: np.ndarray | No
 
 def _surface_prim(stage, surface, roughness: float, floor: dict | None):
     """The reconstructed table (`render.surface.SurfaceItem`, world frame): its height-map mesh
-    with the ortho texture, clamped - nothing of it repeats - and a plain floor far below it,
-    so a camera looking past the table edge sees a floor and not the sky."""
+    with the ortho texture, clamped - nothing of it repeats. With `floor` a plain floor lies far
+    below it; without, a camera looking past the table edge sees the dome (HDRI or lab panorama)."""
     from pxr import Gf, Sdf, UsdGeom, UsdShade, Vt
     um = UsdGeom.Mesh.Define(stage, SURFACE_PATH)
     um.GetPointsAttr().Set(Vt.Vec3fArray.FromNumpy(np.ascontiguousarray(surface.vertices * M_PER_MM, dtype=np.float32)))

@@ -199,7 +199,7 @@ UNCHANGED = {("T", "circle"), ("T", "saddle"), ("T", "swept_path"),
 #: Strata re-identified on 2026-12-17: their presets set a geometry key.
 REBUILT = {("T", "line"), ("edge", "line"), ("butt", "line_grooved"), ("T", "rounded_rect"),
            ("T", "ellipse")}
-#: Strata added on 2026-12-17 (the box profile with a cut end): in no stored corpus yet.
+#: Strata added on 2026-12-17 (the box profile with a cut end).
 NEW = {("T", "rounded_rect_cut"), ("T", "box_saddle")}
 
 
@@ -214,7 +214,10 @@ def test_optional_keys_are_not_defaults():
 
 @pytest.mark.skipif(not (ROOT / "out" / "bench_phase4").exists(),
                     reason="tier-1 benchmark not on disk")
-def test_only_the_rebuilt_strata_change_their_config_id():
+def test_every_stored_stratum_carries_its_presets_config_id():
+    """Since the regeneration of 2026-12-17/19 the benchmark on disk is the presets' own:
+    the unchanged strata kept their ids, the rebuilt and the new ones carry the new ones.
+    A changed default or preset key shows here as a stratum that no longer matches."""
     import json
     bench = ROOT / "out" / "bench_phase4"
     stored: dict[tuple[str, str], set[str]] = {}
@@ -223,14 +226,14 @@ def test_only_the_rebuilt_strata_change_their_config_id():
             r = json.loads(ln)
             if r.get("emitted"):
                 stored.setdefault((jt, r["source"]), set()).add(r["scene_id"][:8])
+    assert set(stored) == set(ALL)
     for jt, name in ALL:
-        if (jt, name) in NEW:
-            assert (jt, name) not in stored
-            continue
         _, loader, *_ = next(s for s in STRATA[jt] if s[0] == name)
         cfg, _ = _plate(loader[1]) if loader[0] == "plate" else _curved(loader[1])
-        same = stored[(jt, name)] == {config_id(cfg)}
-        assert same == ((jt, name) in UNCHANGED), (jt, name, stored[(jt, name)], config_id(cfg))
+        assert stored[(jt, name)] == {config_id(cfg)}, (jt, name, stored[(jt, name)], config_id(cfg))
+    # the rebuilt strata left their old ids behind (LIMITS.md section 4)
+    retired = {"9a8eb697", "86e9af7f", "c7bd0d37", "ed86df2a", "1ce3c6d2"}
+    assert not retired & {i for ids in stored.values() for i in ids}
 
 
 def test_the_tilted_pipe_is_drawn_to_its_new_top_and_the_old_draw_is_kept_without_the_key():

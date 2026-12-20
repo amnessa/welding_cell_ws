@@ -84,7 +84,8 @@ what is a gate.
   Replicator (RGB, depth, validity, seam / tack / object masks) with published material
   reflectances and CC0 assets — a render layer beside the untouched tier-1 files, paired
   by seed, and gated so the rendered depth lands on the exact surfaces within 0,25 mm.
-  `train_v1`: 3600 scenes × 10 views. The "structured-light failure modes" of the plan
+  `train_v1`: 3600 scenes × 10 views at that date; 4200 scenes since the regeneration of
+  2026-12-17/19, whose new renders are on hold (§7). The "structured-light failure modes" of the plan
   were deliberately not tuned by eye; they wait for real-camera measurements (Phase 9).
 - **Real subset** (Phase 9): the lab's metal parts (1–3 mm sheet, pipe, RHS) scanned at
   ICP-registered poses, truth constructed from those poses — the reality check, test-only.
@@ -306,9 +307,29 @@ scene validates against it.
 | `out/bench` (+ `_fx`) | 250 | Phase 3/4 plate corpus, 50 per joint type, the original fixture twins |
 | `out/bench6a` | | Phase 6a plate corpus with outlines + yaw (the D28 fix), used by Phase 5 annotation |
 | `out/bench6b` | 300 | Phase 6b family-balanced corpus (60 per class, families balanced within class) |
-| **`out/bench_phase4`** | **720** | **the Phase 4 run corpus: 60 per family**, D28 PASS 0,34, D34 PASS, mps + tacks applied |
-| `out/bench_phase4_fx` | 634 | its fixture twins, all 12 strata: 274 plate twins (2026-09-07) + 360 curved (2026-10-19, schema 2.4.0; saddle `contact_mode: "line"`) |
+| **`out/bench_phase4`** | **840** | **the Phase 4 run corpus: 60 per family, 14 families**, D28 PASS 0,34, D34 PASS (rerun 2026-12-19), mps + tacks applied |
+| `out/bench_phase4_fx` | 761 | its fixture twins, all 14 strata: 281 plate twins + 480 curved (saddle `contact_mode: "line"`) |
+| `out/train_v1` | 4200 | tier 2: 300 per family, 14 families, renders inside the scene folders (3170 scenes rendered, see below) |
+| `out/*_pre_limits` | | the scenes the regeneration of 2026-12-17/19 retired, kept beside the three corpora |
 | `out/annotation` | 20 | the Phase 5 export + scores |
+
+**The regeneration of 2026-12-17/19** (the fixes of `docs/LIMITS.md` §4, §5 and §8). In all
+three corpora five strata were rebuilt under new ids (T line, edge, butt grooved, T tilted
+pipe, T box profile), two were built for the first time (T mitred box `rounded_rect_cut`,
+T box saddle `box_saddle`), and the other seven kept their scenes and ids and took the
+corrected labels and the ISO 2553 symbol from `scripts/relabel_derived.py --write`. Every
+scene of the three corpora verifies. The seven-method table
+`out/phase4_batch/phase4_batch.csv.gz` was recomputed for the rebuilt and new strata on
+2026-12-18/19 (315 840 rows, 67 chunks, 840 scenes + 40 fixture pairs); the rows of the
+retired scenes are in `out/phase4_batch/retired_rows_retired_*_2026-12-17_scene_ids.csv.gz`.
+Notebook 15 was re-run and its readings rewritten against the new table on 2026-12-19 (the
+September version is commit `38e8c21`); the paper's figures (`paper/icra2027/make_figures.py`)
+still show the table of 2026-09.
+Renders of `train_v1`: the 2100 scenes that kept their ids keep their lab_v1 renders; of the
+2100 rebuilt or new scenes 1070 are rendered (T line, edge and butt grooved complete, T
+tilted pipe 170 of 300, the three box-profile strata none). Rendering has been on hold
+since 2026-12-18, until the table surfaces of `weldgen/surface/` replace the photo
+background. Drivers and logs: `out/limits_regen_2026-12-17/`.
 
 Builders: `scripts/make_bench6b.py [--per-family N]`, `scripts/make_fixture_twins.py`,
 `scripts/rebuild_stratum.py` (regenerate one stratum in place, retiring the old ids),
@@ -492,7 +513,7 @@ one scene, 02 what a single view returns, 03–10 one per method, 07 the repeat 
 3. *The discipline:* only exact geometry is truth; every choice is a versioned rule;
    every corpus passes gates that would catch a shortcut or an approximation.
 4. *The experiment:* six published methods, each with its own unpublished stage
-   supplied as an oracle, on 720 scenes across 12 strata, under two views, three noise
+   supplied as an oracle, on 840 scenes across 14 strata, under two views, three noise
    levels, fixture on/off, 30 seeds where it matters.
 5. *The findings:* planes die on curves; the crease detector wins and fails only by
    over-reporting creases; grooves defeat almost everyone; the annotation floor is

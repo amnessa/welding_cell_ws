@@ -15,4 +15,6 @@ surface:
   max_seam_occluded_fraction: 0.5   # per drawn view, of the primary-seam points the parts leave visible
   view0_points: 4000           # tier-1-visible points that the surface may not hide in view 0
   roughness: [0.6, 0.9]
-  floor: {drop_mm: 800.0, half_m: 6.0, base: [0.36, 0.35, 0.33], roughness: 0.85}   # a plain floor under the table
+  # past the table edge the camera sees the dome - a CC0 HDRI or a lab panorama, lab_v1's own draw.
+  # A plain floor under the table instead: floor: {drop_mm: 800.0, half_m: 6.0, base: [0.36, 0.35, 0.33], roughness: 0.85}
+  floor: null
