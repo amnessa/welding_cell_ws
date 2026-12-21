@@ -1,0 +1,517 @@
+                                                                                  Pattern Recognition, Vol. 31, No. 10, pp. 1407—1417, 1998
+                                                                     ( 1998 Pattern Recognition Society. Published by Elsevier Science Ltd
+                                                                                               All rights reserved. Printed in Great Britain
+                                                                                                                0031-3203/98 $19.00#0.00
+
+
+
+
+                                             PII: S0031-3203(98)00012-0
+
+             PLANNING SEQUENCES OF VIEWS FOR 3-D OBJECT
+               RECOGNITION AND POSE DETERMINATION*
+                             STANISLAV KOVAC[ IC[ s,t, ALES[ LEONARDIS° and
+                                         FRANJO PERNUS[ s
+        sFaculty of Electrical Engineering, ° Faculty of Computer and Information Science, University of Ljubljana,
+                                           Trz\ as\ ka 25, 1001 Ljubljana, Slovenia
+
+                                (Received 13 May 1997; in revised form 20 January 1998)
+
+        Abstract—We present a method for planning sequences of views for recognition and pose (orientation)
+        determination of 3-D objects of arbitrary shape. The approach consists of a learning stage in which we
+        derive a recognition and pose identification plan and a stage in which actual recognition and pose
+        identification take place. In the learning stage, the objects are observed from all possible views and each
+        view is characterized by an extracted feature vector. These vectors are then used to structure the views into
+        clusters based on their proximity in the feature space. To resolve the remaining ambiguity within each of the
+        clusters, we designed a strategy which exploits the idea of taking additional views. We developed an original
+        procedure which analyzes the transformation of individual clusters under changing viewpoints into several
+        smaller clusters. This results in an optimal next-view planning when additional views are necessary to
+        resolve the ambiguities. This plan then guides the actual recognition and pose determination of an
+        unknown object in an unknown pose. ( 1998 Pattern Recognition Society. Published by Elsevier Science
+        Ltd. All rights reserved
+
+        Next-view planning       Multiple-views    View-based 3-D object representation
+        Object recognition      Pose determination
+
+
+
+
+                   1. INTRODUCTION                              point-independent. Even to acquire such a 3-D model
+                                                                is a problem by itself. There are two main approaches
+One of the major tasks of computer vision is the                for model construction. In the first approach, models
+identification of an unknown 3-D object as a member             are obtained either manually or a computer-aided
+of a set of known objects. In certain tasks, the identity       design (CAD) system is used to interactively construct
+of an object is known but the object has to be inspec-          a CAD model. In the second approach, computer
+ted (observed) from a particular view (direction), per-         vision techniques are applied to learn models from
+haps to detect defects or to measure dimensions, or it          multiple observations of actual objects using range
+has to be re-oriented for further fine manipulation. In         and/or intensity images. For example, Martin and
+such cases, only the pose of an object, defined as the          Aggarwal(7) construct a volume segment representa-
+orientation and the position with respect to a predefined       tion of a 3-D object by extending the silhouette of the
+coordinate system, has to be determined. Therefore,             object along the corresponding viewing direction to
+vision systems must be able to reason about both ident-         form a cylinder and then intersect the bounding cylin-
+ity and pose. Different approaches to the recognition           ders from different views. The recognition in the
+and pose determination have been proposed, which                framework of model-based approaches is performed
+mainly vary in the representation of 3-D objects and in         by matching object data structure derived from the
+the search techniques for matching data to models.(1,2)         observed 2-D image(s) to the 3-D model data struc-
+   Object-centered representations usually store an ex-         ture. 3-D to 2-D or 2-D to 3-D transformations must
+plicit three-dimensional model (description) of each            therefore be performed before one data structure can
+known object in some world coordinate frame.(1,3~7)             be matched to the other.
+Objects are modeled by 3-D volumetric or surface                   »iewer-centered or appearance-based representa-
+models, which are rotationally invariant and view-              tions use a set of images of an object, obtained from
+                                                                different views as its implicit description.(1) These rep-
+                                                                resentations can be acquired through an automatic
+   *This work was supported in part by The Ministry for         learning phase. They have also the ability to deal with
+Science and Technology of the Republic of Slovenia (Pro-        the combined effects of shape, reflectance properties,
+jects J2-6187 and J2-7634) and by the Austrian national         pose in the scene, and illumination conditions.(8) The
+Fonds zur Förderung der wissenschaftlichen Forschung un-
+der grant S7002MAT.                                             approaches based on the appearance may be classified
+   tAuthor to whom correspondence should be addressed.          according to the degree of structure that is extracted
+E-mail: stanek@fe.uni-lj.si                                     from the image data and the number of views from
+                                                            1407
+1408                                              S. KOVAC[ IC[ et al.
+
+
+which an unknown object must be observed in order
+to be recognized and its pose determined.
+   Concerning the structure, an extreme approach is
+to use explicit collections of 2-D images as object
+models. A similarity measure, like correlation, can
+then be used to determine how well the unknown
+image data matches the stored images of the models.
+Such an approach is very time-consuming and re-
+quires large amounts of storage. The situation gets
+worse as the number of objects and views increases.          Fig. 1. Two views of a cup. (a) The pose of a cup can be
+Therefore, images have to be somehow compressed.             uniquely determined. (b) Without taking additional views,
+A well-known image compression technique is the              the exact pose of the cup cannot be uniquely determined
+                                                                             from this particular view.
+Karhunen—Loeve transform which is based on princi-
+pal component analysis.(9) Murase and Nayar(8) used
+this transform to represent the objects in the eigen-
+space. Given only one image of an unknown object in          repeatedly rotating the object by 45° until recognition
+an unknown pose, the recognition system projects the         is accomplished. Magee et al.(12) improve pose esti-
+image onto the eigenspace. After the object is recog-        mates by augmenting their knowledge base with
+nized, the exact position of the projection on the           a family of viewpoints from which the observed ob-
+manifold determines the object’s pose.                       jects can be ideally viewed. They assume that the
+   Higher compression can be achieved by extracting          preferred viewpoints lie along vectors that are perpen-
+different features from images. This approach models         dicular to the structure of interest and are close
+the objects as vectors of characteristic features, each of   enough to the structure that it nearly fills the visual
+which corresponds to a point in the multidimensional         field. The knowledge base then guides the reposition-
+feature space. Object identification and pose deter-         ing of a visual sensor to successively refine the object’s
+mination is then achieved by using pattern recogni-          pose.
+tion techniques for finding the best match between an           The closest related approach to ours was reported
+unknown object feature vector and the model feature          by Gremban and Ikeuchi.(13) They presented a plann-
+vectors. Chien(10) proposed a multi-view-based               ing strategy for aspect resolution which limits the
+method for estimating poses of free-floating/rotating        possible object poses to those consistent with the
+object. The method uses a multi-view database of each        observed aspect. Therefore, they were interested only
+object, composed of feature vectors from the range           in rough localization determined by aspect classifica-
+images, which are organized into a k-d tree for fast         tion. Their aspect resolution consists of searching
+spatial indexing. At run-time, query processing is per-      through a tree structure (observation tree) of the col-
+formed on a k-d tree via a tree traversal algorithm          lection of possible move sequences, looking for sub-
+which in the form of range search provides an efficient      trees in which every aspect is resolved. Because
+way for prunning a large number of model features            observation trees are far too large to search exhaust-
+that do not match with image features. The candidate         ively, they used heuristic search to minimize the
+poses are then verified and refined using an optimiza-       searching time.
+tion procedure to obtain the estimated pose. How-               The questions that arise in the context of taking
+ever, the assumption is that the recognition can be          additional views are:
+achieved using a single image of an unknown object.
+   The problem with this type of approaches is that          f How many additional views do we need to take?
+they implicitly assume that the extracted features in          Observing an unknown object from all possible
+one view are sufficient to determine the identity and          views would be very time consuming and also in
+the pose of an object. In general, however, an image           most cases unnecessary; thus, only a smaller num-
+obtained from a single view does not contain sufficient        ber of additional views should be used. The next
+information and is therefore inadequate to uniquely            question is therefore:
+solve the 3-D object- and/or pose-identification task.       f Which views contain more information and enable
+The reason is that some of the objects are inherently          a more reliable recognition? Those views that re-
+ambiguous, i.e. they differ only in the sequence of            duce the ambiguities more than other views should
+observations rather than in the value of any given             be applied first, which leads us to the last question:
+observation, as shown in Fig. 1.                             f How do we determine the sequence of the addi-
+   A natural way to resolve the ambiguities and to             tional views?
+gain more information about an object is to observe it
+from additional views.(11~14) Liu and Tsai(11) recog-        This paper is an attempt to answer these questions.
+nize 3-D objects by matching 2-D silhouettes against         The approach consists of a learning stage in which we
+model features taken from a set of fixed camera views.       derive a recognition and pose identification plan and
+They used two cameras. If the unknown object is not          a stage in which actual recognition and pose identi-
+recognized from the top view, they take side views by        fication take place. In the learning stage, the objects
+                     Planning sequences of views for 3-D object recognition and pose determination               1409
+
+
+are observed from all possible views and each view is        In principle, the feature vector f can represent the
+                                                                                               m,n
+characterized by an extracted feature vector. These          entire image. The set F, containing all feature vectors,
+vectors are then used to structure the views into            is therefore a representation of the set » of available
+clusters based on their proximity in the feature space.      2-D images:
+The clustering should satisfy the requirement that one
+                                                                F"Mf      ; (m"1, 2, 2 , M; n"1, 2, 2 , N)N.
+can reliably distinguish between the views that belong                 m,n
+to different clusters but not among the views that           Each feature vector can be represented as a point in
+belong to the same cluster. Depending on the set of          the I-dimensional feature space. However, if the same
+objects, different types of features that we choose to
+                                                             object m is repeatedly observed from the same view n,
+characterize the views, and the required reliability of      the feature values will most likely differ from observa-
+the recognition and pose determination process,              tion to observation, since the features are subject to
+these clusters may contain only a few or many                noise g:
+views. To resolve the remaining ambiguity within
+each of the clusters, we designed an original strategy                ih "if #ig     (i"1, 2, 2 , I).
+                                                                        m,n m,n  m,n
+which exploits the idea of taking additional views.
+We developed a procedure which analyzes the trans-           Because our task is twofold, to identify an unknown
+formation of feature vectors in individual clusters          object and to determine its unknown pose, let each
+under changing viewpoints, which results in an               object m being observed from view n, represent a class
+optimal next-view planning when additional views             which uniquely characterises the object and its posi-
+are necessary to resolve the ambiguities. This plan          tion. Now suppose that we obtain an image w of an
+then guides the actual recognition and pose deter-           unknown object in an unknown pose and represent
+mination of an unknown object in an unknown pose.            this image by a feature vector x:
+The proposed approach is a general framework,
+                                                                               x"[1x, 2x, 2 , Ix].
+which offers a large variety of different possibilities
+regarding the recognition and pose determination             Based on the information contained in the feature
+problem with respect to different types of features that     vector x, we want to determine to which class these
+characterize the views and the reliability of feature        data belong, i.e. we want to reveal the identity of the
+classification.                                              object and its pose. Different techniques can be used
+   The paper is organized as follows: In Section 2 we        to tackle this problem.(9,15) An efficient way to deal
+formally define the problem. View planning based on          with feature vectors from multiple views is to organize
+cluster analysis is described in Section 3. In Section       them in hierarchical structures, e.g. k-d trees,10 see
+4 we present the experimental results and conclude           also Leonardis et al.(14) However, in general, it is not
+with a summary in Section 5.                                 always possible for a recognition system to obtain
+                                                             a correct classification for certain views. There are two
+                                                             reasons for this:
+                2. PROBLEM FORMULATION
+                                                             1. some views are inherently ambiguous, and
+   Let us suppose that we are dealing with M different       2. the extracted features do not possess enough dis-
+3-D objects, and that each object m is represented by           criminative power.
+a set » of 2-D images obtained from an ordered set of
+       m                                                     Therefore, some points in the feature space will tend
+N different views.
+                                                             to lie very close to one another, causing the recogni-
+        » "Mv , v , 2 , v , 2 , v N,                         tion to be at least unreliable if not even impossible.
+         m   m,1 m,2     m,n     m,N                         Nevertheless, in many cases this problem may be
+                 (m"1, 2, 2 , M),                            resolved by using multiple views, which is exactly the
+                                                             approach we are exploring.
+where v is the image of object m from view n. The
+        m,n
+overall set » then contains the M]N available
+                                                                     3. VIEW PLANNING AND RECOGNITION
+images
+                                                                In this section we show how the next views are
+          M                                                  planned for a reliable object identification and pose
+       »" Z » "Mv ; (m"1, 2, 2 , M;
+             m   m,n                                         determination by cluster analysis. Feature vectors are
+         m/1
+                                                             first used to structure the views into equivalence
+        n"1, 2, 2 , N)N.                                     classes or clusters based on their proximity in the
+                                                             feature space.(16) Depending on the set of objects,
+Assume, that each 2-D image v        is described by         different types of features that we choose to character-
+                                 m,n
+I distinguishing characteristics or features, which          ize the views, and the required reliability of the recog-
+form the feature vector f :                                  nition and pose determination process, these clusters
+                         m,n
+                                                             may contain one, a few, or many views. To resolve the
+            f      "[ 1f , 2f , 2 , If ].                    remaining ambiguity within each of the clusters, we
+                m,n     m,n m,n       m,n
+1410                                              S. KOVAC[ IC[ et al.
+
+
+designed an original strategy which exploits the idea         F"Z K F and F Y F "0; ∀i, j, iOj. Depending
+                                                                      j/1 j        i     j
+that by taking an additional view, feature vectors            on the set of objects, different types of features that we
+within each cluster will be transformed into feature          choose to characterize the views, and the clustering
+vectors which may form more than one cluster.                 method, the number of clusters will vary and each
+   The clustering of a data set F, F"Mf N is a parti-         cluster may contain one, a few, or many views. Figure
+                                         m,n
+tion C of F into a number of subsets, i.e. clusters           2(a) shows 30 feature vectors in a 2-D feature space
+C , C , 2 , such that the distance or dissimilarity           representing 15 views of two objects, and Fig. 2(b)
+  1 2
+d(C , C ) between any two clusters is larger than some        shows the clusters (K"9) formed by the feature vec-
+    i j
+predefined value d, d(C , C )'d; ∀i, j, iOj. The clus-        tors shown in Fig. 2(a).
+                         i j
+ters together satisfy the requirements that each subset           To reliably recognize an object and its pose we have
+must contain at least one feature vector and that each        to resolve the ambiguity within each of the clusters
+feature vector must belong to exactly one subset.             containing more than one feature vector. We apply
+Suppose that a clustering method applied to partition         the strategy which exploits the idea of taking addi-
+the feature set F, F"Mf N resulted in K clusters or           tional views. Let the subset F "Mf N form a cluster
+                           m,n                                                                 j     o,p
+equivalence classes C , C , 2 , C , 2 , C . Let each          C containing more than one feature vector. We can
+                        1 2         j       K                   j
+cluster C contain the feature subset F , such that            observe the objects represented by these feature
+          j                               j
+
+
+
+
+        Fig. 2. An example: (a) feature vectors in a 2-D feature space representing N"15 views of each of the two
+        objects (M"2). Views of the first object are depicted by open squares and views of the second object by
+                                 closed squares; (b) clusters formed by the feature vectors.
+
+
+
+
+        Fig. 3. An example of mapping the subset F under changing viewpoint. (a) The subset F forming cluster
+                                                     8                                           8
+        C (see also Fig. 2). (b) Transformation of F for k"1. (c) Clustering of the transformed subset F1. Shaded
+         8                                          8                                                   8
+                                                areas represent the clusters.
+                    Planning sequences of views for 3-D object recognition and pose determination                 1411
+
+
+vectors from the kth next view, where k"1,                   average intercluster dissimilarity is selected. As an
+2, 2 , N!1. By each new observation the feature              illustration, Fig. 4 shows the clusters formed by the
+vectors in F will be transformed to feature vectors          features in the transformed subsets Fk , k"1, 2, 3,
+            j                                                                                           8
+forming the subset Fk"Mf       N:                            and 4 (the first 4 next views, relative to the initial
+                    j     o,p`k
+                                                             view). The largest number of clusters was obtained
+ F "Mf N"Fk"Mf      N, (k"1, 2, 2 , N!1),                    when the objects whose views are in subset F were
+  j   o,p j    o,p`k                                                                                             8
+                                                             observed from the 4th view relative to the current one.
+where o and p run over ambiguous objects and                 Therefore, this is the ‘‘best’’ next view of objects whose
+views and addition is taken modulo N. Each of the            feature vectors fall into cluster C .
+                                                                                                   8
+N!1 transformations of F under changing view-                   We recursively apply this strategy on all clusters
+                               j
+point can be analyzed by clustering Fk to derive the         containing more than one feature vector until only
+                                         j
+‘‘best’’ next-view. For that purpose, the feature space      clusters with one feature vector remain, or a trans-
+containing the transformed subset Fk is further par-         formed cluster cannot further be partitioned into
+                                       j
+titioned into a number of clusters, as shown in Fig. 3       more clusters. This procedure results in a recognition-
+for subset F and k"1, see also Fig. 2.                       pose-identification (RPI) plan which has the form of
+              8
+   Among the N!1 possible next views, the one                a tree. The root of the tree contains the set F and with
+yielding the largest number of clusters can be selected      each non-terminal node a subset of feature vectors
+as the ‘‘best’’ one. If two or more views produce the        and the ‘‘best’’ relative next view are associated. Each
+same number of clusters, the one with the largest            terminal node (leaf) may contain one or more views.
+
+
+
+
+        Fig. 4. The clusters formed by the transformed subsets Fk , k"1, 2, 3, and 4. Only the first four of 12
+                                                                   8
+                                  possible views relative to the current one are shown.
+1412                                               S. KOVAC[ IC[ et al.
+
+
+
+
+        Fig. 5. Recognition-pose-identification plan for the feature vectors shown in Fig. 2. Each bold number gives
+                                    the ‘‘best’’ next view relative to the current one.
+
+
+
+
+                                      Fig. 6. Four objects used in the experiments.
+
+
+
+
+In the ideal case each leaf in the tree encompasses only
+a single view and with each leaf, a class label indicat-
+ing the object and its pose is associated. However, if
+a leaf contains a set of views, the identity of these
+views cannot be determined by the selected features
+and the selected clustering method.
+   Figure 5 shows the RPI plan for the feature vectors
+depicted in Fig. 2(a). This plan guides the actual
+recognition and pose determination of an unknown
+object in an unknown pose. The RPI plan reveals that
+two poses can be identified from the first view, that for
+majority of poses an additional view is required, and             Fig. 7. Our experimental system, shown schematically.
+that two poses can be determined only after taking
+two additional views.
+   Once the RPI plan is designed, an image w of an
+unknown object in an unknown pose, which is repre-             feature vector, the object must be observed from the
+sented by the feature vector x, can be recognized              view associated with the corresponding node and the
+on-line. This is accomplished by traversing the RPI            tree traversal is continued. When we end up in a leaf,
+tree until a leaf is reached. First the distance of the        the unknown object and its current pose can readily
+feature vector x to each of the K clusters of the first        be determined. If necessary, the original pose can be
+partition is determined. Among these distances we              revealed by summing up the relative moves made to
+take the minimal one, and if it is smaller than some           acquire new views on the path from the root to the
+predefined threshold, x is assigned to the correspond-         leaf and subtracting (modulo N) the sum from the
+ing cluster. If the cluster contains more than one             final view.
+                    Planning sequences of views for 3-D object recognition and pose determination                 1413
+
+
+   If the features do not possess enough discriminating                              4. EXPERIMENTS
+power, feature vectors will lie close one to the other in
+the feature space and clusters will only be formed for            The procedure for building the RPI plan has been
+small dissimilarities d. Because of the small interclus-       implemented and tested on various objects; four of
+ter distances the recognition of an unknown object in          them are shown in Fig. 6. One object at a time is
+an unknown pose will not be very reliable. On the              placed on a motorized turntable, and its pose is varied
+other hand, if the selected features are highly dis-           about a single axis, namely, the axis of rotation of the
+criminative, the value of d can be higher, the intercluster    turntable, see Fig. 7.
+distances will be larger and this will result in more             To explicitly show the power of the approach,
+reliable recognition. Obviously, there is a trade-off          we have intentionally chosen a very restricted
+between the dissimilarity d which influences the relia-        set of features with which we model individual
+bility of the recognition, and the complexity of the           views. Namely, the features used in this experi-
+recognition-pose-identification plan, expressed as the         ment were based on the silhouettes of the objects
+number of additional views.                                    (Fig. 8).
+
+
+
+
+                           Fig. 8. Silhouettes of different poses of object A depicted in Fig. 6.
+
+
+
+
+        Fig. 9. Feature vectors representing 13 views of each of the four objects. The outlined clusters were
+        obtained by a minimal spanning tree clustering procedure. Edges longer than some prescribed distance
+                                                   d were deleted.
+                                                    0
+1414                                                   S. KOVAC[ IC[ et al.
+
+
+
+
+             Fig. 10. Recognition-pose-identification plan for d . Bold numbers give the ‘‘best’’ relative next views.
+                                                                0
+
+
+
+
+                                      Fig. 11. The initial clusters obtained for d"1.15d .
+                                                                                        0
+
+
+
+
+  After the silhouettes are segmented, the object con-             spanning tree and deleting the edges longer than
+tours get extracted and the two moment invariants                  a predefined distance d, d"d .
+                                                                                                 0
+are computed:                                                        Figure 10 shows the RPI plan for the feature vec-
+                                                                   tors depicted in Fig. 9. This plan then guides the
+      1f"k #k , 2f"J(k !k ) 2#4k2 ,                                actual recognition and pose determination of an un-
+          20 02       20 02     11
+                                                                   known object in an unknown pose.
+where k , (i#j"2) denote the central moments of
+        ij                                                           We performed the additional experiments to dem-
+second order.17 The moments were computed from                     onstrate the tradeoff between the reliability (defined
+the contour points only. Figure 9 shows the feature                by the dissimilarity d) and the speed of recognition
+vectors f ,
+         m,n                                                       (number of necessary additional views). Figures 11
+          "[1f , 2f ], (m"1, 2 , 4; n"1, 2, 2 , 13)                and 12 show the clusters obtained for d"1.15d and
+f
+    m,n       m,n m,n                                                                                              0
+                                                                   d"0.85d , respectively. The corresponding RPI
+                                                                             0
+representing 13 views of each object from Fig. 6. The              plans are shown in Figs 13 and 14. If d is in-
+outlined clusters were obtained by forming a minimal               creased/decreased the recognition is more/less
+ Planning sequences of views for 3-D object recognition and pose determination        1415
+
+
+
+
+               Fig. 12. The initial clusters obtained for d"0.85d .
+                                                                 0
+
+
+
+
+Fig. 13. RPI plan for d"1.15d . Bold numbers give the ‘‘best’’ relative next views.
+                             0
+
+
+
+
+Fig. 14. RPI plan for d"0.85d . Bold numbers give the ‘‘best’’ relative next views.
+                             0
+1416                                                S. KOVAC[ IC[ et al.
+
+
+Table 1. Number of poses which can be recognized as                                     REFERENCES
+a function of additional views for different values of d
+                                                                 1. M. Hebert, J. Ponce, T. E. Boult, A. Gross and D.
+                              Additional views                      Forsyth (eds), Report of the NSF/ARPA workshop on
+                                                                    3D object representation for computer vision (1994).
+d                     0          1          2          3         2. J. Ponce, A. Zisserman and M. Hebert (eds), Object
+                                                                    representation in computer vision II, ECC»’96 Int.
+                                                                    ¼orkshop, Cambridge, Lecture Notes in Computer
+0.85d                 9         36          7          0
+     0                                                              Science, Vol. 1144. Springer, Berlin (1996).
+d                     5         37         10          0
+ 0                                                               3. F. Ardman and J. K. Aggarwal, Model-based object
+1.15d                 5         15         25          7            recognition in dense-range images—A review, ACM
+     0
+                                                                    Comput. Surveys 25(1), 5—43 (1993).
+                                                                 4. P. J. Besl and R. C. Jain, Three-dimensional object
+                                                                    recognition, ACM Comput. Surveys 17(1), 75—145 (1985).
+                                                                 5. R.T. Chin and C.R. Dyer, Model-based recognition in
+                                                                    robot vision. ACM Comput. Surveys 18(1), 67—108 (1986).
+                                                                 6. K. Ikeuchi and P. J. Flynn (Guest Editors), Special issue
+reliable, but more/fewer additional views must be                   on model-based vision, Comput. »ision Image ºnder-
+taken. The experiments with 3 different d’s are sum-                standing 61(3), 293—474 (1995).
+marized in Table 1. As d increases, in general, less             7. W. N. Martin and J. K. Aggarwal, Volumetric descrip-
+                                                                    tion of objects from multiple views, IEEE ¹rans. Pattern
+poses can be identified from one view. To identify the              Anal. and Machine Intelligence 5, 150—158 (1983).
+more ambiguous ones, additional views must be                    8. H. Murase and S. K. Nayar, Visual learning and recogni-
+taken. For instance, for d"1.15d , three additional                 tion of 3-D objects from appearances, Int. J. Comput.
+                                   0                                »ision 14, 5—24 (1995).
+views are needed to identify the 7 most ambiguous
+                                                                 9. K. Fukunaga, Introduction to Statistical Pattern Recog-
+poses.
+                                                                    nition, AP, London (1990).
+                                                                10. C. H. Chien, Multi-view based pose estimation from
+                                                                    range images, SPIE »ol. 1829, Cooperative Intelligent
+                                                                    Robotics in Space III, pp. 421—432 (1992).
+                     5. CONCLUSIONS
+                                                                11. C. H. Liu and W. H. Tsai, 3D curved object recognition
+                                                                    from multiple 2D camera views, Comput. »ision Graphics
+   We presented a method for automatic planning of                  Image Process. 50, 177—187 (1990).
+additional views for recognition and pose (orienta-             12. M. Magee, W. Hoff, L. Gatrell, C. Sklair and W. Wolfe,
+tion) determination of 3-D objects of arbitrary shape.              Employing sensor repositioning to refine spatial reason-
+We demonstrated that ambiguities, inherent or                       ing in an industrial robotic environment, J. Appl. Intelli-
+caused by the selection of features, present in a                   gence 1(1), 69—85 (1991).
+                                                                13. K. D. Gremban and K. Ikeuchi, Planning multiple ob-
+single image can be resolved through the use of addi-               servations for object recognition, Int. J. Comput. »ision
+tional sensor observations. To demonstrate the                      12, 137—172 (1994).
+approach we restricted ourselves to a rather simple             14. A. Leonardis, S. Kovac\ ic\ , F. Pernus\ , Recognition and
+situation where the objects have only one degree-                   pose determination of 3-D objects using multiple views,
+                                                                    in CAIP’95 Proc. V. Hlavác\ and R. S[ ára Eds, Lecture
+of-freedom and extracted features are simple features.              Notes in Computer Science, Vol. 970, Springer, Berlin,
+However, we view the major strength of the proposed                 pp. 778—783 (1995).
+work in its generality since there are no conceptual            15. J. T. Tou and R. C. Gonzalez, Pattern Recognition Prin-
+barriers to increase the number of degrees-of-freedom               ciples, Addison-Wesley, Reading, MA (1974).
+                                                                16. L. Kaufman and P. J. Rousseeuw, Finding Groups in
+of the sensor and/or of the object. Besides, cur-
+                                                                    Data. An Introduction to Cluster Analysis. Wiley, New
+rently used features can be replaced with more sophis-              York (1990).
+ticated ones without affecting other components of              17. M. K. Hu, Visual pattern recognition by moment invari-
+the system.                                                         ants. IRE ¹rans. Inform. ¹heory 8, 179—187 (1962).
+
+
+
+
+         About the Author—STANISLAV KOVAC[ IC[ received the B.S., M.S., and Ph.D. degrees in electrical
+         engineering from the University of Ljubljana, Ljubljana, Slovenia, in 1976, 1979, and 1990, respectively.
+         Since 1976 he has been with the Department of Electrical Engineering, University of Ljubljana. From
+         1985—1988 he spent four semesters as a visiting researcher in the General Robotics and Active Sensory
+         Perception Laboratory at the University of Pennsylvania. Currently he is an Associate Professor at the
+         Department of electrical engineering, University of Ljubljana. His research interests include active vision,
+         image processing and analysis, biomedical and machine vision applications. He has authored or co-
+         authored more than 50 papers addressing several aspects of the above areas.
+
+
+
+         About the Author—ALES[ LEONARDIS received his B.S. degree and M.S. degree in electrical engineering
+         from the University of Ljubljana in 1985 and 1988, respectively. He received his Ph.D. in computer science
+         from the University of Ljubljana in 1993. From 1988—1991 he was a visiting researcher in the General
+         Robotics and Active Sensory Perception Laboratory at the University of Pennsylvania. Currently, he is an
+         Assistant Professor at the Faculty of Computer and Information Science at the University of Ljubljana. His
+         research interests include robust methods for computer vision, 3-D scene interpretation, recognition, and
+            Planning sequences of views for 3-D object recognition and pose determination                     1417
+
+
+learning. A. Leonardis is currently serving as the vicepresident of the Slovenian Association for Pattern
+Recognition and Slovenian representative in the Governing Board of the International Association for
+Pattern Recognition.
+
+
+About the Author—FRANJO PERNUS[ received the B.S., M.S., and Ph.D. degrees in electrical engineering
+from the University of Ljubljana, Ljubljana, Slovenia, in 1976, 1979, and 1991, respectively. Since 1976 he
+has been with the Department of Electrical Engineering, University of Ljubljana, where he is currently an
+Associate Professor and Head of Biomedical Image Processing Group (BIPROG). His research interests
+are in computer vision, medical imaging, and the application of pattern recognition and image processing
+techniques to various biomedical problems. He is author or co-author of more than 100 papers published in
+international journals and conferences. Currently he is the president of the Pattern Recognition Society of
+Slovenia.
+

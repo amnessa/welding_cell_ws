@@ -2,6 +2,89 @@
 
 *18 December 2026. Follow-up to `reports/Tack welding cell novelty search.md`. The page-cited quotes behind every verdict are in `_reading_notes/G1`–`G4`; the papers are in this folder, indexed in `README.md`.*
 
+## Update of 21 December 2026: 18 more full texts and 52 dataset audits
+
+Read since 18 December: every paper of the "still to fetch" list except Kuss et al. ISR 2016, plus the four that were downloaded but unread (Neural Shape Mating, JoinABLe, PhysPart, Tuna et al.), and the 52 public datasets and generators audited in `dataset_audits/`. The page-cited quotes are in `_reading_notes/G5` (seam chain), `G6` (contact and look-alike parts) and `G7` (dataset audits). Grimson's memo is a scan without a text layer; its two deciding sentences were checked on the page images (memo pp. 1 and 3).
+
+The ranking changes in one place: **the look-alike contribution drops from moderate to modest**, because Grimson already computed the geometric difference between competing interpretations in 1985 and chose where to sense from it. The other three stand, with sharper wording.
+
+| | Contribution | 18 Dec | 21 Dec | What decided it |
+|---|---|---|---|---|
+| 1 | Contact fixes the pose direction no view constrains | strongest, narrowed wording | **unchanged, strongest** | Bauer's dissertation, Schleich & Wartzack, NSM, JoinABLe, PhysPart and Tuna et al. are related work; none estimates the pose of a part actually placed and observed |
+| 2 | Look-alike parts decided on their geometric difference | moderate | **modest** | Grimson 1985/86: the "volume difference" between interpretations, sensing directions chosen where they differ by more than sensor and pose error, different objects allowed, an offline per-pair table |
+| 3 | Seams and tacks from registered scans of the individual parts | moderate, conditional on Jiaqi Sun 2026 | **moderate, no longer conditional** | Sun 2026 uses per-component CAD STL meshes, registered one by one (PPF, then ICP), and seams from feature edges within 3 mm of the other parts. It names model-to-part mismatch as its main limitation |
+| 4 | The generator with analytic ground truth | moderate, scoped | **holds, reworded** | No public item combines closed-form seam truth with sampled fit-up; two competitors were missing from the check |
+
+### Contribution 1: unchanged
+
+Every verdict of 18 December stands, and two get support:
+- **(b) thin walls.** Bauer's dissertation sets its penetration threshold at ε = 1 cm (p. 75 [70]), which cannot fire through any sheet or pipe wall of the cell.
+- **(c) framing.** Tuna et al. (2024) leave the value of an equality constraint on a degenerate direction open (p. 10); the mating fit supplies it.
+
+Add to the disclaimers: physical plausibility resolving ambiguity from occluded discriminative parts is Bauer's thesis (2021) and Desingh et al. (2016), but there support fixes the out-of-plane directions and vision the in-plane rotation, the converse of the cell. JoinABLe sets the rotation about a joint axis from contact and overlap, at design time.
+
+### Contribution 2: modest
+
+Grimson (MIT AI Memo 855, 1985; IEEE J. Robot. Autom. 1986) undermines the core of the view choice:
+- "consider constructing the volume difference, consisting of all points contained in one but not both of the interpretations" (memo p. 3);
+- sensing directions are kept where the expected normals or depths of the competing poses differ by more than the sensor's resolution plus pose error, and the best direction is chosen;
+- "the set of poses could include poses corresponding to different objects" (memo p. 1), though he tests one object only;
+- pairs that no direction separates are "identical solutions" relative to the sensor;
+- a precomputed table of sensing rays per pose pair, transformed online.
+
+Verdicts: (c) view utility **undermined in its core**; (d) identity and flip in one mechanism **undermined in principle**; (b) sensor rule **narrowed** to a range- and incidence-dependent noise model (Grimson's error is constant); (a) evidence confined to the region **narrowed further**. "None represents the difference as explicit 3D geometry" and a free-standing "undecidable" outcome must not be written. Yang, Gai & Da (2026) already weight views by incidence and range, filter them by the robot's workspace and report "unresolved", for registering one object.
+
+What remains, with its safe sentence:
+> To our knowledge, no published method restricts dense depth-camera hypothesis verification to the explicit geometric difference between two registered candidate models, or combines it with reachability-limited view selection that can end in "undecidable from reachable views".
+
+Credit Grimson as the origin. In practice this is "a 1985 sensing strategy carried to a dense eye-in-hand depth camera on a robot arm, tested on real look-alike parts and flips": worth building for the cell, thin as a thesis contribution.
+
+### Contribution 3: no longer waits on Sun
+
+Jiaqi Sun et al. 2026 (RCIM 100, 103243), read in full (deciding sentences checked in the text):
+- per-component CAD models in STL, registered one by one with an improved PPF and ICP;
+- candidate seams are one component's feature edges kept where they lie within τd = 3 mm of another placed component, "the maximum allowable gap"; no gap is measured;
+- no contact or non-penetration constraints; eye-in-hand laser line scanner; path RMSE 0.53 to 0.66 mm against taught points;
+- no tacks; torch collision probing, but no weldability label; "Data will be made available on request".
+
+Verdict changes:
+- **g1 (scans of the individual parts) is confirmed and is now the main differentiator.** Sun: "Deviations in component manufacturing may introduce errors in the planned trajectory" (p. 17).
+- **g6 (per-part poses, seam between them) is undermined except in combination with g1.** Per-part registration with seams from the placed parts is Sun's method; the gap from per-part registered CAD is Kuss et al., Procedia CIRP 62 (2017).
+- **g2 is reworded** to "tested for seam-position invariance under deliberately varied gaps": Kuss (CIRP 62) already varied the gap (about 0, 2 and 3 mm), but to study weld quality. Sun's edge-based seam rises with the gap; the extended-wall seam does not.
+- **g4 (automatic tack placement) is intact without condition.** Kiani & Saeed 2019 only read spot welds a designer drew in CAD. Add "or computed from a BIM design model" (dataset A30) to the list of where tacks come from elsewhere.
+- **The primitive-seam objection to contribution 1 is confirmed from full texts** (Rao 2024, Liu & Tang 2024, Geng 2024): the pipe-on-pipe seam is computed without the branch's spin, and the fitted-cylinder seam is only a prior corrected by local measurement. The thesis's answer must rest on the fit-up gap along the designed rim, not on the seam.
+
+Wording to defend (full version in `G5`, last section):
+> Registering a model of each part and taking the seams from the placed parts is established (Kuss et al. 2016, 2017; Jiaqi Sun et al. 2026), with CAD models assumed to match the parts. We register each hand-placed, not yet tacked part to a 3D scan of that part, transfer Kuss et al.'s extended-wall joint from B-Rep to scan meshes so that root gap and small interpenetration do not move the seam, test that invariance with deliberately varied gaps, check construction error against a primitive-fitted twin, and place tacks automatically.
+
+Watch item: dataset A04 points to per-part clouds fused from several views in an unreleased pipeline of the tancilon group. No paper or file yet; it would touch g1 if published.
+
+### Contribution 4: the claim holds, the sentence must change
+
+No audited item meets every clause; none even combines public release, closed-form truth and varied fit-up. But:
+- **Two competitors were missing:** A02 CAD-Welding-Syn (rendered pre-weld RGB-D, 58,000 frames, a CAD-derived 3D seam per view, zero gap) with its real companion A04 (same classes and camera, no seam labels, no per-scene twins); and A43 generative-welding (released 27 November 2026: closed-form seams across five joint types, a fixed root gap, no sensor data). So "a rendered RGB-D tier" and "a matched real set" are not differentiators by themselves.
+- **The Trieste generator (A01) is weaker than the check said:** its truth is its own edge detector run on fused solids, 86 % of seams are two end points, there are no butt joints, the gap is zero, and the 3 September date is unconfirmed.
+- **"Peer-reviewed" fences out every real competitor**, and the claim is true without it. **"Modelled fit-up"** is partly met by A43's fixed gap; the separating word is *sampled*. **Tack and accessibility labels** exist in a looser sense (physical tacks in 2D images, A39, A51; tack targets from an IFC model, A30; clearance attributes, A41, A43); the separating features are a planned tack layout and a rule-based verdict with its reason.
+- **The real-set clause** can be claimed only once the set is captured, and the real set does not sample fit-up (no gap is set by hand).
+
+Safest wording (G7 §3):
+> To our knowledge, no public dataset or generator constructs pre-weld seam ground truth in closed form while sampling fit-up (root gap on every joint family; linear and angular misalignment on plate joints) across several joint types. WeldSet adds, for every candidate seam, a rule-based torch-accessibility verdict with its reason and a planned tack layout, and a real test set of N scanned configurations with constructed truth and a synthetic twin each.
+
+Cite A01, A02 with A04, A05, A41 and A43 beside it.
+
+**What a reviewer would find in WeldSet itself** (from the audits of 12-13 December; G7 §4 has the full list, and marks what the desktop has fixed since):
+- Fixed since: the 24 missing frames (retry stream), the edge cap, the T angle row, the limits audit; the counts are now 840 / 761 / 4200, so every count in `WeldSet.md` and the fact sheet is out of date.
+- Still open: not public and no licence or split file; fixture twins do not cover every benchmark scene (761 for 840); the arc butt's `thickness_mm` holds the band width (50 to 150 mm) while the form says 1 to 20 mm, so the field needs a sentence; the distinct-part counts in the form do not add up from the per-stratum counts; misalignment is zero on all curved strata and the curved gap is 0.1 to 1.2 mm, narrower than the headline ranges; seams are often hidden from the tier-1 camera (median visible fraction 0.001 on edge and lap); mask id conventions (global ids, the value 254) and per-stratum seam keys are undocumented; the twin gate's 0.05 mm equals the mesh chord error; the camera is a D435, the noise profile is named `d435i`.
+
+### Still unread
+
+- **Kuss et al., ISR 2016** (VDE Verlag; not in the folder). It would only add to g6, which is already undermined except with g1.
+- Nothing else in the list can move a verdict.
+
+---
+
+## The check of 18 December (kept as written)
+
 Reading 32 of the previously unread papers and patents in full, and the data-availability statements of 15 more, kills none of the four contributions, but it moves several boundaries:
 
 - **The gap-invariant seam construction is prior art.** Kuss et al. 2017 already extend the wall face down to the base and measure the gap from the wall's edge.

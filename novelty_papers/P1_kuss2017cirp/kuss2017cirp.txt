@@ -1,0 +1,448 @@
+                                              Available online at www.sciencedirect.com
+
+                                                           ScienceDirect
+                                                       Procedia CIRP 62 (2017) 612 – 617
+
+
+
+            10th CIRP Conference on Intelligent Computation in Manufacturing Engineering - CIRP ICME '16
+
+   Automated planning of robotic MAG welding based on adaptive gap model
+                             Alexander Kussa,*, Thomas Dietza, Felix Spenratha, Alexander Verlb
+                           a
+                             Fraunhofer Institute for Manufacturing Engineering and Automation IPA, Nobelstrasse 12, 70569 Stuttgart, Germany
+       b
+           Institute for Control Engineering of Machine Tools and Manufacturing Units ISW, University of Stuttgart, Seidenstrasse 36, 70174 Stuttgart, Germany
+
+   * Corresponding author. Tel.: +49-711-970-1297; fax: +49-711-970-1008. E-mail address: alexander.kuss@ipa.fraunhofer.de
+
+
+
+
+   Abstract
+
+   This paper proposes a novel approach for automated planning of robotic MAG welding processes based on an adaptive gap model. The gap
+   model describes the relation between welding parameters and a changing gap geometry resulting from deviations of relative part locations in a
+   welding assembly. A matching process is performed between computer-aided design model and a measured point cloud of the welding
+   assembly using an Iterative Closest Point algorithm to compute the actual gap geometry. Experimental validation for various gap geometries is
+   demonstrated with an industrial robot equipped with stereo camera and welding gun indicating an increased weld quality.
+  ©©2017
+      2016TheThe  Authors.
+                Authors.   Published
+                         Published     by Elsevier
+                                   by Elsevier       B.V.is an open access article under the CC BY-NC-ND license
+                                               B.V. This
+  (http://creativecommons.org/licenses/by-nc-nd/4.0/).
+   Selection and peer-review under responsibility of the International Scientific Committee of “10th CIRP ICME Conference".
+  Peer-review under responsibility of the scientific committee of the 10th CIRP Conference on Intelligent Computation in Manufacturing Engineering
+   Keywords: Robot; Welding; Adaptive planning
+
+
+
+
+   1. Introduction
+                                                                                                                       3D sensor         Tool changer
+      Programming of robotic welding systems requires expert                                                            Ensenso
+   knowledge and is a time consuming task [1]. Moreover, the
+   once programmed robot cannot automatically react to
+   workpiece uncertainties, like gaps resulting from manual tack
+   welding or part tolerances. This prevents the cost-effective
+   usage of robots for production of small lot sizes, changing
+   variants and manually prepared parts as it typically occurs in
+   small and medium size enterprises (SME).                                                                                             Welding gun
+      Automatic and adaptive program planning appears to be a                             Industrial robot
+   feasible solution [2]. However, up to date, the respective                             REIS RV30-26                         Welding assembly
+   manufacturing knowledge is typically only represented as part
+   of the qualification of the human machine operators and                                      Fig. 1: Setup of robotic welding system at Fraunhofer IPA.
+   programmers. Their knowledge should therefore be
+   represented in appropriate technology models to be used for
+   automatic program planning and automatic adaptation to                             adaptation of welding process parameters that would be
+   workpiece uncertainties. Fig. 1 shows our robotic MAG                              needed to increase the weld seam quality.
+   welding system, including robot, table, welding tool and                              Other approaches also account for adapting process
+   sensor. Intensive research has been done on adaptive welding                       parameters of the welding process based on 2D laser sensor
+   systems based on 2D laser sensors for real-time path                               feedback [5] [6]. However, the adaptation behavior is based
+   adaptation [3] [4]. Hereby, the focus is on adapting the weld                      on simple heuristics defined by user input and has to be
+   torch position to a changing joint geometry. But there is no                       reconfigured for each specific workpiece type.
+
+
+
+
+2212-8271 © 2017 The Authors. Published by Elsevier B.V. This is an open access article under the CC BY-NC-ND license
+(http://creativecommons.org/licenses/by-nc-nd/4.0/).
+Peer-review under responsibility of the scientific committee of the 10th CIRP Conference on Intelligent Computation in Manufacturing Engineering
+doi:10.1016/j.procir.2016.07.008
+                                       Alexander Kuss et al. / Procedia CIRP 62 (2017) 612 – 617                                               613
+
+
+    To overcome this drawback, other approaches try to use                          WB8$tsjS          7tRBS%$b           n*SRtRB
+vision based learning algorithms [7] or self-optimization [8]                    ]V*S8BIj BP         $tPB8s$Bt             Iss
+                                                                                bjI$t sRR8Ajk
+based on experimental data to control the welding process
+adaptation. However, the process adaptation is not based on a                     7}j$$tS$tB
+manufacturing process model that describes the physical                          Pt{ ]V*S
+                                                                                   8BIj }sR
+
+
+
+
+                                                                       7} d
+relation between welding parameters and gap geometry.
+Therefore, the application of the adaptation strategy is limited                 pts$BtSBP
+to joint geometries similar to the used training experiments.                      Pt{
+    Another approach using 2D laser sensor data investigates a                   }B$t {jBZIR
+real-time control law based on the mathematical relation
+
+
+
+
+                                                                       7} 1
+between gap height and welding parameters for fillet weld lap                                *{$Bt BP sRR8Ajk
+                                                                                                  %s$s$BtR
+joints [9]. Here, a welding process model is developed
+representing the manufacturing knowledge to compensate for
+variations of the gap height in robotic MAG welding caused                        =}IsIS]V*S8BIj         =}IsIS}B$t {jBZI
+
+
+
+
+                                                                       7} n
+                                                                                  BP bjI$t sRR8Ajk       BP bjI$t sRR8Ajk
+by product tolerances of thin metal parts. However, the
+proposed model only accounts for simplified gap geometry                                                     !A`{ jB{sj$9s$Bt
+changes represented by the gap height as the only input
+parameter. Moreover, using 2D laser sensor’s feedback limits
+the detection of gap geometry changes to simple workpiece                                        7s8 I{$Bt
+
+
+
+
+                                                                       7} ;
+geometries and depends on complete sensor visibility of the                                  $t{jZI$t s} B8k
+joint geometry.                                                                                    GjI$t }B{RR        ps}S8BIj
+    The detection of geometric workpiece deviations based on                                          }jstt$t
+3D sensors is presented in other approaches [1] [10]. Hereby,                             e-{Z$Bt BP bjI$t }B{RR
+a point cloud matching is performed between the computer
+aided design (CAD) model of the workpiece and 3D sensor               Fig. 2: Concept for automated planning of robotic MAG welding based on
+data to detect deviations and adapt the robot tool path in an                                  an adaptive gap model.
+offline program planning.         This enables the program
+adaptation also for complex workpiece geometries and
+incomplete joint visibility by including topological                position from the robot controller and knowledge about the
+information of the parts’ CAD model. However, the                   sensor view field enables the generation of virtual reference
+adaptation is limited to the positioning of the robot tool path     point clouds of the respective parts. In step 2, a matching
+and does not include a model of the manufacturing technology        process is performed between each of the derived reference
+to adapt parameters of the welding process.                         point clouds and a measured point cloud of the real workpiece
+    In this paper, a novel approach is proposed to                  obtained from a 3D sensor. An Iterative Closest Point (ICP)
+automatically adapt the program planning in robotic MAG             algorithm is used to compute rigid transformations between
+welding based on an advanced model of the relation between          the different workpiece parts. In step 3, an updated point
+gap geometry and welding parameters. Gaps are detected              cloud of the welding assembly is generated for precise
+based on matching 3D sensor data with the workpiece’s CAD           workpiece localization. Additionally, an updated CAD model
+model. This approach also accounts for changing position and        of the workpiece assembly is generated. Finally, in step 4, the
+orientation between the parts of a welding assembly as it           updated workpiece CAD model is used to detect assembly
+typically appears in manual tack welding and the resulting gap      variations and resulting gap changes to adapt the robot tool
+geometry deviations. The detected gap deviations are used for       path accordingly. Moreover, the gap model presented in the
+program adaptation in an offline planning system.                   following of this paper is used to also adapt the parameters of
+    This paper is structured as follows: In Section 2, the          the welding process, i.e. the welding speed to compensate for
+approach for detection of gap variations and program                the detected gap variations. The proposed approach enables
+adaptation using a gap model is presented. Section 3 describes      automatic planning of welding processes by adaptation to
+the modelling of the relation between gap geometry and              changing gap geometries resulting from assembly variations,
+welding parameters. Section 4 presents implementation details       e.g. induced through manual tack welding. As it is based on
+of the proposed approach. In section 5, the proposed approach       the workpiece CAD model in combination with 3D sensor
+is validated by experiments on test workpieces in a robotic         measurement, it is possible to detect assembly variations
+MAG welding process. Finally, conclusions are presented in          without the need to actually measure the joint geometry itself
+Section 6.                                                          as it is the case for conventional seam tracking with
+                                                                    2D sensors. This also facilitates the programming for the
+2. Approach                                                         measurement process and enables the joint geometry
+                                                                    determination also for complex parts. Using a manufacturing
+   The proposed approach for automated planning of robotic          process model in the program planning process allows the
+MAG welding based on an adaptive gap model is shown in              usage of machine readable manufacturing knowledge and
+Fig. 2. In step 1, the workpiece CAD model is splitted into its     hence builds the basis for automated program planning.
+single part models. Including information about the robot
+614                                                       Alexander Kuss et al. / Procedia CIRP 62 (2017) 612 – 617
+
+
+         In the proposed approach, the geometry of the single parts
+      of the assembly CAD model is assumed to correspond to the
+      real workpiece. The detection of form deviations is not focus                                                                               a
+      of this contribution.
+                                                                                                                                  s1
+      3. Modelling of relation between joint geometry and
+      welding parameters                                                                                           s2
+                                                                                                                                        s3
+                                                                                                                             hg
+                                                                                                     AT Į                              AG
+          The focus of this paper is the adaptive robot program
+      planning by determination of the appropriate robot welding                                    ls
+      velocity for changing relative part position and orientation.
+      Therefore, a model is developed for representing the relation                     a*
+      between joint geometry and required welding parameters. In a
+      first step, the relation between joint geometry of a fillet weld
+      and the resulting weld seam geometry is derived. In a second                                                                                    a
+      step, the weld seam geometry is related to the corresponding
+      welding parameters.
+          Fig. 3 shows the relation between joint geometry and weld                                                                s1
+      seam geometry including position deviations between two
+                                                                                                                                             s3
+      weld parts represented as gap height h g and orientation                                                      s2       hg
+      deviations for apex angles Į > 90 $ (a) and Į < 90 $ (b).                                                                              AG
+                                                                                                         AT         Į
+          The isosceles weld triangle AT is expressed by its apex
+      angle Į and its side length l s :                                                                       ls
+                                                                                                a*
+      AT = 0.5 ⋅ l s ⋅ sin(Į )
+                    2
+                                                                              (1)
+
+                                                                                    Fig. 3: Geometric relation on fillet weld joint including gap and apex angle
+         with                                                                                        Į > 90° (a) and apex angle Į < 90° (b).
+
+      ls = a * ⋅ cos(Į 2)−1                                                   (2)
+                                                                                                                                         2
+         According to Fig. 3, the triangle thickness a * can be                                              §            ·
+                                                                                                             ¨            ¸
+      formulated as:                                                                        s3,1             ¨     a1∗ ¸
+                                                                                       c2 =       ⋅ −0.5c1 ⋅ ¨              ⋅ sin(Į1 )                         (6)
+                                                                                            hg ,1                  §Į ·¸
+      a* = a − s3 ⋅ cos( ȕ ) + hg ⋅ sin( ȕ )                                  (3)                            ¨¨ cos¨ 1 ¸ ¸¸
+                                                                                                              © © 2 ¹¹
+
+         The inner gap material length s3 is assumed to depend on                     The triangle thickness can thus be calculated as
+      the gap height hg . Moreover, for constant hg , a linear
+      relation between weld triangle section AT and s3 is assumed,                              p             p
+                                                                                       a* = −     ±             −q                                             (7)
+      because a higher seam volume results in higher gravity forces                             2             2
+      that increase the material flow in the gap section. Thus, s3 can                with
+      be formulated as:                                                                                                  2
+                                                                                                         §Į·
+                                                                                                2 ⋅ cos¨ ¸
+      s3 = (c1 ⋅ AK + c2 ) ⋅ hg                                               (4)      p=                ©2¹
+                                                                                                                                                               (8)
+                                                                                          c1 ⋅ sin(Į ) ⋅ hg ⋅ cos( ȕ )
+         The constant factors c1 and c2 can be identified by
+                                                                                                                                                          2
+      performing two initial experiments with changing
+      gap height hg , x or changing apex angle Į x and measurement                              [                                   §Į·
+                                                                                          2 ⋅ hg (c2 ⋅ cos( ȕ ) − sin(Į )) − a ⋅ cos¨ ¸           ]
+                                                                                       q=                                           ©2¹
+                                                                                                                                                               (9)
+                                                                                                    c1 − sin(Į ) ⋅ hg ⋅ cos( ȕ )
+      of the respective lengths s3, x :
+                   § s3,1   s 2 ·¸
+          c1 = 2 ⋅ ¨      −        ⋅                                                   For the inner gap section AG , we assume a simplified
+                   ¨ hg ,1 hg ,2 ¸
+                   ©             ¹                                                  relation:
+                                                                         −1
+                ª§             ·
+                                 2
+                                                §            ·
+                                                               2           º
+                «¨                                                         »           AG = s3 ⋅ hg                                                           (10)
+                        ∗
+                               ¸                ¨      ∗
+                                                             ¸
+                «¨ a1          ¸                ¨ a2         ¸             » (5)
+                «¨             ¸   ⋅ sin(Į1 ) − ¨            ¸   ⋅ sin(Į2 )»           The relation between weld seam geometry and welding
+                «¨ cos§¨ Į1 ·¸ ¸                ¨ cos§¨ 2 ·¸ ¸
+                                                       Į                   »
+                                                             ¸                      parameters is based on the law of conservation of mass.
+                «¨© © 2 ¹ ¸¹                    ¨
+                                                ©     © 2 ¹¹               »
+                ¬                                                          ¼
+                                           Alexander Kuss et al. / Procedia CIRP 62 (2017) 612 – 617                                                     615
+
+
+   Here, the molten filler material mW corresponds to the
+seam material mS and the material losses mL , e.g. through
+spatter:
+
+                                                                                   Wall Part                      ǻry
+mW = mS + mL                                                 (11)
+                                                                                   Weld Seam
+                                                                                                                    ǻz
+                                                                                   Base Part
+   Assuming constant values of the filler wire speed vW , the
+                                                                                                                         z
+robot welding speed vR along the seam, the following relation
+                                                                                                                    x        y
+can be derived:
+                                                                                              50
+Ad ⋅ vW = ( AT ⋅ c R + AG ) ⋅ v R + Ad ⋅ vW ⋅ c L            (12)                                                                50
+                                                                                                     10
+                                                                                                             20
+   with a correction factor c R for weld reinforcement and a
+correction factor cL for material losses through spatter and              Fig. 4: Welding assembly including translational deviation ȴz and rotational
+vaporization. The values for c R and cL have to be again                                   deviation ȴry between base and wall part.
+identified through initial experiments. Finally, the required
+robot weld velocity vR can be determined as
+                                                                              Table 1: Welding process parameters for experimental validation.
+    A ⋅ (1 − vW ⋅ c L )
+vR = d                                                       (13)
+     AT ⋅ c R + AG                                                               Welding parameter                 Value
+                                                                                 Voltage                           28.2 V
+                                                                                 Ampere                            318 A
+                                                                                 Wire speed                        10.3 m/min
+4. Implementation                                                                Robot welding speed               Dependent on planning
+                                                                                 Rake angle                        5° (push welding)
+    The approach is implemented in an existing robot
+programming and simulation environment of Fraunhofer IPA.                        Weld angle                        Bisecting of apex angle
+The CAD model of the welding assembly, like shown in                             Stick-out                         15 mm
+Fig. 4, is represented in the STEP format supporting exchange                    Filler material                   Steel, d = 1.2 mm
+of geometry data as well as information about the assembly                       Shielding gas                     10% CO2 + AR
+structure. A fine mesh model of the different assembly parts                     Shielding gas volume flow         14 l/min
+with an average point distance of q = 0.2 mm is automatically
+generated from the CAD data using information about sensor
+view field and direction. Let RBase = {ri } and RWall = {r j }
+be the reference point clouds derived from a CAD assembly               assembly are extracted automatically. This information is
+with a base part and wall part with the points ri and r j for           used as an input for the model developed in Section 3.
+ i = 1,.., N B and j = 1,.., NW . With the 3D sensor mounted on
+the robot end effector, the geometry of the real welding
+assembly can be measured. The measured workpiece is
+represented by a sensor point cloud S = {rk } with the points           5. Experimental Validation
+ rk for k = 1,.., N S . In order to align each reference point
+cloud RBase and RWall with the sensor point cloud S , a                    The experimental validation of the proposed approach is
+matching process is performed using the generalized ICP                 based on the robotic MAG welding system shown in Fig. 1. A
+algorithm by [11]. It iteratively minimizes the sum of squared          6-axis industrial robot is equipped with an optical 3D sensor
+distances between corresponding points of two point clouds              to measure the geometry of the welding assembly. The sensor
+taking into account locally planar structure. As a result, the          outputs a 3D point cloud with 360.000 measurement points
+rigid transformation between reference base cloud and sensor            per measurement. The sensor’s z-accuracy is specified with
+            R                                                           around 0.2 mm within an operating distance of about
+cloud TS Base and between wall cloud and sensor cloud
+   R                                                                     280− 460 mm . As the sensor is mounted on the robot
+TS Wall is obtained. These transformations are then used to
+reassemble and update the assembly CAD model according to               end effector, the accuracy of the workpiece localization
+the detected variations. More implementation details on the             process also depends on the precise determination of the
+detection of assembly variations can be found in [1].                   transformation between robot flange and sensor coordinate
+    The seam detection component is also part of the existing           system. The used hand-eye calibration method is based on [1]
+programming software. Based on the boundary representation              and uses sensor measurements in different robot positions of a
+of the workpieces’ CAD model, fillet weld features are                  fixed reference geometry in the robot workcell for an
+automatically detected. Also information about possible gaps            optimization function. In the current setup, the calibration
+or changing orientations between the two parts of the welding           results enables a workpiece localization with an average
+                                                                        translation accuracy of around 0.15 mm . The used 3D sensor
+616                                               Alexander Kuss et al. / Procedia CIRP 62 (2017) 612 – 617
+
+
+      is not qualified for usage during welding process conditions         a                                                                     b
+      so that a tool changer is used to put the sensor before welding.
+      The welding end effector is equipped with a MAG welding                                                                 a                                     a
+      tool with contact pipe diameter of 1.2 mm . To allow a precise
+      movement of the welding gun along the joint geometry, a
+      hand-tool calibration process is performed, also based on [1].                                              Į§80                                     Į§80
+      The calibration results in a translational tool accuracy of about
+       0.26 mm .
+          The experiments are performed on the welding assembly            c                                                                     d
+      shown in Fig. 4. It consists of two identical parts of non-alloy
+      structural steel S235JR+C. To minimize geometric deviations                                                             a                                      a
+      between the single parts and their CAD model, the parts are
+      manufactured with tight dimensional tolerances of ± 0.05 mm .
+      As shown in Fig. 4, the parts are assembled with defined                                                Į§90                                         Į§90
+      position deviations in z-direction and orientation deviations
+      around the y-axis. The parts are fixed to each other by manual
+      tack welding.                                                        e                                                                     f
+          Experiments are performed with the process parameters
+      shown in Table 1. In a first step, two experiments are                                                                 a                                      a
+      performed with constant robot welding speed v R = 4.5 mm s
+      and changing gap height for determination of the constant
+      factors c1 and c2 . Using Eq. 5 and Eq. 6 results in c1 ≈ 1.81                                      Į§100                                          Į§100
+      and c2 ≈ −25.91 . These pre-experiments are also used to
+      determine values for the correction factor c R for weld                                             a            Actual throat thickness
+      reinforcement and a correction factor cL for material losses                                                     Design throat thickness
+      by evaluation of Eq. 13. However, the experiments reveal
+      that weld reinforcement is not constant and decreases with                         Fig. 5: Experimental results for different apex angles with model based
+      increasing gap height hg . So we assume the following linear                          process adaptation (a), (c), (e) and without adaptation (b), (d), (f)
+      relation:
+
+                     0.05
+      c k = 1.23 −        ⋅ hg                                  (14)
+                     2.28                                                                                     7
+
+          The correction factor for material losses is determined as                                          6
+       c L = 0,025 .
+                                                                                Throat thickness a [mm]
+
+
+
+
+          To evaluate the performance of the identified gap model,                                            5
+      experiments are performed for different gap heights hg in
+      combination with changing apex angles Į with and without                                                4
+                                                                                                                                                     With adaptation, hg § 3
+                                                                                                                                                     With3
+      adaptation of the robot welding speed. The desired design                                                                                      Without adaptation, hg § 3
+                                                                                                                                                     Without3
+                                                                                                              3
+      throat thickness is set 5 mm.                                                                                                                  With adaptation, hg § 2
+                                                                                                                                                     With2
+          After welding, the test workpieces are sawed through                                                2                                      Without adaptation, hg § 2
+                                                                                                                                                     Without2
+      perpendicular to the seam direction. This enables evaluation                                                                                   With adaptation, hg = 0
+                                                                                                                                                     With0
+      of the seam cross section area and thus determination of the                                            1                                      Without adaptation, hg = 0
+                                                                                                                                                     Without0
+      actual throat thickness parameter a of the fillet weld according                                                                               Design throat thickness
+      to ISO 5817 Fig. 5 shows the results for a gap height of                                                0
+      around 3 mm and apex angles Į of 80$ , 90$ and 100$ with                                                    75         80       85       90        95              100      105
+      and without process adaption.                                                                                                   Apex angle Į [degree]
+          Fig. 6 shows the relation between apex angle and throat
+      thickness for different gap heights with and without the                  Fig. 6: Experimental results of throat thickness after MAG welding for
+                                                                               varying apex angles and gap heights with and without adaptive planning
+      adaptive planning approach. The arithmetic mean value of the
+      throat thickness is reduced from 5.72 mm to 5.35 mm and the
+      standard deviation decreases from 0.71 mm to 0.4 mm.
+                                                                             Even though the MAG welding process typically tolerates
+      Independent of the gap height, the proposed approach hence
+                                                                          assembly variations in a relatively large process window, the
+      results in a higher correspondence between actual and design
+                                                                          approach enables the welding process execution with
+      throat thickness. It also results in a less volatile throat
+                                                                          parameters closer to the optimum settings. Thus, also heat
+      thickness in the occurrence of changing gap heights and
+                                                                          input can be reduced, which leads to less heat deformation.
+      varying orientation between the two weld parts. Thus, the
+      proposed approach enables an increased weld seam quality.
+                                     Alexander Kuss et al. / Procedia CIRP 62 (2017) 612 – 617                                                     617
+
+
+6. Conclusion and Future Work                                      Acknowledgements
+
+   In this paper, a novel approach has been proposed for              The research leading to these results has received funding
+automated and adaptive planning in robotic MAG welding. A          from the European Union Seventh Framework Program
+gap model has been developed that represents the relation          (FP7/2007-2013) under grant agreement no. 287787 in the
+between welding parameters and a changing gap geometry             project SMErobotics and European Union’s Horizon 2020
+due to assembly variations resulting i.e. from errors in manual    research and innovation programme under grant agreement
+tack welding. Based on measurements with a 3D stereo               no. 688217 in the project ROBOTT-NET.
+camera and the workpieces’ CAD model a matching process
+is performed to detect assembly variations and compute the         References
+actual joint geometry. The developed model not only accounts
+for different gap heights, but also for changing apex angles       [1] Kuss A, Schneider U, Dietz, T. Detection of Assembly Variations for
+due to orientation errors between parts of a welding assembly          Automatic Program Adaptation in Robotic Welding Systems. 47th
+                                                                       International Symposium on Robotics 2016; p. 1-6.
+to adapt the welding parameters accordingly in the planning        [2] Kuss A, Diaz Posada, JR, Hollmann R, Dietz T, Hägele M. Manufacturing
+software. Experimental validation of the proposed approach             Knowledge for Industrial Robot Systems: Review and Synthesis of Model
+was performed by robotic MAG welding of test workpieces of             Architecture. 12th IEEE International Conference on Automation Science
+non-alloy steel with varying gap heights and apex angles. The          and Engineering 2016.
+developed gap model was used to adapt the robot welding            [3] Manorathna RP, Phairatt P, Ogun P, Widjanarko T, Chamberlain M,
+                                                                       Justham L, Marimuthu S, Jackson MR. Feature Extraction and Tracking
+speed according to the detected joint geometry deviations. For         of a Weld Joint for Adaptive Robotic Welding. 13th International
+a design throat thickness of 5 mm, the standard deviation error        Conference on Control, Automation, Robotics & Vision 2014;
+of the real throat thickness was reduced from 0.71 mm to               p. 1368-1372.
+0.4 mm. The proposed approach results in a higher                  [4] Fang Z, Xu D, Tan M. A Vision-Based Self-Tuning Fuzzy Controller for
+correspondence between actual and design throat thickness in           Fillet Weld Seam Tracking. IEEE/ASME Transactions on Mechatronics
+                                                                       2011; 16: 540-550.
+the occurrence of varying gap and orientation errors. Even for     [5] Allen C, Shi S, Hilton P. Adaptively controlled high brightness laser-arc
+MAG welding processes that typically tolerate assembly                 hybrid welding. Weld Cut 2011; p. 318-321.
+variations to some extent, the model-based process adaptation      [6] Allen C, Hilton P, Blackburn J. Increasing the tolerance to fit-up gap
+enables a welding process execution with optimum parameter             using hybrid laser-arc welding and adaptive control of welding
+settings. This results in higher seam quality and less heat            parameters. 37th MATADOR Conference 2012.
+                                                                   [7] Chen SB, Zhang Y, Qiu T, Lin T. Robotic Welding Systems with Vision-
+deformation of the welding workpieces. The modelling of the            Sensing and Self-learning Neuron Control of Arc Welding Dynamic
+relation between gap geometry and welding parameters also              Process. Journal of Intelligent and Robotic Systems 2003; 36:191–208.
+contributes to the representation of typical manufacturing         [8] Reisgen U, Beckers M, Buchholz G, Willms K. Progress towards model
+process knowledge in SME productions as a basis for                    based optimisation of gas metal arc welding processes. Weld World 2013;
+automatic robot process planning.                                      56:35-40.
+                                                                   [9] Ebert-Spiegel M, Goecke SF, Rethmeier M. Efficient gap filling in MAG
+   Future work will focus on different and more complex                welding using optical sensors. Weld World 2014; 58:637-647.
+joint geometries and extension of the developed gap model by       [10] Kuss A, Drust M, Verl A. Detection of workpiece shape deviations for
+including additional process parameters and adaptation                 tool path adaptation in robotic deburring systems. 49th CIRP Conference
+strategies.                                                            on Manufacturing Systems 2016; 57:545-550.
+                                                                   [11] Segal A, Haehnel D, Thrun S. Generalized-ICP, Robotics: Science and
+                                                                       Systems 2009; 25:26-27.
+

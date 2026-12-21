@@ -54,7 +54,11 @@ No browser disguise was used. Papers on the refused hosts must be opened in your
 
 Already on disk before this check, and listed as unread in the report: Yi 2026 (`weld_generator/papers/implemented_papers/lit-ransac.pdf`), Zhang 2025 RCIM 95 (`lit-lobb.pdf`), Fang & Tian 2024 (`lit-modelreg.pdf`), Geng et al. 2023 RCIM ("A novel seam extraction and path planning method ... medium-thickness plate ...pdf"), LWSNet and WeldNet (`weld_generator/papers/`).
 
-## Still to fetch (19): open in your browser, save the PDF into the empty folder
+## Fetched by hand on 21 December 2026
+
+Every paper of the list below except **Kuss et al., ISR 2016** (`P1_kuss2016isr` is still empty) was saved by hand and read; the notes are `_reading_notes/G5` and `G6`, and the verdicts are in the "Update of 21 December" at the top of `Novelty check after full-text reading.md`. Grimson's memo (`P1_grimson1986/AIM-855.pdf`) is a scan with no text layer: read it from page images.
+
+## The list as it stood on 18 December (19 to fetch)
 
 | Priority | Folder | Paper | Link |
 |---|---|---|---|

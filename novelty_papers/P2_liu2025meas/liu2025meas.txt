@@ -1,0 +1,1153 @@
+                                                                     Measurement 252 (2025) 117365
+
+
+                                                                Contents lists available at ScienceDirect
+
+
+                                                                         Measurement
+                                                  journal homepage: www.elsevier.com/locate/measurement
+
+
+
+
+A novel robot welding path planning system for medium-thick plate based
+on 3D visual perception
+Zongmin Liu a,b , Jie Li b, Changcheng Shi b , Lei Qin b , Shanshan Yang c , Ning Liu c,* ,
+Peng Shi d,*
+a
+  National Research Base of Intelligent Manufacturing, Chongqing Technology and Business University, Chongqing 40006, PR China
+b
+  School of Mechanical Engineering, Chongqing Technology and Business University, Chongqing 400067, PR China
+c
+  Advanced Remanufacturing & Technology Centre (ARTC), Agency for Science, Technology and Research (A*STAR), 3 CleanTech Loop, #01-01 CleanTech Two,
+Singapore 637143 Singapore
+d
+  School of Electrical and Mechanical Engineering, University of Adelaide, Adelaide, SA 5005, Australia
+
+
+
+
+A R T I C L E I N F O                                  A B S T R A C T
+
+Keywords:                                              To address inefficiency and inaccuracy in robot welding path planning for medium-thick plates, it is essential to
+Robot welding                                          move beyond the conventional methods of laborious teaching-playback and offline programming. To this end,
+Medium-thick plate                                     this paper develops a novel robot welding path planning system for medium-thick plate based on 3D visual
+Welding path planning
+                                                       perception. Initially, aiming at accomplish the endpoint identification and output of positional information for
+3D vision
+Point cloud detection
+                                                       the welding path of medium-thick plate, an improved structure-aware single-stage 3D object detection (SA-SSD)
+                                                       algorithm is implemented. Secondly, the improved algorithm integrates the TripletAttention module and the
+                                                       efficient pyramid squeeze attention network (EPSANet) module. Moreover, the minimum points distance
+                                                       intersection over union is applied to the 3D object detection scenario (3DMPDIoU) is designed for calculating the
+                                                       bounding box regression loss function. To address the challenge of generating welding paths for medium-thick
+                                                       plate workpieces with complex geometric structures. An improved cubic spline interpolation method is
+                                                       designed to fit the welding path. The experimental results confirm that path planning time of the proposed
+                                                       method is less than 22 % of the time required by teaching-playback method, and the end coordinate error of each
+                                                       welding path is controlled within the 0.27 mm error band. This method can achieve robotic welding path
+                                                       planning for medium-thick plate without teaching-playback and offline programming.
+
+
+
+
+1. Introduction                                                                           actual production scenario, the complex medium-thick plate still mainly
+                                                                                          relied on manual welding, despite of its drawbacks including an onerous
+    As a significant innovation in the manufacturing industry, intelligent                workload, an adverse working environment, and inconsistent weld
+robot welding technology serves as a crucial indicator of a country’s                     quality.
+advancement in intelligent manufacturing. Currently, most robot                               Currently, the predominant methods in the field of robotic welding
+welding operations are heavily dependent on the laborious processes of                    path planning research include classical optimization algorithms, laser
+manual teaching-playback and offline programming, which still fall                        sensing technology, and 3D visual perception technology. A compre­
+significantly short of the ideal standards for intelligent welding tech­                  hensive overview of recent research on these methods are outlined in
+nology [1]. Moreover, when welding medium-thick plate workpieces,                         Table 1, summarizing their respective strengths and weaknesses in ro­
+robots may encounter much more complex technical challenges. Such                         botic welding path planning for medium-thick plate.
+workpieces typically consist of plates over 4 mm thick and are charac­                        Over the past decade, numerous scholars have introduced a variety
+terized by their large spatial dimensions, scattered weld locations, and                  of welding robot path planning methods, leveraging established classical
+diverse weld types. These features contribute to the inefficiency and                     optimization algorithms to enhance efficiency and precision. Wang [2]
+limited adaptability of manual teaching-playback and offline program­                     developed a hybrid genetic algorithm and particle swarm optimization
+ming methods in robot welding path planning. As illustrated in Fig. 1, in                 (GA-PSO) for welding robot path planning, prioritizing the shortest
+
+
+    * Corresponding authors.
+      E-mail addresses: Liu_Ning@artc.a-star.edu.sg (N. Liu), peng.shi@adelaide.edu.au (P. Shi).
+
+https://doi.org/10.1016/j.measurement.2025.117365
+Received 29 December 2024; Received in revised form 21 February 2025; Accepted 19 March 2025
+Available online 24 March 2025
+0263-2241/© 2025 Elsevier Ltd. All rights are reserved, including those for text and data mining, AI training, and similar technologies.
+Z. Liu et al.                                                                                                                    Measurement 252 (2025) 117365
+
+
+                                                                                   technology at various stages of the automated welding process. Notably,
+                                                                                   researchers utilize laser sensors for scanning workpieces and integrate
+                                                                                   deep learning algorithms to identify weld features, thereby aiding robots
+                                                                                   in executing adaptive welding path planning [15–18]. He [19] intro­
+                                                                                   duced a scheme for extracting weld profile feature points, which
+                                                                                   employed these features for path planning and initial position guidance
+                                                                                   of welding robots in the metal active gas (MAG) arc welding process. Liu
+                                                                                   [20] developed a laser vision-assisted and conditional generative
+                                                                                   adversarial network (CGAN) for robot weld tracking system. This system
+                                                                                   achieves precise robot positioning by extracting weld feature points,
+                                                                                   performing coordinate transformations, calculating deviations, and
+                                                                                   correcting the welding torch position. Nonetheless, these methods still
+                                                                                   have problems such as low efficiency when dealing with medium-thick
+                                                                                   plate. In fact, laser sensors struggle to capture global feature and depth
+                                                                                   data of the medium-thick plate workpiece, due to the required frequent
+                                                                                   and wide scans of the workpiece. As such, the path planning suffers from
+                                                                                   low efficiency and could hardly meet the demands of actual production.
+                                                                                        Furthermore, another group of researchers incorporate 3D visual
+                                                                                   perception technology to balance the accuracy and efficiency of robot
+                   Fig. 1. Medium-thick plate welding site.                        welding path planning [21–24]. Yang, Huang and Zhang [25–27]
+                                                                                   employed a depth camera for workpiece scanning globally, and subse­
+                                                                                   quently designed a 3D point cloud segmentation algorithm to fit the
+Table 1
+Recent research on robotic welding path planning.
+                                                                                   robot welding path. Liu [28] developed a robot welding path planning
+                                                                                   system by integrating global 3D reconstruction with local scanning
+  Categories       Methods                   Strengths         Weaknesses
+                                                                                   corrections to accurately align welding path points, leveraging the
+  Classical        GA-PSO [2], Beam          Excellent         Poor                geometric features of the workpiece’s point cloud data. Addressing
+    optimization   search algorithm [3],     stability         adaptability        challenges in automatic extraction and path planning for medium-thick
+    algorithms     Genetic algorithm
+                   [5,6], Ant colony
+                                                                                   plate welding, Geng [29,30] utilized a 3D point cloud object detection
+                   algorithm [7–9], Lazy                                           algorithm coupled with robot hand-eye calibration to acquire the spatial
+                   probabilistic road map                                          coordinates of the initial welding point.
+                   [10], RRT* [11]                                                      Chi [31] examined welding area detection and welding path plan­
+  Laser sensing    Laser sensors integrate   High precision    Inefficiency
+                                                                                   ning, with a particular emphasis on humanoid welding robot (HWR)
+    technology     deep learning             and strong
+                   algorithms [15–18],       adaptability                          technology. The study provides a detailed analysis of HWR imple­
+                   Weld profile feature                                            mentation methods, focusing on hand-eye calibration, 3D reconstruc­
+                   points extraction [19],                                         tion, and welding path planning. These findings provide valuable
+                   CGAN [20]                                                       insights and serve as a key reference for the methodology proposed in
+  3D visual        3D point cloud            High precision    Point cloud
+    perception     segmentation algorithm    and efficiency,   feature
+                                                                                   this paper. Thereafter, this data is employed to establish the robot’s
+    technology     [25–27], 3D               strong            extraction is       welding path. The aforementioned methods of robot welding path
+                   reconstruction [28], 3D   adaptability      challenging         planning utilizing 3D visual perception technology offer valuable in­
+                   point cloud object                                              sights and serve as a reference for the research presented in this paper.
+                   detection [29,30]
+                                                                                   Nevertheless, the domain of medium-thick plate welding path planning,
+                                                                                   which relies on 3D perception technology, continues to suffer from the
+collision-free path as the optimization criterion. Fang [3] introduced an          following challenges.
+innovative optimization approach for robot welding path planning,                       (1) Due to the unstructured and sparse 3D point cloud data charac­
+which employed a beam search algorithm to efficiently determine the                teristics of medium-thickness plate workpieces, existing methods are
+most effective welding trajectory for the robot. Rout [4] designed an              still unable to accurately detect the welding endpoints of medium-thick
+optimization algorithm for teaching-based robot welding, focusing on               plate components.
+minimizing the discontinuities in the robot’s acceleration and velocity to              (2) Currently, the majority of research in welding path planning
+achieve optimal offline trajectory planning. Considering key parameters            focuses on medium-thick plate with a single weld type, with rare
+that influence weld quality and robot motion stability, Hou [5,6]                  attention given to medium-thick plate welding tasks which are featured
+devised a multi-objective genetic algorithm-based welding path plan­               by complex weld types.
+ning scheme. Other experts incorporate constraints such as the welding                  (3) The spatial distribution of weld seams on medium-thick plate is
+target, process, and initial weld point into their path planning strategies.       discrete, and there are blind spots in the field of view when scanning
+They employ algorithms like the ant colony algorithm, lazy probabilistic           medium-thick plate workpieces with vision sensors. The aforementioned
+road map, and rapidly-exploring random tree star (RRT*) to effectively             research methods have not yet been able to solve this technical
+plan robot path [7–11]. While classical optimization algorithms offer              challenge.
+high stability for welding robot path planning, they are primarily                      To address the aforementioned challenges, this paper introduces an
+designed for workpieces with simple weld types or those in batch                   innovative approach for robot welding path planning tailored to
+welding operations, thus exhibiting limited adaptability to complex                medium-thick plate, leveraging 3D visual perception technology. The
+weld types.                                                                        principal contributions of this work are outlined below.
+    As computer science advances, an increasing number of researchers                   (1) The Gaussian filtering and voxel centroid down-sampling are
+are embracing visual sensing technology to enable adaptive path plan­              employed to preprocess the point cloud data of medium-thick plate
+ning for welding robots. Guo, Wang and Xu [12–14] explored robot weld              workpieces, effectively mitigating the impact of data properties on the
+identification, tracking and path planning methods based on vision                 endpoint identification process in medium-thick plate welding path
+sensing. They also reviewed the research progress of machine vision                planning.
+                                                                                        (2) With thorough consideration of the spatial structure and welding
+
+                                                                               2
+Z. Liu et al.                                                                                                                    Measurement 252 (2025) 117365
+
+
+process of medium-thick plate workpiece, adaptive welding path plan­           configuration to ensure precise alignment and coordination between the
+ning for complex weld type is achieved by scanning the workpiece from          welding tool and the visual sensing system.
+multiple angles using a depth camera. This approach includes improving            In this study, the HSR-JH605-1400 welding robot of Chongqing
+the 3D point cloud target detection algorithm, welding path generation,        Huashu Robotics Co., Ltd is employed as the primary experimental
+and robot motion control.                                                      platform to validate the effectiveness of the proposed medium-thick
+   (3) An evaluation system for medium-thick plate welding path                plate welding path planning system. The welding robot features a hol­
+planning is developed to assess the effectiveness and advantages of the        low structure arm design, offering significant advantages such as
+proposed approach. This assessment is based on comparing the endpoint          reduced weight and a more compact form factor. This design contributes
+coordinate errors from the propounded automated method with                    to enhanced maneuverability and allows for greater precision in
+teaching-playback, as well as evaluating the efficiency of the path            confined spaces, which are crucial for efficient welding path planning.
+planning process.                                                              Table 2 presents the key technical specifications of the HSR-JH605-1400
+   This paper is organized as follows. Section 2 outlines the hardware         welding robot, providing an overview of its capabilities and perfor­
+configuration and presents the overall framework of the medium-thick           mance metrics that are essential for understanding its role in the
+plate welding path planning system. Section 3 details point cloud pre­         medium-thick plate welding path planning system.
+processing methods. Section 4 elaborates on the specific implementation           As depicted in Fig. 3, the visual sensor adopts the Surface HD-100
+methods for medium-thick plate welding path planning. Section 5 offers         industrial camera of Revopoint. The camera employs a diffraction
+a comparative analysis of experimental data and outcomes. Finally,             grating to project an infrared laser that illuminates the surface of the
+Section 6 summarizes the conclusions.                                          object. It captures the reflected light through its lens, thereby acquiring
+                                                                               the color image, depth image, and point cloud data of the medium-thick
+2. Experimental platform                                                       plate. The primary technical specifications are detailed in Table 3.
+
+2.1. Hardware configuration                                                    2.2. Medium-thick plate workpieces
+
+    Fig. 2 illustrates that the medium-thick plate welding path planning           In this paper, two types of medium-thick plate workpieces are
+system is composed of two integral components, the robotic motion              selected as subjects of experimental research. These two types of
+execution subsystem and the 3D visual perception subsystem. The robot          medium-thick plate workpieces are highly representative, which in­
+motion execution subsystem includes the body of welding robot, weld­           cludes complex welds such as three-face butt, fillet, T-type, and arc weld
+ing torch, camera bracket and robot control cabinet. The 3D visual             seams, etc. During the industrial production process, these two types of
+perception subsystem utilizes an industrial-grade planar scanning              workpieces require two rounds of welding, as shown in Fig. 4. In the
+binocular structured light camera. The welding robot is equipped with          initial welding stage, the workpiece’s position is secured through pre­
+an end-effector and a 3D industrial camera is mounted in an eye-in-hand        liminary spot welding. In the subsequent welding stages, the workpiece
+                                                                               is completed using robotic arc welding techniques. The specific welding
+                                                                               process is shown in Table 4.
+                                                                                   The core focus of this paper is to explore how robots can be directed
+                                                                               to perform welding path planning for medium-thick plate workpiece
+                                                                               through no teaching-playback and offline programming methods.
+                                                                                   In Fig. 4 (a), the medium-thickness structural components represent
+                                                                               the angle bracket of electrical transmission towers and signal towers.
+                                                                               Their primary industrial application is as load-bearing structures in
+                                                                               these towers. Fig. 4 (b) illustrates the pressing plate of the plate-frame
+                                                                               filter press. Its purpose is to push the filter frame and filter plate
+                                                                               together to form a filter chamber during the operation of the filter press,
+                                                                               thereby achieving solid–liquid separation processing.
+
+                                                                               2.3. System framework
+
+                                                                                   As illustrated in Fig. 5, the medium-thick plate welding path plan­
+                                                                               ning process encompasses six distinct steps.
+                                                                                   (1) Point cloud data acquisition. The welding robot is directed to
+                                                                               scan medium-thick plate components globally and locally from various
+                                                                               angles and heights, acquiring color maps, depth maps, and 3D point
+                                                                               cloud data of the workpiece.
+                                                                                   (2) Point cloud data filtering. The gaussian filtering is employed to
+                                                                               eliminate outliers from the original point cloud data of the medium-
+                                                                               thick plate workpiece.
+                                                                                   (3) Point cloud data down-sampling. The voxel centroid down-
+                                                                               sampling technique is employed to reduce the density of point cloud
+
+                                                                               Table 2
+                                                                               The welding robot technical parameters.
+                                                                                Case                 Parameters                                   Value
+
+                                                                                1                    Degree of freedom                            6
+                                                                                2                    Maximum load                                 5 kg
+                                                                                3                    Maximum working radius                       1441 mm
+Fig. 2. Hardware configuration of medium-thick plate welding path plan­
+                                                                                4                    Repeated positioning accuracy                ±0.06 mm
+ning system.
+
+                                                                           3
+Z. Liu et al.                                                                                                                         Measurement 252 (2025) 117365
+
+
+                                                                                      filtering operation aims to filter out noise points and discrete points from
+                                                                                      the original point cloud data of the medium-thick plate workpiece. The
+                                                                                      voxel centroid down-sampling is employed to reduce the density of the
+                                                                                      original point cloud data, and reduce the amount of calculation for
+                                                                                      subsequent model training. This process results in obtaining a more
+                                                                                      uniform and structured point cloud dataset.
+
+
+                                                                                      3.1. Point cloud filtering
+
+                                                                                          The point cloud represents a collection of data points defining the
+                                                                                      surfaces of an object within a coordinate system. In contrast to image
+                                                                                      data, point cloud data offers a direct representation of the three-
+                      Fig. 3. The 3D industrial camera.                               dimensional coordinates (X, Y, Z) of individual points within the ob­
+                                                                                      ject’s coordinate system.
+                                                                                          As depicted in Fig. 6, the point cloud data of the medium-thick plate
+Table 3                                                                               workpiece is acquired using a 3D industrial camera, which conducts a
+The technical parameters of 3D industrial camera.
+                                                                                      comprehensive scan of the workpiece from various angles. In particular,
+  Case          Parameters                           Value                            when using a 3D industrial camera to scan the medium-thick plate
+  1             Principle                            Binocular structured light       workpiece from diverse angles here, it does not involve tasks of point
+  2             Light source                         Infrared laser                   cloud registration and point cloud stitching. This approach is taken to
+  3             Optimal working distance             900 ± 500 mm                     resolve the problem of light occlusion due to the geometric features of
+  4             Field of view (FOV)                  H31◦ x V52◦
+  5             Repeated positioning accuracy        ±0.25 mm
+                                                                                      the medium-thick plate workpiece, and to facilitate the creation of the
+                                                                                      medium-thick plate point cloud dataset.
+                                                                                          However, the point cloud data obtained from 3D camera scanning of
+data and decrease the computational load of the model.                                medium-thick plate workpieces often contains a significant amount of
+    (4) Welding path endpoint detection. The spatial position coor­                   redundant information. This redundancy can lead to increased compu­
+dinate of the endpoint of the welding path on the medium-thick plate is               tational load and longer training times for point cloud target detection
+obtained by the improved 3D target detection algorithm SA-SSD.                        models. Furthermore, the original point cloud data typically includes
+    (5) Welding path generation. The improved cubic spline interpo­                   noise points and discrete points, which can adversely affect the accuracy
+lation method is utilized to generate the welding path for the medium-                of endpoint detection for medium-thick plate welding paths. The
+thick plate workpiece.                                                                Gaussian filtering method can effectively suppress noise present in the
+    (6) Robot motion control. The endpoint and interpolation point                    original point cloud data. Furthermore, this method also contributes to
+coordinates along the welding path are conveyed to the industrial con­                the smoothing of the point cloud, thereby facilitating subsequent model
+trol computer The script for robot motion control is automatically
+generated and dispatched to the welding robot, enabling the execution                 Table 4
+of welding path planning for medium-thick plate workpieces.                           The robot welding process parameters.
+                                                                                       Case           Names                      Value
+3. Point cloud preprocessing
+                                                                                       1              Welding technique          Metal active gas arc welding (MAG)
+                                                                                       2              Welding method             Multi-layer and multi-pass welding
+   The point cloud data preprocessing in this paper are categorized into               3              Active gas                 Argon
+three distinct components: point cloud filtering, voxel centroid down-                 4              Groove type                V-groove
+sampling, dataset construction. Among these steps, the point cloud                     5              Welding stick              H08Mn2Si
+
+
+
+
+                                                    Fig. 4. The model of the medium-thick plate components.
+
+                                                                                  4
+Z. Liu et al.                                                                                                                          Measurement 252 (2025) 117365
+
+
+
+
+                                               Fig. 5. The process of medium-thick plate welding path planning system.
+
+
+                                                                                         Fig. 7 illustrates that Gaussian filtering effectively removes outliers
+                                                                                      from the point cloud data of two distinct medium-thick plate work­
+                                                                                      pieces, and without compromising the integrity of the original work­
+                                                                                      piece structure. In addition, the smoothness of the medium-thick plate
+                                                                                      point cloud data processed by Gaussian filtering is improved.
+
+                                                                                      3.2. Point cloud down-sampling
+
+                                                                                          The accuracy of the model’s detection is influenced by the sparsity
+                                                                                      and density of the point cloud data. Furthermore, excessive density in
+                                                                                      the point cloud data can exacerbate the computational load on the
+                                                                                      model, leading to unnecessary expenditure of model inference time. To
+                                                                                      address this problem, the voxel down-sampling [32] is employed to
+                                                                                      normalize the filtered point cloud data. However, based on the retained
+                                                                                      non-empty voxels, the voxel down-sampling method is categorized into
+                                                                                      two approaches: voxel center and voxel centroid down-sampling. To
+                                                                                      ensure the accuracy of the down-sampling results, the voxel centroid
+                                                                                      down-sampling method is utilized in this paper.
+                                                                                          The voxel centroid down-sampling calculation process is as follows.
+                                                                                      The point cloud data are split into a voxel-based mesh. Let each voxel
+                                                                                                                                   (      )
+                                                                                      contain k points, each with coordinates xi , yi , zi , i = 1, 2, ⋯, k, and the
+                                                                                      weighted average centroid of the voxel is Ocentroid (Xcentroid , Ycentroid ,
+                Fig. 6. Scanning of the medium-thick plate component.
+                                                                                      Zcentroid ), then the centroid of the voxel is shown in Eq. (1).
+
+training. Consequently, Gaussian filtering is employed to eliminate
+outliers from the original point cloud data of the medium-thick plate
+workpiece. The point cloud data before and after filtering are depicted in
+Fig. 7.
+
+                                                                                  5
+Z. Liu et al.                                                                                                               Measurement 252 (2025) 117365
+
+
+
+
+                                                     Fig. 7. Point cloud filtering processing.
+
+           ⎧
+                         ∑k                                                  exhibits enhanced uniformity after voxel centroid down-sampling.
+           ⎪
+           ⎪
+           ⎪                xi                                                   However, the size of the voxel grid partition is pivotal in determining
+           ⎪
+           ⎪ Xcentroid = i
+           ⎪
+           ⎪
+           ⎪              k                                                  the number of point clouds retained. This has significantly influenced
+           ⎪
+           ⎪
+           ⎪
+           ⎨             ∑k                                                  the subsequent training outcomes of the point cloud object detection
+Ocentroid = Ycentroid = i yi                                       (1)       model. An excessively small voxel grid size fails to reduce the compu­
+           ⎪
+           ⎪              k
+           ⎪
+           ⎪
+           ⎪
+           ⎪                                                                 tational load of the model effectively, whereas a size that is too large
+           ⎪             ∑k
+           ⎪
+           ⎪              i zi                                               may compromise the model’s average precision. To determine the best
+           ⎩ Zcentroid =
+           ⎪
+           ⎪
+                          k                                                  grid size of the voxel down-sampling, the model training performance
+                                                                             corresponding to four distinct grid sizes are compared. Table 5 presents
+   The comparison effect of the point cloud data of the medium-thick         the model average precision and frames per second (FPS) for different
+plate workpiece before and after voxel centroid down-sampling is             voxel grid sizes.
+shown in Fig. 8.                                                                 Table 5 demonstrates that when the voxel grid size is set to 5, the
+   Fig. 8 demonstrates a reduction in the density of point cloud data        point cloud target detection model achieves the most balanced perfor­
+subsequent to the application of voxel centroid down-sampling.               mance in terms of average precision and FPS. Therefore, the voxel grid
+Furthermore, the point cloud distribution of the medium-thick plate          size parameter for point cloud voxel down-sampling is set to 5.
+
+
+                                                                         6
+Z. Liu et al.                                                                                                                       Measurement 252 (2025) 117365
+
+
+
+
+                                              Fig. 8. Comparison of before and after voxel centroid down-sampling.
+
+
+                                                                                      from medium-thick plate workpieces for model training. However, there
+Table 5
+                                                                                      are no publicly available point cloud dataset tailored to medium-thick
+The model average precision and inference speed for different voxel grid sizes.
+                                                                                      plate workpieces. Consequently, a point cloud dataset for the medium-
+  Voxel grid size                   Average precision                    FPS          thick plate welding path endpoint detection is created. This dataset is
+  0.5                               91.5                                 17           formatted in accordance with the KITTI dataset standards. The dataset
+  1                                 90.8                                 19           comprises 120 point cloud files, along with corresponding depth maps,
+  5                                 90.1                                 25
+                                                                                      RGB images, and 3D camera parameter settings files. The collected point
+  10                                88.6                                 33
+                                                                                      cloud file includes the 3D coordinate and normal vector coordinates for
+                                                                                      all points of the medium-thick workpiece. Subsequently, the labelCloud
+3.3. Dataset construction                                                             is employed to label the preprocessed point cloud data. The labeled
+                                                                                      result is shown in Fig. 9.
+  To address the specific task of robotic welding path planning of                        After the labeling process, the labeled file and the original point
+medium-thick plate workpiece. It is necessary to utilize point cloud data             cloud data are split into training and validation sets in a 9:1 ratio. The
+
+
+                                                                                  7
+Z. Liu et al.                                                                                                                      Measurement 252 (2025) 117365
+
+
+
+
+                                                       Fig. 9. The labeled Point cloud data results.
+
+
+serialize files required for model training and testing are generated            on point cloud data are primarily categorized into single-stage and two-
+within the OpenPCDet environment.                                                stage detection algorithms. Among them, single-stage point cloud target
+                                                                                 detection algorithms tend to have lower accuracy, while two-stage point
+4. Robotic welding path planning                                                 cloud target detection algorithms exhibit slower detection speeds and
+                                                                                 higher hardware requirements.
+    The methodology for the concrete implementation of medium-thick                    To strike a balance between the performance of these two algo­
+plate welding path planning encompasses three pivotal stages: identifi­          rithmic approaches, He [33] introduced a structure-aware, single-stage
+cation of welding path endpoints, welding path generation, and robot             3D object detection (SA-SSD) algorithm based on point cloud data. The
+motion control. Initially, the proposed improved SA-SSD point cloud              essence of the SA-SSD algorithm lies in enhancing the backbone net­
+detection algorithm outputs the bounding boxes that approximate the              work’s feature extraction capabilities by incorporating an additional
+initial position of the welding path. Subsequently, the position of each         auxiliary network into its design. The auxiliary network transforms
+welding path endpoint in the camera coordinate system is determined by           tensor features extracted by the backbone network into point-level
+calculating the similarity of all points in these bounding boxes to the          features, collaborating with supervised learning for joint optimization.
+center point of the box. Secondly, the improved cubic spline interpola­          This approach guides the convolution features within the backbone
+tion method is explored to fit the welding path of each medium-thick             network to perceive the point cloud structure of the target. Most
+plate workpiece and obtain the coordinates of interpolation point on             importantly, the representation of point features plays a pivotal role in
+the welding path. Moreover, the acquired hand-eye transformation                 this process. Let the point feature set be {(Fi , Ei ), i = 1, 2, ⋯, n }, where
+matrix is utilized to compute the coordinates of the welding path’s              Fi represents the point feature whose coordinate is Ei . The point feature
+                                                                                                                              {(        )                  }
+endpoint and interpolation point within the robot’s tool coordinate              set optimized by the auxiliary network is Fʹj , Ej , j = 1, 2, ⋯, m . The
+system. Ultimately, the coordinates of these points are transmitted to the       relationship between the original and optimized sets is as follows.
+robot controller via the TCP protocol, enabling the generation of motion                 ∑n      ( )
+control program for medium-thick plate welding path planning. The                             wi Ej Fi
+                                                                                  F’ i = ∑i=1
+                                                                                            n     ( )                                                        (2)
+specific implementation process unfolds as follows.                                         i=1 wi Ej
+
+
+                                                                                 where:
+4.1. Welding path endpoint detection
+                                                                                         ⎧
+                                                                                         ⎪        1                    ( )
+   Point cloud target detection algorithms typically predict the center            ( ) ⎨⃦
+                                                                                         ⎪             ⃦      if Ei ∈ N Ej
+                                                                                 wi Ej =   ⃦E j −   Ei ⃦2                                                   (3)
+coordinates of the target point cloud in the camera coordinate system,                   ⎪
+                                                                                         ⎪
+along with the dimensions (length, width, and height) of the detection
+                                                                                         ⎩         0               else
+box, and the rotation angle relative to the coordinate axis, based on
+                                                                                    By examining the interpolation method in the aforementioned
+input point cloud data. Currently, 3D object detection algorithms based
+
+
+
+
+                                                                             8
+Z. Liu et al.                                                                                                              Measurement 252 (2025) 117365
+
+
+
+
+                                      Fig. 10. The Structure of the improved SA-SSD 3D object detection algorithm.
+
+
+equation, it is evident that the auxiliary network’s joint optimization            Fig. 10 depicts the improvement strategy of the SA-SSD algorithm,
+                                                                  ( )
+approach employs distance as a weighting factor. In Eq. (3), N Ej de­           which involves integrating the TripletAttention mechanism [34] after
+notes a mechanism where the distance threshold is established at 0.05,          each layer of 3D convolution features in the backbone network, and
+and a scaling factor of (0.05, 0.05, 0.1) is applied to segment the voxel       replacing the original 2D convolution in the detection head with the
+grid. Ultimately, the multi-layer voxel grid is integrated with the             EPSANet Block [35]. Furthermore, the MPDIoU [36] loss function
+concatenated point features to achieve point feature representation.            applied to 3D object detection scenario (3DMPDIoU) is utilized to
+However, the single-stage 3D object detection algorithm has a limited           enhance the bounding box regression performance. The calculation of
+upper bound on detection accuracy. To enhance the detection accuracy            the improved SA-SSD object detection is summarized in Algorithm 1.
+of the welding path endpoints on medium-thick plates, this paper in­
+troduces several optimization refinements to the SA-SSD model. Fig. 10
+illustrates the structure of the improved SA-SSD 3D object detection
+algorithm.
+
+
+
+
+                                                   Fig. 11. The structure of TripletAttention module.
+
+
+
+
+                                                                            9
+Z. Liu et al.                                                                                                                                  Measurement 252 (2025) 117365
+
+Algorithm 1 Improved structure aware single-stage 3D object detection                                          [                                       ]
+                                                                                               ZPool (tensor) = MaxPool0d (tensor), AvgPool0d (tensor)                  (4)
+  Input: Point cloud data: Pi (Xi , Yi , Zi ), i ∈ Zn
+    Output: Target point cloud: P
+                                       (
+                                    ̂j X ̂j, Ŷj, Z
+                                                     )
+                                                  ̂ j , j ∈ Zn , Bounding box                  where, ZPool denotes the operations of Max and average pooling applied
+    Step 1. Initialization:                                                                    to the tensors, 0d represents the 0th dimension in which Max pooling
+                                                   {        (              )}
+    Point cloud transforme into 3D tensor: Pi = | |, | |, | |
+                                                               Xi Yi Zi                        and average pooling are performed.
+                                                              dx dy dz
+                                    (             )                                                II EPSANet Block.
+    // where |•| is floor fuction, dx , dy , dz is quantization step of input tensor
+                                                                                                   Recent studies have demonstrated that integrating the attention
+    Step 2. Feature extraction:
+    for q = 1to4 do                                                                            mechanism with convolutional neural networks can effectively enhance
+    Θq = Sequential(Conv3d(Pi ), SPConv(Pi ), TA (Pi ), BN(Pi ), ReLU(Pi ))                    model performance. To achieve this, Zhang [35] employed a pyramid
+    // where SPConv is SparseConv, TA is TripletAttention, BN is BatchNorm                     separable attention (PSA) module, integrating it in place of the 3 × 3
+                            ∏
+    FeatureExtractor(Pi ) = Θq                                                                 convolutions in the bottleneck layer of the ResNet network. This inno­
+    pi = FeatureExtractor(Pi )                                                                 vation yielded an efficient pyramid squeezed attention block (EPSANet),
+    end
+                                                                                               which is based on a convolutional neural network and enhances the
+    Step 3. Point-level supervised learning:
+    Tensor transforme into point-level feature:Pi ≫Pʹi
+                                                                                               model’s feature expression capabilities. The fundamental network ar­
+                                  ( )                       ( )
+    Foreground segmentation: Lseg Pʹi Center estimation:Lctr Pʹi                               chitecture of EPSANet is depicted in Fig. 12.
+    Step 4. Object detection:                                                                      Fig. 12 shows that the pivotal component within the EPSANet Block
+                                                                                               for achieving multi-scale feature extraction is the PSA module. The PSA
+                  ( )
+    Γ = EPSANet Pʹi if Γ ∈ pi then
+    P j = Detector(Γ), Bounding box =1 − 3DMPDIoU
+    ̂                                                                                          module initially employs a squeeze and concat (SPC) module to
+    else                                                                                       construct a multi-scale feature representation. Subsequently, the
+    repeat from step 2                                                                         squeeze and excitation (SE) mechanism is applied to distill channel-wise
+    return ̂P j , Bounding box
+                                                                                               features of varying scales, followed by the application of a Softmax
+                                                                                               operation to these features. Ultimately, the refined attention vector is
+                                                                                               integrated with the multi-scale feature map, and the ensuing result is
+                                                                                               utilized as the output tensor.
+I TripletAttention                                                                                 The specific calculation process is detailed below. Let the input to the
+    TripletAttention [30] is an innovative module designed to compute                          SPC module be denoted as Q. Initially, it is partitioned into S segments,
+attention weights by leveraging cross-dimensional interactions through                         represented as [Q0 , Q1 , ⋯, QS− 1 ]. Subsequently, multi-scale features are
+its distinctive three-branch architecture. TripletAttention applies a                          extracted from each segment. Ultimately, the extracted features are
+rotation operation to the input tensor, followed by residual trans­                            merged back into a comprehensive feature set through a Concat oper­
+formations to establish inter-dimensional dependencies, while extract­                         ation. The details are described as follows.
+ing inter-channel and spatial information using a minimal number of                             ⎧
+parameters. Fig. 11 illustrates the structural design of the Triple­                            ⎪
+                                                                                                ⎪           [Q0 , Q1 , ⋯, QS− 1 ] = Split(Q)
+                                                                                                ⎨
+tAttention module.                                                                                Vi = Conv(Ki × Ki , Gi )(Qi ) i = 0, 1, ⋯, S − 1                      (5)
+    Fig. 11 depicts the TripletAttention module, which consists of three                        ⎪
+                                                                                                ⎪
+                                                                                                ⎩
+                                                                                                          V = Concat([V0 , V1 , ⋯, VS− 1 ])
+distinct branches. The first branch calculates the attention weights for
+the channel dimension C and spatial dimension W. The second branch
+                                                                                               where, Ki represents the size of the convolution kernel in part i, while Gi
+captures the cross-dimensional interactions between the channel
+                                                                                               indicates the group size in part i, and Concat denotes the concatenation
+dimension C and spatial dimension H. The third branch is dedicated to
+                                                                                               of the features in the channel dimension.
+establishing spatial attention. Ultimately, the final output tensor is
+                                                                                                   Subsequently, attention weights are derived for the distinct partial
+derived by averaging the feature responses from the three branches.
+
+
+
+
+                                                                   Fig. 12. The structure of EPSANet Block network.
+
+                                                                                          10
+Z. Liu et al.                                                                                                                               Measurement 252 (2025) 117365
+
+
+features, with the formula detailed below.                                                 The center estimation loss function employs a modified version of the
+ ⎧         (      ( (                       )))                                          Smooth − l1 loss function, with the calculation detailed as follows.
+ ⎪
+ ⎪                       1 ∑H ∑W
+ ⎪
+ ⎪
+ ⎪ Z i = σ  w 1 δ  w 0                  V i                                                        1 ∑N
+ ⎪
+ ⎨                     H × W i=1    i=1                                                  Lctr =                        ρ − Δρ) • ψ [si = 1]Δ̃ρ ∈ IRN×3
+                                                                                                         Smooth − l1 (Δ̃                                            (12)
+                                                                                                  Npos i
+                                                        i = 0, 1, ⋯, S − 1    (6)
+⎪
+⎪
+⎪                                  exp(Zi )
+⎪
+⎪
+⎪          Atti = Softmax(Zi ) = ∑S− 1                                                   where, Δ̃   ρ is the branch output of the center estimation, and Δρ is the
+                                  i=0 exp(Zi )
+⎩
+                                                                                         offset from the target point to the corresponding center point, ψ [si = 1] is
+                                                                                         a indicator function.
+where, δ is the recitified linear unit (ReLU) operation, w0 and w1 are the                     The 3DMPDIoU loss function is utilized to refine the bounding box
+fully-connected (FC) layers, σ represents Sigmoid fuction. Ultimately,                   regression within the enhanced model. As depicted in Fig. 13, the
+the result is obtained as follows.                                                       essence of the 3DMPDIoU approach lies in approximating each pre­
+                           ∑S− 1                                                         dicted bounding box to its corresponding ground truth box. The specific
+ Output(EPSANet) = V ⊙            Att i                                (7)
+                                   i=0                                                   calculation method is detailed below.
+                                                                                               Referencing Fig. 13, let the extent of the entire point cloud space be
+where, ⊙ denotes the multiplication operation in the channel dimension.                  denoted as (h,c,w). Let the vertex coordinates of the ground truth box be
+      III The 3DMPDIoU loss function                                                     ( gt gt gt )                                                             (
+                                                                                          xi ,yi ,zi , and the vertex coordinates of the model-predicted box be xʹi ,
+      The loss function L of the refined SA-SSD model for 3D object                             )
+detection primarily comprises four components: the classification loss                   yʹ , zʹ . The calculation of the 3DMPDIoU is detailed as follows.
+                                                                                          i   i
+
+Lcls , the bounding box regression loss Lbbox , the foreground segmentation              ⎧
+                                                                                         ⎪                  )2 (         )2 (          )2
+loss Lseg , and the center estimation loss Lctr . The classification loss                ⎪
+                                                                                         ⎪ d2i = (x’i − xgti + y’i − ygti + z’i − zgti
+                                                                                         ⎪
+                                                                                         ⎪                                                i = 1, 2, 3
+                                                                                         ⎪
+function, the forground segmentation loss function, and the center                       ⎪
+                                                                                         ⎨                      2
+                                                                                                               ξ =h +c +w
+                                                                                                                     2     2    2
+                                                                                                                                                                    (13)
+estimation loss function are computed as follows.                                        ⎪
+                                                                                         ⎪
+                                                                                         ⎪                          bgt ∩ b’ d21 d22 d23
+Lcls = LFocal− loss = (1 − βt )r × log(βt )                                   (8)
+                                                                                         ⎪
+                                                                                         ⎪
+                                                                                         ⎪          3DMPDIoU = gt            −   −     −
+                                                                                         ⎪
+                                                                                         ⎩                          b ∪ b ’ ξ2 ξ2 ξ2
+
+where
+{                                                                                        where, bgt represents the set of ground truth boxes, bʹ denotes the set of
+  βt = β        if y = 1                                                                 predicted bounding boxes. Consequently, the bounding box regression
+                                                                              (9)
+    βt = 1 − β      else                                                                 loss function of the improved SA-SSD model is calculated as follows.
+                                                                                          ⎧            ∑          (        )
+In Eq. (8), βt signifies the probability of a positive sample being pre­                  ⎨ L = min bgt ∈Bgt L bgt , b’ |Ω
+                                                                                                                                                              (14)
+                                                                                                     Ω
+dicted, while r serves as the adjustment coefficient for balancing positive               ⎩
+                                                                                            Lbbox = L MPDIoU = 1 − 3DMPDIoU
+and negative samples.
+          1 ∑N                                                                           In Eq. (14) L is the ln norm, which adopt the mean squared error (MSE),
+Lseg =          − σ(1 − ̂s i )γ log(̂s i )                                   (10)
+         Npos i                                                                          and Ω indicates the parameter of the deep regression model.
+                                                                                             In conclusion, the loss function for the improved SA-SSD model in 3D
+where                                                                                    object detection is summarized below.
+       ⎧
+       ⎨ ̃si     si = 1                                                                  L = Lcls ⊕ ηLbbox ⊕ μLseg ⊕ λLctr                                          (15)
+̂s i =                                                                       (11)
+       ⎩ 1 − ̃si si = 0
+                                                                                         where, η = 2, μ, λ are the hyperparameters set by the auxiliary network
+                                                                                         during training. Furthermore, ⊕ denotes the addition operation.
+In Eq. (10), σ and γ are hyperparameters during model training, typically                   Utilizing the point cloud data from preprocessing to construct a
+initialized to 0.25 and 2, respectively. Additionally, Npos denotes the                  KITTI-formatted dataset. This dataset is subsequently fed into our
+count of foreground points. In Eq. (11), si represents whether the point                 improved SA-SSD model for training. For model training, this paper
+falls within the true box, and ̃si indicates the probability that the point is           employs a suite of deep learning environments, including
+in the foreground segmentation region.                                                   PyTorch1.13.0, MMDetection3D1.1.0, and OpenCV4.6.0. The hardware
+
+
+
+
+                                              Fig. 13. The predicted and ground truth boxes of the 3DMPDIoU loss function.
+
+                                                                                    11
+Z. Liu et al.                                                                                                                                          Measurement 252 (2025) 117365
+
+
+
+
+                                 Fig. 14. The detection results of the endpoint position of medium-thick plate welding path.
+
+
+setup comprises an Intel (R) Core (TM) i5-3560 12400F processor                                                ∑n ∑m
+running at 2.50 GHz, a 12 GB NVIDIA GeForce RTX 3060 GPU, and 64                       (       )     (       )   i=1   j=1 dij fij
+                                                                                    sim Pi , Pj = EMD Pi , Pj = ∑n ∑m                                                                  (16)
+GB of RAM. The model file produced by the algorithmic training is                                                  i=1   j=1 fij
+
+deployed to detect the initial position of the medium-thick plate welding
+path. The outcomes of this detection are illustrated in Fig. 14.                    where, fij denotes the constraint condition, dij signifies the Euclidean
+    As depicted in Fig. 14, the improved SA-SSD 3D object detection                 distance between points Pi and Pj . However, since all points within the
+algorithm successfully identifies the endpoint position of the welding              point cloud space are assigned equal weight, it is reasonable to assume
+                                                                                         ∑n ∑m
+path across all medium-thick plate workpieces. Moreover, the output                 that    i=1  j=1 fij is equivalent to 1. Consequently, Eq. (16) can be
+prediction box comprehensively encompasses all the target point cloud               reformulated as follows.
+features.                                                                           ⎧                       (      ) ∑n ∑m
+    The SA-SSD model’s output results provide the center point co­                  ⎪
+                                                                                    ⎨                   EMD Pi , Pj =     i=1 j=1
+                                                                                                                                  dij
+ordinates of the predicted bounding box. To determine the endpoint                                                  (     )           (      )                                         (17)
+coordinates of the medium-thick plate welding path, the similarity be­              ⎩ Pi (xi , yi , zi ) = max sim Pi , Pj = min EMD Pi , Pj
+                                                                                    ⎪
+                                                                                                            ∅:Pj →Pi                   ∅:Pj →Pi
+tween each point within the prediction box and the box’s central point
+                      (          )
+are compared. Let Pi xi , yi , zi , i = 1, 2, ⋯, n denote the coordinates of            Ultimately, the coordinates of the endpoints along the medium-thick
+the center point of the prediction boxes. The collection of all points              plate welding path are determined through the Eq. (18).
+                                                     (       )                                                        √̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅
+within these boxes are represented by the set Pj xj , yj , zj ,j = 1,2,⋯,m.                                  ∑n ∑m     (              )2 (                      )2 (                      )2
+                                                                                    Pi (xi , yi , zi ) = min  i=1 j=1
+                                                                                                                         xi − xj + yi − yj + zi − zj
+The endpoint coordinates of the medium-thick plate welding path are                                     ∅:Pj →Pi
+                  (          )                    (       )
+designated as Pi xi , yi , zi . The similarity sim Pi , Pj is quantified by                                                                                                            (18)
+calculating the earth mover’s distance (EMD) between each point within                 The resulting endpoint of medium-thick plate welding path is dis­
+the box and its central point. The specific calculation process is as               played in Fig. 15.
+follows.
+
+
+
+
+                                         Fig. 15. The endpoint detection results of medium-thick plate welding path.
+
+                                                                               12
+Z. Liu et al.                                                                                                                                 Measurement 252 (2025) 117365
+
+
+4.2. Welding path generation                                                               Table 6
+                                                                                           Fitting effect for different numbers of interpolation points.
+      The techniques for generating welding path curves are primarily                        k                                   R2                         Running time
+categorized into two approaches: interpolation methods and fitting
+                                                                                             50                                  0.934                      486 ms
+methods [37]. Due to the superior accuracy and continuity in fitting                         100                                 0.977                      829 ms
+complex curves of the cubic spline interpolation method. Consequently,                       200                                 0.983                      1450 ms
+the cubic spline interpolation method is utilized to generate the welding
+path for the medium-thick plate workpiece in this study. However, the
+method’s adaptability is low when fitting the welding path for complex                                              ⎛                ⎞2
+geometries workpiece. To address this problem, an improved cubic                                        ∑k
+                                                                                                                    ⎝p n − p n ⎠
+                                                                                                              n=0     i+    i+
+spline interpolation method is proposed in this paper. The main                                                          k       k
+
+improvement ideas of the proposed method are as follows.                                   R =1−
+                                                                                             2
+                                                                                                              ⎛              ⎛       ⎞ ⎞2                             (20)
+      (1) The boundary conditions of the workpiece are optimized to                                  ∑k
+                                                                                                              ⎝p n − μ⎝p n ⎠ ⎠
+ensure a more accurate fit of the welding path.                                                         n=0     i+
+                                                                                                                     k
+                                                                                                                        i+
+                                                                                                                                 k
+
+      (2) The degree of fit between the generated welding path curve and
+the workpiece is analyzed, leading to the fine-tuning of the relevant                      where, pi+n is the coordinates of actual data points, pi+n is the co­
+parameters.                                                                                          k
+                                                                                                                                                  ⎛k ⎞
+      The specific implementation process of this method is as follows.
+                                      (            )                                       ordinates of corresponding points on the fitted curve. μ⎝pi+n ⎠ is the
+      In section 4.1, the endpoints Pi xi , yi , zi of the welding path for the                                                                                 k
+medium-thick plate workpiece are determined. Suppose that the interval
+                                                                                           average of the coordinates of the actual data points.
+[pi , pi+1 ] is formed by the two endpoints on one of the welding paths.
+                                    ⎡                        ⎤                                 The range of R2 is [0,1], with values closer to 1 indicating a better fit.
+                                    ⎢                          ⎥                           Furthermore, the quality of the welding path fit is also contingent upon
+Insert k +1 points in this interval ⎣pi , p     1 , p 2 , ⋯, pi+1 ⎦, and make these        the number of points used for interpolation. Table 6 delineates the
+                                              i+k i+k
+                                                                                           correlation among the number of interpolation points (k), the coefficient
+points satisfy the following relation.                                                     of determination (R2 ), the running time.
+⎧
+            ⎛      ⎞                                                                           To simultaneously ensure the fitting accuracy and the operational
+⎪
+⎪
+⎪
+⎪
+⎪
+⎪ Y n = S pi+n ⎠ n ∈ [0, k]
+            ⎝
+⎪
+⎨ i+k
+⎪                k
+                                                                              (19)
+⎪
+⎪
+⎪
+⎪      S’ (pi ) = α, S’ (pi+1 ) = β
+⎪
+⎪
+⎪
+⎪
+⎩       S’’ (pi ) = S’’ (pi+1 ) = 0
+
+
+where, S( • ) is cubic spline function, the first and second derivatives of
+S( • ) are continuous on the interval [pi , pi+1 ], α and β represent the
+tangent directions of the two endpoints on each welding path. Fig. 16
+illustrates the local welding paths generated for two distinct medium-
+thick plate workpieces.
+    After the welding path is generated, the coefficient of determination
+(R2 ) is utilized to measure the degree of fit between the path curve and
+the workpiece. The coefficient of determination is calculated as follows.
+
+
+
+                                                                                                          Fig. 17. Eye-in-hand transformation relationship.
+
+
+
+
+                                                       Fig. 16. Welding path fitting results of medium-thick plate.
+
+                                                                                      13
+Z. Liu et al.                                                                                                                      Measurement 252 (2025) 117365
+
+
+speed, this study sets the number of interpolation points to 100. In               interpolation point coordinates of the welding path in the robot tool
+conclusion, the welding paths generated using the improved cubic spline            coordinate system are obtained, this positional data is conveyed to the
+interpolation method proposed in this study accurately conform to the              industrial computer via the TCP protocol. It is then stored in the position
+geometric contours of the workpieces. Moreover, the proposed method                register of the industrial computer, ensuring easy accessibility when
+guarantees both the precision and quality of medium-thick plate weld­              developing the robot’s welding path planning program. Ultimately, the
+ing path planning.                                                                 motion control program for the welding robot is developed by invoking
+                                                                                   the HSC3Api interface with the endpoint data of the welding path. This
+4.3. Robot motion control                                                          program is dispatched to the robot controller to execute the welding
+                                                                                   path planning for the medium-thick plate. Fig. 18 displays the developed
+    To enable the welding robot to accurately determine the pose of the            robot motion control program.
+target point position within the robot’s coordinate system, the eyes-in-               Fig. 19 and Fig. 20 depict the outcomes of localized welding path
+hand calibration method is employed. This method is utilized to ascer­             planning for two distinct categories of medium-thick plate workpieces.
+tain the transformation relationship between the camera coordinate                 During the welding path planning for medium-thick plates, the actual
+system and the robot tool coordinate system. The eye-in-hand trans­                layout of the workpiece and the reach of the welding robot play
+formation relationship is shown in Fig. 17.                                        important roles. The proposed method plans the welding sequence to
+    According to Fig. 17, the following relationship can be inferred.              improve the robot’s movement, minimizing unnecessary repositioning
+                                                                                   and complex operations. This typically involves starting with easily
+                                                                                   accessible welding path endpoints and gradually transitioning to less
+                                                                      (21)         accessible areas. For example, during the welding path planning for the
+                                                                                   pressing plate of the frame filter press with multiple compartments, the
+    The resolution of Eq. (21) is not the central concern of this research.        robot first plans the path along the accessible outer surface of the
+In this paper, the SolvePnP function in OpenCV is employed to solve the            workpiece, following which the path for internal welding is planned.
+hand-eye transformation matrix. The calculation result is shown in Eq.             Furthermore, the motion trajectory of the welding torch follows a far-to-
+(22).                                                                              near sequence. Specifically, the welding process begins at the farthest
+       ⎡                                            ⎤                              endpoint of the welding path from the robot and completes at the
+          0.5932     0.5566 0.5816 25.4353
+       ⎢ − 0.7298 0.6768 0.0967 − 42.2978 ⎥                                        nearest endpoint. In addition, the overall welding path planning
+       ⎢                                            ⎥                              sequence follows a counterclockwise direction in the X-Y plane of the
+ cH = ⎢                                                                (22)
+ g
+                                                    ⎥
+       ⎣ − 0.3398 − 0.4818 0.8077 482.4128 ⎦                                       robot base coordinate system.
+            0.0000      0.0000     0.0000     1.0000                                   As depicted in Fig. 19 and Fig. 20, the motion trajectories of the robot
+                                                                                   in the path planning for medium-thick plate workpieces closely align
+   Ultimately, the endpoint and interpolation point coordinates along
+                                                                                   with the actual welding paths. This observation indicates that the pro­
+the welding path within the robot tool coordinate system are determined
+                                                                                   posed method exhibits strong adaptability and stability in the context of
+using the hand-eye calibration matrix. Once the endpoint and
+                                                                                   medium-thick plate welding path planning.
+
+                                                                                   5. Experiment and discussion
+
+                                                                                       In this section, this study assesses the performance of the improved
+                                                                                   SA-SSD 3D object detection model, primarily utilizing the convergence
+                                                                                   rate of the loss function and the mean average precision as the metrics
+                                                                                   for evaluation. Furthermore, this study conducts an analysis of the dis­
+                                                                                   crepancies between the endpoint coordinates of the welding path, as
+                                                                                   determined by our proposed method, and those acquired via the tradi­
+                                                                                   tional teaching-playback approach. It also compares the efficiency of
+                                                                                   welding path planning between the two methodologies to substantiate
+                                                                                   the feasibility and efficacy of our proposed technique.
+
+                                                                                   5.1. Model evaluation
+
+                                                                                      In this study, five sets of ablation experiments are employed to sys­
+                                                                                   tematically analyze and assess the performance of the proposed method.
+                                                                                   These include the original SA-SSD model (Baseline), the model with
+                                                                                   TripletAttention added (TripletAttention), the model with EPSANet
+                                                                                   block added (EPSANet), the model with both TripletAttention and
+                                                                                   EPSANet (TripletAttention + EPSANet), the proposed method (Ours).
+                                                                                   Fig. 21 illustrates the convergence of the loss functions and the average
+                                                                                   precision achieved by the five models under comparison.
+                                                                                      As depicted in Fig. 21 (a), the five methods are ranked from slowest
+                                                                                   to fastest convergence speed and degree of convergence as follows:
+                                                                                   Baseline, TripletAttention, EPSANet, TripletAttention + EPSANet, and
+                                                                                   Ours. The experimental results demonstrate that the proposed
+                                                                                   enhancement measures substantially accelerate the convergence rate of
+                                                                                   the baseline model, when trained for an equivalent number of epochs. In
+                                                                                   addition, the overall convergence result of the baseline model is
+                                                                                   enhanced. Fig. 21 (b) illustrates the average precision of the five models,
+                                                                                   ranked from lowest to highest: Baseline, TripletAttention, EPSANet,
+                Fig. 18. The welding robot motion control program.                 TripletAttention + EPSANet, and Ours. This indicates that the
+
+                                                                              14
+Z. Liu et al.                                                                                                                        Measurement 252 (2025) 117365
+
+
+
+
+                                      Fig. 19. Robot welding path planning of electrical transmission tower angle bracket.
+
+
+
+
+                                      Fig. 20. Robot welding path planning for the pressing plate of the frame filter press.
+
+
+
+
+                                                        Fig. 21. Performance comparison of the five models.
+
+
+                                                                                       improvement measures effectively increase the detection average pre­
+Table 7
+                                                                                       cision of the baseline model. In summary, the improved SA-SSD model
+Average precision of the five models on the medium-thick plate dataset in Kitti
+                                                                                       proposed in this paper demonstrates superior performance. Conse­
+format. (The AP is calculated with 11 recall positions).
+                                                                                       quently, the proposed method is more adept at endpoint detection for
+  TripletAttention   EPSANet      3DMPDIoU       Easy      Moderate     Hard
+                                                                                       the welding paths of medium-thick plates. The specific average precision
+  ​                  ​            ​              82.1      78.3         76.1           of the five models across varying levels of detection difficulty are shown
+  ✔                  ​            ​              84.7      82.0         80.7           in Table 7.
+  ​                  ✔            ​              87.6      85.8         82.5
+  ✔                  ✔            ​              90.2      87.5         86.4
+  ✔                  ✔            ✔              92.7      90.1         89.3           5.2. Benchmarking against existing methods
+
+                                                                                          The proposed method is to establish the initial motion position of the
+
+                                                                                  15
+Z. Liu et al.                                                                                                                                                                                      Measurement 252 (2025) 117365
+
+
+
+
+                                                  Fig.22. Comparison of corner points detection effect of electrical transmission tower angle bracket.
+
+
+
+
+                                                        Fig.23. Comparison of corner points detection effect of the pressing plate of the frame filter.
+
+
+welding torch by accurately detecting the corner points within the point                                                                           square error (RMSE) calculation is utilized to assess the discrepancy in
+cloud. To validate the availability and accuracy of the proposed method,                                                                           the endpoint coordinates of the welding path. Specifically, this analysis
+the detection effects of four baseline methods (Harris, SUSAN, ISS, and                                                                            compares the coordinates as determined by our method with the actual
+Ours) on the endpoints of the medium-thick weld path are compared.                                                                                 coordinates of the welding torch’s front end, which were captured using
+The specific detection results are shown in Fig. 22 and Fig. 23.                                                                                   the teaching-playback method. When the robot welding gun is in contact
+    In Fig. 22 and Fig. 23, the red points denote the keypoints of the                                                                             with the actual weld location on the workpiece. The welding point po­
+workpiece’s point cloud model as identified by the respective method.                                                                              sitions derived from the teaching-playback method are determined by
+As depicted in Fig. 22 and Fig. 23, while the baseline methods are                                                                                 reading the demonstrator. Furthermore, the workpiece is secured during
+capable of identifying the workpiece’s corners, the precision of these                                                                             the teaching process, the point positions obtained through this method
+detection results are notably low. Consequently, this could introduce                                                                              are devoid of random errors. The specific implementation method is as
+errors in the robotic welding path planning, potentially compromising                                                                              follows.
+the quality of the weld formation. Furthermore, the baseline methods                                                                                   As shown in Fig. 24, let the endpoint coordinates of the welding path
+are unsupervised learning approaches. The keypoints extracted from the                                                                             obtained by the presented method be P   ̂i(X
+                                                                                                                                                                                              ̂ i, Y
+                                                                                                                                                                                                   ̂ i, Z
+                                                                                                                                                                                                        ̂ i ), and the point po­
+point cloud data by these methods tend to be relatively dispersed, which                                                                           sition coordinates obtained by robot teaching-playback be Pi (Xi , Yi , Zi ).
+accounts for the higher incidence of false detections. In contrast, the                                                                            Where i = 1, 2, ⋯, N, N denotes the number of welding path endpoints
+proposed method employs supervised learning to identify corners within                                                                             in the two types of medium-thick plate workpieces. The average distance
+the point cloud data of medium-thick plate workpieces. This approach                                                                               error PADE of the two methods is calculated using the following formula.
+yields highly accurate detection results, with no irrelevant points being
+
+
+
+          √̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅ √̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅
+           1 ∑N ̂                                1 ∑N ( ̂                                                                                    )
+                                                                                                                                                                                                                           (23)
+PADE =                     ( P i − Pi )2 =                          ( X i − Xi )2 + ( Y         ̂ i − Yi )2 + ( Z          ̂ i − Zi )2
+           N         i=1                         N         i=1
+
+
+
+
+mistakenly classified as corners. Therefore, the proposed method is                                                                                   Table 8 and Table 9, respectively, present the endpoint coordinates
+deemed more appropriate for the detection of end points along the                                                                                  of the welding path derived from the 50 groups of the propounded
+medium-thick plate welding path.                                                                                                                   method and the corresponding coordinates of the welding torch’s front
+                                                                                                                                                   end as obtained through manual teaching-playback.
+                                                                                                                                                      The endpoint coordinates of the welding path, as determined by the
+5.3. Error analysis
+                                                                                                                                                   proposed method, and the corresponding coordinates of the welding
+                                                                                                                                                   torch’s front end from manual teaching are substituted into Eq. (23).
+    To substantiate the accuracy of our proposed method, the root mean
+
+                                                                                                                                         16
+Z. Liu et al.                                                                                                                            Measurement 252 (2025) 117365
+
+
+
+
+                                                             Fig. 24. Schematic of the distance error.
+
+
+Fig. 25 presents the distribution of distance errors for the two method­               method does not take into account the time needed to manually iden­
+ologies under comparison.                                                              tify the endpoints of the medium-thick plate welding path. The path
+   Upon examination of Fig. 25, it is evident that the distance error                  planning time of the proposed method is less than 22 % of the time used
+between the endpoint coordinates of the welding path, as calculated by                 required by teaching-playback method. The presented method demon­
+the proposed method, and the corresponding front-end coordinates of                    strates a significant enhancement in efficiency for medium-thick plate
+the welding torch from the teaching-playback method does not exceed                    welding path planning, outperforming the traditional teaching-playback
+1.16 mm. Moreover, the average distance error (also known as the                       approach. In summary, the proposed method offers several key advan­
+average absolute error) is 1.04 mm, and the end coordinate error of each               tages for medium-thick plate welding path planning, including minimal
+welding path is controlled within the 0.27 mm error band. The average                  error, high efficiency, and strong adaptability, thereby presenting
+absolute error can be compensated by the welding process package of                    excellent prospects for industrial application.
+the robot. This demonstrates that the proposed method has good accu­
+racy retention and can meet the precision requirements necessary for                   6. Conclusion
+medium-thick plate welding path planning. Consequently, this method
+is deemed suitable to supplant the manual teaching method for                             Addressing the technical challenges inherent in medium-thick plate
+accomplishing the task of welding path planning for medium-thick                       welding path planning, a novel robot welding path planning system is
+plate.                                                                                 presented in this paper. This method is specifically designed for
+   Table 10 presents a comparative analysis of the welding path plan­                  medium-thick plate and leverages 3D object detection technology. The
+ning efficiency between the two methods for the two categories of
+medium-thick plate workpieces. In particular, the teaching-playback
+
+
+Table 8
+The endpoint coordinates of the welding path obtained by the proposed method.
+  Points              X(mm)
+                      ̂                      Y(mm)
+                                             ̂                      Z(mm)
+                                                                    ̂
+
+  P1
+  ̂                   811.662               − 433.200               798.379
+  P2
+  ̂                   811.676               − 433.851               1139.515
+  P3
+  ̂                   512.849               − 432.478               1139.922
+  P4
+  ̂                   471.573               − 137.905               1140.023
+  …                   …                     …                       …
+  P 47
+  ̂                   334.981               − 218.983               676.242
+  P 48
+  ̂                   334.467               –233.798                676.780
+  P 49
+  ̂                   324.500               − 234.021               676.494
+  P 50
+  ̂                   334.716               –233.852                772.529
+
+
+
+Table 9
+The front-end coordinates of the welding torch corresponding to the endpoint of
+the welding path obtained by robot teaching-playback.
+  Points              X(mm)                 Y(mm)                   Z(mm)                        Fig. 25. The distance error analysis of the two methods.
+
+  P1                  811.021               − 433.178               798.995
+  P2                  811.163               − 433.206               1140.087           Table 10
+  P3                  512.112               − 433.100               1140.229           The welding path planning efficiency of the two methods.
+  P4                  471.895               − 138.238               1140.312
+                                                                                        Case    Methods        Electrical transmission       The pressing plate of
+  …                   …                     …                       …
+                                                                                                               tower angle bracket           the frame filter press
+  P47                 335.190               − 219.605               677.093
+  P48                 335.162               − 234.386               677.154             1       Teaching-      About 6 min                   About 11 min
+  P49                 325.250               − 234.609               677.021                     playback
+  P50                 335.088               − 234.514               772.896             2       Our method     1 min 16sec                   2 min 12sec
+
+
+                                                                                  17
+Z. Liu et al.                                                                                                                             Measurement 252 (2025) 117365
+
+
+system is capable of conducting adaptive welding path planning for               References
+medium-thick plate workpieces, thereby achieving the desirable state of
+“no teaching-playback” and “no programming”. The primary contribu­                [1] H. Huo, S. Yang, L. Liu, P. Li, D. Huang, Overview of application status and key
+                                                                                      technologies of welding robot in China, Welded. Pipe Tube. 46 (5) (2023) 1–7.
+tions of this paper can be summarized as follows.                                 [2] X. Wang, Y. Shi, D. Ding, X. Gu, Double global optimum genetic algorithm–particle
+    (1) In this study, the 3D object detection model that leverages an                swarm optimization-based welding robot path planning, Eng. Optim. 48 (2) (2015)
+improved SA-SSD algorithm is established. The model integrates the                    299–316.
+                                                                                  [3] H. Fang, S. Ong, A. Nee, Robot path planning optimization for welding complex
+TripletAttention and EPSANet modules and introduces an innovative                     joints, Int. J. Adv. Manuf. Technol. 90 (2017) 3829–3839.
+3DMPDIoU loss function to enhance the regression calculation of the               [4] A. Rout, M. Dileep, G. Mohanta, B. Deepak, B. Biswal, Optimal time-jerk trajectory
+bounding box. These advancements enhance the capability of the model                  planning of 6 axis welding robot using TLBO method, Procedia Comput. Sci. 133
+                                                                                      (2018) 537–544.
+to extract endpoint features from the welding path of the medium-thick            [5] Y. Hou, T. Wang, J. Yue, Z. Jia, Path planning for dual-robot coordinate welding
+plate workpiece and improve the detection accuracy.                                   based on multi-objective genetic algorithm, Chin. J. Mech. Eng-En. 29 (16) (2018)
+    (2) An improved cubic spline interpolation method is proposed,                    1984–1989.
+                                                                                  [6] Q. Tang, L. Ma, D. Zhao, Y. Sun, Q. Wang, A dual-robot cooperative arc welding
+specifically tailored to medium-thick plate components with complex
+                                                                                      path planning algorithm based on multi-objective optimization, IFAC-
+weld types. This method effectively addresses the challenges associated               PapersOnLine. 56 (2) (2023) 3048–3053.
+with difficult welding path fitting for complex medium-thick plate                [7] T. Wang, Z. Xue, X. Dong, S. Xie, Autonomous intelligent planning method for
+workpieces.                                                                           welding path of complex ship components, Robotica 39 (3) (2021) 428–437.
+                                                                                  [8] T. Wang, L. Wang, D. Li, J. Cai, Y. Wang, Monte Carlo-based improved ant colony
+    (3) The efficiency and precision of the proposed method are sub­                  optimization for path planning of welding robot, J. King Saud Univ. Comput. Inf.
+stantiated through a comparative analysis of error and performance                    Sci. 35 (2023) 101603.
+metrics against alternative methodologies. The results show that                  [9] X. Zhou, X. Wang, Z. Xie, F. Li, X. Gu, Online obstacle avoidance path planning and
+                                                                                      application for arc welding robot, Robotics Comput. Integr. Manuf. 78 (2022)
+compared with the teaching-playback method, the proposed method                       102413.
+significantly improves the efficiency and adaptability of robot welding          [10] X. Zhou, X. Wang, Z. Xie, J. Gao, F. Li, X. Gu, A Collision-free path planning
+path planning for medium-thick plate workpieces under the premise of                  approach based on rule guided lazy-PRM with repulsion field for gantry welding
+                                                                                      robots, Robotics Auton. Syst. 174 (2024) 104633.
+ensuring the accuracy requirements.                                              [11] X. Wang, J. Gao, X. Zhou, X. Gu, Path planning for the gantry welding robot system
+    The proposed method leverages 3D industrial cameras to acquire                    based on improved RRT*, Robotics Comput. Integr. Manuf. 85 (2024) 102643.
+point cloud data, which is susceptible to interference from ambient light        [12] Q. Guo, Z. Yang, J. Xu, Y. Jiang, W. Wang, Z. Liu, W. Zhao, Y. Sun, Progress,
+                                                                                      challenges and trends on vision sensing technologies in automatic/intelligent
+conditions. In our forthcoming research, we intend to address and                     robotic welding: State-of-the-art review, Robotics Comput. Integr. Manuf. 89
+optimize this particular challenge.                                                   (2024) 102767.
+                                                                                 [13] Z. Wang, The active visual sensing methods for robotic welding: review, tutorial,
+                                                                                      and prospect, IEEE Trans. Instrum. Meas. 73 (2024) 1–19.
+CRediT authorship contribution statement                                         [14] F. Xu, Y. Xu, H. Zhang, S. Chen, Application of sensing technology in intelligent
+                                                                                      robotic arc welding: A review, J. Manuf. Process. 79 (2022) 854–880.
+    Zongmin Liu: Supervision, Data curation, Conceptualization. Jie Li:          [15] L. Yang, Y. Liu, J. Peng, Advances techniques of the structured light sensing in
+                                                                                      intelligent welding robots: a review, Int. J. Adv. Manuf. Technol. 110 (2020)
+Writing – original draft, Methodology. Changcheng Shi: Visualization,                 1027–1046.
+Validation. Lei Qin: Visualization, Validation. Shanshan Yang: Writing           [16] X. Wang, Z. Xie, X. Zhou, J. Gao, F. Li, X. Gu, Adaptive path planning for the gantry
+– review & editing, Supervision. Ning Liu: Writing – review & editing,                welding robot system, J. Manuf. Processes. 81 (2022) 386–395.
+                                                                                 [17] C. Wu, P. Yang, T. Lei, D. Zhu, Q. Zhou, S. Zhao, A teaching-free welding position
+Investigation. Peng Shi: Writing – review & editing, Supervision,                     guidance method for fillet weld based on laser vision sensing and EGM technology,
+Conceptualization.                                                                    Optik 262 (2022) 169291.
+                                                                                 [18] W. Fang, L. Ding, X. Tian, F. Zheng, A robot welding path planning and automatic
+                                                                                      programming method for open impeller, Int. J. Adv. Manuf. Technol. 124 (2022)
+Declaration of competing interest                                                     1639–1650.
+                                                                                 [19] Y. He, Y. Xu, Y. Chen, H. Chen, S. Chen, Weld seam profile detection and feature
+                                                                                      point extraction for multi-pass route planning based on visual attention model,
+    The authors declare that they have no known competing financial                   Robotics Comput. Integr. Manuf. 37 (2016) 251–261.
+interests or personal relationships that could have appeared to influence        [20] C. Liu, J. Shen, S. Hu, D. Wu, C. Zhang, H. Yang, Seam tracking system based on
+                                                                                      laser vision and CGAN for robotic multi-layer and multi-pass MAG welding, Eng.
+the work reported in this paper.                                                      Appl. Artif. Intell. 116 (2022) 105377.
+                                                                                 [21] F. Xu, Z. Hou, R. Xiao, Y. Xu, Q. Wang, H. Zhang, A novel welding path generation
+Acknowledgments                                                                       method for robotic multi-layer multi-pass welding based on weld seam feature
+                                                                                      point, Measurement 216 (2023) 112910.
+                                                                                 [22] Y. Geng, Y. Zhang, X. Tian, L. Zhou, A novel 3D vision-based robotic welding path
+    This work is supported by grants of the Chongqing Technology                      extraction method for complex intersection curves, Robotics Comput. Integr.
+Innovation and Application Development Special Key Project (No:                       Manuf. 87 (2024) 102702.
+                                                                                 [23] Y. Geng, Y. Zhang, X. Tian, X. Shi, X. Wang, Y. Cui, A novel welding path planning
+cstc2021jscx-gksbX0030), the Scientific and Technological Research                    method based on point cloud for robotic welding of impeller blades, Int. J. Adv.
+Program of Chongqing Municipal Education Commission (No:                              Manuf. Technol. 119 (2022) 8025–8038.
+KJQN202200826) and the Graduate Scientific Research and Innovation               [24] W. Guo, X. Huang, B. Qi, X. Ren, H. Chen, X. Chen, Vision-guided path planning
+                                                                                      and joint configuration optimization for robot grinding of spatial surface weld
+Foundation of Chongqing Technology and Business University (No:                       beads via point cloud, Adv. Eng. Inform. 61 (2024) 102465.
+yjscxx2023-211-52).                                                              [25] L. Yang, Y. Liu, J. Peng, Z. Liang, A novel system for off-line 3D seam extraction
+                                                                                      and path planning based on point cloud segmentation for arc welding robot,
+                                                                                      Robotics Comput. Integr. Manuf. 64 (2020) 101929.
+Appendix A. Supplementary data                                                   [26] K. Huang, Z. Dong, J. Wang, Y. Fei, Weld bead segmentation using RealSense depth
+                                                                                      camera based on 3D global features and texture features of subregions, Signal.
+    Video display of medium-thick plate welding path planning. The                    Image. Video P. 17 (2023) 2369-2383.
+                                                                                 [27] Y. Zhang, Y. Geng, X. Tian, L. Zhou, Feature extraction and robot path planning
+electrical transmission tower angle bracket welding path planning video               method in 3D vision-guided welding for multi-blade wheel structures, Opt. Lasers
+link: https://youtu.be/Jgy6V5R9TEQ. The pressing plate of the frame                   Eng. 176 (2024) 108066.
+filter press welding path planning video link: https://youtu.be/                 [28] Y. Liu, Q. Tang, An approach to robot welding path autonomous planning of the
+                                                                                      intersection weldment based on 3D visual perception, Measurement 237 (2024)
+QohYIC1kVPs. Supplementary data to this article can be found online at                115227.
+https://doi.org/10.1016/j.measurement.2025.117365.                               [29] Y. Geng, Y. Zhang, X. Tian, X. Shi, X. Wang, Y. Cui, A method of welding path
+                                                                                      planning of steel mesh based on point cloud for welding robot, Int. J. Adv. Manuf.
+                                                                                      Technol. 116 (2021) 2943–2957.
+Data availability
+                                                                                 [30] Y. Geng, M. Lai, X. Tian, X. Xu, Y. Jiang, Y. Zhang, A novel seam extraction and
+                                                                                      path planning method for robotic welding of medium-thickness plate structural
+    No data was used for the research described in the article.                       parts based on 3D vision, Robotics Comput. Integr. Manuf. 79 (2023) 102433.
+
+
+                                                                            18
+Z. Liu et al.                                                                                                                                          Measurement 252 (2025) 117365
+
+[31] P. Chi, Z. Wang, H. Liao, T. Li, X. Wu, Q. Zhang, Towards new-generation of               [34] D. Misra, T. Nalamada, A. Arasanipalai, Q. Hou, Rotate to attend: convolutional
+     intelligent welding manufacturing: A systematic review on 3D vision measurement                triplet attention module, in, in: Proceedings of the 2021 IEEE Winter Conference on
+     and path planning of humanoid welding robots, Measurement 242 (2025) 116065.                   Applications of Computer Vision (WACV), 2021, pp. 3138–3147.
+[32] Z. Xiao, J. Gao, D. Wu, L. Zhang, Voxel grid down-sampling for 3D point cloud             [35] H. Zhang, K. Zu, J. Lu, Y. Zou, D. Meng, EPSANet: an efficient pyramid squeeze
+     recognition, Modul Mach Tool. Auto. Manuf. Tech. 11 (2021) 43–47.                              attention block on convolutional neural network, in: Proceedings of the 2022
+[33] C. He, H. Zeng, J. Huang, X. Hua, L. Zhang, Structure aware single-stage 3D object             Springer Asian Conference on Computer Vision (ACCV), 2023, pp. 541-557.
+     detection from point cloud, in, in: Proceedings of the 2020 IEEE/CVF Conference           [36] S. Ma, Y. Xu, MPDIoU: a loss for efficient and accurate bounding box regression,
+     on Computer Vision and Pattern Recognition (CVPR), 2020, pp. 11870–11879.                      2023, arXiv:2307.07662.
+                                                                                               [37] C. Tran, C. Lin, An Intelligent Path Planning of Welding Robot Based on
+                                                                                                    Multisensor Interaction, IEEE Sens. J 23 (2023) 8591–8604.
+
+
+
+
+                                                                                          19
+

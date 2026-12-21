@@ -1,0 +1,651 @@
+           2016 IEEE International Conference on Robotics and Automation (ICRA)
+           Stockholm, Sweden, May 16-21, 2016
+
+
+
+
+                                      Integrated On-line Robot-camera Calibration
+                                               and Object Pose Estimation
+                                                               Karl Pauwels and Danica Kragic
+
+
+              Abstract— We present a novel on-line approach for extrinsic                A                                    B
+           robot-camera calibration, a process often referred to as hand-
+           eye calibration, that uses object pose estimates from a real-time
+           model-based tracking approach. While off-line calibration has
+           seen much progress recently due to the incorporation of bundle
+           adjustment techniques, on-line calibration still remains a largely
+           open problem. Since we update the calibration in each frame,
+           the improvements can be incorporated immediately in the pose
+           estimation itself to facilitate object tracking. Our method does
+           not require the camera to observe the robot or to have markers
+                                                                                         C                                    D
+           at certain fixed locations on the robot. To comply with a limited
+           computational budget, it maintains a fixed size configuration                                                                          1
+
+           set of samples. This set is updated each frame in order to                                                                      77         312
+           maximize an observability criterion. We show that a set of size
+           20 is sufficient in real-world scenarios with static and actuated                                                                    499    811
+           cameras. With this set size, only 100 microseconds are required
+           to update the calibration in each frame, and we typically achieve                                                            934
+           accurate robot-camera calibration in 10 to 20 seconds. Together,
+           these characteristics enable the incorporation of calibration in
+           normal task execution.                                                     Fig. 1. Our approach improves the robot-camera calibration (green in
+                                                                                      A–C), in an on-line fashion by tracking natural objects in real-time (blue
+                                 I. INTRODUCTION                                      in A–C). While the object is moved (blue trajectory in D), a fixed size
+                                                                                      configuration set is updated to maximize the observability of the calibration
+              To enable a robot to interact with objects observed by a                parameters. (D) shows the final set labeled by frame number with example
+           camera, and to learn from these interactions, it is invaluable             corresponding images in (A–C). The Supplemental Material Video, available
+           to know the pose of the camera in the robot’s reference                    at https://youtu.be/Te_bMIK2TPs, shows the evolution of the
+                                                                                      calibration and configuration set over time.
+           frame. This allows for the robot to situate perceived objects
+           with respect to itself, as illustrated in Fig. 1. The camera pose
+           can be obtained using a robot-camera calibration procedure,
+           often referred to as hand-eye calibration. Typically such                  cameras to the robot, or even for the robot itself to pick up
+           calibration requires a time-intensive procedure in which first             a task-specific camera and put it back after completing the
+           a fixed sequence of robot configurations are determined                    task. The flexible use of multiple cameras can also simplify
+           and executed while a video is recorded. This video is                      object pose estimation [1] and arises naturally in multi-
+           then processed off-line with a vision-based pose estimation                agent collaboration scenarios. An efficient on-line approach
+           method in order to detect the pose of a calibration object or              to camera calibration can be extremely useful in all these
+           markers attached to the robot. Finally a batch optimization                situations.
+           is performed to determine the calibration parameters. The                     If the calibration can be fully integrated with other on-
+           hand-eye calibration problem is not simply a pose estimation               line visual processing, such as object pose estimation, the
+           problem since both the position or pose of the calibration                 calibration procedure can be simplified and become an
+           object and the camera pose with respect to the robot are                   inherent part of the task execution itself, alleviating the
+           unknown. So as a side product of the calibration, the object’s             need for a specific calibration process. Current state-of-the-
+           pose or position in world coordinates is obtained as well.                 art methods still require around five minutes for a complete
+              In many real-world situations, the camera pose relative                 calibration [2] and are therefore not directly applicable to on-
+           to the robot may change over time due to changing tem-                     line calibration, where only a few milliseconds are available
+           perature, humidity, or due to a contact or collision with                  in each frame to incorporate the new information.
+           the environment. It may also be necessary to quickly add                      Speed is critical for integrating pose tracking and cali-
+                                                                                      bration, and to allow both to complement each other. Our
+             The authors are with the Computer Vision and Active Perception
+           Lab, Center for Autonomous Systems, School of Computer Science and         proposed method achieves this by using a simplified problem
+           Communication, KTH Royal Institute of Technology, Stockholm, Swe-          formulation and by leveraging a model-based pose estimation
+           den, {kpauwels,dani}@kth.se. The authors gratefully acknowl-               method. We also propose to limit the amount of samples used
+           edge the European projects RoboHow (FP7-ICT-288533) and RobDREAM
+           (H2020-645403). The GPUs used for this research were donated by the        for calibration, and to select useful samples on-line based on
+           NVIDIA Corporation.                                                        an observability measure, as illustrated in Fig. 1.
+
+           978-1-4673-8026-3/16/$31.00 ©2016 IEEE                                 2332
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:19:20 UTC from IEEE Xplore. Restrictions apply.
+              The model-based pose estimation method used in our                      its approximate location needs to be known. Typically this
+           approach enables the use of everyday objects for calibration               involves markers attached to the robot. These methods cannot
+           and fully integrating the procedure in normal task execution.              be used in on-line scenarios that involve static objects in
+           It also allows for the use of more sophisticated calibration               unknown positions, or where the robot is executing a specific
+           objects and powerful matching approaches to simplify de-                   task.
+           tecting and tracking of these patterns.                                       There has been some work on on-line camera registra-
+                                                                                      tion [6], [13] but here the marker pose with respect to the
+                                 II. RELATED WORK                                     robot is assumed to be known, and only the rigid camera
+              The calibration problem considered in this work becomes                 to body transform is estimated and filtered over time. The
+           much simpler if the pose of the robot can be observed                      term on-line has also been used in the context of hand-
+           directly from the camera. It is then straightforward to map                eye calibration but referring to the use of natural scene
+           the camera into the robot’s reference frame. Although much                 features to estimate the camera motion, using structure-from-
+           progress has been made on this problem [3]–[5], visual                     motion rather than object pose estimation methods [14]. Such
+           robot pose estimation is still very difficult. The problem                 natural scene feature tracking is less robust in the small
+           can be somewhat simplified by attaching markers to the                     object tracking scenario shown in Fig. 1. Apart from using a
+           robot [2], [6], [7] but this may not always be feasible and it             formulation similar to the early work on hand-eye calibration,
+           is still difficult to estimate the 3D position of the marker               in that work the configuration set still consists of pairs of
+           in the camera frame accurately. For this reason, the less                  observations that need to cover the configuration space. The
+           informative 2D image projection of the marker is typically                 problem of how to exploit a steady stream of trajectory
+           used in the error formulation. Even with markers applied, the              information is not dealt with by these methods.
+           poses of the markers with respect to the robot still need to                  We integrate our calibration method with a real-time
+           be determined and this also requires a hand-eye calibration                model-based pose estimation method. It is critical that the
+           method.                                                                    calibration has minimal computational requirements. We
+              The classical methods for hand-eye calibration use a set                show that we require only 100 microseconds per frame. This
+           of configurations consisting of two frames: the object pose                allows us to improve the accuracy in an on-line fashion and
+           in the camera frame, and the robot frame of the last link                  arrive at highly accurate results in less than 20 seconds.
+           on which the camera is mounted. The relation between the
+                                                                                                           III. METHODOLOGY
+           camera and robot can then be obtained by exploiting multiple
+           pairs of such observations [8], [9]. These methods are non-                   Our approach relies on a real-time interaction between
+           iterative and very fast, but formulate the error in terms of               calibration and model-based object pose estimation. The
+           pose, which requires an arbitrary weighting between the                    object motion, estimated in the camera frame, is correlated
+           translation and rotation components. Classical approaches                  with the motion of robot parts, as obtained from forward
+           also impose certain requirements on the configuration set                  kinematics. We consider the two common scenarios depicted
+           which makes it difficult to apply them in an on-line fashion.              in Fig. 2 where the camera can be either actuated (A) or static
+           These approaches however are still used to provide initial                 (B). The calibration is updated every frame in our method
+           estimates for the more recent iterative approaches. The latter             so that the improvements can be immediately exploited in
+           minimize a feature reprojection error in a similar way as                  the object pose estimation. This allows for a more accurate
+           bundle adjustment approaches in computer vision [2], [7],                  prediction of the object motion in response to the robot
+           [10]. Our approach here relates to bundle adjustment in that               motion. The improved object pose estimates in turn help to
+           the scene structure is part of the parameter space. However,               further improve the estimated calibration. We first give a brief
+           instead of the 2D image position of a detected marker, we                  overview of our pose estimation method. We then present
+           use the 3D position of the calibration object, as provided by              our proposed formulation of and solution to the calibration
+           a model-based pose estimation method. This simplifies the                  problem, and explain how this can be accomplished on-line
+           error formulation. We do not aim to do a full calibration of               and with minimal computational effort.
+           the camera’s intrinsics and lens distortion since these factors            A. Model-based Pose Estimation
+           are independent of the problem studied here. The simplified
+           error function allows us to easily formulate the Jacobian so                 We rely on our previous work1 to estimate the pose of
+           that we do not have to resort to costly numerical estimation               known objects in the scene [1], [15]. This model-based
+           methods as done by the recent approaches [2], [10].                        approach computes and integrates a variety of visual cues in
+              Recently there has also been work focusing specifically                 order to estimate and track the 6-DOF pose of multiple rigid
+           on the problem of selecting a set of configurations that                   objects in real-time. It exploits different motion and depth
+           maximizes the accuracy of the calibration while minimizing                 cues, as well as visual feature descriptors. The objects are
+           the calibration time [7], [11], [12]. These works do not                   represented by textured meshes, which allows the method to
+           consider on-line calibration and instead generate a batch                  synthesize images according to currently hypothesized object
+           of configurations that is checked for marker visibility and                poses, see Fig. 3B. The pose is then updated to minimize
+           collision-free, and then subsample this batch before execut-                 1 ROS-module available at https://github.com/karlpauwels/
+           ing it on the robot. In order to evaluate marker visibility,               simtrack
+
+
+                                                                                  2333
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:19:20 UTC from IEEE Xplore. Restrictions apply.
+                 A      actuated camera - object static in world                           B   static camera - object static in gripper tool frame
+
+                                                      A
+
+
+                                                          C
+                                                                                                                                                  O
+
+                                                                                                   C                               G
+
+                                                     O
+
+
+
+                                         W                                                                                       W
+
+
+           Fig. 2. Coordinate frames referred to in the (A) actuated and (B) static camera scenarios: A = arm, C = camera, O = calibration object, W = world or
+           robot, and G = gripper tool frame. In scenario (A) the goal of the calibration procedure is to estimate the transform between camera and arm, TAC , and
+           in scenario (B) the goal is to estimate the transform between camera and world, TW C .
+
+
+             A    object and robot pose           B predicted object appearance               We don’t distinguish between robot and world frames
+                                                                                           since the robot is assumed static in the world, only its arms
+                                                                                           move. In the first scenario, Fig. 2A, we assume that the
+                                                                                           object’s pose is static with respect to the world frame (W ),
+                                                                                           whereas in the second we assume it is static with respect to
+                                                                                           the gripper tool frame (G). The derivation proceeds in the
+                                                                                           same way in both cases. In this section we focus only on
+                                                                                           the actuated camera scenario, but we elaborate more on the
+                                                                                           static scenario in Section IV-C.
+           Fig. 3. (A) Blue outline shows the object pose as estimated through vision-        The arm frame (A) is on the last link to the camera and
+           based pose estimation and green outline shows the robot pose as obtained        there thus exists an unknown static transformation TAC that
+           from the joint angle measurements. (B) Object appearance as predicted from      connects the camera to the robot. For each image frame i
+           the estimated object pose and a textured wireframe model of the object. The
+           texture is overlaid in green and does not contain the specular reflections in   of the video sequence, the visual object tracker provides us
+           (A). The region occluded by the robot is also correctly discarded.              with the calibration object’s 3D position in the camera frame,
+                                                                                           piC . We also obtain the arm pose, TiW A , from the joint angle
+                                                                                           measurements and forward kinematics. Since the object’s
+           the difference between the actual observed image and this                       unknown position in the world frame, pW , is assumed static,
+           synthesized image. Since the robot motion is known, this                        we can express the 3D measurement error in the camera
+           prediction can be improved with improved calibration accu-                      frame as follows:
+           racy. The method can also incorporate mesh models of the
+           robot itself in the scene when synthesizing the images. The                                     ei = piC − TCA TiAW pW .                           (1)
+           more accurate the calibration, the more precise robot-object
+                                                                                           The unknowns are TCA = T−1        AC and pW and appear as
+           occlusions can be predicted. This is especially relevant in the
+                                                                                           a product in the error function. Note that additional static
+           static camera scenario of Fig. 2B where the calibration object
+                                                                                           scene information does not directly help in disambiguating
+           is occluded by the gripper, see also Fig. 3. The estimated
+                                                                                           the problem since for every additional measurement pC
+           object pose and the robot pose from forward kinematics
+                                                                                           an additional variable pW needs to be estimated. Instead,
+           are shown in Fig. 3A and the predicted object appearance
+                                                                                           measurements need to be combined across multiple frames to
+           is overlaid in green in Fig. 3B. The more accurate the
+                                                                                           resolve the calibration problem. For simplicity, and as com-
+           calibration, the better the gripper occlusion can be predicted
+                                                                                           monly done in this work [11], we assume that the joint angle
+           and accounted for.
+                                                                                           errors are negligible and that the TiAW , obtained through
+           B. Robot-camera Calibration                                                     the forward kinematics, are exact. Assuming Gaussian noise
+                                                                                           in the measurements piC , we can obtain the maximum
+              For simplicity, we only use the estimated 3D position
+                                                                                           likelihood estimates as the solution to the following least-
+           of the calibration object in our calibration method, and not
+                                                                                           squares problem:
+           its orientation. Since orientation and position are measured
+           in different units, it is difficult to appropriately scale their
+                                                                                                                  X
+                                                                                                        F (θ) =       ei ⊤ ei = f (θ)⊤ f (θ) ,       (2)
+           influence on the error.                                                                                  i
+
+
+                                                                                       2334
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:19:20 UTC from IEEE Xplore. Restrictions apply.
+           where                                        ⊤                            each sample is weighted by the inverse distance. So instead
+                                f (θ) = e1 ⊤ . . . en ⊤
+                                       
+                                                           ,                   (3)    of minimizing (2) directly, we use the weighted version:
+           and the parameter space θ = {TCA , pW }. The error                                                       ew
+                                                                                                                     i = w i ei ,                       (14)
+           function is highly nonlinear as it involves products of the
+           unknown parameters. To find the least-squares estimate, we                 where wi = 1/z(piC ) with z(p) the depth-component of
+           can linearize f using the Jacobian J(θ̃) = δθ  δf
+                                                             (θ̃) at the              p. Note that this is easier than formulating the projection
+           linearization point θ̃:                                                    in (2) and is made possible due to the availability of 3D
+                                                                                      object position information. This weighting can also be used
+                        f (θ) = f (θ̃ + ∆θ) ≈ f (θ̃) + J(θ̃)∆θ .               (4)    to incorporate other sources of reliability information, or to
+                                                                                      implement an iteratively reweighted least-squares procedure
+           To facilitate the derivation of the Jacobian we first expand
+                                                                                      that can handle large outliers in the pose estimation [16].
+           the measurement error (1) as follows:
+                  ei = piC − RCA RiAW pW + tiAW − tCA ,
+                                                       
+                                                                     (5)              C. On-line Calibration
+                                                                                         In order to perform the calibration on-line with a limited
+           with R and t the rotation matrix and translation vector.                   computational budget, we maintain and optimize a fixed size
+           Note that we freely interchange here between homogeneous                   set of samples over time. We refer to this as the configuration
+           and Cartesian coordinates. It can now be seen that each                    set, S, in the remainder. Each sample j in this set consists
+           measurement contributes to the Jacobian in the following                   of the estimated object pose in the camera frame, pjC , and
+           way:                                                                       the arm pose obtained through forward kinematics, TjAW . At
+                              δei                                                     each time instance, the newly arriving sample is evaluated
+                                   = −RCA RiAW ,                     (6)
+                             δpW                                                      against all other samples in the configuration set in order
+                              δei                                                     to greedily maximize an observability index. In accordance
+                                   = −I3 .                           (7)              with [7], [12] we use the following index:
+                             δtCA
+           Regarding the rotation update, we express the Jacobian in                                                n1
+                                                                                                              nc        c
+
+           terms of the incremental rotation, linearized using the small-                                                        1
+                                                                                                              Y
+                                                                                                       Ω =  σj  (nr )− 2 ,                     (15)
+           angle approximation of the rotation matrix:                                                              j
+                                 [ωCA ]×
+               ei (ωCA ) = −e       RCA piA + piC − tCA                        (8)    where σj are the singular values obtained from the Singular
+                         ≈ − (I3 + [ωCA ]× ) RCA piA + piC − tCA               (9)    Value Decomposition of the Jacobian J, and nr and nc the
+                         = RCA piA × ωCA + . . . ,
+                                   
+                                                                             (10)     number of rows and columns of the Jacobian, equal to three
+                                                                                      times the number of samples and nine respectively. This
+           where ω = [ωx , ωy , ωz ]⊤ corresponds to the incremental                  observability index can be computed efficiently using the
+           rotation axis and angle, and [ω]× is the skew-symmetric                    following:
+           matrix corresponding to the vector cross-product. We have                                      nc       q
+           compacted piA = RiAW pW +tiAW to condense the notation.
+                                                                                                          Y
+                                                                                                             σj = |J⊤ J| ,                   (16)
+           The partial derivative to the incremental rotation is now:                                           j
+                                δei                                                   where |A| is the determinant of A. Maximizing the observ-
+                                      = RCA piA × .
+                                                 
+                                                                    (11)
+                              δωCA                                                    ability index, or the product of the singular
+                                                                                                                             ⊤
+                                                                                                                                −1 values, is equal
+           The linearized error function can be used in a Gauss-Newton                to minimizing the Eigenvalues of J J          . The latter corre-
+           or Levenberg-Marquardt algorithm to iteratively update the                 sponds to the covariance matrix of the parameter estimates.
+           parameters:                                                                By maximizing the index, we thus reduce the uncertainty
+                                h            i−1                                      of the parameters. This determinant-based criterion has also
+                      ∆θ = − J(θ̃)⊤ J(θ̃)        J(θ̃)⊤ f (θ̃) .    (12)              been shown to result in the most precise calibration from a
+                                                                                      theoretical perspective [17].
+           At each iteration the incremental rotation matrix is obtained
+                                                                                         Our proposed approach for maximizing the observability
+           using the exponential map, and incorporated into the previous
+                                                                                      on-line is summarized in Algorithm 1. Starting from an
+           estimate at iteration k − 1 to obtain the new estimate at
+                                                                                      initial estimate of the calibration parameters, we fill up the
+           iteration k:                 k                                             configuration set with the samples corresponding to the first
+                              RkCA = e[ωCA ]× RCA
+                                                k−1
+                                                     .              (13)
+                                                                                      image frames and update the estimate and index. We discuss
+              So far we have ignored the reliability of the object                    the initial estimate in more detail in Section IV. For each new
+           pose estimates. The reliability in most visual 3D estimation               image frame, we evaluate the observability index obtained
+           methods is inversely proportional to distance from the camera              by replacing each sample from the set with the new sample,
+           since a larger triangulation baseline is obtained the closer the           one sample at a time. We then perform the replacement for
+           object is to the image. Since we are dealing with a single                 the maximal index if it improves the index obtained in the
+           object here throughout the entire calibration sequence, we                 previous frame. We finally update the calibration estimate
+           simply perform a weighted least-squares optimization where                 and proceed with the next image frame.
+
+                                                                                  2335
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:19:20 UTC from IEEE Xplore. Restrictions apply.
+                                                                                                        computation time (in msec)
+             Algorithm 1: On-line updating the configuration set
+                                                                                                                                      1
+              Input: N : configuration set size, L: sequence length,
+                       initial estimate {T0CA , p0W },
+                       xt = {ptC , TtAW }:measurements at time t                                                                     0.5
+              Output: final estimate: {TL          L
+                                            CA , pW }
+              // initialization
+              for t = 1 to N do                                                                                                       0
+                                                                                                                                       0   20    40    60    80 100
+                  st = x t                                                                                                                  configuration set size
+                ∗
+              SN   = {s1 , . . . , sN }
+              // g() computes the observability index                                 Fig. 4. Computation times scale superlinearly with configuration set size.
+                                                                                      Accurate results can be obtained with as little as 20 configurations, and
+              Ω∗N = g(SN   ∗
+                             )                                                        require around 100 microseconds per frame.
+              // h() updates the calibration estimate
+              {TN        N
+                  CA , pW } = h (SN )
+                                        ∗
+
+              // on-line updating                                                     calibration. These times were obtained with a C++ imple-
+              for t = N + 1 to L do                                                   mentation running on a single core of an Intel Core i7-4790K
+                            ∗
+                  S∪ = St−1        ∪ xt                                               CPU. In the remainder we always used a configuration set
+                    ∗
+                  j = argmaxj g(S∪ \ sj )                                             of size 20, which only required 100 microseconds.
+                  Ω = g(S∪ \ sj ∗ )
+                  if Ω > Ω∗t−1 then                                                   B. Actuated Camera
+                       St∗ = S∪ \ sj ∗                                                   We first consider the scenario with a camera rigidly
+                       Ω∗t = Ω                                                        attached to the robot as shown in Fig. 2A. For this example
+                       {TtCA , ptW } = h (St∗ )                                       we used the left arm camera of the PR2 robot. The calibration
+                  else                                                                object is assumed static in the scene. Determining whether
+                       St∗ = St−1 ∗
+                                                                                      or not this is actually the case is outside the scope of this
+                       Ω∗t = Ω∗t−1                                                    work.
+                                                                                         For initialization, we set pW = [0, 0, 0]⊤ and randomly
+                                                                                      displaced TCA from the PR2’s factory calibration, which is
+                                                                                      not very accurate, according to a randomly generated rigid
+                                 IV. EXPERIMENTS                                      transform with translation magnitude of one meter and a
+              This section contains real-world calibration results ob-                rotation angle of 90 degrees applied to a random rotation
+           tained in the actuated and static camera scenarios. Although               axis. This initial configuration is shown in Fig. 5A, overlaid
+           we do not consider algorithm initialization in this work, we               in green, and is clearly far from the solution. Since we used
+           have found the method to be very robust to large errors in the             a configuration set of size 20, the first estimate relied on the
+           initialization values. In the examples below we initialize the             first 20 frames. This already greatly improved the estimate,
+           algorithm randomly and far from the solution. It is usually                see Fig. 5B, but the hand and base were still misaligned.
+           easy to obtain a rough initial guess, or to improve upon a                 We continued by manually moving the camera above and
+           previous calibration. In the absence of any prior knowledge                away from the object. The final estimate of the complete
+           about the setup, a classical hand-eye calibration method can               camera path over the course of the calibration is illustrated
+           also be used for initialization.                                           in Fig. 6B. This figure also highlights the camera positions
+              We also attempted a comparison with an iterated extended                that were part of the final configuration set. Note how this
+           Kalman filter using the measurement function Jacobian as                   set efficiently summarizes the camera’s trajectory, and retains
+           derived above (6),(7),(11). This problem is hard since mul-                frames that correspond to widely-separated configurations.
+           tiple configurations are required in order to fully observe                Interestingly, the final configuration typically contains short
+           the state and the problem is highly nonlinear. Due to the                  subsequences. This can be related to the critical factors
+           linearization, the filter quickly diverged, unless the initial             and criteria for improving hand-eye calibration accuracy
+           state estimate was very close to the solution. The nonlinearity            identified in [18]. One of the criteria states that small
+           of the problem appears better represented in the set of                    translational movements of the hand can improve the error
+           configurations maintained by our method.                                   in the translation component of the calibration [19].
+                                                                                         Fig. 6A contains the evolution of the root mean squared
+           A. Computational Requirements                                              error (RMSE) of the error function (2), evaluated over the
+              The computation time of the observability index (16)                    entire sequence, together with the observability index (16).
+           scales linearly with increasing configuration set size, but                The RMSE is computed using the weighted version (14), but
+           since it needs to be evaluated for each sample in the set,                 the weights are normalized, so that the error still corresponds
+           the combined effect is superlinear. Very little time is actually           to a distance measure. The measurements are only shown
+           required with a small number of configurations, as illustrated             in Fig. 6A when the configuration set is updated. The
+           in Fig. 4. Even when maintaining 100 configurations, only                  RMSE quickly drops below one centimeter. For comparison,
+           around one millisecond is required per frame to update the                 we also show the RMSE using an exhaustive estimation
+
+                                                                                  2336
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:19:20 UTC from IEEE Xplore. Restrictions apply.
+             A           frame 1                  B           frame 20                   C         frame 172                   D          frame 721
+
+
+
+
+             E           frame 1                  F           frame 20                   G         frame 250                   H          frame 960
+
+
+
+
+             I                              frame 1                                      J                            frame 939
+
+
+
+
+           Fig. 5. Snapshots from the on-line calibration procedure applied to real-world sequences involving an actuated camera (A–D), a static camera on the robot
+           (E–H), and a static camera external to the robot (I–J). The robot’s right arm is not shown in panel (J) since it was broken at the time of the experiment
+           and the joint encoder offsets were unknown. The full sequences are shown in the Supplemental Material Video.
+
+
+
+           that incorporates all measurements up to the current frame,                   C. Static Camera
+           see solid line in Fig. 6A, and which can be considered                           The second scenario requires a static camera, either con-
+           optimal for this problem. The proposed on-line estimation                     nected to or external to the robot, to be calibrated with
+           behaves very similar to the exhaustive estimation, but uses                   respect to the robot. This can be accomplished by rigidly
+           far fewer computational resources. The observability measure                  attaching the calibration object to the robot, as illustrated in
+           stabilizes after about 400 frames. This stabilization can                     Fig. 2B, and presenting it to the camera in various poses.
+           be detected and used as a stopping criterion, but we did                      Since the object is now being moved by the robot, it is
+           not consider this in this work. Note also how larger gaps                     no longer static in the world frame, as in the actuated
+           occur later in the sequence indicating that the calibration                   camera scenario. It is however static with respect to the robot
+           is stabilizing and the configuration set does not require                     gripper. Using the frames illustrated in Fig. 2B we can thus
+           further updates. After frame 800, the new samples no longer                   reformulate the (unweighted) measurement error as:
+           improve the observability. We show two more frames from
+           the sequence in Fig. 5C,D. Fig. 5C shows the improvements                                         ei = piC − TCW TiW G pG .                        (17)
+           after about six seconds, and Fig. 5D shows the end of the                     This has exactly the same form as (1) with regard to
+           sequence, where the calibration has stabilized. The latter                    parameters and measurements, and also the Jacobian can
+           shows how both the gripper and robot base and body are                        be derived in the same way by replacing the corresponding
+           very accurately projected in the image. It also shows the high                frames.
+           dynamic range over which the pose estimation algorithm can                       We show results for two different setups in this section.
+           track the object. The evolution of tracking and calibration for               In the first we used the PR2’s head-mounted Kinect camera
+           the entire sequence is shown in the Supplemental Material                     and considered it static, see Fig. 5E–H. We did not use the
+           Video.                                                                        depth signal for object tracking to make the results more
+                                                                                         comparable across the different experiments. For the second
+
+                                                                                    2337
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:19:20 UTC from IEEE Xplore. Restrictions apply.
+                      A             arm camera RMSE and observability                                                      B          arm camera path and ﬁnal conﬁguration
+
+                             0.1                                                0.6
+
+
+                          0.08
+                                                                                                                           0.9            722          768
+
+
+
+
+                                                                                          observability index
+                                                                                                                                          720
+                                                                                0.4
+
+
+
+
+                                                                                                                Z (in m)
+            RMSE (in m)
+
+
+
+
+                          0.06                                                                                             0.8             694                                                                 71
+                                                                                                                                                                                                               70
+                                                                                                                                                                                                               69
+                                                                                                                                                                                                               68
+                                                                                                                                           692
+                                                                                                                                                                                                                  170
+                                                                                                                                                                                                                  171
+                                                                                                                                                                                                                  172
+                                                                                                                                                                                                                  173
+                                                                                                                                                                                                        310
+                                                                                                                                                                                                        311
+                                                                                                                                                                                                        312
+                                                        RMSE online                                                        0.7
+                          0.04                                                                                                                                                                    391
+                                                                                                                                                                                                  390
+                                                                                                                                                                                                  389
+                                                                                                                                                                                                  388
+                                                        RMSE exhaustive         0.2
+                                                        observability                                                                0.2                                                                             0
+                          0.02                                                                                                                                                                           0.2
+                                                                                                                                                       0.4                                  0.4
+                                                                                                                                                                         0.6
+                                                                                                                            X (in m)                                                          Y (in m)
+                               0                                               0
+                                0        200     400       600    800        1000
+                                                  frame index
+
+                      C             head camera RMSE and observability                                                     D                    object path and ﬁnal conﬁguration
+
+                             0.1                                                0.5
+                                                                                                                                                               846
+
+                          0.08                                                  0.4                                                       0.9
+                                                                                                                                                                                            766
+                                                                                                                                                                                            767
+                                                                                                                                                                                            768
+                                                                                                                                                                                            769
+                                                                                                                                                                                            770
+                                                                                          observability index
+
+
+
+
+                                                                                                                                          0.8                232
+                                                                                                                                                               224
+            RMSE (in m)
+
+
+
+
+                          0.06                                                  0.3
+                                                                                                                               Z (in m)
+
+                                                                                                                                                                                447
+                                                                                                                                                                                446
+                                                                                                                                          0.7                                   445
+                                                                                                                                                                                                  960
+                                                                                                                                                                                                  959
+                                                        RMSE online
+                          0.04                                                  0.2
+                                                        RMSE exhaustive                                                                   0.6
+                                                        observability                                                                                                                    390
+                                                                                                                                                                               338     545
+                                                                                                                                                                                       544
+                                                                                                                                                                                       543
+                          0.02                                                  0.1                                                       0.5                                    47
+                                                                                                                                                                                 46
+
+
+                                                                                                                                          0.4                                                                 0.2
+                               0                                               0                                                                                                                         0
+                                0        200     400       600    800        1000                                                          0.1              0 −0.1 −0.2 −0.3                         −0.2
+                                                  frame index                                                                                                Y (in m)                                     X (in m)
+
+                     E             external camera RMSE and observability                                                  F                    object path and ﬁnal conﬁguration
+
+                              0.1
+                                                                                                                                                      1.8
+                                                                                                                                                                                      958
+                                                                                                                                                                                      957
+                                                                                                                                                                                      954
+                                                                                                                                                                                      953
+                                                                                                                                                                                      950
+                             0.08                                              0.2                                                                    1.6
+                                                                                     observability index
+
+
+
+
+                                                                                                                                                      1.4
+               RMSE (in m)
+
+
+
+
+                             0.06
+                                                                                                                                           Z (in m)
+
+
+
+
+                                                                                                                                                                         816
+                                                       RMSE online
+                                                                                                                                                      1.2                                      406
+                                                                                                                                                                                               407
+                                                                                                                                                                                               408
+                                                       RMSE exhaustive                                                                                                    727
+                             0.04                      observability           0.1                                                                                               587
+                                                                                                                                                       1
+                                                                                                                                                                     1           633
+                                                                                                                                                                                 634
+                                                                                                                                                                                 635
+                                                                                                                                                                                 636
+                             0.02                                                                                                                                                483
+                                                                                                                                                                                 484
+                                                                                                                                                                                 485
+                                                                                                                                                                                 486
+                                                                                                                                                      0.8
+
+                                                                                                                                                 −0.2        0 0.2 0.4                              −0.2
+                               0
+                                0        200     400       600    800
+                                                                              0
+                                                                            1000                                                                                                      0.4 0.2 0
+                                                  frame index                                                                                          X (in m)                              Y (in m)
+
+           Fig. 6. Calibration results using the PR2’s arm camera (A,B), head-mounted Kinect (C,D), and an external camera (E,F). (A,C,E) contain the evolution
+           of the RMSE for the on-line procedure and the exhaustive estimation (using all preceding frames), together with the observability measure. The RMSE is
+           always evaluated on the complete sequence. (B) Camera path for the actuated camera scenario together with the samples contained in the final configuration
+           set, as marked by the camera symbols and labeled with frame number. (D,F) Same as (B) for the static camera scenarios but showing the object pose
+           trajectory in the camera frame.
+
+
+                                                                                                 2338
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:19:20 UTC from IEEE Xplore. Restrictions apply.
+           setup we used a Logitech C920 HD webcam, mounted on                        available, and can extract calibration information from natu-
+           a tripod external to the robot, see Fig. 5I–J. This camera                 ral pose trajectories. This opens up the possibility to better in-
+           provided 1920×1080 resolution video at 30 Hz to the tracker.               tegrate calibration with task execution, e.g. by automatically
+              In the first setup, the initial state is again randomly dis-            switching to a calibration mode for the actuated cameras once
+           turbed with translation magnitude one meter and 90 degrees                 the scene is known to be static. This could be determined
+           rotation offset and, as illustrated in Fig. 5E, clearly far from           on the basis of an independent sensor, such as a static head
+           the solution. After accumulating the first 20 frames in the                camera. In turn, when an object is known to be grasped
+           initial configuration set, the estimate shown in Fig. 5F was               rigidly, e.g. based on tactile sensor feedback, a calibration
+           obtained. Although much more accurate, the projected grip-                 mode can be activated for the static cameras as well. Future
+           per pose was further off than in the previous scenario. The                work will concentrate on using the observability obtained
+           particular object used here is very reflective as can be seen              on-line to guide the robot motion itself towards regions that
+           in Fig. 5E,F. This highlights the importance of using a robust             are more likely to improve calibration.
+           object tracking framework for calibration. Fig. 6C shows the
+                                                                                                                   R EFERENCES
+           evolution of the RMSE and observability over the course
+                                                                                       [1] K. Pauwels and D. Kragic, “Simtrack: A simulation-based framework
+           of the sequence. The observability index again stabilizes                       for scalable real-time object pose detection and tracking,” in IEEE/RSJ
+           towards the end of the sequence and fewer updates occur later                   International Conference on Intelligent Robots and Systems, Hamburg,
+           in the sequence. Fig. 6D now shows the object path in the                       Germany, 2015, pp. 1300–1307.
+                                                                                       [2] O. Birbach, U. Frese, and B. Buml, “Rapid calibration of a multi-
+           camera frame, as estimated by the vision algorithm, with the                    sensorial humanoids upper body: An automatic and self-contained
+           camera symbols highlighting the object poses of the samples                     approach,” The International Journal of Robotics Research, vol. 34,
+           in the final configuration set. As before, the set compactly                    no. 4-5, pp. 420–436, Apr. 2015.
+                                                                                       [3] P. Hebert, N. Hudson, J. Ma, and J. Burdick, “Dual arm estimation
+           represents the trajectory of the calibration object over the                    for coordinated bimanual manipulation,” in ICRA, 2013, pp. 120–125.
+           entire sequence. Two more frames are shown in Fig. 5G,H                     [4] X. Gratal, C. Smith, M. Björkman, and D. Kragic, “Integrating 3D
+           acquired in the middle and at the end of the sequence. Both                     features and virtual visual servoing for hand-eye and humanoid robot
+                                                                                           pose estimation,” in 2013 13th IEEE-RAS International Conference on
+           show a precise alignment of the projected robot pose in the                     Humanoid Robots (Humanoids), Oct. 2013, pp. 240–245.
+           camera image. See the Supplemental Material Video for the                   [5] T. Schmidt, R. Newcombe, and D. Fox, “DART: Dense articulated
+           evolution of the calibration over the complete sequence.                        real-time tracking,” Proceedings of Robotics: Science and Systems,
+                                                                                           Berkeley, USA, 2014.
+              We also obtained highly accurate results in the second                   [6] N. Dantam, H. B. Amor, H. Christensen, and M. Stilman, “Online
+           setup with an external camera, see Fig. 5J. Fig. 5I contains                    camera registration for robot manipulation (presented),” in Interna-
+           the initial state, which was now randomly disturbed from                        tional Symposium on Experimental Robotics, 2014.
+                                                                                       [7] D. Maier, S. Wrobel, and M. Bennewitz, “Whole-body self-calibration
+           the zero position. The PR2’s right arm is not shown in                          via graph-optimization and automatic configuration selection,” in
+           Fig. 5J because it was broken at the time of the experiment.                    ICRA, May 2015, pp. 5662–5668.
+           This made it impossible to calibrate the joint encoder offsets              [8] R. Tsai and R. Lenz, “Real time versatile robotics hand/eye calibration
+                                                                                           using 3D machine vision,” in ICRA, Apr. 1988, pp. 554–561 vol.1.
+           and rely on the forward kinematics. Fig. 6E,F again show                    [9] K. Daniilidis, “Hand-Eye Calibration Using Dual Quaternions,” The
+           a similar evolution of the RMSE, observability, and object                      International Journal of Robotics Research, vol. 18, no. 3, pp. 286–
+           path during calibration.                                                        298, Mar. 1999.
+                                                                                      [10] V. Pradeep, K. Konolige, and E. Berger, “Calibrating a Multi-arm
+              Fig. 5 also demonstrates the usefulness of integrating                       Multi-sensor Robot: A Bundle Adjustment Approach,” in Experimen-
+           calibration and tracking for occlusion detection. At the initial                tal Robotics, O. Khatib, V. Kumar, and G. Sukhatme, Eds. Berlin,
+           state, Fig. 5F, it is difficult to correctly discard the region                 Heidelberg: Springer Berlin Heidelberg, 2014, vol. 79, pp. 211–225.
+                                                                                      [11] Y. Sun and J. Hollerbach, “Active robot calibration algorithm,” in
+           occluded by the gripper in tracking. In fact, the predicted                     ICRA, May 2008, pp. 1276–1281.
+           robot occlusion covers up a visible part of the object. We                 [12] H. Carrillo, O. Birbach, H. Taubig, B. Bauml, U. Frese, and J. Castel-
+           only consider occlusions later on in the calibration. Once                      lanos, “On task-oriented criteria for configurations selection in robot
+                                                                                           calibration,” in ICRA, May 2013, pp. 3653–3659.
+           the calibration is more accurate, Fig. 5G, the occluded region             [13] N. Dantam, H. B. Amor, H. Christensen, and M. Stilman, “Online
+           can be ignored and the grasped object can be tracked more                       multi-camera registration for bimanual workspace trajectories (pre-
+           easily.                                                                         sented),” in International Conference on Humanoid Robots, 2014.
+                                                                                      [14] N. Andreff, R. Horaud, and B. Espiau, “On-line hand-eye calibration,”
+                                                                                           in 3-D Digital Imaging and Modeling, 1999. Proceedings. Second
+                                  V. CONCLUSIONS                                           International Conference on, 1999, pp. 430–436.
+                                                                                      [15] K. Pauwels, L. Rubio, and E. Ros, “Real-time pose detection and
+              We have proposed a highly efficient on-line robot-camera                     tracking of hundreds of objects,” IEEE Transactions on Circuits and
+                                                                                           Systems for Video Technology, 2015.
+           calibration method that is embedded in a model-based pose                  [16] F. Mosteller and J. Tukey, Data analysis and regression: A second
+           estimation algorithm. Our approach is simple and can be                         course in statistics. Mass.: Addison-Wesley Reading, 1977.
+           used to calibrate actuated as well as static cameras. We                   [17] Y. Sun and J. Hollerbach, “Observability index selection for robot
+                                                                                           calibration,” in ICRA, May 2008, pp. 831–836.
+           have demonstrated experimentally that precise results can be               [18] R. Tsai and R. Lenz, “A new technique for fully autonomous and
+           obtained with a modular approach where intrinsic camera                         efficient 3D robotics hand/eye calibration,” IEEE Transactions on
+           calibration and pose estimation are performed separately                        Robotics and Automation, vol. 5, no. 3, pp. 345–358, June 1989.
+                                                                                      [19] J. Schmidt and H. Niemann, “Data Selection for Hand-eye Calibra-
+           from robot-camera calibration, as opposed to optimizing                         tion: A Vector Quantization Approach,” The International Journal of
+           all parameters simultaneously. Our approach allows using                        Robotics Research, vol. 27, no. 9, pp. 1027–1053, Sept. 2008.
+           everyday objects for calibration, provided their models are
+
+                                                                                  2339
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:19:20 UTC from IEEE Xplore. Restrictions apply.
+

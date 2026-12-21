@@ -1,0 +1,941 @@
+                                                             Journal of Manufacturing Processes 121 (2024) 233–245
+
+
+                                                                    Contents lists available at ScienceDirect
+
+
+                                                      Journal of Manufacturing Processes
+                                                          journal homepage: www.elsevier.com/locate/manpro
+
+
+
+
+A novel filling strategy for robotic multi-layer and multi-pass welding based
+on point clouds for saddle-shaped weld seams
+Mingzhen Rao a, Kai Liu a, Zhongxi Sheng b, Runquan Xiao a, Xiao Yang b, Wei Zhang c,
+Zhengbin Zhong c, Yang Lu a, Huabin Chen a, *
+a
+  Shanghai Key Laboratory of Materials Laser Processing and Modification, School of Materials Science and Engineering, Shanghai Jiao Tong University, Shanghai
+200240, China
+b
+  DEC Academy of Science and Technology CO., LTD., Chengdu 610000, China
+c
+  DEC Boiler CO., LTD., Zigong 643001, China
+
+
+
+
+A R T I C L E I N F O                                      A B S T R A C T
+
+Keywords:                                                  The saddle-shaped weld seam of the boiler header and tube-seat presents challenges such as low efficiency, high
+Robotic arc welding                                        labor intensity, poor post-welding consistency, and unstable quality. This paper developed a vision system based
+Multi-layer multi-pass welding                             on a laser 3D camera for scanning groove zones and reconstructing point clouds, enabling functionalities such as
+Saddle-shaped weld seam
+                                                           point cloud acquisition, feature extraction, and adaptive planning of weld passes on the saddle-shaped weld. The
+3D vision
+Path planning
+                                                           saddle-shaped weld was theoretically analyzed based on the three-dimensional digital model of the header pipe
+                                                           seat. We optimized the weld trajectory characteristic curve and designed a layer-by-layer filling strategy for
+                                                           abdomen pre-filling and welding around the pipe axis. The effectiveness of the saddle-shaped weld point cloud
+                                                           Trimmed Iterative Closest Point (Tr-ICP) algorithm was validated through the running time of the point cloud
+                                                           registration algorithm and evaluation of registration error scores, with precise registration Euclidean distance
+                                                           being within 0.2 mm. The Random Sample Consensus (RANSAC) algorithm was utilized to determine the main
+                                                           pipe and branch pipe axis parameters, obtaining the user coordinate system origin pose of the saddle-shaped
+                                                           weld on the actual workpiece through the point cloud transformation matrix. The three-dimensional point
+                                                           cloud was segmented, projected, and provided with the point direction equation for single point clouds per 2◦ .
+                                                           We extracted the saddle-shaped groove's upper and lower edge points, corrected the workpiece processing and
+                                                           assembly errors, and finally realized multi-layer and multi-pass adaptive robot welding of the saddle-shaped
+                                                           weld of the header and tube-seat. Experimental results demonstrate that this method offers valuable ideas and
+                                                           technical approaches for robot welding of complex space intersecting line curves. Our results have been verified
+                                                           for reliability in complex spatial weld seams, which is crucial to the development of intelligent robotic welding.
+
+
+
+
+1. Introduction                                                                                  Therefore, it is imperative to replace manual welding with robotic
+                                                                                                 welding for the manufacturing of critical boiler components, in order to
+    During boiler manufacturing, numerous intersecting joints between                            address the challenges.
+pipes form various specifications of saddle-shaped weld seams. Large                                Currently, in industrial applications, traditional robotic welding
+saddle-shaped weld seams have highly distorted spatial orientation, and                          mainly consists of two types: teach-and-playback and offline program­
+the cross-sectional shapes of the grooves differ at different angles.                            ming. Teach-playback robots are effective for workpieces with high
+Additionally, multi-layer and multi-pass welding is required due to the                          repeatability and simple welding processes [2,3]. However, for saddle-
+large space needed to fill the groove. Currently, the primary welding                            shaped welds, the robot teaching programming method becomes
+method still relies heavily on traditional manual welding, which is                              extremely challenging and inefficient because the robot is posed at
+highly dependent on the experience of skilled welders. However,                                  various angles to achieve multi-layer and multi-pass welding [4]. Offline
+manual welding presents challenges such as low efficiency, high labor                            programming involves analyzing the theoretical model of the work­
+intensity, poor consistency, and unstable quality after welding [1].                             piece, obtaining geometric information about the groove to be filled
+
+
+
+    * Corresponding author.
+      E-mail address: hbchen@sjtu.edu.cn (H. Chen).
+
+https://doi.org/10.1016/j.jmapro.2024.05.024
+Received 17 March 2024; Received in revised form 5 April 2024; Accepted 8 May 2024
+Available online 21 May 2024
+1526-6125/© 2024 The Society of Manufacturing Engineers. Published by Elsevier Ltd. All rights are reserved, including those for text and data mining, AI training,
+and similar technologies.
+M. Rao et al.                                                                                                         Journal of Manufacturing Processes 121 (2024) 233–245
+
+
+through mathematical calculations, planning the robot welding trajec­                welding robot paths, focusing on problem description, environment
+tory based on this information, and simulating the welding process                   modeling, and multi-objective path optimization for welding robots.
+through simulation [5,6]. For multi-layer and multi-pass welding, off­               They proposed two key issues in welding robot path planning: obstacle
+line programming can significantly reduce the workload of subsequent                 avoidance strategy and deformation computation. Fang et al. [28]
+weld path planning [7]. It only requires initial weld passes and a certain           researched on multi-layer and multi-pass welding strategies for uneven
+offset strategy to quickly complete the planning of all welding path                 and irregular grooves in Y-shaped joints. They divided the groove into
+points for the large groove. Tran et al. [8] generate programs in the rule-          four segments based on welding positions and optimized each segment
+adhering robot automatically for aluminum welding by utilizing the                   by applying a maximum allowable variation threshold for the bottom
+CAD model. Moriguchi et al. [9] propose an offline programming                       width of the bevel. Furthermore, they individually calculated each
+method for robot motion. It aims to ensure that the robot poses gener­               segment using a layer-by-layer approach and welding bead adjustment
+ated during offline programming do not pass through singular points or               strategy. Geng et al. [29] proposed a welding pose planning method
+encounter an overtravel limit. Feng et al. [10] applied offline pro­                 based on a bipyramid structure for robotic welding of medium-thick
+gramming methods to the prefabrication process of the BOSS, success­                 plate structures, utilizing 3D vision. This method offers an alternative
+fully improving welding production efficiency and forming quality.                   to manually taught welding paths. Zhou et al. [30] enhanced welding
+    However, offline programming relies heavily on the accuracy of the               path optimization and improved production efficiency by leveraging the
+theoretical model of the workpiece [11,12]. In the production envi­                  local path search algorithm of Rapidly-exploring Random Trees (RRT)
+ronment, the repeatability of intersecting line weld processing is not               and the global search algorithm based on the decomposed Multi-
+particularly high and may be inconsistent with the theoretical model. In             Objective Evolutionary Algorithm (MOEA/D) framework. Wang et al.
+such cases, it is necessary to rely on intelligent welding technology to             [31] proposed a digital twin system of welding path planning for the arc
+correct the welding paths generated by offline programming [13,14].                  welding robot in ship sub-assembly welding, achieving autonomous
+    With the flourishing development of three-dimensional scanning                   planning and generation of the welding path.
+technologies such as line laser and structured light, three-dimensional                  Currently, most of the seam extraction and planning work based on
+point clouds, as a representation of information-rich and easily ac­                 point cloud is aimed at simple seams such as flat butt joints, lap joints, or
+quired new object primitives, are gradually being introduced into                    corner joints. There are no reported mature cases of robot automated
+various industries [15,16]. It encompasses applications in shipbuilding,             welding for complex spatial seam trajectories with large filling amounts.
+welding deformation analysis, teaching-free robotic welding for large-               The paper mainly includes the following contents. Section 2 introduces
+scale steel structures, and more [17–19].                                            the hardware and software platforms used in the experiments. In Section
+    Xia et al. [20] designs a real-time welding seam tracking technology             3, we propose an analytical model for saddle-shaped weld seams and a
+based on the passive vision sensor, which is successfully verified in the            multi-layer and multi-pass welding filling strategy. In Section 4, we
+weld seam with a horizontal deviation, and the tracking accuracy is                  implement real-time positioning of groove positions and compensation
+within 0.47 mm. Guo et al. [21] proposed a visual-guided spatial curved              for workpiece processing errors based on the Trimmed Iterative Closest
+welding robot grinding method, utilizing Intrinsic Shape Signatures                  Point (Tr-ICP) algorithm and Random Sample Consensus (RANSAC)
+(ISS) key point detection and Non-Uniform Rational B-Spline (NURBS)                  algorithm. Section 5 presents the experimental results and analysis.
+curve fitting to generate grinding paths, achieving error removal within             Section 6 describes the conclusions drawn in this paper.
+0.2 mm. Zheng et al. [22] proposes a novel hybrid offline programming
+method for robotic welding in shipbuilding. Combining CAD-based,                     2. Experimental setup and software system
+vision-based, and interactive activities enhances efficiency and accu­
+racy. Vision techniques determine workpiece positions, CAD-based tasks               2.1. Hardware system platform
+assign welding to mobile components, and interactive activities map
+point clouds to CAD models for error detection and compensation. Zhou                    Fig. 1 illustrates the intelligent welding hardware system based on
+et al. [23] suggests a line structure-light sensor for precise 3D welding            point cloud for boiler header. The camera is mounted in an eye-in-hand
+seam perception and optimal trajectory generation in robotic systems.                method, securely attached to the welding gun. The camera, robot
+The robot's eye-in-hand system ensures accurate 3D modeling. Specific                manipulator, industrial personal computer, and welding machine are
+algorithms extract common 3D curve welding seams with high preci­                    connected to various interfaces of a switch via Ethernet cables, ensuring
+sion. NURBS curves then optimize trajectory generation. Liu et al. [24]              they are within the same local area network (LAN) for easy communi­
+proposed an efficient offline programming method using NSGA-II and                   cation to transmit data and issue commands. The robot used in this
+3D point-clouds for the prevalent co-main pipe multi-pipe intersection               paper is Fanuc M-10iD/8 L, with its technical parameters and informa­
+structure. It extracts feature points, employs cubic NURBS for fitting,              tion of joints detailed in Table 1 and Table 2. The 3D camera employed is
+and integrates a trajectory adaptive discretization method. The NSGA-II              the Chishine3D Tracer P1, with its characteristics listed in Table 3.
+optimization model ensures optimal welding quality and minimizes                     Additionally, the industrial computer features an Intel Core i7-9700K
+cable twisting fluctuations in robot trajectories. Tran et al. [25] suggests         processor, 16GB of RAM, and a 1 TB solid-state drive (SSD).
+a two-stage method for efficient welding robot path planning, utilizing                  Once the system is constructed, the relative positional relationships
+multi-sensor interaction. The global stage swiftly identifies a coarse               between the camera coordinate system (c), the tool coordinate system
+trajectory with an RGB-D camera, offering a superior alternative to                  (t), and the robot world coordinate system (w) are established, as
+offline programming. The local positioning stage, guided by the coarse               illustrated in Fig. 2. By performing hand-eye calibration and Tool Center
+trajectory, employs a laser vision module for precise environmental in­              Point (TCP) calibration, the transformation matrices tc T and wt T can be
+formation. Geng et al. [26] innovatively proposed a point cloud-based                obtained, ultimately ensuring that points in the camera coordinate
+method for efficient robotic welding of impeller blades, eliminating                 system (Pcamera ) can be transformed to the world coordinate system
+manual constraints. Based on a 3D vision structured light camera, the                (Pworld ), as shown in Eq. (1).
+approach ensures automatic path planning with a novel camera pose
+planning method. Unique algorithms for filtering and extracting welding              Pworld = wt T • tc T • Pcamera                                                    (1)
+seam information streamline the process. MATLAB simulation employs
+polynomial fitting for spatial adaptation, enabling efficient impeller
+blade welding path planning through discrete interpolation.                          2.2. The software development system
+    In complex welding scenarios, the rational path planning is indis­
+pensable. Wang et al. [27] conducted research on the optimization of                     Fig. 3 shows the software system process.
+
+                                                                               234
+M. Rao et al.                                                                                                             Journal of Manufacturing Processes 121 (2024) 233–245
+
+
+
+
+                                                                   Fig. 1. The hardware system platform.
+
+
+
+Table 1
+The technical parameters of robot.
+  Case                    Parameters                                          Value
+
+  1                       Number of robot axes                                6
+  2                       Repeat positioning accuracy (mm)                    ±0.03
+  3                       Maximum load at end (kg)                            8
+  4                       Maximum reach radius (mm)                           2032
+  5                       Overall machine protection level                    IP67
+
+
+
+
+Table 2
+The reachable angle and maximum movement rate of the joints in welding robot.
+  Joint            Joint reachable angle (◦ )        Maximum movement rate (◦ /s)
+
+  Joint1           340                               210
+  Joint2           235                               210
+  Joint3           455                               220
+  Joint4           380                               430
+  Joint5           360                               450
+  Joint6           900                               720
+
+                                                                                                           Fig. 2. Coordinate frames of the welding system.
+      (1) Point cloud preprocessing: Noise removal through point cloud
+          filtering enhances computational accuracy. Utilizing point cloud                      (3) Groove position acquisition: Based on the spatial structure where
+          downsampling reduces computational load, thus decreasing                                  the welding workpieces intersect, we utilize the RANSAC algo­
+          software processing time.                                                                 rithm to fit two cylinders, determining the actual placement pose
+      (2) Point cloud registration: We perform matrix transformations on                            of the workpiece.
+          the point cloud through robot TCP and hand-eye calibration to                         (4) Slice information extraction: The point cloud is divided into 180
+          obtain initial coarse registration results. Subsequently, we                              slices every 2◦ along the axis of the pipe and then projected onto
+          employ ICP and Tr-ICP algorithms for fine registration of the                             the central plane to reduce its dimensionality from three di­
+          point cloud, selecting the Tr-ICP algorithm based on registration                         mensions to two dimensions. On the 2D plane, the edge infor­
+          scores for superior performance.                                                          mation of the groove is extracted to complete the compensation
+                                                                                                    for machining and assembly errors of the workpiece.
+                                                                                                (5) Welding path generation: Based on the existing filling strategy
+                                                                                                    and acquired visual information, multi-layer and multi-pass
+Table 3                                                                                             welding trajectories can be directly generated.
+The characteristics of 3D camera.
+  Case           Parameters                       Value                                       3. Groove mathematical model and filling strategy
+  1              Imaging principle                Binocular infrared structured light
+  2              Repeat accuracy (mm)             ±0.1                                            The workpiece comprises two intersecting metal pipes, forming an
+  3              Working distance (cm)            250–500                                     irregular saddle-shaped groove. The groove consists of shoulder and
+  4              Depth map resolution             960 × 600
+                                                                                              abdomen parts, with the abdomen filling space wider than the shoulder.
+  5              Field of view (FOV)              55◦ (horizontal) × 36◦ (vertical)
+  6              Data interface                   TCP/IP
+                                                                                              The specimen specifications are as follows: The main pipe has a diameter
+
+
+                                                                                        235
+M. Rao et al.                                                                                                     Journal of Manufacturing Processes 121 (2024) 233–245
+
+
+
+
+                                                       Fig. 3. The software system process flow chart
+
+
+of 190.7 mm and a wall thickness of 40 mm, and the branch pipe has a                 analytical expression for the lower edge curve of the groove. The
+diameter of 141.3 mm and a wall thickness of 21 mm.                                  expression for the upper edge of the groove can be obtained based on the
+                                                                                     wall thickness h of the branch pipe and the angle α between the groove
+                                                                                     and the horizontal plane, as illustrated in Eq. (3).
+3.1. The mathematical model of the groove
+                                                                                     ⎧
+                                                                                     ⎨               x = rconθ
+    To analyze the information of the groove, we establish a user coor­                              y = rsinθ
+                                                                                              √̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅                                 (3)
+                                                                                     ⎩
+dinate system as shown in Fig. 4(a), where the z-axis is aligned with the                 z = R2 − r2 cos2 θ + htanα
+axis of the branch pipe, the y-axis is aligned with the axis of the main
+pipe, and the right-hand rule determines the x-axis direction. Fig. 4(b)                According to Eq. (2) and Eq. (3), the analytical model of a saddle-
+presents sectional views of the shoulder and abdomen regions. In Fig. 4,             shaped groove is given. Fig. 5 depicts the resulting curves for the
+h represents the wall thickness of the branch pipe, r is the radius of the           upper and lower edges.
+internal cylinder of the branch pipe, R is the radius of the main pipe, and
+α is the angle between the groove and the horizontal plane, which re­                3.2. Peripheral weld passes curve analysis
+mains constant at 40◦ from the shoulder to the abdomen.
+    Based on the user coordinate system and the workpiece's data in­                     To ensure a high-quality formation of the weld passes, the peripheral
+formation, parametric equations describing the positional information                surface of the weld seam should smoothly transition to the surface of the
+at various locations on the workpiece can be constructed.                            main pipe. Referring to the manual welding process regulations, the
+    Eq. (2) represents the expression for the intersecting line formed by            shoulder and abdomen weld seam filling appearance is shown in Fig. 6
+the two pipes.                                                                       (a). The angle φ changes greatly during the transition of the groove from
+⎧                                                                                    the shoulder to the abdomen.
+⎨         x = rconθ
+           y̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅
+             = rsinθ                                                     (2)             Throughout the circumferential welding process, the inclination
+          √
+⎩
+      z = R2 − r2 cos2 θ                                                             angle of side AB with the horizontal plane remains constant at 40◦ for all
+                                                                                     angled sections. The length of side AB also remains constant, while side
+    θ represents the rotation angle about the z-axis. Eq. (1) serves as the          BC gradually transforms into curve BC’. Fig. 6(b) represents the cross-
+                                                                                     sectional view of the workpiece when rotated by an angle θ about the
+                                                                                     z-axis. For any point (w0 , z0 ) in the plane rectangular coordinate system,
+                                                                                     if the coordinates of this point in the user coordinate system are
+
+
+
+
+Fig. 4. Groove mathematical model.
+(a) User coordinate system; (b) Cross section of shoulder and abdomen                             Fig. 5. Upper and lower edge curve of the groove
+
+                                                                               236
+M. Rao et al.                                                                                                                                                              Journal of Manufacturing Processes 121 (2024) 233–245
+
+(            )
+ x0 , y0 , z0 , their relationship is expressed as follows in Eq. (4):                                                          ⎧                   √̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅
+                                                                                                                                ⎪                   √ 2 2 (                                   )
+{ 2                                                                                                                             ⎪
+                                                                                                                                ⎪             kθ cθ √kθ cθ                            kθ 2 ( 2                       )
+  w0 = x0 2 + y0 2                                                                                                              ⎪
+                                                                                                                                ⎪                  +√ 2 −                  1+                       cθ − R2
+                                                                                                                  (4)           ⎪
+                                                                                                                                ⎪
+                                                                                                                                ⎪             cosθ    cos θ                         cos2 θ
+  z0           = z0                                                                                                             ⎪
+                                                                                                                                ⎪
+                                                                                                                                ⎪
+                                                                                                                                ⎨     x=−
+                                                                                                                                                                               kθ 2                                           (x > 0)           (9)
+   The equation of the line AC is:                                                                                                                                         1+
+                (      )
+                                                                                                                                ⎪
+                                                                                                                                ⎪
+                                                                                                                                ⎪
+                                                                                                                                ⎪                                            cos2 θ
+                    2                                                                                                           ⎪
+                                                                                                                                ⎪
+                                                                                                                                ⎪                                  y = xtanθ
+z = (w − w0 )tan φ + π + z0                                                                                       (5)           ⎪
+                                                                                                                                ⎪
+                    9                                                                                                           ⎪
+                                                                                                                                ⎪
+                                                                                                                                ⎩                                    √̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅
+                                                                                                                                                                 z = R2 − x2
+     The coordinates of point C can be determined from the mathematical                                                                                                                √̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅
+                                                                                                                                                                                                                                    ̅
+                                                                                                                                                                                                   (                 )
+relationship, as shown in Eq. (6).                                                                                                                                                                                       2
+
+⎧                                                                                                                                    In the above equation, cθ = R2 −                                   r + nn0 h            cos2 θ + nn0 htanα −
+                   √̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅
+                                                                                      ̅
+⎪                  √ 2 2 (                                2
+                                                              )                                                                                       (                      )
+⎪
+⎪
+⎪          k  c    √kφ cθ                            k            ( 2                )
+                   √                       1+                       cθ − R         2
+                                                                                                                                kθ r + nn0 h, kθ = tan 3π + 36
+                                                                                                                                                             7
+                                                                                                                                                               πsin2 θ + 29 π .
+⎪           φ  θ                                        φ
+⎪                +                −
+⎪
+⎪
+⎪          cosθ      cos2 θ                        cos2 θ
+⎪
+⎨x = −
+⎪
+                                                                                                                                    As the width to be filled in the groove is minimal when θ = 0, we can
+                                             kφ 2                                                                   (6)
+                                  1+                                                                                            use this as a reference to calculate how many circumferential weld
+⎪
+⎪
+⎪                                          cos2 θ
+⎪
+⎪                                                                                                                               passes are needed for this layer. Assuming that the distance between the
+⎪y
+⎪                              = xtanθ
+⎪
+⎪
+⎪
+⎪                               √̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅                                                                               upper and lower edges of the groove at θ = 0 is t0 , the overlap ratio
+⎩
+   z                       = R2 − x2                                                                                            between weld passes is ρ, the threshold for width change on the same
+                                                          (                 )                                                   weld bead is ε. The base melt width of a weld pass is ω, and the corre­
+                                                                                        √̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅
+     In the above equation, kφ = tan φ + 29 π , cθ = R2 − r2 cos2 θ +                                                           sponding welding speed is v. The number of circumferential weld passes
+                                                                                                                                r for the current layer can be calculated as follows in Eq. (10).
+htanα − kφ r. Two independent variables are involved in the equation,
+namely θ and φ. To precisely determine the position of point C, it is                                                            t0 − ρ(1 − ρ)       t0 − ρ(1 − ρ)
+                                                                                                                                                ≤r≤                                                                                           (10)
+necessary to establish a relationship between θ and φ. This paper ex­                                                           ω(1 + ε)(1 − ρ)     ω(1 − ε)(1 − ρ)
+plores five possible relationships between θ and φ, as illustrated in Fig. 7                                                        To improve the efficiency of groove filling and enhance the fusion
+(a).                                                                                                                            quality, it is advisable to select a slower welding speed whenever
+    Based on Eq. (6), the peripheral curve for these five relationships is                                                      possible. Therefore, rounding up the minimum value of r to the nearest
+calculated separately and then plotted on the workpiece to evaluate                                                             integer is considered as the final value of r for the current layer. Once r is
+their effectiveness, as is shown in Fig. 7. By comparing these peripheral                                                       determined, based on the threshold for width change, the minimum
+curves, we can find the curve generated by the sinusoidal square rela­                                                          width tmin , and maximum width tmax , that can be filled by r weld passes
+tionship performs best. Fig. 7(e) illustrates the sin2 relationship, which                                                      are obtained as follows:
+aligns well with the workpiece's external weld seam shape requirements.                                                         {
+The transition in the welding trajectory is remarkably smooth, avoiding                                                           tmin = ω(1 − ε)(r − rρ + ρ)
+                                                                                                                                                                                                        (11)
+stress concentration. Therefore, we ultimately selected the sin2                                                                  tmax = ω(1 + ε)(r − rρ + ρ)
+relationship:
+                                                                                                                                     For each θ angle, the welding filling strategy can be determined
+φ = 60 + 35sin2 θ                                                                                                 (7)           based on whether the distance between the upper and lower edges of the
+                                                                                                                                groove is greater than tmax . If it is less than tmax , then the groove can be
+   With the relationship curve between θ and φ, the entire weld seam                                                            filled using the r circumferential weld passes. If it is greater than tmax ,
+shape has become very clear. Fig. 8 depicts the finalized groove profile.                                                       then a preliminary filling is performed at this location using the baseline
+                                                                                                                                melt width ω, and the width at this location is denoted as tθ . The number
+3.3. Filling strategy                                                                                                           of preliminary filling weld passes pθ at this location can be calculated as
+                                                                                                                                follows in Eq. (12).
+    We adopt a layer-by-layer welding approach from the inside to the
+outside. As the welding process continues, the variation in cross-                                                                        tθ − tmax
+                                                                                                                                pθ = ⌈                  ⌉                                                                                     (12)
+sectional area between the shoulder and abdomen can be compen­                                                                           ω(1 − ρ)
+sated by pre-filling the abdomen and adjusting welding parameters.                                                                 Based on pθ , the melt width ωθ of the circumferential weld bead at the
+Each cross-sectional shape is divided into the same number of welding                                                           θ angle can be calculated in Eq. (13).
+layers, and the height of each weld layer is uniform. However, the width
+of the weld bead varies, leading to different numbers of welding passes                                                               t − tmax − p(1 − ρ)
+                                                                                                                                ωθ = θ                                                                                                        (13)
+for various angular cross-sections on the same layer. Assuming the total                                                                  r − nρ + ρ
+number of welding layers is n0 and the current layer is n, the coordinate                                                          By changing the welding speed to alter the welding fill amount and,
+of the upper edge point of the groove for the current layer is:                                                                 consequently, the melt width, the welding speed at angle θ can be
+⎧                 (
+                              n
+                                      )                                                                                         expressed as in Eq. (14).
+⎪
+⎪
+⎪         x = r + h conθ
+⎪
+⎪
+⎪                            n0                                                                                                              ω(r − nρ + ρ)
+⎪
+⎪
+⎨                 (                   )                                                                                         vθ = v                                                                                                        (14)
+                               n                                                                                                         tθ − tmax − p(1 − ρ)
+           y =        r  +         h    sinθ                          (8)
+⎪
+⎪
+⎪                             n0                                                                                                    Based on the above basic strategies and formulas, the algorithm flow
+⎪
+⎪
+⎪
+⎪         √̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅     n                                                                                     for automatically generating welding path points is illustrated in Algo­
+⎩ z = R2 − r2 cos2 θ + htanα
+⎪
+                                         n0                                                                                     rithm 1.
+     The lower edge point of the groove is:                                                                                         According to the welding strategy, adjust the input parameters as
+                                                                                                                                shown in Table 4, and then we can calculate all weld passes of all layers.
+                                                                                                                                Taking the welding in the fourth layer as an example, a total of six weld
+                                                                                                                                passes are required for the entire layer, with 3 preliminary filling weld
+                                                                                                                                passes needed at ±30 in the positive abdomen, 2 at ±45 , and 1 at ±60 .
+                                                                                                                                                     ◦                                   ◦              ◦
+
+
+                                                                                                                                Fig. 9 shows the resulting weld passes layout and an example of the
+
+                                                                                                                          237
+M. Rao et al.                                                                                                               Journal of Manufacturing Processes 121 (2024) 233–245
+
+
+fourth layer weld passes.                                                                   4.1. Point cloud registration
+Algorithm 1. Automatic generation algorithm of welding points and
+                                                                                               Due to the limitations imposed by the shape of the workpiece, a
+parameters.
+                                                                                            single point cloud acquisition can't provide complete positional infor­
+
+
+                                    ᧶total layer number
+                               Input᧶                          0᧨current layer      ᧨base melt width      ᧨base weld speed       , threshold
+                                       for width change ᧨angle interval between Points              0 ᧨overlap ratio between weld passes
+
+
+                               Output᧶  ᧶welding points for all weld passes in current layer
+                                     _       _             // Create map to save all welding points and welding parameters
+                                     _       _ _         // Create map to save             and
+                               // The distance between upper edge and lower edge 0 ( = 0)
+                                0 ← ‖                            ( 0 , , 0) −                     ( 0 , , 0)‖
+                               Compute ,              ,             according to Eq. (9) Eq. (10)
+                               for ← 0 2 do
+                                       =‖                            ( 0, , ) −                     ( 0 , , )‖
+                                   Compute        ,         ,        according to Eq. (12) Eq. (13) Eq. (14)
+                                          = max(              , )
+                                        _       _ _ .             ( , [ , , ])
+                               end for
+                               for ← 1                    do
+                                            _       _           _        // Vector to save welding points of preliminary weld passes
+                                   for ← 0 2 do
+                                          if       _           _ _ .         ( )[0] ≥          − + 1 then
+                                                                                                                1
+                                                       ←                            ( 0, , ) + ( − + − )                          ( 0, , )
+                                                                                                                2
+                                                        _          _       _      .      (     )
+                                        end if
+                                   end for
+                                        _       _           .       (,           _       _     )
+                               end for
+                               for ←            +1                    + do
+                                            _       _           _             // Vector to save welding points of circumferential weld passes
+                                   for ← 0 2 do
+                                            =          _          _ _ .         ( )[0]
+                                            =         _         _ _ .          ( )[1]
+                                            =         _         _ _ .          ( )[2]
+                                                                                                                1
+                                               ←                           ( 0 , , ) + ( (1 − ) + − )                             ( 0, , )
+                                                                                                                2
+                                                                                                       1
+                                                                +       (( −           )(1 − ) + + )                    ( 0, , )
+                                                                                                       2
+                                               _          _           _        .      ([     , ])
+                                  end for
+                                       _    _            .   (,         _       _       )
+                               end for
+                               return     _          _
+
+
+
+4. Groove position acquisition and error compensation                                       mation of the workpiece. Therefore, we selected four capture positions,
+                                                                                            as shown in Fig. 10(a). Fig. 10(b) illustrates the appearances of the point
+    In the filling process of the saddle-shaped groove, we have imple­                      clouds obtained from various viewpoints in the camera coordinate
+mented an automatic layout strategy for welding passes based on the                         system.
+ideal model. However, to achieve true automation in welding, we                                 Upon applying the transformation given by Eq. (1), we obtain the
+currently face two main challenges.                                                         coarse registration result of the original point clouds, as depicted in
+    The first is the issue of how to position the workpiece. All welding                    Fig. 10(c). Considering the inherent calibration errors and absolute ac­
+trajectory points are currently based on the user coordinate system of                      curacy discrepancies in robot encountered during the coarse registration
+the workpiece. Therefore, the precise positioning of the user coordinate                    process, further fine registration is imperative.
+system is crucial. Any deviation in the user coordinate system will                             The Tr-ICP (Trimmed Iterative Closest Point) algorithm [32] is an
+render all subsequent welding trajectory points unusable. Secondly,                         improved version of the ICP (Iterative Closest Point) algorithm [33].
+there is the issue of processing errors in the workpiece itself, such as                    Building upon the consideration of point cloud overlap, for each point pi
+assembly clearance and blunt edge. The two issues require a specific                        in the source point cloud, it identifies its nearest neighbor qi in the target
+analysis for each individual workpiece, as each workpiece is unique.                        point cloud, forming corresponding point pairs(pi , qi ). These pairs are
+Utilizing three-dimensional point clouds can address these problems,                        utilized in optimizing the objective function to estimate the spatial
+enabling true adaptive flexible welding for saddle-shaped grooves in                        rotation matrix R and translation vector t. The optimization process
+boiler headers.                                                                             continues until the optimal transformation is achieved. The objective
+                                                                                            function f is defined as follows:
+
+
+
+                                                                                    238
+M. Rao et al.                                                                                                             Journal of Manufacturing Processes 121 (2024) 233–245
+
+
+     1 ∑ NP ⃦
+                  (      )⃦                                                                  sorted in ascending order, and the average value of the first ξ points is
+f=          ⃦pi − Rqʹ + t ⃦                                                   (15)           taken to calculate the registration score η. This algorithm assumes that
+     NP i=1         i       2
+                                                                                             after registration, the nearest neighbor point of each point in the
+   NP represents the number of corresponding point pairs, and R and t                        transformed source point cloud is its corresponding point in the target
+denote the spatial rotation matrix and translation vector respectively.                      point cloud.
+Fig. 11 depicts the detailed process of point cloud registration.                                Table 5 demonstrates the performance of fine registration using
+                                                                                             different algorithms. By comparing the registration errors and calcula­
+Algorithm 2. Registration error calculation
+                                                                                             tion time consumption of the ICP and Tr-ICP algorithms, we finally
+
+
+                                    Input: overlap ratio ξ , transformed source point cloud P ′ , target point cloud Q
+                                    Output: registration error
+                                    list      // Create a list to save the closest point distance values
+                                       = 0 // Initialize registration error variable
+                                         =       ( , )
+                                    for = 0, 1, … ,          do
+                                             =                       ( ) // Find the point      in Q that is closest to
+                                             = || − ||
+                                           .      ( )
+                                    end
+                                          ( ) // Sort the distance list in ascending order
+                                       ′
+                                         =⌊       ⌋
+                                    for = 0,1, … , ′ do
+                                                     1
+                                             = + ′
+                                    end
+                                    return
+
+
+
+
+    To evaluate the performance of different algorithms in fine regis­                       selected the calculation result of the Tr-ICP algorithm as the final three-
+tration and simultaneously calculate registration errors, we develop an                      dimensional reconstruction outcome.
+algorithm to compute the error scores after point cloud registration, as
+shown in Algorithm 2. The main calculation process is as follows: First,                     4.2. User coordinate system localization
+the overlap ratio ξ, the source point cloud Pʹ and the target point cloud Q
+are input into the system. Then, for each point pi in the input source                           After registration, the complete three-dimensional information of the
+point cloud, its nearest neighbor point qi in the target point cloud is                      workpiece is obtained. The key to user coordinate system localization
+found, and its spatial distance di (Euclidean distance) is calculated. pi , qi               lies in finding the axes of the branch pipe and main pipe. In the pre-
+and di can be expressed as:                                                                  registered point cloud of the workpiece, the RANSAC algorithm can be
+⎧
+⎪                       pi = (xi , yi , zi )                                                 applied to identify the axes of the main pipe and branch pipe. The basic
+⎨
+                       qi = (ui , vi , wi )                                                  idea of the RANSAC algorithm is to randomly select a possible subset
+          √̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅
+                                                                              ̅ (16)
+⎪
+⎩ d = (x − u )2 + (y − v )2 + (z − w )2                                                      from our existing point cloud dataset, fit a model, and compare it with
+       i       i         i              i        i              i         i
+                                                                                             the desired model to identify a subset with a good fitting effect [34]. This
+     The nearest neighbor distances of all corresponding point sets are                      algorithm is particularly useful when the dataset contains many outliers
+                                                                                             and noise points because it fits the model through random sampling,
+
+
+
+
+                                                        '
+
+
+                                     Fig. 6. Groove section (a) Shoulder and abdomen groove section; (b) The section at θ angle.
+
+                                                                                       239
+M. Rao et al.                                                                                                             Journal of Manufacturing Processes 121 (2024) 233–245
+
+
+
+
+Fig. 7. Peripheral curves of weld seam in different relationship between θ and φ.
+(a) The relationship between θ and φ; (b) φ = 60 + 35                                             1.5                   2                     3
+                                                     90 θ; (c) φ = 60 + 35sinθ; (d) φ = 60 + 35sin θ; (e) φ = 60 + 35sin θ; (f) φ = 60 + 35sin θ.
+
+
+
+                                                                                              ⎧                       π
+                                                                                              ⎪
+                                                                                              ⎪    arccos( rx1 ) −      , rz > 0
+                                                                                              ⎪
+                                                                                              ⎪
+                                                                                              ⎨                        2 1
+                                                                                       θy =                    0, rz1 = 0
+                                                                                              ⎪
+                                                                                              ⎪
+                                                                                              ⎪
+                                                                                              ⎪     π
+                                                                                              ⎩         − arccos( rx1 ), rz1 < 0
+                                                                                                    2
+                                                                                          Eq. (19) gives the final homogeneous transformation matrix T1 .
+                                                                                            [        ]
+                                                                                              R1 t1
+                                                                                       T1 =                                                              (19)
+Fig. 8. The outer appearance after filling the groove (a) Front view; (b)
+                                                                                              0 1
+Side view                                                                                   Continuing with the rotation operation around the z-axis, align the
+                                                                                       main pipe axis with the y-axis of the world coordinate system, while
+greatly increasing the robustness of the algorithm. The fitting results of             translating the main pipe axis to the x-y plane in the coordinate system
+the axes of the main pipe and branch pipe are shown in Fig. 12(a)(b).                  shown in Fig. 12(c). Let the parameters of the main pipe axis be u2 =
+                                                                                                                    (            )
+      After fitting, the cylindrical axis yields a 7-dimensional vector                 (x2 , y2 , z2 ), and w2 = rx2 , ry2 , rz2 . The rotation matrix R2 and trans­
+(                           )
+   x, y, z, rx , ry , rz , R , where the first three components u = (x, y, z)          lation vector t2 during the alignment process are given by Eq. (20) and
+                                                        (       )
+represent a point on the axis, and the vector w = rx , ry , rz represents              Eq. (21).
+the direction along the axis. R denotes the fitted radius of the cylinder.                              ⎡                 ⎤
+                                                                                                          cosθz − sinθz 0
+      Let the parameters of the branch pipe axis be u1 = (x1 , y1 , z1 )，w1 =
+ (                 )                                                                   R2 = Rz = ⎣ sinθz cosθz 0 ⎦                                               (20)
+    rx1 , ry1 , rz1 . Based on the parameters of the branch pipe axis, the                                  0      0    1
+branch pipe axis can be aligned to coincide completely with the z-axis of
+the robot's world coordinate system. The rotation matrix R1 and trans­                 t 2 = [0, 0, − z2 ]T                                                              (21)
+lation vector t1 during the alignment process are given by Eqs. (17) and
+(18).                                                                                     The value of θz is:
+                          ⎡                 ⎤⎡               ⎤                              {         (     )
+                             cosθy 0 sinθy     1   0      0                                     arccos ( ry2 ), ry2 × rz2 > 0
+                                                                                       θz =
+R1 = Ry • Rx = ⎣ 0                  1   0 ⎦⎣ 0 cosθx − sinθx ⎦            (17)                 − arccos ry2 , ry2 × rz2 < 0
+                            − sinθy 0 cosθy    0 sinθx cosθx
+                                                                                          Eq. (22) gives the final homogeneous transformation matrix T2 .
+                                                                                            [        ]
+t1 = − u1                                                                (18)                 R2 t2
+                                                                                       T2 =           #(22)
+                                                                                              0 1
+   And the value of θx and θy is:
+     ⎧          ⎛                ⎞                                                        Therefore, the final homogeneous transformation matrix is T = T2 T1 .
+     ⎪                                                                                 Fig. 12(c) shows the transformed point cloud. Let the parameters of the
+     ⎪
+     ⎪          ⎜    r y1
+     ⎪
+     ⎪    arcsin⎝√̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅⎟
+                                 ⎠, ry1 × rz1 > 0                                                                 (                    )
+     ⎪
+     ⎪                                                                                 user coordinate system be x0 , y0 , z0 , α, β, γ . And the T − 1 is:
+     ⎪
+     ⎪
+     ⎪
+     ⎪              1  −    r 2
+                              x1
+     ⎪
+     ⎨
+θx =               0, ry1 × rz1 = 0
+     ⎪
+     ⎪           ⎛                 ⎞                                                   Table 4
+     ⎪
+     ⎪
+     ⎪                                                                                 Input parameters of Algorithm 1.
+     ⎪
+     ⎪
+     ⎪           ⎜     r y1        ⎟
+     ⎪
+     ⎪
+     ⎪   − arcsin⎝√̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅ ⎠, ry1 × rz1 < 0                                      ω/mm              ε              θ0 /
+                                                                                                                               ◦
+                                                                                                                                       ρ            n0          v/cm • min− 1
+     ⎪
+     ⎩               1 − r2x   1
+                                                                                         12                25 %           20           45           6           40
+
+
+
+
+                                                                                 240
+M. Rao et al.                                                                                                       Journal of Manufacturing Processes 121 (2024) 233–245
+
+
+
+
+                                               Fig. 9. Weld passes layout and an example graph of the fourth layer.
+
+
+       ⎡ r11     r12   r13   r14 ⎤                                                      thickness at different angles on the actual workpiece, we can utilize
+                                                                                        point clouds to initialize the upper and lower edges of the groove at each
+       ⎢ r21     r22   r23   r24 ⎥
+                                                                                        angle θ, thereby compensating for these errors.
+T− 1 = ⎣                         ⎦
+         r31     r32   r33   r34                                                            Firstly, the point cloud is split around the branch pipe axis to divide
+           r41   r42   r43   r44                                                        the point cloud at each angle. The effect of splitting the point cloud
+                                                                                        every 2◦ is shown in Fig. 13(a), where the entire workpiece's point cloud
+    According to matrix operations, we can calculate the parameter of
+                                                                                        is divided into 180 parts.
+the user coordinate system, the result is shown in Eq. (23).
+                                                                                            Taking a cross-section of two degrees from the divided point cloud.
+⎧
+⎪ x0           = r14                                                                    Similar to extracting the cylindrical model, we can use the RANSAC
+⎪
+⎪
+⎪
+⎪                                                                                       algorithm to fit and extract a straight line from this part of the point
+⎪
+⎪
+⎪ y0           = r24                                                                    cloud. To ensure that the extracted line better meets the requirements, it
+⎪
+⎪
+⎪
+⎪
+⎪
+⎪ z 0          = r34                                                                    is necessary to project this point cloud onto the central plane to trans­
+⎪
+⎪
+⎨                    r21                                                                form it from three dimensions to two dimensions. Next, extract the outer
+  α        = tan− 1                                             (23)
+⎪                    r11                                                                generatrix of the branch pipe and the line in the groove. Fig. 13(b)
+⎪
+⎪
+⎪
+⎪                    r 32
+                                                                                        represents the projected two-dimensional points and two fitted lines.
+⎪
+⎪
+⎪ γ        = tan− 1                                                                     The intersection point of these two lines can be taken as the upper edge
+⎪
+⎪
+⎪                    r33
+⎪
+⎪
+⎪
+⎪                  − r31                                                                point of the groove. After that, based on the relationship described in Eq.
+⎩ β = tan √̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅
+⎪           − 1
+                r11 2 + r21 2
+                               ̅                                                        (2) and Eq. (3) for the upper and lower edges of the groove, the lower
+                                                                                        edge can be determined. This enables the initial groove position to be
+   Having input these parameters into the robot teach pendant's user                    corrected.
+coordinate system, the workpiece position can be accurately located.
+Subsequently, the calculation of welding trajectory points can be based                 5. Experiments and result
+on this user coordinate system as a reference.
+                                                                                        5.1. Method experiment results
+
+4.3. Error compensation                                                                    Based on the groove filling strategy and the extraction of information
+                                                                                        from the point cloud, the welding experiment for the saddle-shaped
+    Due to potential variations in assembly clearance and blunt edge's
+
+
+
+
+Fig. 10. Point cloud acquisition and coarse registration
+(a) 4 sampling points; (b) Raw point cloud; (c) Point cloud after coarse registration
+
+                                                                                241
+M. Rao et al.                                                                                                          Journal of Manufacturing Processes 121 (2024) 233–245
+
+
+
+
+                                                               Fig. 11. Process of point cloud registration.
+
+
+weld seam can be carried out. Table 6 Shows the selected parameters for                   playback” mode to verify their accuracy. We selected ten welding po­
+the experiment, and the welding voltage and welding current adopt                         sitions to calculate the errors (absolute value) and obtained the
+unified parameter setting mode, determined by the wire feed rate. A                       maximum error (ME) and root mean square error (RMSE). The results of
+total of 25 weld passes are generated, as is shown in Table 7. Fig. 14                    the error calculation are presented in Table 8. The table shows that the
+illustrates the process of the experiment, including intermediate calcu­                  ME of welding points obtained by the method proposed in this paper is
+lation results, as well as the final morphology of the groove after                       within 1 mm, and the RMSE is within 0.6 mm. This method completely
+welding.                                                                                  meets the error requirements during the welding process, indicating that
+                                                                                          it can replace manual teaching.
+
+5.2. Method error analysis
+
+    This paper compares the extracted weld passes with the “teaching-
+
+Table 5
+Performance of fine registration using different algorithms.
+  Algorithm                        Stage                                  Overlap ratio                        Calculation time                         Registration error
+
+                                   ①+②                                    null                                 103.356 s                                0.4950 mm
+  ICP                              ①② + ④                                 null                                 15.473 s                                 0.5024 mm
+                                   ①②④ + ③                                null                                 6.333 s                                  0.2733 mm
+                                   ①+②                                    0.35                                 10.123 s                                 0.1010 mm
+  Tr-ICP                           ①② + ④                                 0.35                                 1.872 s                                  0.0935 mm
+                                   ①②④ + ③                                0.5                                  2.059 s                                  0.0868 mm
+
+
+
+
+Fig. 12. Axis extraction and pipe alignment.
+(a) Axis extraction of branch pipe; (b) Axis extraction of main pipe; (c) Point cloud after pipe alignment
+
+                                                                                    242
+M. Rao et al.                                                                                                       Journal of Manufacturing Processes 121 (2024) 233–245
+
+
+
+
+Fig. 13. Error compensation process.
+(a) Divided point cloud; (b) Extraction of the upper edge points of groove
+
+
+Table 6
+Welding parameters.
+  Case                                                            Parameters                                                                          Value
+
+  1                                                               Wire feed rate (m/min)                                                              7
+  2                                                               Welding speed (cm/min)                                                              27–45
+  3                                                               Weaving frequency (HZ)                                                              0.8–1.5
+  4                                                               Amplitude (mm)                                                                      1.0–2.0
+  5                                                               Dwell time (s)                                                                      0.1
+  6                                                               Wire extension                                                                      12 mm
+  7                                                               Shield gas                                                                          95%Ar + 5%CO2
+
+
+
+Table 7                                                                                 6. Conclusion
+Weld passes generated by the proposed filling strategy.
+  Layer           Preliminary weld passes           Circumferential weld passes            This paper aims to investigate spatially irregular large saddle-shaped
+                                                                                        weld seams to achieve robotic welding of boiler headers and tube-seats.
+  1               none                              1–1, 1–2
+  2               2–1                               2–2, 2–3                            We design a partition-based filling strategy driven by point cloud data
+  3               3–1, 3–2                          3–3, 3–4, 3–5                       and develop a robot programming system integrating workpiece point
+  4               4–1, 4–2, 4–3                     4–4, 4–5, 4–6                       cloud acquisition, fusion, slicing, and feature extraction. This system
+  5               5–1, 5–2, 5–3                     5–4, 5–5, 5–6, 5–7                  enables adaptive and intelligent robotic welding of large boiler header
+                                                                                        tube seats. The main conclusions can be summarized as follows:
+5.3. Method efficiency analysis
+                                                                                           (1) The hardware platform can achieve point cloud partitioned
+    The processing efficiency of the multi-layer and multi-pass planning                       acquisition, welding application, and data transmission. The
+algorithm is also an important indicator that we need to consider in                           software has developed a comprehensive workflow integrating
+terms of its pros and cons. For the 140.7 mm diameter branch pipe used                         point cloud registration, workpiece localization, feature extrac­
+in this experiment, we recorded the total time required to generate 25                         tion, and welding path generation.
+weld passes trajectories. The time required for each stage of operation is                 (2) We conducted a theoretical analysis of the saddle-shaped weld
+shown in Table 9.                                                                              seam to obtain precise trajectory profile curves of weld seams.
+    The proposed method generates the 25 weld passes for this groove in                        Simultaneously, we explored optimal weld seam feature curves
+54.465 s. The average time required to generate each weld path is                              under different relationships. We design a novel layer-by-layer
+approximately 2.179 s, which fully meets the requirements of industrial                        filling strategy based on mathematical models for pre-filling the
+production.                                                                                    abdomen and welding around the tube axis.
+    Since there are no mature robotic welding methods available for                        (3) The four-point cloud sets were coarse registered using robot TCP
+comparison for the weld seam studied in this paper, both domestically                          and camera hand-eye calibration. Subsequently, ICP and Tr-ICP
+and internationally, to demonstrate the effectiveness of the proposed                          algorithms were employed to finely register the point clouds,
+method, we adopted the commonly used “teaching-playback” mode for                              completing the 3D reconstruction process. The effectiveness of
+robotic welding as the comparison method to illustrate the advantages                          the point cloud registration in this paper was validated using the
+of the proposed method. The teaching time for one weld pass in                                 proposed error scores, with registration accuracy within 0.2 mm
+“teaching-playback” mode is approximately 15 min. Completing the                               Euclidean distance.
+welding of the entire groove, it would require at least 4 h of teaching.                   (4) Based on the RANSAC algorithm, feature extraction of the point
+The method proposed in this paper can automatically generate paths                             cloud for the branch pipe and main pipe axis was conducted,
+through algorithms, solving the pain point of complex teaching and                             enabling real-time positioning of the workpiece. Point cloud
+programming in the robotic welding process. It reduces the welding pass                        segmentation, projection, and extraction of the upper edge points
+generation time from 4 h to about 1 min, making it highly efficient.                           of the groove were performed, correcting errors in the workpiece
+                                                                                               manufacturing and assembly processes. Combined with the filling
+                                                                                               strategy, a multi-layer and multi-pass adaptive robotic welding
+                                                                                               method for saddle-shaped weld seams was realized.
+
+                                                                                  243
+M. Rao et al.                                              Journal of Manufacturing Processes 121 (2024) 233–245
+
+
+
+
+                Fig. 14. Experimental process and result
+
+
+
+
+                                  244
+M. Rao et al.                                                                                                                      Journal of Manufacturing Processes 121 (2024) 233–245
+
+
+Table 8
+The experiment error of the proposed method.
+  The error of each point/mm                                                                                                                             ME/mm              RMSE/mm
+
+  1st              2nd            3rd           4th           5th             6th           7th             8th            9th            10th
+                                                                                                                                                           0.89                0.54
+  0.56             0.89           0.34          0.55          0.23            0.19          0.52            0.57           0.49           0.70
+
+
+
+Table 9                                                                                           [9] Moriguchi K, Mizokami T, Morishige K. Generation of a robot program and
+Running time of the proposed method.                                                                  determination of an optimal workpiece placement considering the manipulability
+                                                                                                      of industrial robots. Int J Automation Technol 2022;16:870–8.
+  Case          Steps                                                Running time (s)            [10] Feng Y, Xu Y, Liu J, Li H. Robot offline programming of Boss weld prefabricated
+                                                                                                      with multi-layer multi-pass welding. Electr Weld Mach (China) 2019;49:6–9.
+  1             Four original point cloud collections                25.466                      [11] Bedaka AK, Chyi-Yeu L. CAD-based offline programming platform for welding
+  2             Point cloud coarse registration                      3.830                            applications using 6-DOF and 2-DOF robots. In: 2020 International Conference on
+  3             Point cloud precise registration ① + ②               10.123                           Advanced Robotics and Intelligent Systems (ARIS). 4; 2020. p. 4.
+  4             Point cloud precise registration ①② + ④              1.872                       [12] Ferreira LA, Figueira YL, Iglesias IF, Souto MA. Offline CAD-based robot
+  5             Point cloud precise registration ①②④ + ③             2.059                            programming and welding parametrization of a flexible and adaptive robotic cell
+  6             Main pipe and branch pipe axis extraction            3.568                            using enriched CAD/CAM system for shipbuilding. In: In: 27th international
+  7             Point cloud correct position                         0.487                            conference on flexible automation and intelligent manufacturing (FAIM), Modena,
+  8             User coordinate system positioning                   0.793                            ITALY; 2017. p. 215–23.
+  9             Segment the point cloud every two degrees            1.730                       [13] Lu ZF, Fan JF, Hou ZX, Deng S, Zhou C, Jing FS. Automatic 3D seam extraction
+  10            Groove edge point extraction                         3.643                            method for welding robot based on monocular structured light. Ieee Sensors
+                                                                                                      Journal 2021;21:16359–70.
+  11            Welding path generation                              0.894
+                                                                                                 [14] Fang WH, Ding LG, Tian XC, Zheng FQ. A robot welding path planning and
+  12            The whole time                                       54.465
+                                                                                                      automatic programming method for open impeller. Int J Adv Manuf Technol 2023;
+  13            Average time required to generate each weld pass     2.179
+                                                                                                      124:1639–50.
+                                                                                                 [15] Geng YS, Zhang YK, Tian XC, Zhou LL. A novel 3D vision-based robotic welding
+                                                                                                      path extraction method for complex intersection curves. Robotics and Computer-
+CRediT authorship contribution statement                                                              Integrated Manufacturing 2024;87.
+                                                                                                 [16] Wang H, Chi YP, Zhao XH, Liu Y, Liang YC, Yang B. Versatile robotic welding
+                                                                                                      system integrating laser positioning, trajectory fitting and real-time tracking.
+   Mingzhen Rao: Writing – original draft, Visualization, Validation,                                 Optics and Laser Technology 2024;170.
+Software, Resources, Methodology. Kai Liu: Visualization, Validation,                            [17] Wang J, Li L, Xu P. Visual sensing and depth perception for welding robots and
+Software. Runquan Xiao: Software, Project administration, Methodol­                                   their industrial applications, sensors (Basel, Switzerland)23; 2023.
+                                                                                                 [18] Xu FJ, Xu YL, Zhang HJ, Chen SB. Application of sensing technology in intelligent
+ogy. Xiao Yang: Investigation, Conceptualization. Wei Zhang: Funding                                  robotic arc welding: a review. J Manuf Process 2022;79:854–80.
+acquisition. Zhengbin Zhong: Validation, Funding acquisition. Yang                               [19] Eren B, Demir MH, Mistikoglu S. Recent developments in computer vision and
+Lu: Software, Investigation. Huabin Chen: Writing – review & editing,                                 artificial intelligence aided intelligent robotic welding applications. Int J Adv
+                                                                                                      Manuf Technol 2023;126:4763–809.
+Supervision, Investigation, Funding acquisition.
+                                                                                                 [20] Xia L, Zhou JP, Xue RL, Li XJ, Liu HS. Real-time seam tracking during narrow gap
+                                                                                                      GMAW process based on the wide dynamic vision sensing method. J Manuf Process
+Declaration of competing interest                                                                     2023;101:820–34.
+                                                                                                 [21] Guo W, Huang X, Qi B, Ren X, Chen H, Chen X. Vision-guided path planning and
+                                                                                                      joint configuration optimization for robot grinding of spatial surface weld beads
+    The authors declare that they have no known competing financial                                   via point cloud. Adv Eng Inform 2024;61:102465.
+interests or personal relationships that could have appeared to influence                        [22] Zheng C, An YS, Wang ZX, Wu HY, Qin XS, Eynard B, et al. Hybrid offline
+the work reported in this paper.                                                                      programming method for robotic welding systems. Robotics and Computer-
+                                                                                                      Integrated Manufacturing 2022;73.
+                                                                                                 [23] Zhou B, Liu YR, Xiao Y, Zhou R, Gan YH, Fang F. Intelligent guidance programming
+Acknowledgements                                                                                      of welding robot for 3D curved welding seam. Ieee Access 2021;9:42345–57.
+                                                                                                 [24] Liu Y, Tang Q, Tian XC, Yang S. A novel offline programming approach of robot
+                                                                                                      welding for multi-pipe intersection structures based on NSGA-II and measured 3D
+   This work was supported by National Natural Science Foundation of                                  point-clouds. Robotics and Computer-Integrated Manufacturing 2023;83.
+China under Grants 52175351.                                                                     [25] Tran CC, Lin CY. An intelligent path planning of welding robot based on
+                                                                                                      multisensor interaction. Ieee Sensors Journal 2023;23:8591–604.
+                                                                                                 [26] Geng YS, Zhang YK, Tian XC, Shi XR, Wang XJ, Cui YG. A novel welding path
+References                                                                                            planning method based on point cloud for robotic welding of impeller blades. Int J
+                                                                                                      Adv Manuf Technol 2022;119:8025–38.
+ [1] Stanisz D, Machniewicz T, Parzych S, Jez G, Dvorkin L, Hebda M. Microstructure              [27] Wang XW, Zhou X, Xia ZL, Gu XS. A survey of welding robot intelligent path
+     and mechanical properties of joints depending on the process used. Materials 2022;               optimization. Journal of Manufacturing Processes 2021;63:14–23.
+     15.                                                                                         [28] Fang HC, Ong SK, Nee AYC. Adaptive pass planning and optimization for robotic
+ [2] Guo JC, Zhu ZM, Sun BW, Zhang TY. A novel field box girder welding robot and                     welding of complex joints. Advances in Manufacturing 2017;5:95–104.
+     realization of all-position welding process based on visual servoing. J Manuf               [29] Geng YS, Lai M, Tian XC, Xu XL, Jiang Y, Zhang YK. A novel seam extraction and
+     Process 2021;63:70–9.                                                                            path planning method for robotic welding of medium-thickness plate structural
+ [3] Ren TY, Dong YF, Wu D, Chen K. Design of Direct Teaching Behavior of                             parts based on 3D vision. Robotics and Computer-Integrated Manufacturing 2023;
+     collaborative robot based on force interaction. J. Intell Robot Syst 2019;96:83–93.              79.
+ [4] Xu FJ, Hou Z, Xiao RQ, Xu YL, Wang Q, Zhang HJ. A novel welding path generation             [30] Zhou X, Wang XW, Gu XS. An approach for solving the three-objective arc welding
+     method for robotic multi-layer multi-pass welding based on weld seam feature                     robot path planning problem. Engineering Optimization 2023;55:650–67.
+     point. Measurement 2023;216.                                                                [31] Wang X, Hua Y, Gao J, Lin Z, Yu R. Digital twin implementation of autonomous
+ [5] Wang XW, Xie ZH, Zhou X, Gao J, Li F, Gu XS. Adaptive path planning for the                      planning arc welding robot system. Complex Syst Model Simul (USA) 2023:
+     gantry welding robot system. J Manuf Process 2022;81:386–95.                                     236–51.
+ [6] Liu Y, Tang Q, Tian XC. A discrete method of sphere-pipe intersecting curve for             [32] Chetverikov D, Svirko D, Stepanov D, Krsek P. The trimmed iterative closest point
+     robot welding by offline programming. Robotics and Computer-Integrated                           algorithm. In: In: 16th international conference on pattern recognition (ICPR),
+     Manufacturing 2019;57:404–11.                                                                    Quebec City, Canada; 2002. p. 545–8.
+ [7] Liu CF, Shen JQ, Hu SS, Wu DY, Zhang C, Yang H. Seam tracking system based on               [33] Besl PJ, McKay ND. A method for registration of 3-D shapes. In: Sensor fusion Conf:
+     laser vision and CGAN for robotic multi-layer and multi-pass MAG welding. Eng                    Control paradigms and data structures, Boston, Ma; 1991. p. 586–606.
+     Appl Artif Intel 2022;116.                                                                  [34] Fischler MA, Bolles RC. Random sample consensus: a paradigm for model fitting
+ [8] Tran TA, Njastad EB, Midling OT, Bjelland M, Lobov A. Generation of rule-adhering                with applications to image analysis and automated cartography. Communications
+     robot programs for aluminium welding automatically from CAD. Int J Adv Manuf                     of the Acm 1981;24:381–95.
+     Technol 2023;126:1175–87.
+
+
+
+
+                                                                                           245
+

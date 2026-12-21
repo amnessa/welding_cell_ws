@@ -1,0 +1,462 @@
+              Cartesian Path Planning for Arc Welding Robots:
+                   Evaluation of the Descartes Algorithm
+                                                    Jeroen De Maeyer, Bart Moyaers, Eric Demeester
+                                                            Departement of Mechanical Engineering
+                                                                          KU Leuven
+                                                           Technology Campus Diepenbeek, Belgium
+                                                             Email: jeroen.demaeyer@kuleuven.be
+
+
+             Abstract—Many industrial robot applications require fewer                these optimal Cartesian positions, velocities and orientations
+          task constraints than the robot’s degrees of freedom. For welding           are dictated by the manufacturing process as well. This paper
+          robots, for example, rotations of the welding torch around its              focuses on the automatic generation of collision-free programs
+          axis do not negatively impact welding quality. Furthermore, the
+          tool center point’s Cartesian position and desired orientation as           for arc welding robots, but most conclusions are valid for
+          a function of time is often determined by the (manufacturing)               similar applications.
+          process. Nevertheless, programming these robots can be time                    For applications with these characteristics, path planning1
+          consuming. Reducing or eliminating this programming cost will               in operational space, often called Cartesian path planning, is
+          allow robots to be used for producing small series. Recently, a
+          promising software package for Cartesian path planning with the
+                                                                                      required. As mentioned above, Cartesian path planning needs
+          name Descartes was released by the ROS-Industrial community.                to deal with kinematic redundancy, which can be exploited
+          To the authors’ knowledge, an in-depth description of this                  to avoid collisions or stay away from singular configurations.
+          algorithm and an experimental evaluation is lacking in literature.          Two main approaches exist. The first, called task augmentation
+          This paper describes the path planning approach used by the                 [3], adds constraints to reduce or even avoid the redundancy.
+          Descartes package. Moreover, the software’s performance is
+          evaluated for several key robot welding tasks and the encountered
+                                                                                      Most industrial robots have software included to control end
+          limitations are discussed. In addition, we show that the planner’s          effector motion in operational space. When using task aug-
+          performance can be improved by changing the cost function that              mentation to resolve the kinematic redundancy, the Cartesian
+          the planner’s graph search algorithm minimises.                             path can be directly executed by the robot controller. This
+                                I. I NTRODUCTION                                      approach is used by [4] to calculate a robot program based
+                                                                                      on an analytical description of objects involved in a welding
+             In 2016, more than two million industrial robots were in                 task. The second approach formulates a secondary objective
+          operation around the world [1]. Programming these robots can                in addition to the kinematic task constraints. This results in
+          be time consuming. This is a limiting factor if robots are to be            an optimisation problem that can be solved locally for each
+          adopted for the production of small batch sizes. Automating                 trajectory point [5] [2] [6] or globally for the whole trajectory
+          the programming process will increase the cost efficiency of                [3]. Both methods can be combined. The optimization problem
+          robots in those applications, provided that collision-free robot            can also be formulated as a graph search problem. A formal
+          programs are generated that adhere to the manufacturing pro-                description of this approach is given in [7].
+          cess’s requirements. Common tasks for industrial robots result
+                                                                                         Path planning algorithms can be implemented and tested in
+          in kinematic redundancy. For example, when using a 6 degrees
+                                                                                      different open source software environments. Examples are
+          of freedom (DOF) robot arm for arc welding, the rotation of
+                                                                                      the Robotics Library (RL) [8], OpenRave [9] and Robotic
+          the tool (welding torch) is not completely defined by the pro-
+                                                                                      Operating System (ROS) [10]. Within the latter one, there is an
+          cess. The task only restricts 5 out of the 6 available DOF. Many
+                                                                                      industrial consortium, called ROS-Industrial, which recently
+          other applications have such kinematic redundancy, including
+                                                                                      published a software package, Descartes, that implements a
+          grinding, deburring and painting. Mounting these robots on
+                                                                                      graph based path planning algorithm, and which is specifically
+          a rail further increases the degrees of freedom of the robot,
+                                                                                      designed for applications such as robot welding. Where a path
+          thereby also increasing the kinematic redundancy. Moreover,
+                                                                                      is given in operational space and the pose for the end effector is
+          in many of these applications, the position of the tool center
+                                                                                      under-defined. The source code is available on the Github page
+          point (TCP) and often also the TCP’s desired orientation is
+                                                                                      of ROS-Industrial [11]. No formal description of this software
+          known as a function of time in order to optimally execute the
+                                                                                      has been found by the authors and few example applications
+          task. In welding applications, for example, the welding torch’s
+                                                                                      are available for evaluation. This paper addresses this lack
+          Cartesian position is determined by the position of the pieces
+                                                                                      of description and evaluation. In addition, we propose a new
+          that need to be welded together, and its velocity and desired
+          orientation are prescribed by the welding process and relative
+                                                                                        1 In this paper, the term path refers to a sequence of end effector poses in
+          location of the work pieces. Often, acceptable deviations from
+                                                                                      operational space. In general, a path is a geometrical description of a robot’s
+         978-1-5090-6505-9/17/$31.00    c 2017                                        motion, which can also be specified in joint space as described in [2].
+
+
+
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:37:48 UTC from IEEE Xplore. Restrictions apply.
+          cost function to improve the planner’s performance for robotic              i.e. the planner should be able to prefer deviations from the
+          welding.                                                                    desired end effector’s orientation above deviations from the
+            This paper is organised as follows. Section II describes                  desired x-position when searching for a collision-free path. For
+          the path planning problem for robot welding and the adopted                 arc welding robots, such prioritization is imperative: whereas
+          performance criteria more formally. Next, Section III describes             the orientation around the welding torch axis (z) is of lesser
+          the approach used to solve this problem, as implemented in                  importance, deviations from the ideal welding torch orientation
+          the Descartes package. In robot Section IV, the Descartes                   for the other two angles (x and y) is not equal. Depending on
+          approach is applied to some key welding tasks and its perfor-               the welding type, a deviation in one angle (x) is often preferred
+          mance is evaluated. Based on this evaluation, an improved cost              over the other (y), or vice versa.
+          function for the planning algorithm is proposed, implemented                   The following section extends this problem to a three-
+          and evaluated in Section V. Conclusions are presented in                    dimensional operational space. When evaluating a path plan-
+          Section VI.                                                                 ning algorithm for arc welding robots, the following perfor-
+                                                                                      mance criteria will be valued:
+           II. PATH PLANNER CRITERIA FOR ARC WELDING ROBOTS
+                                                                                         • Computation time: how long does it take to solve the
+             This section describes several characteristics and require-                    planning problem.
+          ments for the automatic generation of collision-free paths for                 • Memory requirements: can the algorithm run on a
+          arc welding robots. The notation is based on [5]. The dynamics                    computer without running out of memory?
+          of the robot are not considered in the path planning approach                  • Correctness: is the path collision-free and does it respect
+          discussed in this paper.                                                          the joint limits?
+             Kinematic redundancy and end effector tolerances. Sup-                      • Singularities: can the algorithm handle paths that require
+          pose a 3R planar robot gets the task to follow a path with its                    the robot to move close to singularities? Does the plan-
+          end effector in a two-dimensional operational space. For this                     ning algorithm avoid these singularities in any way?
+          example we assume that only the position of the end effector
+                                                                                         The Descartes planning approach explained in the following
+          is specified, the orientation can be freely chosen. When using
+                                                                                      section will be evaluated in Section IV w.r.t. the above criteria.
+          graph search methods, a discretised version of this task is
+          formulated. The path is specified in N Cartesian points xi :                      III. T HE D ESCARTES PATH PLANNING APPROACH
+                         xi = (pix , piy )T , with i = 1 . . . N               (1)       This section describes the Cartesian path planning approach
+                                                                                      of the Descartes package [12], a ROS-Industrial project [11].
+             Solving the discrete path planning problem means finding                 The Descartes package was first presented at ROSCON and
+          feasible joint positions θ i for each Cartesian point xi :                  in a ROS-Industrial community meeting in 2015 [12] [13].
+                                                                                      However, a formally published description of the software has
+                       θ i = (θi1 , θi2 , θi3 )T , with i = 1 . . . N          (2)    not been found by the authors. Therefore, this section describes
+                                                                                      the path planning approach used in the package. Some details
+            Feasibility means satisfying the robot’s kinematics f for                 are available in the ROS-Industrial training session slides [14].
+          each Cartesian point:                                                       This section is partially based on those slides; missing details
+                                                                                      were completed through a thorough analysis of the source
+                                                                                      code.
+                             xi = f (θi ), with i = 1 . . . N                  (3)
+                                                                                         Before introducing the planning algorithm, the axis con-
+             Notice that in this example there are an infinite number of              ventions used in the software are shown in Fig. 1. The end
+          joint solutions θ i for every Cartesian point xi , because the end          effector frame {ee} is positioned at the welding tip. The z-
+          effector’s orientation is not specified. Notice also that, even if          axis is chosen along the welding torch, the y-axis in the
+          the orientation is specified, there are still two solutions to the          welding direction and the x-axis completing the right hand
+          inverse kinematics, the arm up and arm down configuration.                  frame. Every trajectory point gets a local frame {p} assigned
+          Ideally, the planning algorithm should be able to exploit these             that indicates the preferred position and orientation of the end
+          properties in order to find feasible paths.                                 effector in that trajectory point. These coordinate frames are
+             Furthermore, the motion between consecutive joint positions              expressed in a common reference frame {B}.
+          has to be physically executable by the robot: it should be                     In the software, every path point is called a trajectory point.
+          collision-free and should adhere to the robot’s maximum                     However, these points do not contain speed nor acceleration
+          velocity and acceleration limitations. In addition, the path                information. Only an upper limit on the travel time between
+          should be discretised fine enough to ensure that the end                    two successive trajectory points is specified in the software,
+          effector constraints are also satisfied in between the specified            called the TimingConstraint.
+          path points.                                                                   The planning algorithm can be divided in three important
+             As a variation on this problem, we could also place a                    phases, see Fig. 2. In phase one, the given trajectory is
+          tolerance on the x-position of the end effector, px . In that               converted to joint space, if necessary. In phase two, the joint
+          case, the path planning algorithm should be able, for example,              solutions created in phase one are organised in a graph. Finally,
+          to prioritize the orientation freedom over the px tolerance,                in phase three, a graph search is applied to the graph of
+
+
+
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:37:48 UTC from IEEE Xplore. Restrictions apply.
+          Fig. 1. Definition of path frame (p) and end effector frame (ee) for a Cartesian
+          trajectory point. The difference between the two frames must lie within the
+          specified tolerance limits. The frames are expressed in a reference frame (B).
+
+
+
+          phase two to get a joint trajectory that minimizes a given cost
+          function. These three phases will now be discussed in more
+          detail.
+             Phase 1. The algorithm starts from a list of so-called trajec-
+          tory points, which can either be expressed as desired Cartesian
+          poses for the end effector or as desired joint positions. When
+          a Cartesian end effector pose is specified, this pose needs to
+          be converted to feasible joint positions before the graph search
+          can start. Fig. 2 illustrates this procedure. For each trajectory
+          point, every parameter of the preferred pose (position or Euler
+          angle) can be assigned a tolerance range. For a non-zero
+          tolerance, the trajectory point is uniformly sampled in the
+          tolerance range, with a user-specified resolution. This leads
+          to multiple joint or Cartesian points. Every Cartesian point is                    Fig. 2. Descartes’ approach to convert different types of trajectory points to
+                                                                                             joint positions (phase 1), to create a planning graph (phase 2), and to search
+          then converted into one or more joint positions according to                       this graph for a feasible path (phase 3).
+          the inverse kinematics of the robot. Note that the tolerance
+          on the end effector orientation is defined as a deviation from
+          the desired Euler xyz angles that express the trajectory path                      of the difference of the two joint positions:
+          point in the base frame. A specific implementation of the
+          Cartesian trajectory point, a so-called axial-symmetric point,
+                                                                                                                  edge cost = kθ n+1 − θ n k1 .                        (4)
+          which allows free rotation around one axis and no tolerance
+          on the others, is available in the software. This makes the                           The use of an alternative cost function is discussed in
+          implementation more convenient for some tasks. When a                              Section V.
+          trajectory point is given in joint space, only the tolerances                         Phase 3. The resulting directed graph enables the use of
+          need to be processed for this point as shown in Fig. 2. These                      standard graph search algorithms to find the shortest path. In
+          different types of trajectory points allow the user to specify                     Descartes’ case, Dijkstra’s algorithm [15] is used from the
+          a hybrid trajectory, containing both Cartesian and joint space                     Boost C++ library [16].
+          trajectory points, with or without tolerances.                                        The final result is a sequence of joint positions that, when
+             Phase 2. The resulting joint positions are organised as                         followed by the robot, result in the desired Cartesian path
+          nodes (vertices) in a graph. Multiple nodes can belong to                          within the given tolerances, if such a path exists and is
+          the same trajectory point, as schematically shown in Fig. 3.                       found by the inverse kinematic solver. The sequence of joint
+          When collision checking is enabled, a joint position resulting                     positions should allow easy execution on standard industrial
+          in collision is not added to the graph. Edges are constructed                      robot controllers. However, as discussed in the next section,
+          between all nodes of two successive trajectory points. Before                      this last step is not always possible. The joint trajectory can
+          adding an edge between two nodes, the software checks the                          contain large accelerations and even collisions in certain cases.
+          time constraint TimingConstraint, if specified. The angle that                     When these problems occur, re-planning, or post processing
+          each joint has to travel is compared with its velocity limit                       of the joint trajectory is necessary.
+          times the maximum travel time. If the edge is added, the cost                         A sparse version of the planning software exists, which
+          is set proportional to joint motion. For an edge going from                        allows faster execution by only calculating the inverse kine-
+          joint position θ n to θ n+1 , the cost is defined as the L1 -norm                  matics for a subset of the trajectory points. The intermediate
+
+
+
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:37:48 UTC from IEEE Xplore. Restrictions apply.
+          Fig. 3. Schematic representation of the planning graph in the Descartes
+          package.
+
+
+
+
+                                                                                      Fig. 5. Kuka kr5-arc robot model used in simulations. The wire feeder and
+                                                                                      cables are not included in the model, because they do not have a big influence
+                                                                                      on the welding tasks that are simulated, neither are they the focus of the
+                                                                                      Descartes software package.
+
+
+
+
+                                                                                                    Fig. 6. Welding task A: “cylinder on a plane”.
+                     Fig. 4. Our Kuka kr5-arc robot with welding torch.
+
+                                                                                      and B are shown in Fig. 6 and 7, task C is discussed later in
+          points are calculated by interpolating the joint motion of the              this section. For task A, welding the cylinder, a tolerance of
+          sparse points. The resulting error on the Cartesian path is                 ±π rad is allowed around the tool’s z-axis, which does not
+          checked using forward kinematics. If the error is too big,                  influence the welding process. For task B, welding the L-
+          an extra point is added to the sequence of sparse points to                 profile, the torch is allowed to rotate around an axis along
+          decrease the error, and the path is re-planned.                             the path Yp with ±π/18 rad (±10◦ ). This allows the robot to
+                                                                                      avoid collisions with the obstacle, a small plate mounted at the
+                 IV. E VALUATION OF THE D ESCARTES PACKAGE                            inside of the L-profile. The planning results in a joint motion
+             This section evaluates the Descartes package with respect                profile that the robot should execute, shown in Fig. 8.
+          to the requirements given in Section II. For this, the robot                   Computation time. When planning these Cartesian paths,
+          model (shown in Fig. 5) of our Kuka kr5 arc welding robot                   the inverse kinematics of the robot are solved multiple times
+          (shown in Fig. 4) is used. We have adapted the software to                  for every trajectory point. Solving the inverse kinematics can
+          enable collision detection with objects based on the source                 be executed with the standard solver which uses the KDL
+          of the Godel [17] project, another ROS-I project. Our source                library [21]. In this case, the solution is calculated with
+          code is available at [18]. Based on this code we also made a                a numerical method. Alternatively, IKFast is a library that
+          new tutorial for Descartes available at [19] and [20].                      enables to create C++ code to solve the kinematics analytically.
+             In order to evaluate Descartes’ performance, Cartesian tra-              This method can reduce the calculation time drastically. For
+          jectory planning is executed for three welding tasks. Task A                example, path planning for task B with 50 trajectory points
+
+
+
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:37:48 UTC from IEEE Xplore. Restrictions apply.
+                                                                                       The KDL solver does return solutions with joint values outside
+                                                                                       [−π, π], but obeying the robot joint limits. Even though IKFast
+                                                                                       is considerably faster than KDL, IKFast is limited to robots
+                                                                                       with 6 DOF or less. However for robots mounted on a rail,
+                                                                                       the IKFast solver could be adapted to handle this.
+                                                                                          Memory requirements. When using the IKFast solver,
+                                                                                       the computation time is not a limiting factor any more, but
+                                                                                       increasing the path complexity will cause excess memory
+                                                                                       usage. For example, a tolerance on one axis of 360◦ sampled
+                                                                                       in intervals of 1◦ results in 360 nodes per trajectory point in
+                                                                                       the graph. An edge cost is calculated and saved between every
+                                                                                       node of two successive trajectory points (except when the joint
+                                                                                       speed limit dictates that the motion is infeasible). The memory
+                                                                                       requirements to save all the edges can quickly escalate to more
+                      Fig. 7. Welding task B: “L-profile with obstacle”.               than a standard computer has available. Suppose there are
+                                                                                       N trajectory points and M joint solutions for each trajectory
+                                                                                       point. M corresponds to the number of sampled poses in the
+                                                                                       discretised tolerance region. In general M is not constant, the
+                                                                                       different robot configurations increase M even more, typically
+                                                                                       a factor 2 for our robot. The number of nodes and edges in
+                                                                                       the graph roughly equals:
+
+                                                                                                     number of nodes ≈ 2N M                                (5)
+                                                                                                      number of edges ≈ (N − 1)(2M )2                      (6)
+
+                                                                                          For the simple task, with only a tolerance on the z-axis
+                                                                                       (360◦ sampled in intervals of 1◦ ) and 30 trajectory points, this
+                                                                                       results in 2.16×104 nodes and 1.50×107 edges, corresponding
+          Fig. 8. Joint motion profile for the two welding tasks shown in Fig. 6 and   to around 1 GB of required RAM. Adding tolerances to the
+          7. Joints are numbered from base to tip.
+                                                                                       other tool axes will quickly increase the memory usage to
+                                                                                       unmanageable values. The use of the sparse planner can allow
+          results in the computations times 2 shown below, given for                   increased complexity of the welding task. Only adding a
+          the different phases described in Section III, where phase 1                 subset of points to the planning graph results in a lower
+          includes the inverse kinematics calculation (and collision de-               memory demand. However, the total calculation time can
+          tection). The KDL solver is executed with 20 different stating               become longer when it has to do a lot of re-planning when
+          conditions for each trajectory point to get enough different                 the resulting end effector path is not accurate enough. Fig. 9
+          joint solutions.                                                             shows the memory usage for the two planners for welding task
+                                                                                       B. Given were 50 trajectory points with a tolerance of π/4 rad
+                                                                                       around the welding path and π/20 rad around the torch axis.
+                                   phase 1      phase 2      phase 3                   The sparse planner used 9 trajectory points and computed the
+                         KDL       731.1 s       8.6 s        1.6 s                    other 41 points by interpolation. The planner started with 6
+                        IKFast      1.4 s        0.8 s        0.2 s                    points but had to add a new point three times. Other options to
+                                                                                       decrease memory usage are, only adding tolerances to specific
+                                                                                       trajectory point where they are excepted to be useful and
+             The reason that the computation times for phase 2 and
+                                                                                       adding fewer trajectory points on a sections of the path where
+          phase 3 are also longer for KDL is that it returns more
+                                                                                       less complicated robot motion is excepted.
+          inverse kinematic solutions and therefore results in a bigger
+                                                                                          Correctness. The created joint profile does not necessarily
+          planning graph. There are two reasons why KDL returns more
+                                                                                       result in a collision-free path. For example, for welding task
+          joint solutions for the inverse kinematics than the IKFast
+                                                                                       B, a tolerance is added around the path’s x-axis (perpendicular
+          solver. First, some of the solutions returned by the KDL
+                                                                                       to the path) and no tolerance is allowed around the other
+          solver are almost identical, apart from small errors caused by
+                                                                                       axes. The obstacle cannot be avoided if the rotation of the
+          numerical approximations. Second, the IKFast solver does not
+                                                                                       welding torch around the path is fixed as shown in Fig. 11.
+          return solutions with joint values outside the interval [−π, π],
+                                                                                       Nevertheless, Descartes still generates a motion plan. The
+          whereas the joint limits on joint 4 and 6 go up to [−2π, 2π].
+                                                                                       torch pose jumps from one end of the tolerance space to the
+            2 Simulations were executed on a laptop with Intel R CoreTM i7-6820HQ      other when crossing the object, as shown in Fig. 10 and 11. No
+          CPU @ 2.70GHz and 16 GB RAM.                                                 collision checking is performed in between consecutive poses
+
+
+
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:37:48 UTC from IEEE Xplore. Restrictions apply.
+          Fig. 9. Memory usage during execution of the planning algorithm for welding
+          task B.
+
+
+
+
+                                                                                            Fig. 11. The torch jumps through the obstacle. The planning algorithm does
+                                                                                            not check for collisions in between the two trajectory points around the jump.
+
+
+
+
+                                                                                            Fig. 12. Task C. Position of the robot where singularity occurs in the wrist.
+                                                                                            Joint 4 and 6 are aligned and cause identical end effector motion.
+          Fig. 10. Angle between path frame and end effector frame around path x-axis.
+          The torch jumps through the obstacle and then restores its initial orientation.
+          The collision is not checked in between the two trajectory points around the      in a singular position, shown in figure 12. In this position the
+          jump.
+                                                                                            angles of joint 4 and 6 grow large and in opposite directions
+                                                                                            as is visible in figure 13 at 22 s. This short example shows that
+          of trajectory points. Therefore the planner does not detect this                  the cost function that minimizes joint motion also implicitly
+          collision. A limit on the allowed change in end effector pose, in                 avoids singularities, where typically large joint motion occurs.
+          addition to the joint motion limit, could avoid this problem. As                  Hoverer it is also clear that this does not always works, as
+          a final note on correctness, the acceleration limits of the robot                 showed in this example. The behaviour around singularities
+          joints are not considered by the planning algorithm, which is                     can be examined in more detail, but this is not the focus of
+          another way the planner could generate infeasible trajectories.                   this paper. We can usually move the workpiece to a better
+             Singularities. For another task C, the L-profile is placed as                  position.
+          shown in Fig. 12. A tolerance is specified identical to task B,
+                                                                                                              V. I MPROVED COST FUNCTION
+          the robot can turn the end effector around the path YP axis to
+          avoid the obstacle. As shown in Fig. 13, joint 5 will have a                         When a tolerance is specified around a nominal pose, the
+          negative angle when the torch is moving along the straight line.                  default Descartes planner is indifferent to deviations from
+          This keeps the wrist away from the singularity. When moving                       this nominal pose, as long as they stay within the tolerance
+          around the obstacle, the angle of joint 5 comes close to zero                     (i.e. all joint positions of a trajectory point are assigned the
+          This causes joint 4 and 6 get aligned. Moving joint 4 or 6 will                   same cost). However, in robot welding, a rotation of the torch
+          then cause identical end effector motion. The robot wrist gets                    around an axis other than the torch itself is undesirable and
+
+
+
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:37:48 UTC from IEEE Xplore. Restrictions apply.
+                  Fig. 13. Path generated close to the robot wrist singularity.         Fig. 14. Deviation from preferred pose around the path’s y-axis along the
+                                                                                        path. Constant deviation of 0.4 rad with the standard cost function. Smaller
+                                                                                        deviation with the improved cost function.
+          those deviations should receive a higher cost. Sometimes a
+          small deviation on the desired torch angle is allowed to avoid
+          collision with objects, for example in welding task B. For this
+          reason, we have added a new cost to the nodes of the planning
+          graph. Since the orientation tolerance on the nominal pose
+          is given in xyz Euler angles, the deviation from this pose
+          is also expressed in xyz Euler angles for the cost function.
+          In this paper we do not consider position tolerance, those
+          are more straightforward to add than orientation tolerances.
+          Therefore, only the rotation matrices of the end effector Bee R
+          and the trajectory point on the path B p R are used,  expressed
+          in a base frame B as implemented in the package. For some
+          applications it could be more convenient to express the end
+          effector frame in the local path frame and add tolerance to
+          the Euler angles describing this transformation P ee R. This is
+          suggested as future work. The xyz Euler angles are defined
+          based on three elementary rotations around moving axes, as
+          defined in [22] and used in the Descartes package.
+                                                                                        Fig. 15. Joint trajectory plan for the L-profile (task B) when using the new
+                                                                                        cost function.
+                          B
+                          ee R   = RX (αee )RY (βee )RZ (γee )                    (7)
+                          B
+                          pR     = RX (αp )RY (βp )RZ (γp )                       (8)
+                                                                                           Since there is no functionality in the package to add a cost
+             Where the notation B p R stands for the rotation matrix of                 to a node, this cost is added to the edge cost of all the edges
+          a path frame {p} expressed in the base frame {B} and                          leading to the node. This way the standard implementation of
+          RX (α) for a rotation with an angle α around the (moving)                     the graph search can still be used.
+          x-axis. Ignoring the rotation α around the z-axis, which is not                  Executing the path planning with this new cost function
+          specified for the welding task, the cost function is defined as               for task B results in less deviation from the preferred pose.
+          follows:                                                                      This is shown in Fig. 14. The deviation of the preferred
+                                                                                        pose around the path y-axis stays zero, when no deviation is
+                                                                                        necessary for collision avoidance. The dashed line represents
+                                 η|α − αee | + |βp − βee |.                       (9)
+                                                                                        the same orientation angle when using the standard Descartes
+            The factor η allows to prioritize one of the two rotations.                 cost function. The resulting joint motion profile for the new
+          The Euler angles are calculated using the Eigen library [23],                 cost function is shown in Fig. 15. There are some brisk
+          which ensures the α, β and γ lie within the ranges [0, π],                    changes in the angles of joint 4 and 6. This could be avoided
+          [−π, π], and [−π, π] respectively. Therefore the angles are                   by adding a cost function that penalizes large joint speed,
+          unique, except in the singular case.                                          acceleration or jerk.
+
+
+
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:37:48 UTC from IEEE Xplore. Restrictions apply.
+                                   VI. C ONCLUSION                                                                  R EFERENCES
+             To decrease programming time for industrial robots, reliable              [1] International Federation of Robotics, “How robots protect the EU in
+          path planning algorithms are needed. This paper described                        global competition,” Presentation on IFR EB Meeting, 2016 September.
+                                                                                       [2] B. Siciliano, L. Sciavico, L. Villani, and J. Oriolo, Robotics: Modeling,
+          the Descartes path planning package, a ROS-Industrial project                    Planning and Control. Springer, 2010.
+          intended for use in applications such as welding, painting or                [3] S. Seereeram and J. T. Wen, “A global approach to path planning for re-
+          grinding. The approach is promising in that it computes glob-                    dundant manipulators,” IEEE Transaction on Robotics and Automation,
+                                                                                           vol. 11, no. 1, 1995.
+          ally optimal, collision-free paths for the discretised problem.              [4] L. Shi, X. Tian, and C. Zhang, “Automatic programming for industrial
+          Furthermore, it allows for a flexible specification of desired                   robot to weld intersecting pipes,” International Journal of Advanced
+          robot paths as sequences of Cartesian end effector poses or                      Manufacturing Technology, vol. 81, no. 9-12, pp. 2099–2107, 2015.
+                                                                                       [5] D. Whitney, “Resolved Motion Rate Control of Manipulators and Human
+          joint points, with specification of the allowed tolerance on the                 Prostheses,” IEEE Transactions on Man Machine Systems, vol. 10, no. 2,
+          various degrees of freedom. Descartes is specifically designed                   pp. 47–53, 1969.
+          to handle kinematic redundancy in path planning problems.                    [6] L. Huo and L. Baron, “The joint-limits and singularity avoidance in
+                                                                                           robotic welding,” Industrial Robot, vol. 35, no. 5, pp. 456–464, 2008.
+          This redundancy follows amongst others, from the tolerances                      [Online]. Available: http://dx.doi.org/10.1108/01439910810893626
+          on the desired path (under-defined end effector poses).                      [7] R. M. Holladay and S. S. Srinivasa, “Task Space Trajectory Planning
+             In order to verify these promises, we have evaluated this                     via Graph Search,” Senior Thesis Prospectus.
+                                                                                       [8] M. Rickert, “Efficient motion planning for intuitive task
+          package on specific welding tasks. Some of the limitations                       execution in modular manipulation systems,” Dissertation,
+          of the Descartes package and its graph search method are                         Technische Universität München, Munich, Germany, 2011.
+          described. For robots with more than 6 DOF, or tolerances                        [Online]. Available: http://nbn-resolving.de/urn/resolver.pl?urn:nbn:de:
+                                                                                           bvb:91-diss-20110719-981979-1-6
+          on multiple degrees of freedom, the computational load can                   [9] R. Diankov, “Automated construction of robotic manipulation
+          quickly escalate due to the discretisation of the redundant                      programs,” Ph.D. dissertation, Carnegie Mellon University,
+          DOF. Furthermore, acceleration limits are not taken into                         Robotics Institute, August 2010. [Online]. Available: {http:
+                                                                                           //www.programmingvision.com/rosen diankov thesis.pdf}
+          account and collisions are not adequately verified. As future               [10] Open Source Robotics Foundation. Robot Operating System (ROS).
+          work, we suggest to have a tighter coupling between the graph                    [Online]. Available: {http://www.ros.org/}
+          search algorithm, the calculation of the inverse kinematics and             [11] ROS-Industrial. [Online]. Available: {http://rosindustrial.org/}
+                                                                                      [12] S. Edwards. (2015) The descartes planning library for semi-constrained
+          the tolerances, to further improve the computational efficiency.                 cartesian trajectories. ROSCon 2015. Last accessed april 2017. [Online].
+          Another improvement could be defining the tolerance in a                         Available: {http://wiki.ros.org/descartes}
+          local path frame instead of a global base frame. In addition,               [13] ——. (2015, january) Shaun edwards presents descartes planner at
+                                                                                           ros i community meeting jan 2015. Video of ROS-I Community
+          taking some dynamics in to account in the cost function could                    Meeting. Last accessed april 2017. [Online]. Available: {https:
+          improve the resulting joint trajectory.                                          //youtu.be/60Uuu5cplVo}
+             Finally, this paper also proposed, implemented and eval-                 [14] Ros-industrial github. [Online]. Available: {https://github.com/
+                                                                                           ros-industrial/industrial training/tree/kinetic/slides}
+          uated a new cost function to ensure that the welding torch                  [15] E. W. Dijkstra, “A Note on Two Problems in Connexion with Graphs,”
+          stays close to a preferred orientation. This new cost function                   Numerische Mathematik, vol. 1, pp. 269–271, 1959.
+          has been applied to a welding task that clearly illustrates its             [16] Boost C++ libraries. [Online]. Available: {http://www.boost.org/}
+                                                                                      [17] ROS-Industrial. Godel: application for demonstrating surface
+          advantage.                                                                       blending with ros. [Online]. Available: {https://github.com/
+                                                                                           ros-industrial-consortium/godel}
+                                  ACKNOWLEDGMENT                                      [18] B. Moyaers and J. D. Maeyer. Source code for simulations described
+                                                                                           in this paper. [Online]. Available: {https://github.com/Bart123456/
+            The authors would like to thank the ROS-Industrial con-                        lasrobot ws}
+          sortium and in particular Jorge Nicho for providing us with                 [19] ——. Tutorial contributed to descartes. [Online]. Available: {https:
+          valuable feedback on this work. The authors also gratefully                      //github.com/JeroenDM/descartes tutorials}
+                                                                                      [20] ——. Changes made to descartes software for tutorial. [Online].
+          acknowledge the financial contribution of the KU Leuven                          Available: {https://github.com/JeroenDM/descartes}
+          Impulse fund IROM.                                                          [21] Orocos. Orocos kinematics and dynamics. [Online]. Available:
+                                                                                           {http://www.orocos.org/kdl}
+                                                                                      [22] J. J. Craig, Introduction to Robotics: Mechanics and Control Third
+                                                                                           Edition. Pearson, 2014.
+                                                                                      [23] G. Guennebaud, B. Jacob et al., “Eigen v3,” http://eigen.tuxfamily.org,
+                                                                                           2010.
+
+
+
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:37:48 UTC from IEEE Xplore. Restrictions apply.
+

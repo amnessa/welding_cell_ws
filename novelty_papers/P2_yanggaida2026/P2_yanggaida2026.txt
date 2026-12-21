@@ -1,0 +1,1082 @@
+           10642                                                   IEEE TRANSACTIONS ON VISUALIZATION AND COMPUTER GRAPHICS, VOL. 32, NO. 12, DECEMBER 2026
+
+
+
+
+                   Visibility-Constrained Model-Based Point Cloud
+                      Registration With Degeneracy-Aware View
+                          Planning for Robotic Manipulation
+                                                            Jie Yang , Shaoyan Gai , and Feipeng Da
+
+
+              Abstract—Robust point cloud registration (PCR) from a single                     platforms. By aligning point clouds into a common coordinate
+           depth view is difficult in robotic manipulation, since viewpoint-                   system, PCR provides an essential geometric basis for robotic
+           dependent visibility, self-occlusion, and limited surface coverage                  manipulation, 3D reconstruction, localization, inspection, and
+           can make view-to-model matching unreliable. Rather than assum-
+           ing that the captured partial point cloud is always sufficient for                  measurement [1]. In practical scenarios, however, point clouds
+           registration, this paper develops a degeneracy-aware model-based                    are often affected by sensor noise, non-uniform density, outliers,
+           framework that determines when the current view is reliable and                     partial overlap, occlusion, and cross-source sampling discrep-
+           adaptively triggers supplementary sensing only when the current                     ancies [2]. These factors become particularly severe in robotic
+           registration is unreliable. The proposed method first formulates
+                                                                                               manipulation with an eye-in-hand depth camera, where a single
+           a view-dependent visibility model on an offline reference surface
+           and incorporates it into a visibility-constrained registration ob-                  view usually captures only a limited and viewpoint-dependent
+           jective. To localize plausible reference regions without an initial                 portion of the object surface.
+           pose hypothesis, a canonical visibility representation is introduced,                  Classical PCR methods are mainly built upon iterative local
+           and region-level candidates are screened using the partial Gromov-                  optimization. The iterative closest point (ICP) algorithm and
+           Wasserstein (pGW) discrepancy. A compatibility-guided directed
+                                                                                               its variants remain widely used because of their simplicity,
+           3-clique strategy is then used to generate and select point-level
+           transformation hypotheses under outliers and non-uniform sam-                       efficiency, and easy integration into practical systems. Recent
+           pling. To detect unreliable single-view registration, we further                    studies have improved ICP-style registration from different per-
+           evaluate the local information matrix, effective overlap, and normal                spectives, such as accelerating convergence through Anderson
+           diversity. Once degeneracy is detected, a next-best view (NBV) is                   acceleration in AA-ICP [3], simplifying and stabilizing Li-
+           planned by jointly maximizing novel visibility and observability im-
+                                                                                               DAR odometry in KISS-ICP [4], and introducing shape-space
+           provement while penalizing robot motion. Extensive experiments
+           on benchmark datasets and real robotic inspection tasks show that                   modeling in KSS-ICP [5]. Despite these advances, ICP-based
+           the proposed framework achieves robust model-based registration                     methods usually require a sufficiently accurate initial pose and
+           under severe partial observability and effectively reduces unneces-                 adequate overlap between the input point clouds. When the
+           sary supplementary sensing.                                                         observation is generated from a single partial view, especially
+             Index Terms—Point cloud registration, visibility constraints,                     under large pose differences, severe self-occlusion, or repeated
+           degeneracy detection, next-best view planning.                                      local structures, the nearest-neighbor correspondences used by
+                                                                                               local optimization can be unreliable, leading to local minima or
+                                                                                               unstable transformations.
+                                       I. INTRODUCTION
+                                                                                                  To reduce the dependence on initialization, feature match-
+                CR is a fundamental problem in 3D vision, aiming to
+           P    estimate the spatial transformation between point sets ac-
+           quired from different viewpoints, time instances, or sensing
+                                                                                               ing based methods establish sparse correspondences
+                                                                                               before estimating the transformation. Handcrafted local
+                                                                                               descriptors, including FPFH [6], SHOT [7], and tensor-based
+                                                                                               representations [8], encode local geometric structures
+              Received 29 April 2026; revised 20 September 2026; accepted 4 October 2026.      and have been extensively used for coarse registration.
+           Date of publication 8 October 2026; date of current version 4 December 2026.        Further improvements have been made by designing more
+           This work was supported in part by the National Natural Science Foundation
+           of China under Grant 62573119, in part by the Major Science and Technology
+                                                                                               discriminative and transformation-invariant descriptors. For
+           Project of Jiangsu Province under Grant BG2024003, in part by the Special           example, RIDF [9] extracts rotation-invariant features in the
+           Project on Basic Research of Frontier Leading Technology of Jiangsu Province        frequency domain, PLADE [10] exploits high-level plane and
+           of China under Grant BK20192004C, and in part by the SEU Innovation Capa-
+           bility Enhancement Plan for Doctoral Students under Grant CXJH_SEU 26150.
+                                                                                               line structures for small-overlap registration, and HA-TiNet [11]
+           Recommended for acceptance by Y. Liu. (Corresponding author: Shaoyan Gai.)          learns a distinctive transformation-invariant local descriptor
+              The authors are with the School of Automation, Southeast University, Nanjing,    through height-azimuth image representations. Nevertheless,
+           Jiangsu 210096, China, and also with the Key Laboratory of Measurement
+           and Control of Complex Systems of Engineering, Ministry of Education, Nan-
+                                                                                               local descriptors are still vulnerable to limited visibility, sparse
+           jing, Jiangsu 210096, China (e-mail: yang-jie@seu.edu.cn; qxxymm@163.com;           sampling, and repeated geometry. In single-view model-based
+           dafp@seu.edu.cn).                                                                   registration, the observed surface may cover only a small part
+              The core implementation of the proposed method is available at https://github.
+           com/dancelycs/VCMB-PCR.
+                                                                                               of the reference model, so descriptor repeatability alone is in-
+              Digital Object Identifier 10.1109/TVCG.2026.3741083                              sufficient to guarantee physically meaningful correspondences.
+                1077-2626 © 2026 IEEE. All rights reserved, including rights for text and data mining, and training of artificial intelligence and similar technologies.
+          Personal use is permitted, but republication/redistribution requires IEEE permission. See https://www.ieee.org/publications/rights/index.html for more information.
+
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:24:42 UTC from IEEE Xplore. Restrictions apply.
+         YANG et al.: VISIBILITY-CONSTRAINED MODEL-BASED POINT CLOUD REGISTRATION                                                                        10643
+
+
+
+             Robust transformation estimation and correspondence filter-             screened reference subset, point-level registration is performed
+         ing have therefore become another important line of research.               through a compatibility-guided directed 3-clique hypothesis
+         TEASER [12] formulates robust registration under extreme out-               search. Furthermore, we evaluate whether the current view-
+         lier ratios using truncated least squares and certifiable optimiza-         to-model matching is sufficiently constrained using local ob-
+         tion. Compatibility-based methods construct correspondence                  servability, effective overlap, and normal diversity. When the
+         graphs and exploit geometric consistency to reject mismatches,              current view is insufficient, a NBV is planned by considering
+         such as CG-SAC [13], mutual voting [14], SC2 -PCR [15], and                 novel visibility, predicted observability gain, and robot motion
+         MAC [16]. More recent methods further improve efficiency                    cost. In this way, the system performs additional sensing only
+         and robustness through lightweight consensus search or staged               when necessary. Unlike SC2 -PCR [15] and MAC [16], which
+         filtering, including TCF [17], TurboReg [18], and Q-REG [19].               construct larger consensus sets or maximal cliques, and Tur-
+         These methods are highly effective when enough correct cor-                 boReg [18], which performs pivot-guided 3-clique search, our
+         respondences exist in the initial matching set. However, they               method orients the thresholded compatibility graph and stochas-
+         generally treat the input correspondences as fixed and mainly               tically samples common-neighbor-weighted seed edges so that
+         focus on outlier suppression. If the single-view observation is             each admissible triplet is generated only once. Combined with
+         intrinsically uninformative due to visibility loss or geometric             visibility-conditioned RLM screening and full-set verification,
+         degeneracy, even a robust estimator may fail because the missing            this design balances seed reliability and diversity; its novelty
+         surface regions cannot provide sufficient geometric constraints             lies in this integration and ordered search rather than in the
+         for reliable view-to-model matching.                                        3-clique primitive itself. The main contributions of this paper
+             Deep learning has also significantly advanced PCR by learn-             are summarized as follows:
+         ing descriptors, correspondences, or transformations from data.                1) We couple an explicit camera-visibility model with model-
+         PointNet++ [20] demonstrated the effectiveness of hierarchical                     based PCR, so correspondence search and registration
+         feature learning on unordered point sets, motivating learned                       refinement are conditioned on the physically observable
+         local descriptors such as FCGF [21], 3DSmoothNet [22],                             reference surface instead of the complete model.
+         D3Feat [23], SpinNet [24], and WSDesc [25]. End-to-end                         2) We introduce a canonical-visibility bridge between the
+         frameworks further integrate feature extraction, correspondence                    online partial view and offline reference proposals. In-
+         reasoning, and pose estimation, including DCP [26], Deep-                          dependent canonicalization and pGW comparison screen
+         VCP [27], RPM-Net [28], OMNet [29], and MCLNet [30].                               reference regions with similar visible geometry before
+         To address low-overlap and partial-to-partial registration, recent                 point-level correspondence construction.
+         networks explicitly model overlap regions, geometric structures,               3) We develop a compatibility-guided directed 3-clique
+         or spatial consistency. Representative examples include Preda-                     search that combines ordered, non-duplicated minimal-
+         tor [31], CoFiNet [32], GeoTransformer [33], PointDSC [34],                        hypothesis enumeration with consensus-aware seed se-
+         EGST [35], and Equi-GSPR [36]. These methods have achieved                         lection, improving robustness to outliers and non-uniform
+         impressive performance on standard benchmarks, but their reli-                     partial sampling.
+         ability often depends on sufficient training data, stable train-test           4) We develop a matching-driven active sensing loop that
+         distributions, and the availability of informative overlapping                     triggers an NBV only when local observability, effec-
+         regions. In industrial robotic applications, object categories,                    tive overlap, or normal diversity is insufficient. Candi-
+         surface materials, sensing conditions, and occlusion patterns                      date views balance predicted matching-observability gain,
+         may vary significantly, making it difficult to rely solely on                      newly visible surface, and robot motion cost, and sensing
+         learned priors.                                                                    stops once the matching requirements are satisfied.
+             Classical NBV methods mainly seek unexplored surface cov-                  The remaining sections are organized as follows. Section II
+         erage or progressive reconstruction of an unknown object [37],              formulates the visibility-constrained model-based registration
+         [38]. In contrast, our known-model setting uses inlier correspon-           problem. Section III details the proposed methodology. Sec-
+         dences, effective overlap, and surface-normal diversity to deter-           tion IV reports experimental results. Finally, Section V con-
+         mine whether the current view sufficiently constrains matching              cludes the paper.
+         against the offline model. An additional view is selected only                 Notations: In this paper, R3 denotes the 3D Euclidean space;
+         when these requirements are not met, and sensing stops once                 SO(3) and SE(3) denote the rotation and rigid-motion groups,
+         reliable view-to-model matching is recovered.                               respectively;  · 2 denotes the Euclidean norm; λmin (·) and
+             Motivated by these observations, we propose a visibility-               λmax (·) denote the smallest and largest eigenvalues; [·]× denotes
+         constrained and degeneracy-aware model-based registration                   the skew-symmetric cross-product matrix; |  | denotes set car-
+         framework for robotic manipulation under severe partial ob-                 dinality; and (·)∧ maps a 6D twist to its matrix representation in
+         servability. Given an offline reference surface model and an                SE(3).
+         online single-view point cloud, the proposed method first models
+         view-dependent visibility and uses it to restrict registration to                                 II. PROBLEM STATEMENT
+         physically observable regions. To localize plausible reference
+         regions without requiring an initial pose hypothesis, we intro-             A. View-Dependent Visibility Modeling for Single-View PCR
+         duce a canonical visibility representation and measure region                  Let {r} and {o} denote the reference-model and observa-
+         compatibility using the pGW [39] discrepancy. Based on the                  tion frames, respectively. The offline reference surface model
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:24:42 UTC from IEEE Xplore. Restrictions apply.
+           10644                                             IEEE TRANSACTIONS ON VISUALIZATION AND COMPUTER GRAPHICS, VOL. 32, NO. 12, DECEMBER 2026
+
+
+
+
+           is represented as an oriented point set S r = {(xri , nri )}N i=1 ,
+                                                                           r
+
+                          3
+           where xi ∈ R is the position of the i-th surface sample in the
+                    r
+
+           reference frame, and nri ∈ R3 is its unit outward normal satis-
+           fying nri 2 = 1. During online operation, the camera directly
+           acquires the visible partial cloud S c = {(xcj , ncj )}N
+                                                                  j=1 without
+                                                                    o
+
+
+           requiring the object pose. For one view, {o} ≡ {c}; for multiple
+           views, the clouds are mapped to a fixed common frame {o}. The
+           goal of registration is to estimate the rigid transformation:
+                                               
+                                         R t
+                              r
+                                To =             ∈ SE(3)                 (1)
+                                         0    1
+           which maps the observation to the reference frame xr = Rxo +
+           t. For brevity, we write r To = (R, t) in the following sections.
+           The viewpoint is known in the camera frame from its origin and
+           optical axis, independently of the object pose. After a coarse              Fig. 1. Illustration of view-dependent visibility constraints in 3D imaging.
+           r
+             To is estimated, it is expressed in {r} as V = (o, Q) to extract          The blue region denotes the camera field of view, while blue and gray points
+           the corresponding reference subset SVr . Thus, the measured S c is          represent visible and invisible surface samples, respectively.
+           available initially, whereas SVr is not assumed before registration.
+           The principal viewing direction is defined as u = Qez , where                  Based on Eqs. (2)-(5), as shown in Fig. 1. The visible subset
+           ez = [0, 0, 1] and u points from the camera toward the object              of the reference surface under viewpoint V is defined as:
+           scene. The camera is assumed to have a symmetric field of view
+           with half-angle ψ and an effective depth range [zmin , zmax ]. For                     SVr = {(xri , nri ) ∈ S r | Vis(xri , nri ; V) = 1}          (6)
+           each reference surface point (xri , nri ) ∈ S r , the camera-to-point
+           vector is defined as di = xri − o, and the unit viewing direction
+                                                                    o−xri              where Vis(·) is a binary visibility indicator that equals one only
+           from the surface point to the camera is vi = xr −o           2
+                                                                            . The      when all four visibility conditions are satisfied.
+                                                                     i
+           surface point is considered geometrically visible from V only
+           if it satisfies the following four conditions.
+               1) Depth Feasibility: The point should lie within the valid             B. Visibility-Constrained Registration Objective
+           sensing range along the camera viewing direction:                              Given the online observation S o and the offline reference
+                                   zmin < d                                           model S r , the objective is to estimate r To = (R, t) such that
+                                           i u < zmax                           (2)
+                                                                                       the transformed observation aligns with the physically visible
+             2) Field-of-View Feasibility: The point should fall inside the            part of the reference model. Since only the surface subset
+           camera field of view:                                                       SVr is observable from the current viewpoint, the closest-point
+                                       d
+                                        i u
+                                                                                       association should be restricted to this visible subset rather
+                                             > cos ψ                            (3)    than the entire reference model. Accordingly, we define the
+                                      di 2
+                                                                                       visibility-constrained point-to-model objective as:
+             3) Front-Facing Surface Constraint: The local surface nor-
+           mal should face the camera with an admissible incidence angle:                                  
+                                                                                                           No
+                                                                                                                                             2
+                                                                                                min                wj Rxoj + t − ΠSVr Rxoj + t 2             (7)
+                                                                                           R∈SO(3), t∈R3
+                                    (nri ) vi > cos θn
+                                                                                                           j=1
+                                                                                (4)
+           where θn ∈ [0, π/2) denotes the maximum allowed incidence                   where ΠSVr (·) denotes the closest-point operator on the visible
+           angle. Different from a visibility test that only depends on the            reference subset SVr , and wj ≥ 0 is the confidence weight of
+           global camera axis, this condition evaluates the local viewing              the j-th observed point. At initialization, canonical screening
+           direction of each surface point and thus provides a point-wise              and D3C first estimate a coarse r To without using SVr ; VCR
+           observability criterion.                                                    then constructs and updates this subset. Hence, Eq. (7) does not
+              4) Self-Occlusion Constraint: Self-occlusion is approxi-                 assume the unknown object pose.
+           mated by a z-buffer-like test on the discrete reference surface.               A single-view observation may still be insufficient even after
+           Let P⊥ (u) = I − uu be the projection matrix onto the plane                visibility-constrained correspondence selection. In such cases,
+           orthogonal to u. Each candidate point is projected onto this                the registration problem becomes locally ill-conditioned, and
+           plane as ξ i = P⊥ (u)di . The projected plane is discretized into           additional sensing is required. For multiple views, let {cm } and
+           bins with size bocc > 0. Let B(i) denote the set of candidate               {em } be the camera and end-effector frames at acquisition m.
+           points assigned to the same projection bin as point i. Point i is           In the real system, {o} ≡ {b} is the robot base frame; hand-eye
+           regarded as non-occluded if its depth is the smallest within the            calibration e Tc and the end-effector pose b Tem from forward
+           corresponding bin up to a tolerance occ :                                  kinematics give
+                                d          
+                                 i u ≤ min dj u + occ                          (5)
+                                         j∈B(i)
+                                                                                                            o
+                                                                                                                T c m = b T c m = b T em e T c                 (8)
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:24:42 UTC from IEEE Xplore. Restrictions apply.
+         YANG et al.: VISIBILITY-CONSTRAINED MODEL-BASED POINT CLOUD REGISTRATION                                                                        10645
+
+
+
+         Each point and normal is mapped to {o} by                                    frame. The normal-axis sign is oriented using the mean normal:
+                                                                                                                     NR
+                  x̄omj            xcmj
+                                      m
+                                                                                                            n̄ =        i=1 αi
+                                                                                                                               ni
+                          = Tc m
+                           o
+                                          , n̄omj = R(o Tcm )ncmj
+                                                                m
+                                                                               (9)                                                                      (13)
+                     1               1                                                                           
+                                                                                                                      NR
+                                                                                                                      i=1 αi ni        +
+                                                                                                                                    2
+         where R(·) extracts the rotational block. The transformed ob-                                    
+                                                                                          We enforce n̄ e3 < 0 and choose e1 and e2 to form
+         servations form                                                              a right-handed orthonormal basis. Each point in R is
+                                      
+                                      M                                               transformed into canonical coordinates as x̃i = E(R) (xi −
+                                                            N
+                            S1:M
+                             o
+                                 =           (x̄omj , n̄omj ) j=1                     x̄), ñi = E(R) ni . The canonicalized region is denoted
+                                                               m
+                                                                             (10)
+                                     m=1                                              by R̃ = {(x̃i , ñi )}N    i=1 . For the online observation S , we
+                                                                                                                   R                                     o
+
+            The view label and camera axis are retained for every                     construct its canonical frame in the same way and ob-
+         point. All views share the single unknown r To , while r Tcm =               tain S̃ o = {(x̃oj , ñoj )}N j=1 . This canonicalization provides a
+                                                                                                                      o
+
+         r
+           To o Tcm defines the visible reference subset for view m. The              pose-normalized representation for coarse region comparison.
+         joint objective is                                                           For symmetric or near-symmetric regions, repeated covari-
+                                                                                      ance eigenvalues make the PCA axes non-unique. Let δλ =
+                  
+                  M 
+                    Nm                                                            mini=j |λi − λj |/(λmax + ). For δλ ≥ τsym = 0.05, all right-
+                                                                      2
+           min              wmj Rx̄omj + t − ΠSVrm (r To ) Rx̄omj + t               handed sign variants of the in-plane axes are evaluated and the
+           r To                                                                2
+                  m=1 j=1
+                                                                                      minimum pGW score is used; otherwise, directional visibility
+                                                                          (11)
+                                                                                      pruning is disabled and the complete local region is passed to
+         where M is the number of accepted views. For synthetic data,
+                                                                                      pGW. Multiple proposals are retained, and all final hypotheses
+         {o} ≡ {c1 } and the trajectory supplies o Tcm ; for the robot, (8)
+                                                                                      are verified in the original coordinates. For sign-ambiguous
+         provides it in {o} ≡ {b}.
+                                                                                      but otherwise well-conditioned regions, the canonical visibility
+            Problem 1: This paper studies the following problem: given
+                                                                                      construction described next is repeated for every admissible
+         an offline reference model S r and an online partial observation
+                                                                                      right-handed in-plane sign variant, and C˜kr denotes the variant
+         S o , estimate the rigid transformation r To under view-dependent
+                                                                                      with the minimum pGW score. Thus, the visibility-conditioned
+         visibility constraints; if the observation is insufficient, select an
+                                                                                      point set itself, rather than only its distance matrix, is protected
+         informative supplementary viewpoint that improves registration
+                                                                                      against PCA sign ambiguity.
+         observability while limiting robot motion.
+                                                                                          3) Canonical Visibility Approximation: The visible part of
+                                                                                      a reference region should be consistent with the visibility pat-
+                                  III. METHODOLOGY
+                                                                                      tern of the query observation. Let u be the principal viewing
+         A. Canonical-Visibility-Based Region Screening                               direction of the current camera in the observation frame. After
+                                                                                      canonicalizing the online observation, the corresponding canon-
+            1) Reference Region Proposal: To avoid matching a partial
+                                                                                      ical viewing direction is ũo = E(S o ) u. For each canonical
+         observation against the complete reference model, we first gen-
+                                                                                      reference region R̃rk , we extract a view-conditioned subset C˜kr
+         erate a set of overlapping region proposals on S r . Specifically, K
+                                                                                      by applying a local visibility approximation along ũo . A point
+         region centers {ck }K   k=1 are selected by farthest point sampling.         (x̃ri , ñri ) ∈ R̃rk is retained if it satisfies the front-facing condi-
+         For each center, a local reference region is defined as Rrk =
+                                                                                      tion (ñri ) (−ũo ) > cos θn , and passes a local self-occlusion
+         {(xri , nri ) ∈ S r | xri − ck 2 ≤ rR }, where rR is the region
+                                                                                      test. Specifically, candidate points are projected onto the plane
+         radius. These overlapping proposals provide local candidates
+                                                                                      orthogonal to ũo and discretized into bins. In each bin, only the
+         for subsequent partial-to-model matching. Here, K is the size
+                                                                                      point with the smallest depth along ũo , up to a tolerance occ , is
+         of the complete FPS proposal bank, whereas MR is the number
+                                                                                      retained. The resulting subset C˜kr ⊆ R̃rk approximates the part of
+         of top-ranked regions retained after pGW screening.
+                                                                                      the k-th reference region that would be observable under a view
+            2) Canonical Local Frame Construction: Because the ob-
+                                                                                      direction consistent with the query observation. Importantly, C˜kr
+         ject pose is unknown before registration, direct comparison
+                                                                                      is not the full reference-frame subset SVr in Eq. (6). It is computed
+         between the online observation and reference regions is not
+                                                                                      independently for every proposal using only the offline region
+         feasible in the global coordinate frame. We therefore construct
+                                                                                      Rrk , the measured observation S o , and the known camera axis in
+         a canonical local frame for each region. For a region R with
+                                                                      NR             the observation frame. Both point sets are centered and expressed
+                                                                        i=1 αi xi
+         points {(xi , ni )}N
+                            i=1 , its weighted centroid is x̄ =
+                              R
+                                                                        NR       ,   in their own canonical local frames before comparison; hence
+                                                                         i=1 αi
+         where αi is a non-negative weight. In this work, αi = 1 is used              no r To , object position, or reference-frame camera viewpoint is
+         unless otherwise specified. The local covariance matrix is then              used in this pre-registration screening step. The retained regions
+         computed as:                                                                 subsequently generate correspondences and the first transfor-
+                                                                                      mation hypotheses, after which the full visibility model can be
+                                    
+                                    NR
+                                                                                      evaluated in the reference frame.
+                         Σ(R) =           αi (xi − x̄)(xi − x̄)             (12)
+                                                                                          4) pGW Region Matching: To measure the compatibility be-
+                                    i=1
+                                                                                      tween the canonicalized observation and each view-conditioned
+           Let Σ(R) = E(R)Λ(R)E(R) be its eigendecomposition,                        reference region, we use the pGW [39] discrepancy. Let P o =
+                                                                                      {x̃op }np=1    ⊆ S̃ o , Pkr = {x̃rq }m       ˜r
+         where E(R) = [e1 , e2 , e3 ] ∈ SO(3) is the canonical local                                                       q=1 ⊆ Ck be sampled point sets
+                                                                                                 o                           k
+
+
+
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:24:42 UTC from IEEE Xplore. Restrictions apply.
+           10646                                             IEEE TRANSACTIONS ON VISUALIZATION AND COMPUTER GRAPHICS, VOL. 32, NO. 12, DECEMBER 2026
+
+
+
+           from the canonicalized observation and the k-th canonical vis-                4) Balanced Seed Selection: Selecting only the top-weighted
+           ible reference region, respectively. Their intra-set distance ma-           edges may cause hypotheses to concentrate on a small part of the
+           trices are Dopp = x̃op − x̃op 2 , Dr,k
+                                                qq = x̃q − x̃q 2 . The pGW
+                                                        r     r
+                                                                                       graph, whereas purely random sampling is inefficient under high
+           discrepancy is defined as:                                                  outlier ratios. To balance reliability and diversity, seed edges are
+                                                           2                         sampled without replacement according to:
+             d2pGW (P o , Pkr ) = min           Dopp − Dr,k
+                                                          qq   π k,pq π k,p q
+                                 π k ≥0
+                                          p,p q,q                                                                      exp(βWij )
+                                                                                             P (i → j) =                                 , i<j             (16)
+                                                                                                                  u<v, Auv =1 exp(βWuv )
+                        s.t. π k 1 ≤ a, π            
+                                          k 1 ≤ bk , 1 π k 1 = τpgw           (14)
+           where π k ∈ Rno ×mk is the partial coupling matrix, a and bk                where β controls the sharpness of the distribution. A large β
+           are uniform mass vectors, and τpgw ∈ (0, 1] denotes the trans-              favors highly compatible edges, while a small β encourages
+           ported mass. All reference regions are ranked according to                  broader exploration. In practice, Ks seed edges are sampled for
+           dpGW (P o , Pkr ). The top MR regions are retained, and their union         hypothesis generation.
+           in the original reference coordinate frame forms a compact                     5) Directed 3-Clique Hypothesis Generation: Given a sam-
+           candidate reference subset: Scandr
+                                                = k∈IM Rrk , where IMR                 pled seed edge i → j, its forward common neighborhood is
+                                                           R
+           denotes the index set of the retained regions. This subset is used          defined as N + (i, j) = {k | j < k, Aik = 1, Ajk = 1}. For
+           for point-level correspondence construction and transformation              each k ∈ N + (i, j), the ordered triplet (i, j, k) forms a directed
+           estimation.                                                                 3-clique. Its consistency score is Sijk = Wij + Wik + Wjk .
+                                                                                       Only the top-ranked triplets according to Sijk are used to gen-
+                                                                                       erate transformation hypotheses. Since the ordering constraint
+           B. Point-Level Registration Via Compatibility-Guided
+                                                                                       i < j < k is enforced, each valid triplet can be enumerated only
+           Directed 3-Clique Search
+                                                                                       once, avoiding duplicate hypotheses without additional book-
+              1) Putative Correspondence Construction: After region-                   keeping. For each directed 3-clique (i, j, k), a rigid transforma-
+                                                                                                           o = (Rijk , tijk ) is estimated from the three
+           level screening, local descriptors are extracted from the online            tion hypothesis r Tijk
+           observation S o and the candidate reference subset Scand
+                                                                 r
+                                                                     . Putative        correspondence pairs {(poi , qri ), (poj , qrj ), (pok , qrk )}, using an
+           correspondences are obtained through mutual nearest-neighbor                SVD-based absolute orientation solver. Triplets whose source
+           matching in descriptor space. The resulting correspondence set              or target points are nearly collinear are rejected. Specifically, a
+           is denoted as M = {mi = (poi , qri )}N   i=1 , where pi ∈ S is an
+                                                      c          o      o
+                                                                                       triplet is considered degenerate if the smallest singular value of
+           observed point in the observation frame and qi ∈ Scand is the
+                                                              r     r
+                                                                                       the centered three-point matrix is below a threshold τcol .
+           matched reference point in the reference frame. The desired                    6) Hypothesis Verification and Refinement: Each transfor-
+           transformation satisfies qri ≈ Rpoi + t.                                    mation hypothesis is evaluated on the full correspondence set
+              2) Directed Compatibility Graph: A compatibility graph as                M. The inlier count is computed as:
+           illustrated in Fig. 3 is constructed to encode pairwise geometric
+           consistency among putative correspondences. Each correspon-                                           
+                                                                                                                 Nc
+
+           dence mi is represented as a vertex. For two correspondences                            I(r To ) =          I (Rpol + t − qrl 2 < in )       (17)
+           mi and mj , the distance consistency error is defined as eij =                                        l=1
+           |poi − poj 2 − qri − qrj 2 |. The binary compatibility is:
+                                                                                       where in is the inlier threshold and I(·) is the indicator function.
+                                         
+                                           1, eij ≤ τd                                 The best hypothesis is selected by:
+                                  Aij =                                    (15)
+                                           0, otherwise
+                                                                                                            r
+                                                                                                                T∗o = arg max I(r Tijk
+                                                                                                                                   o )                     (18)
+                                                                                                                              r Tijk
+           where τd is the distance consistency threshold. Although the                                                          o
+
+           underlying compatibility is symmetric, we impose an index-
+           based direction and only retain edges from smaller indices to               C. Degeneracy Detection
+           larger indices. Therefore, a directed edge i → j exists if i < j
+                                                                                          Let C = {(poi , qri , wi )}N C
+                                                                                                                     i=1 be the reliable inlier correspon-
+           and Aij = 1. This directed construction does not change the
+                                                                                       dence set after point-level registration, where wi ≥ 0 denotes
+           geometric consistency criterion, but it converts the compatibility
+                                                                                       the normalized confidence weight and i wi = 1. The residual
+           graph into an ordered acyclic graph, which avoids repeated
+                                                                                       of the i-th correspondence is defined as ri = Rpoi + t − qri .
+           enumeration of identical triplets during hypothesis generation.
+                                                                                       The weighted point-to-point refinement objective is:
+              3) Consensus-Enhanced Edge Weighting: Binary compati-
+           bility may be insufficient under high outlier ratios. We therefore
+                                                                                                                       
+                                                                                                                       NC
+           assign each compatible directed edge a consensus-enhanced                                  E(R, t) =              wi Rpoi + t − qri 22        (19)
+           weight Wij = Aij N       c
+                                  k=1 Aik Ajk with i < j. The value Wij                                                i=1
+           measures how many correspondences are jointly compatible
+           with both mi and mj . A larger Wij indicates that the edge                     1) Local Observability: Let r T∗o = (R∗ , t∗ ) be the current
+           lies in a denser and more consistent region of the compatibility            registration result. We apply a left perturbation ξ ∈ R6 in
+           graph, and is therefore more likely to be associated with inlier            the Lie algebra of SE(3) as r To (ξ) = exp(ξ ∧ )r T∗o . For the
+           correspondences [15].                                                       transformed point zi = R∗ poi + t∗ , the residual is linearized
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:24:42 UTC from IEEE Xplore. Restrictions apply.
+         YANG et al.: VISIBILITY-CONSTRAINED MODEL-BASED POINT CLOUD REGISTRATION                                                                        10647
+
+
+                                                                
+         as ri (ξ) ≈ ri (0) + Ji ξ with Ji = −[zi ]×           I3 . The Gauss-       D. Degeneracy-Aware Extra-View Planning
+         Newton information matrix is then:                                              When the current view is insufficient, the goal is to select
+                                                                                     an additional viewpoint that improves registration observability
+                                           
+                                           NC
+                                                                                     while avoiding unnecessary robot motion.
+                                      H=         wi J
+                                                     i Ji                    (20)
+                                                                                         1) Candidate View Set and Observation State: Let Ωd =
+                                           i=1
+                                                                                     {Vk = (ok , Qk )}K  k=1 be a discrete set of feasible candidate
+                                                                                                          v
+
+
+            Because rotation and translation have different physical units,          viewpoints generated under camera field-of-view, sensing range,
+         the rotational coordinates used in the diagnostic information ma-           robot workspace, and collision constraints. The feasible camera
+         trix are centered at the weighted inlier centroid and normalized            configurations are first generated in the robot base frame and are
+         by the object diameter. This makes the score comparable across              mapped into the reference frame only after a current transfor-
+         object scales and insensitive to an arbitrary translation of the            mation estimate is available; hence Ωd is not used to initialize
+         model-frame origin. The local observability score is defined as:            the first registration. For each reference surface point xri , we
+                                                                                     maintain an observation state ui ∈ {0, 1}, where ui = 1 means
+                                             λmin (H)                                that the point has already been reliably observed by previous
+                                 Dobs =                                      (21)
+                                           λmax (H) +                               accepted views. For a candidate view V, the visibility indicator
+                                                                                     is:
+         where a small Dobs indicates that at least one geometric direction
+         is weakly constrained by the current view-to-model correspon-                                      vi (V) = Vis(xri , nri ; V)                  (25)
+         dences.
+                                                                                     where Vis(·) is defined by the visibility model in Section II. A
+            2) Effective Overlap: Local observability alone may not
+                                                                                     point contributes new information only if it is visible from V
+         fully reflect visibility-induced failures. Therefore, we further
+                                                                                     and has not been observed before mi (V) = vi (V)(1 − ui ).
+         measure how well the visible reference surface is explained by
+                                                                                       2) Novel Surface Gain: The novel surface gain measures
+         the aligned observation. Let SVr be the visible subset of the refer-
+                                                                                     how much previously unseen surface can be acquired by a
+         ence model under the current viewpoint. The transformed obser-
+                                                                                     candidate view:
+         vation is r S o = {R∗ xoj + t∗ | xoj ∈ S o }. The effective overlap
+                                                                                                                             Nr
+         ratio is defined as:                                                                                                i=1 mi (V)
+                                                                                                        Gnew (V) =                                       (26)
+                                                                                                                        Nr
+                          1                                                                                              i=1 (1 − ui ) + 
+                ρov = r            I rmin       x − x̂ 2 < d
+                                                  r    r
+                                                                        (22)
+                        |SV | r r     x̂ ∈r S o                                      where this term encourages the robot to observe new surface re-
+                              x ∈SV
+                                                                                     gions rather than repeatedly acquiring redundant measurements.
+         where d is the distance threshold for overlap evaluation. A                   3) Predicted Observability Gain: Coverage alone does not
+         small ρov suggests that the current alignment cannot adequately             necessarily resolve matching ambiguity. Therefore, we pre-
+         explain the visible reference region.                                       dict how much a candidate view improves the weakest con-
+            3) Surface-Normal Diversity: Even when a sufficient num-                 strained direction of the linearized matching system. For each
+         ber of correspondences exists, registration may remain ambigu-              newly visible point,
+                                                                                                          the predicted Jacobian is computed as
+         ous if the observed surface is dominated by a nearly planar or              J̃i = −[xi ]× I3 , where the point coordinate is normalized
+                                                                                                r
+
+         weakly varying geometry. To measure this effect, we compute                 by the object diameter in implementation. A view-dependent
+         the normal diversity of the inlier correspondences. Let nri be              confidence weight is defined as:
+         the reference normal associated with qri . The weighted second-                                                           κ
+                                                              r                                              max 0, (nri ) vi (V)
+         moment matrix of normals is Mn = N       i=1 wi ni (ni ) , and the
+                                                    C     r
+                                                                                                     ωi (V) =                                  (27)
+         normal diversity score is:                                                                                  ri (V)2 + 
+                                                                                     where vi (V) is the unit direction from xri to the camera center,
+                                        λmin (Mn )
+                                 Dn =                                        (23)    ri (V) is the corresponding depth, and κ controls the sensitivity
+                                      λmax (Mn ) +                                  to the incidence angle. The predicted information increment is:
+         where a small Dn indicates that the inlier normals are concen-                                             
+                                                                                                                    Nr
+         trated around a limited range of directions, which may lead to                               ΔH(V) =             mi (V)ωi (V)J̃
+                                                                                                                                        i J̃i            (28)
+         weak rotational constraints.                                                                               i=1
+            4) Degeneracy Criterion: The current view-to-model match                   Given the current information matrix H in Eq. (20), the
+         is regarded as insufficient if any of the following conditions is           observability gain is defined as:
+         satisfied:
+                                                                                                Gobs (V) = λmin (H + ΔH(V)) − λmin (H)                   (29)
+                       Dobs < γobs ∨ ρov < γov ∨ Dn < γn                     (24)
+                                                                                        4) View Transition Cost: To reduce unnecessary robot mo-
+         where γobs , γov , and γn are thresholds. This criterion combines           tion, the transition cost from the current view V0 = (o0 , Q0 ) to
+         numerical conditioning, geometric overlap, and local surface                a candidate view V = (o, Q) is defined as:
+         diversity. Once insufficient matching is detected, the system                                           o − o0 2      θ(Q, Q0 )
+         activates the extra-view planning module described below.                                 Gcost (V) =              + βR                         (30)
+                                                                                                                   dmax            θmax
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:24:42 UTC from IEEE Xplore. Restrictions apply.
+           10648                                                   IEEE TRANSACTIONS ON VISUALIZATION AND COMPUTER GRAPHICS, VOL. 32, NO. 12, DECEMBER 2026
+
+
+
+
+           Fig. 2. Illustration of the eye-in-hand two-view visibility-constrained registration framework. A depth camera rigidly mounted on the robot end-effector captures an
+           initial single-view point cloud. Once degeneracy is detected, a motion-aware camera transition is executed to acquire a supplementary view. View-specific visibility
+           constraints are imposed independently, and the two views are then jointly optimized against the offline reference model to estimate the observation-to-reference
+           transformation.
+
+           where dmax and θmax are the maximum allowed translational
+           and rotational changes, respectively, and βR balances the two
+           terms. The rotational distance is computed as:
+                                                                       
+                                                         tr(Q
+                                                             0 Q) − 1
+                          θ(Q, Q0 ) = arccos                                         (31)
+                                                               2
+                                                                                              Fig. 3. Comparison of compatibility-graph searches. D3C: samples
+             5) Score Normalization and View Selection: Since the three                       consensus-weighted seed edges and ranks their forward three-node cliques;
+                                                                                              Maximal Clique: enumerates variable-cardinality maximal cliques in an undi-
+           scores have different units and scales, each score is normalized                   rected graph; SC2 graph: selects high second-order compatibility edges for
+           over the candidate set:                                                            consensus construction.
+
+                                 Ga (V) − minV ∈Ωd Ga (V )
+              Ḡa (V) =                                                              (32)
+                           maxV ∈Ωd Ga (V ) − minV ∈Ωd Ga (V ) +                             E. Robotic Manipulation Using the Estimated Registration
+
+           where a ∈ {new, obs, cost}. The NBV is selected as:                                   After obtaining the final transformation r To , the pose of the
+                                                                                              reference model can be expressed in the robot base frame. In
+                                                                        
+               V + = arg max η1 Ḡnew (V) + η2 Ḡobs (V) − η3 Ḡcost (V)                      the real implementation, {o} ≡ {b}, so b To = I and the model
+                            V∈Ωd                                                              pose is b Tr = (r Tb )−1 . More generally, b Tr = b To (r To )−1 .
+                                                                           (33)               Given an offline planned end-effector trajectory in the reference
+           where η1 , η2 , and η3 control the relative importance of novel                    frame P r = {(prl , Rrl )}Ll=1 , each pose is transformed into the
+           surface acquisition, observability improvement, and motion ef-                     robot base frame by:
+           ficiency. After the selected view is registered, a predicted visible                                          
+           reference point is marked as observed only if it is supported by                                  pbl           pr
+           the newly acquired cloud Snew r
+                                           :                                                                      = b Tr l , Rbl = R(b Tr )Rrl              (35)
+                                                                                                             1               1
+                                                                          
+                                     +                                                        where the transformed trajectory can then be executed by the
+               ui ← ui ∨ vi (V ) ∧ I               min   xri − x2 < d             (34)
+                                                  x∈Snew
+                                                     r                                        robot controller for downstream manipulation.
+
+              The new observation is then incorporated into the registration                                               IV. EXPERIMENTS
+           pipeline. This process is repeated only if the updated registration
+           remains degenerate or until the maximum allowed number of                          A. Experimental Setup
+           supplementary views is reached. The complete procedure is                             1) Datasets: The proposed framework is evaluated on three
+           summarized in Algorithm 1 and the overall pipeline of the                          benchmark datasets and a real robotic inspection platform. Mod-
+           proposed method is illustrated in Fig. 2. The framework starts                     elNet40 [40] is used as a controlled synthetic benchmark be-
+           from a single-view observation. Additional sensing is activated                    cause its CAD models allow uniform surface sampling, accurate
+           only when the degeneracy criterion indicates that the current                      normal estimation, and exact generation of ground truth (GT)
+           registration is unreliable.                                                        transformations. To further examine robustness on real scanned
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:24:42 UTC from IEEE Xplore. Restrictions apply.
+         YANG et al.: VISIBILITY-CONSTRAINED MODEL-BASED POINT CLOUD REGISTRATION                                                                        10649
+
+
+
+
+           Algorithm 1: Degeneracy-Aware Model-Based Registra-                       error is computed as:
+           tion with Extra Views.                                                                                                      
+                                                                                                                        tr(R
+                                                                                                                            gt R) − 1       180
+                                                                                                     RE = arccos                                         (36)
+                                                                                                                               2             π
+
+                                                                                        The translation error is computed as:
+
+                                                                                                                TE = t − tgt 2                         (37)
+
+                                                                                        Since different datasets have different physical scales, we
+                                                                                     further report the normalized translation error:
+
+                                                                                                                         t − tgt 2
+                                                                                                               NTE =                                     (38)
+                                                                                                                            dobj
+
+                                                                                     where dobj is the diameter of the reference model. Similarly, the
+                                                                                     post-alignment Chamfer distance is normalized by the object
+                                                                                     diameter and denoted as NCD. Registration recall is defined as:
+
+                                                                                                                     Nsucc
+                                                                                                             RR =          × 100%                        (39)
+                                                                                                                     Nall
+
+                                                                                     where a registration is considered successful if RE < 5◦ and
+                                                                                     NTE < 0.03. For experiments involving active sensing, we ad-
+                                                                                     ditionally report the average number of supplementary views,
+                                                                                     denoted as ASV, and the average runtime.
+                                                                                        4) Compared Methods: The proposed method is compared
+                                                                                     with representative robust and learning-based registration meth-
+                                                                                     ods. For correspondence-based registration, we compare with
+                                                                                     MV [14], TEASER [12], SC2 -PCR [15], MAC [16], and Tur-
+                                                                                     boReg [18]. For learning-based methods, we compare with
+                                                                                     Equi-GSPR [36], Q-REG [19], GeoTransformer [33], and
+                                                                                     PointDSC [34].
+                                                                                        For methods that require input correspondences, the same
+         objects, BoD5 [41] and U3M [7] are adopted. These datasets                  initial correspondence set is used whenever applicable. Specif-
+         contain incomplete range scans with non-uniform sampling and                ically, descriptors are extracted from the online observation S o
+         measurement artifacts, making them suitable for evaluating par-             and the candidate reference subset Scand
+                                                                                                                           r
+                                                                                                                              , and putative correspon-
+         tial model-based registration. For all benchmark experiments,               dences are constructed by mutual nearest-neighbor matching.
+         the complete object surface is treated as the offline reference             Two descriptor settings are evaluated: FPFH [6] as a handcrafted
+         model S r , while the online input is a partial observation S o             descriptor and FCGF [21] as a learned descriptor.
+         generated by single-view sensing. The goal is to estimate the                  5) Implementation Details: All benchmark experiments are
+         transformation r To that maps the online observation from the               conducted on a workstation equipped with an Intel Core i7-
+         observation frame {o} to the reference frame {r}.                           14700KF CPU, 32 GB RAM, and an NVIDIA RTX 4090 GPU.
+            2) Single-View Observation Generation: For each object, a                The main parameters used in the experiments are summarized
+         reference surface point cloud S r is uniformly sampled from the             as: Nr = 8192, No = 2048, zmin = 0.1, zmax = 0.3, ψ = 45◦ ,
+         complete model and equipped with oriented normals. A camera                 θn = 70◦ , bocc = 0.015, occ = 0.003, rR = 0.22, K = 512,
+         viewpoint V = (o, Q) is randomly sampled on a viewing sphere                MR = 10, no = mk = 128, τpgw = 0.65, τsym = 0.05, τd =
+         around the object. The visible subset of S r is extracted using             0.02, Ks = 1000, β = 0.5, τcol = 10−4 , in = 0.02, γobs =
+         the view-dependent visibility model defined in Section II. A                0.002, γov = 0.45, γn = 0.02, Kv = 96, κ = 2, dmax = 1.5,
+         random GT transformation r To,gt ∈ SE(3) is then used to define             θmax = 90◦ , βR = 0.7, η1 = 0.35, η2 = 0.45, and η3 = 0.2.
+         the observation frame, and the corresponding single-view point              Repeated standard configurations use the same ModelNet40 tri-
+         cloud S o is generated. To simulate practical sensing conditions,           als, parameters, seeds, success criterion, and timing boundaries;
+         Gaussian jitter, random outliers, occlusion, and density sparsi-            robustness and sensitivity studies change only the factor named
+         fication are introduced into the observation, and all results are           in each experiment. Synthetic computation times are reported in
+         averaged over repeated random trials.                                       milliseconds and exclude camera motion; real-world E2E time
+            3) Evaluation Metrics: Let r To = (R, t) be the estimated                is reported in seconds and additionally includes acquisition and
+         transformation and r To,gt = (Rgt , tgt ) be the GT. The rotation           robot motion.
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:24:42 UTC from IEEE Xplore. Restrictions apply.
+           10650                                             IEEE TRANSACTIONS ON VISUALIZATION AND COMPUTER GRAPHICS, VOL. 32, NO. 12, DECEMBER 2026
+
+
+
+                                                                            TABLE I
+                                               SINGLE-VIEW MODEL-BASED REGISTRATION RESULTS ON BENCHMARK DATASETS
+
+
+
+
+           B. Single-View Registration Performance                                                                 TABLE II
+                                                                                         REGISTRATION ROBUSTNESS UNDER DIFFERENT DEGRADATION TYPES ON
+              Table I reports the single-view model-based registration per-                                      MODELNET40
+           formance on ModelNet40, BoD5, and U3M. Lower RE, NTE,
+           and NCD indicate better registration accuracy, while higher RR
+           indicates better robustness. The proposed method consistently
+           achieves lower rotation errors and higher registration recall
+           under both FPFH and FCGF descriptors. The improvement is
+           mainly attributed to two factors. First, canonical-visibility-based
+           region screening reduces the search space from the entire ref-
+           erence model to a compact set of plausible visible regions.
+           Second, the compatibility-guided directed 3-clique strategy gen-
+           erates pose hypotheses from geometrically reliable minimal
+           correspondence sets, which improves robustness under high
+           outlier ratios. Compared with graph-based robust estimators
+           such as SC2 -PCR [15] and MAC [16], the proposed method
+           further benefits from visibility-aware region localization be-
+           fore point-level correspondence verification. Compared with
+           learning-based baselines, the proposed method does not rely
+           entirely on learned priors and thus remains effective under severe
+           partial observability. GeoTransformer [33] and PointDSC [34]
+           are included as representative learning-based baselines for low-            observation. The results in Table II show that the proposed
+           overlap matching and spatial-consistency filtering, respectively.           method maintains higher registration recall under all degrada-
+           The colored runtime bars show the relative time consumed by                 tion types. The advantage is particularly clear under occlusion,
+           different modules, while gray bars denote the total runtime of              where visibility-aware region screening helps avoid matching
+           learning-based pipelines.                                                   the observation to physically implausible reference regions.
+                                                                                       Under density sparsification, the improvement becomes smaller
+                                                                                       because fewer reliable local descriptors can be extracted, but
+           C. Robustness Analysis                                                      the directed 3-clique search still provides stronger geometric
+              To evaluate robustness under degraded single-view obser-                 constraints than purely pairwise filtering.
+           vations, we consider three common perturbations on Model-                      Figs. 5 and 6 illustrate the stability of the proposed method
+           Net40: jitter noise, partial occlusion, and density sparsification.         under increasing degradation intensity, viewing-angle varia-
+           Jitter noise is generated by adding zero-mean Gaussian noise                tion, and outlier interference. As the perturbation level in-
+           to observed points. Partial occlusion is simulated by remov-                creases, all methods exhibit performance degradation. In con-
+           ing a continuous visible region from the observation. Density               trast, the proposed method degrades more slowly because
+           sparsification is produced by non-uniformly downsampling the                region-level screening suppresses geometrically implausible
+           observed point cloud. In addition, different outlier ratios are             matches and the directed 3-clique search imposes stronger
+           evaluated by injecting randomly distributed points into the                 structural consistency on minimal transformation hypotheses.
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:24:42 UTC from IEEE Xplore. Restrictions apply.
+         YANG et al.: VISIBILITY-CONSTRAINED MODEL-BASED POINT CLOUD REGISTRATION                                                                                              10651
+
+
+
+
+         Fig. 4. Visualization of registration results under clean data and different noise conditions. Panels (a)-(c) present the results obtained on clean test data. Specifically,
+         panel (a) shows the result for the airplane category in the ModelNet40 dataset, panel (b) corresponds to the Doll category in the BoD5 dataset, and panel (c) shows
+         the result for the Chef category in the U3M dataset. In contrast, panels (d)-(f) illustrate the results on the ModelNet40 dataset under different noise perturbation
+         settings, namely jitter (10%), occlusion (20%), and density reduction (20%), respectively.
+
+
+
+                                      TABLE III                                                 complete reference model without RLM. Thus, every row has an
+          ABLATION STUDY OF THE REGISTRATION MODULES ON MODELNET40 UNDER
+                       THE UNIFIED FPFH SINGLE-VIEW PROTOCOL
+                                                                                                explicit transformation-estimation path. It can be observed that
+                                                                                                RLM alone cannot provide accurate registration because it only
+                                                                                                localizes plausible reference regions and does not perform robust
+                                                                                                point-level transformation estimation. D3C alone improves the
+                                                                                                result by exploiting geometric compatibility, but it still suffers
+                                                                                                from a high outlier ratio when applied without region-level
+                                                                                                screening. Combining RLM and D3C significantly improves the
+                                                                                                result, showing that region screening provides a cleaner corre-
+                                                                                                spondence set for hypothesis generation. VCR further refines
+                                                                                                the transformation when the initial hypothesis is sufficiently
+                                                                                                reliable. The full combination of RLM, D3C, and VCR achieves
+         Finally, Fig. 4 provides qualitative examples that visually                            the best performance, demonstrating the complementarity of the
+         compare the registration results under clean and degraded                              three modules.
+         observations.                                                                             2) Comparison of Different Hypothesis Selection Strategies:
+                                                                                                To isolate the effect of the proposed directed 3-clique search,
+                                                                                                all methods use the same RLM-generated correspondences
+         D. Ablation Studies                                                                    and evaluation protocol. We compare their initial estimates
+            1) Ablation on Registration Modules: We first evaluate the                          without method-specific post-refinement and then apply the
+         contribution of each registration component, including region-                         same VCR, with identical parameters and stopping criteria,
+         level matching (RLM, Section III-A), directed 3-clique hypoth-                         to every estimate. Table IV shows that unrefined D3C out-
+         esis generation (D3C, Section III-B), and visibility-constrained                       performs SC2 -PCR [15] and MAC [16] on all four metrics.
+         refinement (VCR, Eq. (7)). All variants are evaluated on Mod-                          After the common VCR, D3C yields the best result on all
+         elNet40 under the same single-view setting. Table III illustrates                      four metrics, demonstrating the complementarity of its geo-
+         the impact of different combinations of the modules proposed                           metrically consistent hypothesis and the visibility-constrained
+         in Section III on the final performance. For variants without                          objective.
+         D3C, a single SVD estimate from the retained mutual-nearest-                              3) Ablation on Region Screening and Active Sensing: First,
+         neighbor correspondences supplies the required transformation;                         to further validate the proposed canonical-visibility-based re-
+         ”D3C only” instead applies D3C to correspondences against the                          gion screening, we evaluate whether the GT corresponding
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:24:42 UTC from IEEE Xplore. Restrictions apply.
+           10652                                                  IEEE TRANSACTIONS ON VISUALIZATION AND COMPUTER GRAPHICS, VOL. 32, NO. 12, DECEMBER 2026
+
+
+
+
+           Fig. 5. Comparison of registration results under different noise intensities on the ModelNet40 dataset. Specifically, (a) shows the results under jitter noise, (b)
+           shows the results under occlusion noise, and (c) shows the results under density reduction noise.
+
+
+                                       TABLE IV
+             COMPARISON OF DIFFERENT ROBUST HYPOTHESIS SELECTION STRATEGIES
+                    UNDER THE SAME REGION-LEVEL SCREENING SETTING
+
+
+
+
+                                                                                              Fig. 6. Comparison of registration results on the ModelNet40 dataset under
+                                                                                              different initial imaging angles and outlier ratios. Specifically, (a) shows the
+                                                                                              registration results under the imaging-angle constraint described in Section II-A,
+                                                                                              and (b) presents the results under manually constructed outlier-ratio conditions.
+
+
+
+
+           visible reference region is included in the top-ranked candidates.
+           Top-MR recall measures whether the GT corresponding region
+           is included in the retained region candidates. Table VI reports
+           the top-MR recall and candidate ratio. A higher top-MR recall
+           indicates that more correct visible regions are preserved, which
+           is beneficial for subsequent point-level matching. A lower can-
+           didate ratio suggests that most irrelevant model regions have
+           been effectively filtered out, thereby reducing mismatches and                     Fig. 7. Sensitivity to the number K of FPS-selected region centers on Model-
+           computational cost. Therefore, the final selection of MR should                    Net40. (a) Top-MR region recall and final RR. (b) RLM runtime and end-to-end
+           strike a balance between region recall and runtime efficiency.                     runtime. All other parameters, including MR = 10, are fixed.
+           Since MR = 10 provides a good balance between region recall
+           and runtime, it is used as the default setting.                                    We therefore use K = 512 as the default value, which lies near
+              We further study the effect of the proposal-bank den-                           the accuracy saturation point while avoiding the substantially
+           sity by varying the number of FPS centers over K ∈                                 higher cost of denser proposal banks.
+           {64, 128, 256, 512, 768, 1024} while fixing MR = 10 and all                           We next evaluate the degeneracy criteria Dobs , ρov , and Dn ,
+           other parameters. As shown in Fig. 7(a), using too few FPS                         together with the NBV terms Gnew , Gobs , and Gcost . Table VII
+           centers produces sparse reference-surface coverage and lowers                      uses the same ModelNet40 trials and FPFH protocol as the pre-
+           both the probability of retaining the GT-corresponding region                      ceding registration experiments. The full method improves on
+           and the final registration recall. Both accuracy measures improve                  both single-view (SV) registration and random supplementary
+           as K increases, but the gain becomes marginal beyond K = 512.                      views (RSV). Removing Gobs or Gcost weakens registration,
+           In contrast, Fig. 7(b) shows that both RLM time and end-to-end                     supporting observability- and motion-aware planning. The run-
+           runtime continue to increase because every additional proposal                     time bars include only the modules executed by each variant:
+           requires canonical visibility construction and pGW comparison.                     SV and RSV omit both decision modules, whereas Degeneracy
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:24:42 UTC from IEEE Xplore. Restrictions apply.
+         YANG et al.: VISIBILITY-CONSTRAINED MODEL-BASED POINT CLOUD REGISTRATION                                                                          10653
+
+
+
+                                                                             TABLE V
+                                                         ACTIVE SENSING EVALUATION ON BENCHMARK DATASETS
+
+
+
+
+                                       TABLE VI
+                          EVALUATING REGION SCREENING QUALITY
+
+
+
+
+         trigger + RSV omits NBV planning. Removing one degeneracy
+         condition cannot increase the trigger rate, and variants retaining
+         the complete detector have the same ASV because their planning
+         objectives affect the selected view, not the initial trigger.
+
+         E. Active Sensing Evaluation
+            1) Single Supplementary View Under Standard Initial Visi-                Fig. 8. Overview of the experimental platform. Panel (a) shows the robot,
+                                                                                     depth camera, and worktable; panels (b1)–(d1), (b2)–(d2), and (b3)–(d3) show
+         bility: The proposed framework triggers supplementary sensing               the evaluated objects, their corresponding CAD models, and acquired point
+         only when the current single-view registration is detected as               clouds, respectively.
+         degenerate. To evaluate this design, we compare three settings:
+         single-view registration without additional sensing, one random             the accuracy gain diminishes beyond two supplementary views.
+         supplementary view, and the proposed degeneracy-triggered                   Table IX scales γ 0 = (0.002, 0.45, 0.02) by α ∈ {0.8, 1.0, 1.2}
+         NBV planning in Section III-D. As shown in Table V, ran-                    under the same early-stopping rule. Across this ±20% range,
+         dom supplementary views can improve registration performance                RR varies by 2.2 points, unresolved rate by 2.4 points, ASV by
+         by increasing surface coverage. However, they do not explic-                0.38, and computation time by 115 ms.
+         itly target the weakest constrained directions of view-to-model
+         matching. Coverage-driven NBV strategies may reveal new
+         surface regions, yet they can still fail to resolve degeneracy.             F. Real-World Robotic Inspection Experiments
+         In contrast, the proposed NBV method jointly considers novel                   To validate the proposed framework in practical robotic ap-
+         visibility, predicted observability gain, and robot motion cost,            plications, we conduct real-world inspection experiments using
+         thereby achieving a more favorable trade-off between regis-                 an eye-in-hand depth camera mounted on a robotic manipulator.
+         tration reliability and sensing efficiency. For Proposed NBV                The experimental platform is shown in Fig. 8. The worktable
+         on ModelNet40, degeneracy detection and NBV planning take                   base is the common measurement frame, {o} ≡ {b}. The cal-
+         18 ms and 32 ms, respectively, or 12.4% of the 403 ms total.                ibrated hand-eye transformation e Tc and robot-reported b Tem
+            2) Multiple Supplementary Views Under Restricted Ini-                    yield b Tcm , which maps each acquired cloud to the base frame
+         tial Visibility: The preceding experiment follows the standard              via Eq. (8); inverse kinematics commands the selected NBV. For
+         initial-view setting and therefore most degenerate cases can                each test object, a CAD model or a complete scanned model is
+         be resolved by one supplementary view. To examine repeated                  used as the offline reference model S r . The reference model re-
+         decisions, we restrict the initial camera half-field of view from           mains in its own coordinate frame, and registration estimates its
+         45◦ to 15◦ , reducing the average initially visible surface to              relation to the base-frame observation. During online operation,
+         18.7%. Supplementary views retain the standard field of view,               the robot first captures a single-view observation S1o from an
+         and the same trials are evaluated with Mmax ∈ {0, 1, 2, 3}; three           initial viewpoint. The proposed registration pipeline estimates
+                                                                                     r
+         is the largest tested budget rather than a fixed acquisition count.           To and evaluates whether the result is degenerate. If degeneracy
+            Table VIII confirms adaptive stopping. At the default thresh-            is detected, the NBV planner selects a supplementary viewpoint
+         olds, the 84.6% initial trigger rate equals the unresolved rate             and updates the registration using the newly acquired observa-
+         at Mmax = 0; the successive unresolved fractions also yield                 tion.
+         the cumulative ASV values for larger budgets. Unresolved is                    The experimental results are presented in Table X. “E2E
+         distinct from 100 − RR, which uses GT registration error, and               time” includes registration, acquisition, and robot motion; for
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:24:42 UTC from IEEE Xplore. Restrictions apply.
+           10654                                             IEEE TRANSACTIONS ON VISUALIZATION AND COMPUTER GRAPHICS, VOL. 32, NO. 12, DECEMBER 2026
+
+
+
+                                                                        TABLE VII
+                          ABLATION STUDY OF DEGENERACY DETECTION AND NBV PLANNING ON MODELNET40 UNDER THE UNIFIED FPFH PROTOCOL
+
+
+
+
+                                      TABLE VIII
+           BUDGET-WISE ACTIVE-SENSING PERFORMANCE UNDER RESTRICTED INITIAL
+                              VISIBILITY ON MODELNET40
+
+
+
+
+                                       TABLE IX
+            THRESHOLD SENSITIVITY WITH Mmax = 3 AS THE ALLOWED BUDGET AND
+                                ADAPTIVE EARLY STOPPING                                Fig. 9. Qualitative real-world view transition. Gray markers and the blue arrow
+                                                                                       show the initial-to-NBV camera motion; red, orange, and blue denote the initial
+                                                                                       observation, newly visible points, and reference model. After the initial result is
+                                                                                       detected as degenerate, NBV fusion reduces the annotated rotation/translation
+                                                                                       errors from 3.1◦ /0.0032 m to 1.4◦ /0.0025 m.
+
+
+
+
+           NBV methods, it also includes degeneracy evaluation and view
+           selection. First, we evaluate whether the proposed registration
+           method can provide accurate object pose estimation from incom-
+           plete single-view observations. The results indicate that most
+           methods are capable of recovering a coarse object pose from a
+           single view; however, significant errors still persist. Second, we
+           investigate whether the proposed NBV strategy is more effective
+           than random view supplementation in improving registration
+           performance. It can be observed that the inclusion of the NBV
+           module leads to clear performance gains. For our registration
+           backend, NBV improves RR from 93.12% to 95.14% relative to
+           RSV while reducing average E2E time from 21.46 s to 18.83 s
+           because supplementary sensing is triggered only when needed.
+           Fig. 9 shows that the selected NBV reveals additional geometry
+           and improves registration after degeneracy is detected.
+              Finally, after obtaining the object pose, the reference-frame
+           inspection trajectory is transformed to the robot base frame
+                                                                                       Fig. 10. Path planning performed after obtaining the model pose through
+           using Eq. (35). The path planning method in [42] is then used               registration. Specifically, panel (a) shows the process of determining the true
+           for surface inspection. Fig. 10 illustrates the surface inspection          model pose using the proposed method; panel (b) presents the path planning
+           path planning process after obtaining the registered model pose.            result obtained using the method proposed in [42]; and panel (c) illustrates the
+                                                                                       planned path in a real-world scene.
+           Surface coverage is computed as the ratio between the scanned
+           surface area and the target inspection area on the CAD model,
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:24:42 UTC from IEEE Xplore. Restrictions apply.
+         YANG et al.: VISIBILITY-CONSTRAINED MODEL-BASED POINT CLOUD REGISTRATION                                                                              10655
+
+
+
+                                                                           TABLE X
+                                                             REAL-WORLD ROBOTIC REGISTRATION RESULTS
+
+
+
+
+                                     TABLE XI                                                                          REFERENCES
+                       DOWNSTREAM ROBOTIC INSPECTION EVALUATION
+                                                                                      [1] W. Tao et al., “Handcrafted local feature descriptor-based point cloud
+                                                                                          registration and its applications: A review,” IEEE Trans. Vis. Comput.
+                                                                                          Graph., vol. 31, no. 10, pp. 9424–9443, Oct. 2025.
+                                                                                      [2] X. Huang, G. Mei, and J. Zhang, “Cross-source point cloud registration:
+                                                                                          Challenges, progress and prospects,” Neurocomputing, vol. 548, 2023,
+                                                                                          Art. no. 126383.
+                                                                                      [3] A. L. Pavlov, G. W. Ovchinnikov, D. Y. Derbyshev, D. Tsetserukou, and I.
+                                                                                          V. Oseledets, “AA-ICP: Iterative closest point with anderson acceleration,”
+         while mean scan error is measured as the average point-to-                       in Proc. IEEE Int. Conf. Robot. Automat., 2018, pp. 3407–3412.
+         surface distance between the acquired scan and the reference                 [4] I. Vizzo, T. Guadagnino, B. Mersch, L. Wiesmann, J. Behley, and C.
+                                                                                          Stachniss, “KISS-ICP: In defense of point-to-point ICP - simple, accurate,
+         surface, and the results are shown in Table XI. Task time includes               and robust registration if done the right way,” IEEE Robot. Automat. Lett.,
+         the subsequent inspection trajectory and is therefore distinct                   vol. 8, no. 2, pp. 1029–1036, Feb. 2023.
+         from the E2E registration time in Table X. It can be observed that           [5] C. Lv, W. Lin, and B. Zhao, “KSS-ICP: Point cloud registration based on
+                                                                                          Kendall shape space,” IEEE Trans. Image Process., vol. 32, pp. 1681–1693,
+         improved registration accuracy leads to more precise object pose                 2023.
+         estimation, which in turn enables the acquisition of richer scan-            [6] R. B. Rusu, N. Blodow, and M. Beetz, “Fast point feature histograms
+         ning information, thereby further validating the effectiveness of                (FPFH) for 3D registration,” in Proc. IEEE Int. Conf. Robot. Automat.,
+                                                                                          2009, pp. 3212–3217.
+         the proposed method.                                                         [7] S. Salti, F. Tombari, and L. Di Stefano, “SHOT: Unique signatures of
+            The real-world experiments demonstrate that the proposed                      histograms for surface and texture description,” Comput. Vis. Image Un-
+         method enhances pose estimation performance not only in                          derstanding, vol. 125, pp. 251–264, 2014.
+                                                                                      [8] A. S. Mian, M. Bennamoun, and R. A. Owens, “A novel representation
+         terms of benchmark registration metrics, but also in downstream                  and feature matching algorithm for automatic pairwise registration of range
+         robotic inspection tasks. In particular, compared with random                    images,” Int. J. Comput. Vis., vol. 66, pp. 19–40, 2006.
+         supplementary view acquisition, the proposed NBV strategy                    [9] R. Huang, W. Yao, Z. Ye, Y. Xu, and U. Stilla, “RIDF: A robust rotation-
+                                                                                          invariant descriptor for 3D point cloud registration in the frequency do-
+         provides more informative observations, thereby improving both                   main,” ISPRS Ann. Photogrammetry, Remote Sens. Spatial Inf. Sci., vol. 2,
+         registration accuracy and inspection coverage under limited                      pp. 235–242, 2020.
+         robot motion constraints.                                                   [10] S. Chen, L. Nan, R. Xia, J. Zhao, and P. Wonka, “PLADE: A plane-based
+                                                                                          descriptor for point cloud registration with small overlap,” IEEE Trans.
+                                                                                          Geosci. Remote Sens., vol. 58, no. 4, pp. 2530–2540, Apr. 2020.
+                                                                                     [11] B. Zhao, Q. Liu, Z. Wang, X. Chen, Z. Jia, and D. Liang, “HA-TiNet:
+                                    V. CONCLUSION                                         Learning a distinctive and general 3D local descriptor for point cloud reg-
+            This work suggests that robust PCR under severe partial                       istration,” IEEE Trans. Vis. Comput. Graph., vol. 31, no. 9, pp. 5507–5518,
+                                                                                          Sep. 2025.
+         observability depends less on exhaustive matching and more                  [12] H. Yang, J. Shi, and L. Carlone, “TEASER: Fast and certifiable point cloud
+         on explicitly modeling visibility, structural consistency, and de-               registration,” IEEE Trans. Robot., vol. 37, no. 2, pp. 314–333, Feb. 2021.
+         generacy. Incorporating view-dependent constraints and canon-               [13] S. Quan and J. Yang, “Compatibility-guided sampling consensus for
+                                                                                          3-D point cloud registration,” IEEE Trans. Geosci. Remote Sens., vol. 58,
+         ical visibility priors provides an effective way to constrain the                no. 10, pp. 7380–7392, Oct. 2020.
+         hypothesis space, while compatibility-guided local reasoning                [14] J. Yang, X. Zhang, S. Fan, C. Ren, and Y. Zhang, “Mutual voting for
+         offers a practical balance between robustness and efficiency.                    ranking 3D correspondences,” IEEE Trans. Pattern Anal. Mach. Intell.,
+                                                                                          vol. 46, no. 6, pp. 4041–4057, Jun. 2024.
+         These observations highlight the importance of combining geo-               [15] Z. Chen, K. Sun, F. Yang, and W. Tao, “SC2 -PCR: A second order spatial
+         metric structure with selective hypothesis validation in degraded                compatibility for efficient and robust point cloud registration,” in Proc.
+         sensing conditions. Several limitations point to future research                 IEEE/CVF Conf. Comput. Vis. Pattern Recognit., pp. 13211–13221, 2022.
+                                                                                     [16] J. Yang et al., “MAC: Maximal cliques for 3D registration,” IEEE Trans.
+         directions. The current framework still incurs non-trivial com-                  Pattern Anal. Mach. Intell., vol. 46, no. 12, pp. 10645–10662, Dec. 2024.
+         putational cost, motivating more efficient hypothesis generation            [17] P. Shi, S. Yan, Y. Xiao, X. Liu, Y. Zhang, and J. Li, “RANSAC back
+         and pruning strategies. In addition, a tighter integration between               to SOTA: A two-stage consensus filtering for real-time 3D registration,”
+                                                                                          IEEE Robot. Automat. Lett., vol. 9, no. 12, pp. 11881–11888, Dec. 2024.
+         geometric reasoning and learned representations is needed to                [18] S. Yan et al., “TurboReg: Turboclique for robust and efficient point
+         improve generalization across diverse scenarios. Finally, extend-                cloud registration,” in IEEE/CVF Int. Conf. Comput. Vis., 2025,
+         ing the framework to more complex industrial environments,                       pp. 26371–26381.
+                                                                                     [19] S. Jin, D. Barath, M. Pollefeys, and I. Armeni, “Q-REG: End-to-end
+         including multi-object scenes, clutter, and dynamic changes,                     trainable point cloud registration with surface curvature,” in Proc. Int.
+         remains an important step toward practical deployment.                           Conf. 3D Vis., 2024, pp. 1330–1339.
+
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:24:42 UTC from IEEE Xplore. Restrictions apply.
+           10656                                                    IEEE TRANSACTIONS ON VISUALIZATION AND COMPUTER GRAPHICS, VOL. 32, NO. 12, DECEMBER 2026
+
+
+
+           [20] C. R. Qi, L. Yi, H. Su, and L. J. Guibas, “PointNet : Deep hierarchical         [41] A. Mian, M. Bennamoun, and R. Owens, “Three-dimensional model-based
+                feature learning on point sets in a metric space,” in Proc. Int. Conf. Neural        object recognition and segmentation in cluttered scenes,” IEEE Trans.
+                Inf. Process. Syst., 2017, pp. 5105–5114.                                            Pattern Anal. Mach. Intell., vol. 28, no. 10, pp. 1584–1601, Oct. 2006.
+           [21] C. Choy, J. Park, and V. Koltun, “Fully convolutional geometric features,”      [42] S. Wang, Y. Tong, X. Shang, and Z. Zhang, “Hierarchical viewpoint plan-
+                in Proc. IEEE/CVF Int. Conf. Comput. Vis., 2019, pp. 8958–8966.                      ning for complex surfaces in industrial product inspection,” IEEE/ASME
+           [22] Z. Gojcic, C. Zhou, J. D. Wegner, and A. Wieser, “The perfect match: 3D              Trans. Mechatron., vol. 29, no. 5, pp. 3289–3299, May 2024.
+                point cloud matching with smoothed densities,” in Proc. IEEE/CVF Conf.
+                Comput. Vis. Pattern Recognit., 2019, pp. 5540–5549.
+           [23] X. Bai, Z. Luo, L. Zhou, H. Fu, L. Quan, and C.-L. Tai, “D3Feat: Joint
+                learning of dense detection and description of 3D local features,” in Proc.
+                IEEE/CVF Conf. Comput. Vis. Pattern Recognit., 2020, pp. 6358–6366.
+           [24] S. Ao, Q. Hu, A. BoYang Markham, and Y. Guo, “SpinNet: Learning
+                a general surface descriptor for 3D point cloud registration,” in Proc.                                    Jie Yang received the BEng degree in aircraft man-
+                IEEE/CVF Conf. Comput. Vis. Pattern Recognit., 2021, pp. 11753–11762.                                      ufacture engineering from Shenyang Aerospace Uni-
+           [25] L. Li, H. Fu, and M. Ovsjanikov, “WSDesc: Weakly supervised 3D local                                       versity, Shenyang, China, in 2020, and the MEng
+                descriptor learning for point cloud registration,” IEEE Trans. Vis. Comput.                                degree in control science and engineering from
+                Graph., vol. 29, no. 7, pp. 3368–3379, Jun. 2023.                                                          the Harbin University of Science and Technology,
+           [26] Y. Wang and J. M. Solomon, “Deep closest point: Learning representations                                   Harbin, China, in 2023. He is currently working to-
+                for point cloud registration,” in Proc. IEEE/CVF Int. Conf. Comput. Vis.,                                  ward the PhD degree in electronic information with
+                2019, pp. 3522–3531.                                                                                       Southeast University, Nanjing, China. His research
+           [27] W. Lu, G. Wan, Y. Zhou, X. Fu, P. Yuan, and S. Song, “DeepVCP: An                                          interests include computer vision and reinforcement
+                end-to-end deep neural network for point cloud registration,” in Proc.                                     learning.
+                IEEE/CVF Int. Conf. Comput. Vis., 2019, pp. 12–21.
+           [28] Z. J. Yew and G. H. Lee, “RPM-Net: Robust point matching using learned
+                features,” in Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit., 2020,
+                pp. 11821–11830.
+           [29] H. Xu, S. Liu, G. Wang, G. Liu, and B. Zeng, “OMNet: Learning
+                overlapping mask for partial-to-partial point cloud registration,” in Proc.
+                IEEE/CVF Int. Conf. Comput. Vis., 2021, pp. 3112–3121.
+           [30] B. Tan, H. Qin, X. Zhang, Y. Wang, T. Xiang, and B. Chen, “Using                                           Shaoyan Gai received the PhD degree from South-
+                multi-level consistency learning for partial-to-partial point cloud regis-                                 east University, Nanjing, China, in 2008. He is cur-
+                tration,” IEEE Trans. Vis. Comput. Graph., vol. 30, no. 8, pp. 4881–4894,                                  rently an associate professor and also a PhD dagree
+                Aug. 2024.                                                                                                 advisor with Southeast University. His research inter-
+           [31] S. Huang, Z. Gojcic, M. Usvyatsov, A. Wieser, and K. Schindler, “Predator:                                 ests mainly include 3-D measurement and 3-D face
+                Registration of 3D point clouds with low overlap,” in Proc. IEEE/CVF                                       recognition.
+                Conf. Comput. Vis. Pattern Recognit., 2021, pp. 4265–4274.
+           [32] H. Yu, F. Li, M. Saleh, B. Busam, and S. Ilic, “CoFiNet: Reliable coarse-
+                to-fine correspondences for robust pointcloud registration,” in Proc. Adv.
+                Neural Inf. Process. Syst., vol. 34, 2021, pp. 23872–23884.
+           [33] Z. Qin et al., “GeoTransformer: Fast and robust point cloud registration
+                with geometric transformer,” IEEE Trans. Pattern Anal. Mach. Intell.,
+                vol. 45, no. 8, pp. 9806–9821, 2023.
+           [34] X. Bai et al., “PointDSC: Robust point cloud registration using deep spatial
+                consistency,” in Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit.,
+                2021, pp. 15854–15864.
+           [35] Y. Yuan, Y. Wu, X. Fan, M. Gong, W. Ma, and Q. Miao, “EGST: Enhanced                                        Feipeng Da received the PhD degree from Southeast
+                geometric structure transformer for point cloud registration,” IEEE Trans.                                  University, Nanjing, China, in 1998. He is currently
+                Vis. Comput. Graph., vol. 30, no. 9, pp. 6222–6234, Sep. 2024.                                              a professor with the School of Automation, South-
+           [36] X. Kang, Z. Luan, K. Khoshelham, and B. Wang, “Equi-GSPR: Equiv-                                            east University. He has authored or coauthored an
+                ariant SE(3) graph network model for sparse point cloud registration,” in                                   academic monograph and authored or co-authored
+                Proc. Eur. Conf. Comput. Vis., 2024, pp. 149–167.                                                           more than 150 high-quality articles, of which are
+           [37] C. I. Connolly, “The determination of next best views,” in Proc. IEEE Int.                                  retrieved by Science Citation Index (SCI), Engineer-
+                Conf. Robot. Automat., 1985, pp. 432–435.                                                                   ing Index (EI), and Index to Scientific and Technical
+           [38] R. Pito, “A solution to the next best view problem for automated surface                                    Proceedings (ISTP) more than 100 times. He has 80
+                acquisition,” IEEE Trans. Pattern Anal. Mach. Intell., vol. 21, no. 10,                                     authorized invention patents, one authorized patent
+                pp. 1016–1030, Oct. 1999.                                                                                   for utility models, four software copyrights, and three
+           [39] X. Gong, S. Nietert, and Z. Goldfeld, “Robust alignment via partial             international invention patents [Patent Cooperation Treaty (PCT) applied]. He is
+                Gromov-Wasserstein distances,” in Proc. IEEE Int. Symp. Inf. Theory,            also a reviewer for the journals from different areas, such as IEEE Transactions
+                2025, pp. 1–6.                                                                  on Neural Networks and Learning Systems, IEEE Transactions on Circuits and
+           [40] Z. Wu et al., “3D ShapeNets: A deep representation for volumetric               Systems—I: Regular Papers, IEEE Transactions on Circuits and Systems—II:
+                shapes,” in Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit., 2015,          Eepress Briefs, Physics Letters A, Neural Networks, Pattern Recognition, Optics
+                pp. 1912–1920.                                                                  Express, Optics Letters, and Optics and Lasers in Engineering.
+
+
+
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:24:42 UTC from IEEE Xplore. Restrictions apply.
+

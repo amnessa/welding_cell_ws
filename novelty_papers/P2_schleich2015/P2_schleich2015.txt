@@ -1,0 +1,1004 @@
+                                                                  Computer-Aided Design 65 (2015) 18–33
+
+
+
+                                                               Contents lists available at ScienceDirect
+
+
+                                                              Computer-Aided Design
+                                                         journal homepage: www.elsevier.com/locate/cad
+
+
+
+
+Approaches for the assembly simulation of skin model shapes✩
+Benjamin Schleich ∗ , Sandro Wartzack
+Chair of Engineering Design KTmfk, Friedrich-Alexander-University Erlangen-Nürnberg, Martensstraße 9, 91058 Erlangen, Germany
+
+
+
+
+highlights
+• Skin Model Shapes are digital part representatives comprising geometric deviations.
+• Approaches for the relative positioning of point-based Skin Model Shapes are proposed.
+• The approaches ground on algorithms from computational geometry and computer graphics.
+• Applications for the assembly simulation in tolerancing are given.
+
+
+article              info                               abstract
+Article history:                                        Even though they are weakly noticed, geometric part deviations accompany our everyday life. These ge-
+Received 22 June 2014                                   ometric deviations affect the assemblability and functional compliance of products, since small part vari-
+Accepted 21 March 2015                                  ations accumulate through large-scale assemblies and lead to malfunction as well as decreased product
+                                                        reliability and safety. However, the consideration of part deviations in the virtual modelling of mechani-
+Keywords:                                               cal assemblies is an ongoing challenge in computer-aided tolerancing research. This is because the result-
+Computer-aided tolerancing
+                                                        ing assembly configurations for variant parts are far more complicated than for nominal assemblies. In
+Skin model shapes
+Relative positioning
+                                                        this contribution, two approaches for the relative positioning of point based models are highlighted and
+Registration                                            adapted to the assembly simulation of Skin Model Shapes, which are specific workpiece representatives
+Assembly simulation                                     considering geometric deviations. The first approach employs constrained registration techniques to de-
+Industrial geometry                                     termine the position of variant parts in an assembly considering multiple assembly steps simultaneously,
+                                                        whereas the second utilizes the difference surface to solve the positioning problem sequentially. The ap-
+                                                        plication of these approaches to computer-aided tolerancing is demonstrated, though their applicability
+                                                        reaches various fields of industrial geometry.
+                                                                                                                           © 2015 Elsevier Ltd. All rights reserved.
+
+
+
+
+1. Introduction                                                                             GD&T practice has led to the need for international stan-
+                                                                                        dards, which are to offer a toolbox for the specification and non-
+   Geometric deviations are inevitably observed on every manu-                          ambiguous interpretation of tolerancing information throughout
+factured workpiece [1] and affect the quality and function of me-                       the product life-cycle [5]. The lately revision of these standards
+chanical products. In order to enable part interchangeability and                       (ISO 17450-1:2011) offers a definition of a geometric specification
+manufacturing process independence in serial production though                          as a condition on a characteristic, which is defined from geometric fea-
+the presence of these deviations, geometric dimensioning and tol-                       tures [6,7]. These features are created from the Skin Model, being
+                                                                                        a model of the physical interface between a part and its environ-
+erancing (GD&T) has evolved as an important task in the design of
+                                                                                        ment, by different operations, such as extraction or partition [7,8].
+physical artefacts [2]. This task comprises i.a. the definition of nom-
+                                                                                        The aim of this basic concept is to differentiate between the phys-
+inal geometric part specifications as well as their allowable limits
+                                                                                        ical workpiece and its model in the abstract world [8].
+from a functional and manufacturing point of view with the aim to
+                                                                                            However, the advent of solid modelling has led to the increased
+ensure assembly and functional requirements [3,4].
+                                                                                        use of computer-aided design (CAD), computer-aided manufac-
+                                                                                        turing (CAM), as well as computer-aided tolerancing (CAT) tools
+                                                                                        in digital product development, where the latter aim at support-
+ ✩ This paper has been recommended for acceptance by Vijay Srinivasan.                  ing the GD&T activities mainly by simulating the effects of geo-
+ ∗ Corresponding author. Tel.: +49 0 9131 85 23220.                                     metric part deviations on the product requirements without the
+   E-mail address: schleich@mfk.fau.de (B. Schleich).                                   need for physical prototypes [8]. This requires the modelling and
+http://dx.doi.org/10.1016/j.cad.2015.03.004
+0010-4485/© 2015 Elsevier Ltd. All rights reserved.
+                                             B. Schleich, S. Wartzack / Computer-Aided Design 65 (2015) 18–33                                       19
+
+
+
+
+                                    Fig. 1. Digital representation of physical artefacts for computer-aided tolerancing.
+
+
+representation of geometric deviations and tolerances in such                   modelling and solving for variational part geometry [22,28,29].
+CAT tools, which is a key issue in computer-aided tolerancing re-               A rich overview of these methods is for example given in [9,10],
+search [9,10]. Despite the vast research interest in this topic, most           where it can be found, that these approaches differ in the formula-
+of the existing approaches, from 1D/2D tolerance stack-ups to                   tion and derivation of assembly constraints and the proposed so-
+assembly modelling approaches for variational geometry, imply                   lution techniques. However, a main similarity is that they hardly
+severe assumptions, since they reduce geometric deviations to                   allow the consideration of form deviations and are not capable of
+translational and rotational part feature defects, and therefore lack           dealing with discrete geometry part representatives.
+of form deviation considerations [9–14]. This has tremendous ef-                    In contrast to that, local registration techniques, such as the It-
+fects on the digital feature, part, and assembly representation and             erative Closest Point (ICP) framework [30] and adoptions of it [31],
+leads to inadequate tolerancing decisions. Furthermore, most of                 are widely used for the registration of 3D data point clouds to
+these approaches are not conform to the standards for geometric                 model shapes. Furthermore, alternative concepts, such as con-
+product specification and verification (GPS) [15], which endorses               strained registration approaches, have been developed to match
+ambiguities and misinterpretations.                                             broken objects [32] and to fit point clouds to surfaces in the pres-
+    In order to overcome these shortcomings of existing models                  ence of obstacles [33,34]. In these works, the constraint modelling
+for the computer-aided tolerance analysis, the concept of Skin                  is mainly based on local vertex normal distance computations,
+Model Shapes has been developed, which are specific realizations                whereas Pierce and Rosen [35] convert the constrained optimiza-
+of the Skin Model comprising geometric deviations brought in by                 tion to an unconstrained optimization problem employing penalty
+manufacturing and assembly processes [16,17]. In this regard, the               functions. A similar approach for the relative positioning of surface
+concept of Skin Model Shapes is a finite model in contrast to the               meshes is presented in [36–38], where the objective function for
+Skin Model, which requires an infinite description to allow the                 the optimization is defined as the sum of projected point-to-point
+consideration of all different kinds of geometric deviations from a             distances and the non-penetration requirement is checked by col-
+macro to a micro scale. Though the concept of Skin Model Shapes is              lision detection algorithms, which also trigger penalty terms in the
+not linked to a specific geometry representation scheme, a discrete             objective function. Furthermore, an approach for the contact sim-
+geometry framework for the Skin Model Shape simulation has been                 ulation of Skin Model Shapes employing constrained registration
+developed, which employs discrete geometry representations,                     methods has been proposed in [39]. However, these registration-
+such as point clouds and surface meshes, and aims at generating                 based approaches for the matching and relative positioning of
+these shapes in early as well as later design stages [8,17–19]. These
+                                                                                point clouds seldom allow the consideration of assembly process
+discrete geometry representations allow an integrated computer-
+                                                                                characteristics, such as multiple assembly steps with different as-
+aided GD&T process, since they are available throughout the
+                                                                                sembly directions, assembly forces, gravitational forces, or assem-
+product life-cycle from design, where they can be obtained from
+                                                                                bly constraints. This hinders their application to computer-aided
+the CAD model by tessellation techniques, to manufacturing,
+                                                                                tolerance analysis.
+inspection, and reverse engineering, where they are gathered from
+                                                                                    Unlike these methods, Samper et al. [40] present an approach
+tactile or optical measurement systems [20]. Furthermore, surface
+                                                                                for the assembly modelling, which is based on the difference
+models comprising discrete geometry elements, such as triangles
+                                                                                surface computation of mating surfaces by modal analysis. Due
+and points, enjoy increasing attention in the computer graphics
+                                                                                to this modal surface decomposition for the difference surface
+and the CAD community [21]. Fig. 1 illustrates the Nominal Model,
+                                                                                computation employing the finite-element analysis (FEA), each
+the Skin Model, and the different digital representations of physical
+                                                                                two mating features have to share the same discretization, which
+artefacts for computer-aided tolerancing.
+                                                                                is a strong drawback in many situations. Though, the algorithm
+    The application of Skin Model Shapes to the computer-aided
+                                                                                allows the computation of the ‘‘deterministic’’ contact points
+tolerance analysis requires models for simulating their relative
+positioning and assembly considering different kinds of geometric               between each two discretized variant part representations.
+part deviations. In this context, the term ‘‘relative positioning’’
+describes the positioning of a digital part representative relative             1.2. Main contributions and overview
+to other part representatives in an assembly [22]. The need for
+such models gives rise for this contribution, where the presented                  In the following, two classes of approaches for the relative posi-
+approaches have a strong geometric component and are therefore                  tioning of discrete geometry Skin Model Shapes for the application
+closely linked to the subject of Industrial Geometry [23].                      in computer-aided tolerance analysis are introduced, discussed,
+                                                                                and compared, namely adapted registration techniques and an al-
+1.1. Related work                                                               gorithm based on the feature difference surface. The main contri-
+                                                                                butions can be found in the development of two approaches for
+   Various models for the assembly simulation in computer-aided                 the assembly simulation of point-cloud based Skin Model Shapes
+tolerancing tools have been proposed, from simple 1D and 2D                     employing algorithms from registration, computational geome-
+tolerance stack-ups [24,25] to vectorial tolerancing and the DLM                try, and computer graphics. These approaches are introduced and
+method [26,27] and to approaches for the assembly constraint                    discussed, as well as applied to two case studies in the field of
+20                                            B. Schleich, S. Wartzack / Computer-Aided Design 65 (2015) 18–33
+
+
+computer-aided tolerance analysis. The paper is structured as fol-              function f (·), which is a function of both point clouds X and Y and
+lows. In Section 2, the approaches for the relative positioning of dis-         the rigid body transformation of the data shape α:
+crete geometry Skin Model Shapes, as representatives of non-ideal
+mechanical parts, are introduced, where a focus is laid upon the                 min f (α; X , Y ).                                               (1)
+generic formulation of the positioning framework. Furthermore,                      Thus, the unknown rigid body transformation α of Y is iden-
+it is shown how these approaches can be adapted and extended
+                                                                                tified by minimizing an objective function f (α; X , Y ). Similarly
+to various assembly situations in Section 3. In Section 4, the high-
+                                                                                to alternative solutions to this generalized registration problem
+lighted approaches are applied to two case studies in order to illus-
+                                                                                [32,34,41,42], instantaneous kinematics are employed for the ex-
+trate the suitability for the assembly modelling in computer-aided
+                                                                                pression of the rigid body motion α with α(Y ) ≈ m(Y ) = Y + v (Y )
+tolerancing. Finally, a conclusion and an outlook are given.
+                                                                                in the following, where:
+
+2. Relative positioning of discrete geometry skin model shapes                  v (Y ) = t + r × Y .                                              (2)
+
+   In order to analyse the effects of geometric part deviations on              In this context, t represents the velocity vector of the origin
+product requirements, the resulting assembly positions of variant               and r is the vector of angular velocity (Darboux vector) [41].
+parts in the assembly have to be investigated. Since the resulting              Since this linearization results in an affine transformation, but not
+assembly configurations for variant parts are far more complicated              necessarily in a rigid body transformation, the resulting velocity
+than for nominal assemblies [22], the computation of the result-                vector field is projected to the corresponding helical motion after
+ing part positions requires algorithms, where [35] defines three re-            the optimization (see [41,42] for further detail). With t , r ∈ R3 ,
+quirements for such an algorithm:                                               the optimization problem is of dimension six [34]:
+
+R1: The algorithm should minimize the distances between any                      min f (m; X , Y ).                                               (3)
+                                                                                  t ,r
+    point on one feature and the corresponding closest point of
+    the other feature.
+R2: The algorithm should avoid interference of parts.
+R3: In the case where the form deviations are nil, the algorithm                2.1.2. Objective functions for the optimization
+    should converge to the nominal assembly position.                               Many objective functions for the optimization problem given
+                                                                                in Eq. (3) have been proposed, e.g. from the sum of squared dis-
+The second requirement R2 is related to the physical properties of
+                                                                                tances to the Hausdorff distance in [37], approximations of the un-
+rigid mechanical parts, which not tend to interfere in real assembly
+                                                                                signed distance function (l1 -norm) in [43], and projected distances
+processes, whereas the third requirement R3 is somehow related
+                                                                                and the convex hull volume in [39]. Some of these functions are
+to robustness issues of the algorithm (we expect a robust algorithm
+                                                                                phrased as least-squares problems and are theoretically backed by
+to converge to the nominal assembly position for nominal parts). In
+                                                                                the Gauss–Markov theorem [43], some of them may result in non-
+contrast to that, the first requirement R1 is not primarily a general
+                                                                                smooth optimization problems. However, as a result of trials and
+requirement for any algorithm but rather expresses one approach
+to the relative positioning problem. As it will be shown, there                 systematic experiments, a focus is set on signed and absolute pro-
+exist algorithms, which fulfil R2 and R3, though they not minimize              jected distance functions as well as convex hull volume computa-
+point-to-point distances. However, these three requirements may                 tions in the following.
+serve as first indications for the choice of adequate relative                      Since assembly processes are usually performed along predom-
+positioning algorithms in the following.                                        inant directions, the distance-based objective functions should
+                                                                                consider these directions w in the evaluation of part feature dis-
+                                                                                tances. Thus, the vector w ∈ R3 is defined as the assembly direc-
+2.1. Constrained registration
+                                                                                tion, being the main direction for the assembly step in the global
+                                                                                coordinate system. It is typically determined by the invariant trans-
+2.1.1. Introduction and formulation of the optimization problem                 lations of the contact features and can be obtained from CAD by
+    An intensively discussed registration problem is the ‘‘fitting’’            exporting the assembly constraints. For example, if we consider a
+of a 3D data point cloud to a given model shape. The idea of the                contact of two x–y-planes, then the feature assembly is performed
+Iterative Closest Point framework as a well-known approach to                   in z-direction and w yields to w = (0 0 1). Furthermore, the dis-
+this registration problem is the minimization of an error metric,               tance functions are determined for every point of the moving part
+that is defined on pairs of points each one consisting of a point               Y and its corresponding point in the fixed part X similarly to the
+from the model shape, which stays unaffected, and a corresponding               ICP algorithm. For this purpose, the nearest neighbour (sometimes
+point from a data shape, which is translated and rotated to fit the             called foot-point) xyi for every point of the data shape feature yi in
+reference shape [30,31].                                                        X is computed by maximizing an adapted projected point-to-point
+    In the context of relative positioning, a slightly different regis-         distance aj , which will be discussed in Eq. (14) [21]:
+tration problem occurs, since a 3D data point cloud of a part fea-
+ture (plane, cylinder, etc.) has to be ‘‘fitted’’ to the 3D point cloud         xyi = xj∗ ,     where j∗ = arg max aj .
+                                                                                                                      
+                                                                                                                                                  (4)
+of another parts’ feature. For this purpose, the ICP framework has                                               j
+been generalized in this regard, that the objective function for the
+minimization is not necessarily defined between pairs of points,                In contrast to the ICP approach, these correspondences are not
+but allows more general formulations [37]. This generalized frame-              determined iteratively, but based on a pre-assembly position.
+work has been employed for the contact simulation of Skin Model                 Therefore, we deal with a registration problem for known point
+Shapes in [39] and is extended to the assembly simulation consid-               correspondences. The determination of the point correspondences
+ering multiple assembly steps in this contribution. In the following,           is illustrated in Fig. 2 for two plane features (without loss of
+the mathematical foundation is briefly introduced.                              generality, the 3D problem is reduced to 2D for the sake of
+    Let Y = {yi ∈ R3 : i = 1, . . . , M } be the point cloud of the data        improved comprehensibility).
+shape feature and X = {xi ∈ R3 : i = 1, . . . , N } the point cloud                 The discussed objective functions for the optimization problem
+of the reference shape feature. Then, the adjusted position of the              in Eq. (3) are illustrated in Fig. 3 for the assembly of two plane
+data shape feature Y can be obtained by minimizing an objective                 features in 2D:
+                                                    B. Schleich, S. Wartzack / Computer-Aided Design 65 (2015) 18–33                                           21
+
+
+
+
+               (a) Pre-assembly position of two plane features with assembly             (b) Determination of point correspondences.
+               direction w = (0 − 1).
+
+                                                              Fig. 2. Determination of the point correspondences.
+
+
+
+
+               (a) fPS with w = (0 − 1).                                                 (b) fPSN .
+
+
+
+
+                                                  (c) fHull .
+
+                                                   Fig. 3. The objective functions for the constrained optimization.
+
+
+• Signed projected distance: The distances between the adjusted                             • Convex hull volume: In contrast to the previous ones, the idea
+  points m(yi ) and their correspondences xyi are projected along                              behind this objective function is the minimization of the vol-
+  the assembly direction w. Hence, the projected distance is                                   ume between the part features. For this purpose, the volume of
+  defined as:                                                                                  the convex hull of the data shape feature points and their cor-
+                                                                                               respondences in X , being XY , is computed, e.g. employing the
+  dPS m(yi ), xyi , w = m(yi ) − xyi · w ′ .
+                                           
+                                                                                 (5)
+                                                                                               QuickHull algorithm [44], and minimized. In this regard, the ob-
+  The objective function is then the sum of these absolute                                     jective functions yields to:
+  projected distances:                                                                         fHull (·) = CV (XY ∪ m(Y )),                                   (9)
+              M
+                                                                                              where CV (·) returns the volume of the convex hull. It is worth
+  fPS (·) =         |dPS m(yi ), xyi , w |.
+                                       
+                                                                                 (6)           mentioning, that the results of this objective function are not in-
+              i=1
+                                                                                               fluenced by inhomogeneous point cloud densities in contrast to
+  Due to the formulation of the optimization problem as a min-                                 the previously introduced point-distance based objective func-
+  imization task, the use of the absolute values |dPS | is required                            tions.
+  to avoid negative values of the objective function leading to im-
+                                                                                               In real assembly processes, certain degrees of freedom are kept
+  plausible part positions.                                                               invariant by assembly fixtures. In order to consider this issue,
+• Signed normal distance: Similarly to Flöry et al. [34], the di-                         constraints for specific components of t and r can be added in the
+  rections for the signed projected distance can also be defined                          formulation of the optimization problem, e.g. for a straight plane-
+  individually for every point pair as the vertex normals of the                          to-plane assembly in z-direction with three degrees of freedom
+  corresponding points wi := nxyi , which results in a distance-to-                       (tz , rx , ry ), the remaining translations along the x- and y-direction
+  tangent measure:                                                                        as well as the rotation around the z-direction are constrained:
+
+                                                                                                      f (m; X , Y ),
+                            
+  dPSN m(yi ), xyi , nxyi        = m(yi ) − xyi · n′xy .                                   min
+                                              
+                                                                                 (7)        t ,r
+                                                          i
+
+  For the objective function, again the absolute value of the pro-                        subject to tx = 0, ty = 0, rz = 0.                                 (10)
+  jected distance metric is used:
+                                                                                              Moreover, the adding of non-linear constraints has been used
+             M 
+                                                                                      to respect the non-interference requirement R2 [33,35]. For exam-
+  fPSN (·) =   dPSN m(yi ), xyi , nxyi  .                                      (8)      ple, the signed normal distance function can be added to constrain
+                                       
+               i=1                                                                        the minimization problem. Expressively spoken, the signed normal
+22                                                         B. Schleich, S. Wartzack / Computer-Aided Design 65 (2015) 18–33
+
+
+
+
+                   (a) fW (con. by dPS ) with w = (0 − 1).                                   (b) fPSN (con. by dPSN ).
+
+
+
+
+                   (c) fHull (unconstrained).                                                (d) fHull (con. by dPS with w = (0 − 1)).
+
+                                                Fig. 4. Exemplary results of the relative positioning with various objective functions.
+
+
+distance between any of the reference points and their correspon-                             work. For this purpose, both mating surfaces are identically dis-
+dences is not to take a negative value, since this indicates inter-                           cretized to compute their eigen-shapes (modes) employing the Fi-
+fering part positions. In this regard, the minimization problem in                            nite Element Analysis (FEA). Thereafter, the modes are fitted to
+Eq. (3) yields to:                                                                            measured surfaces based on a projection operator to obtain the
+                                                                                              modal spectrum of both mating surfaces. The difference surface be-
+min     f⟨·⟩ (·)
+ t ,r                                                                                         tween these mating surfaces is then easily computed as the differ-
+                                                                                              ence between their modal spectra. Once the difference surface is
+               dPSN m(yi ), xyi , w ≤ 0,              ∀yi ∈Y .
+                                        
+subject to                                                                         (11)
+                                                                                              computed, the contact points between the mating surfaces can be
+In analogy, the signed projected distances dPS can be added as                                found as the intersection of the mating force vector (e.g. assembly
+constraints, though signed normal distances dPSN are more repre-                              or inertial force) and the convex hull of the difference surface. A
+sentative for part interference. However, dPS does not require the                            detailed explanation is given in the following. However, as can be
+computation of point normals. These point-based constraints can                               seen, a main drawback of this procedure is the computation of the
+also be used in combination with the convex hull volume based                                 difference surface based on modal shapes, since it does not allow
+objective function fHull .                                                                    for different discretizations of the mating surfaces. In the context
+    The numerical solution of this constrained optimization prob-                             of virtual product development, where the available surface dis-
+lem is performed employing an active set method. Illustrative re-                             cretization is often dependent on precision requirements in struc-
+sults for the relative positioning of two plane features and various                          tural analysis or manufacturing process simulations, this hinders
+objective functions with non-linear constraints are shown in Fig. 4.                          the application of the approach to the integrated computer-aided
+It can be seen, that the adding of constraints based on signed pro-                           tolerance analysis. Therefore, in the following, the approach is ex-
+jected distances and signed normal distances leads to realistic part                          panded to overcome this shortcoming.
+positions.                                                                                        As mentioned before, assembly processes are usually per-
+    It is worth mentioning, that there are approaches to discard the                          formed along predefined assembly directions and under the pres-
+non-linear constraints and to convert the constrained optimiza-                               ence of inertial forces. In the last preceding subsection, registration
+tion problem to an unconstrained optimization problem by adding                               techniques have been adapted in order to fit the data shape to the
+penalty functions in  case of part interference to the objective func-                       model shape along these directions by using projected distance
+tions (i.e. for dPSN m(yi ), xyi , w > 0, ∀yi ∈Y ) [35,37]. However,
+                                     
+                                                                                              functions. According to the difference surface approach for the
+no instructions for the choice of the required penalty terms in                               relative positioning, the point-related distances between the data
+case of constraint violations is given, which hinders the applica-                            shape and the model shape along the assembly direction w ∈ R3
+tion of this adaption to the constrained registration in the context                          are computed employing a ray trace algorithm for point clouds,
+of computer-aided tolerancing.                                                                which has been introduced as the directed projection algorithm
+                                                                                              [21,46,47]. The algorithm finds the directed projection yi′ = yi +
+2.2. Positioning based on the difference surface                                              di w , di ∈ R of a point yi of the data shape onto the reference shape
+                                                                                              X in a predefined direction w by minimizing the sum of projected
+                                                                                                                                                  N
+   In contrast to approaches for the registration of point clouds,                            squared point-to-point distances [21,46]: min j=1 aj ∥yi′ − xj ∥2 .
+Samper et al. [40] present a method for the assembly modelling                                It has been shown, that the solution to this problem can be given
+based on the computation of the difference surface. The difference                            as [21]:
+surface is defined to comprise the deviations between the model
+and the data shape. In doing so, the relative positioning problem                                     λ − yi · w
+                                                                                              di =               ,                                              (12)
+between the model and the data shape is converted to a relative                                         ∥w ∥2
+positioning problem between the difference surface and a per-
+fect surface. Since the approach of Samper et al. [40] is part of a                           where:
+modal tolerancing approach [45], the difference surface is com-                                      c1 wx + c2 wy + c3 wz
+puted based on a modal decomposition of both shapes in their                                  λ=                                ,                               (13)
+                                                                                                                   c0
+                                                      B. Schleich, S. Wartzack / Computer-Aided Design 65 (2015) 18–33                                                  23
+
+
+
+
+                  (a) Computation of the point-to-surface distances by ray tracing.
+
+
+
+
+                   (b) Convex hull computation of the difference surface and intersection with the force vector.
+
+
+
+
+                                                                                              20
+                                                                                              15
+                                                                                          z
+
+
+                                                                                              10
+                                                                                               60
+                                                                                                    50
+                                                                                                         40                                                        60
+                                                                                                                  30                                          50
+                                                                                                                       20                                40
+                                                                                                              y                                    30
+                                                                                                                            10                20
+                                                                                                                                         10          x
+                                                                                                                                 0   0
+                  (c) Final assembly position and contact points/contact triangle.
+
+                                              Fig. 5. Procedure for the relative positioning based on the difference surface.
+
+              N                    N       x
+                                                          N        y
+with c0 =         j=1 aj , c1   =    j=1 aj xj , c2   =     j=1 aj xj , and c3   =      Since this usually results in two intersecting points, the minimal of
+N        z                                                                             both with regard to the distances di is chosen and marks the rele-
+  j=1 aj xj . As it has been pointed out by [21], the definition of the
+                                                                                        vant segment (2D) or triangle (3D) of the convex hull. The vertices
+weights aj has huge effects on the computation of the projection
+                                                                                        of the relevant segment or triangle in Y are then fitted to their pro-
+yi′ . In the following, we slightly adapt the weight function of [21]
+                                                                                        jections on the model shape Y ′ = {yi′ ∈ R3 : i = 1, . . . , M }, with
+as follows:
+                                                                                        yi′ = yi − di · w, to obtain the final part position (see Fig. 5(c)). For
+                      1                                                                 this purpose, for example the absolute orientation approach [49]
+aj =                                     .                                   (14)       can be used.
+       ∥xj − yi ∥2 ∥(xj − yi ) × w ∥2
+                                                                                            In this context, the force application point P of the assembly
+In order to increase the accuracy of the projection, insignificant                      force has a huge effect on the resulting part position as can be seen
+points in X are gradually removed by an iterative procedure. Fur-                       from Fig. 6, where the shifting of the force application point in x-
+ther detail of this algorithm can be found in [21].                                     direction leads to a lifting of the data shape. In order to consider
+   Alternatively, when employing a surface mesh representation                          inertial forces, the force application point is set to the centre of
+of deviated workpiece representatives, ray–triangle intersection                        gravity in the following.
+algorithms as for example presented in [48] are used to compute
+the point-related distances di . In order to establish the difference                   3. Assembly simulation—experiments and discussion
+surface for the general case where w = wz = (0 0 1), these
+distances di are used to replace the point z-coordinates of the data                       In the previous section, two kinds of approaches for the relative
+shape. For any case, where w ̸= wz , a coordinate transformation is                     positioning of discrete geometry workpiece representatives have
+performed prior to the relative positioning leading to w = wz , i.e.                    been proposed, namely constrained registration approaches and
+                                                                                        an algorithm based on the computation of the difference surface
+the part positions are adapted so that the assembly is performed
+                                                                                        between mating part features. Furthermore, they have been
+in z-direction. Consequently, the difference surface S = {si ∈
+                                                                                        applied to the part positioning in consideration of single mating
+R3 : i = 1, . . . , M } is obtained as the x- and y-coordinates of the
+                                                                                        features. In this section, these approaches are applied to the
+data shape (Yx and Yy , respectively) and the distances d in the z-
+                                                                                        relative positioning considering multiple features, as a primary
+coordinate direction:
+                                                                                        problem in assembly simulations in the context of computer-aided
+S = (Yx Yy d ).                                                              (15)       design and computer-aided tolerancing.
+
+   Thereafter, the convex hull of the difference surface is com-                        3.1. 3-2-1 positioning of planar parts
+puted using e.g. the QuickHull algorithm [44] and intersected with
+the force slope F = P + λw , λ ∈ R consisting of the force applica-                        In industrial applications, 3-2-1 locating schemes (sometimes
+tion point P and the assembly direction w as illustrated in Fig. 5(b).                  also called positioning or fixture layouts) are often used to locate
+24                                                   B. Schleich, S. Wartzack / Computer-Aided Design 65 (2015) 18–33
+
+
+
+
+             (a) Standard force application point.                                    (b) Shifted force application point.
+
+                                            Fig. 6. Influence of the force application point on the resulting part position.
+
+
+
+
+                             z
+
+
+
+                                        y
+
+                         x
+
+
+                                                             Fig. 7. 3-2-1 locating scheme of a planar part.
+
+
+parts in assemblies and consequently to lock their six degrees of                      deviations is shown. It can be seen, that the first assembly step w2
+freedom (dof) [50,51]. The term 3-2-1 positioning emerges from the                     (see Fig. 9(b)) leads to two contact points in y-direction between
+number of part dofs, which are sequentially disabled by the assem-                     the blue and the grey part, whereas the sequential execution of
+bly steps. In this regard, the translation in z-direction and the rota-                the second assembly step w1 in Fig. 9(c) leads to one contact point
+tions around the x- and y-axes are locked by the first assembly step                   in x-direction and the dissolving of the two contact points in y-
+with three contact points between the part and the assembly sur-                       direction (only one contact point remains). However, the expected
+rounding. The translation in y-direction and the remaining rotation                    final part position is illustrated in Fig. 9(d) with two contact points
+around the z-axis are locked by the second assembly step with two                      in y-direction and one in x-direction.
+contact points, whereas the last translation in x-direction is locked                      A straightforward idea to solve the assembly simulation prob-
+by the last assembly step with one contact point [50]. This is il-                     lem for a 3-2-1 locating scheme employing constrained registra-
+lustrated in Fig. 7. In the following, the simulation of such a 3-2-1                  tion methods is to perform the assembly steps iteratively. Though,
+positioning of planar parts with form deviations is performed si-                      since the constrained registration approaches result in best-fit po-
+multaneously employing the constrained registration and, in con-                       sitions for every assembly step, the part position of the preceding
+trast to that, sequentially with the difference surface approach. For                  assembly step is dissolved. Therefore, a combined formulation of
+this purpose, a cube is assembled with a block as illustrated in                       the optimization problem is required and the constrained registra-
+Fig. 8. As a pre-processing step, the relevant plane features of both                  tion approach based on the absolute projected distance is adapted
+the cube and the block are obtained employing GeoSpelling par-                         as follows, where the assembly steps are subscripted according to
+tition operations [7] as can be seen from Fig. 8(b). In this context,                  the number of locked dofs in the following (i.e. the first assembly
+it should be emphasized, that the surface mesh representation is                       step of a 3-2-1 positioning is depicted as ψ = 3):
+only used for the visualization, whereas the assembly simulation
+models employ the point cloud representation of the parts.                               • The part features for the assembly steps (Yψ and Xψ , ψ =
+                                                                                           1, 2, 3) are obtained by partition operations, where Yψ ⊆ Y ,
+3.1.1. Constrained registration for 3-2-1 positioning                                      Xψ ⊆ X and Mψ = |Yψ | (alternatively Mψ = #Yψ ) for
+   The assembly simulation of a 3-2-1 positioning considering                              ψ = 1, 2, 3.
+form deviations is a non-trivial task and an ongoing challenge                           • The objective function is the sum of weighted average absolute
+for research in the fields of tolerancing, CAD, and computational                          projected distances:
+geometry, since every single assembly step has an effect on the                                    3
+                                                                                                    ωψ
+part’s assembly environment. This is illustrated in Fig. 9, where                          fΣ =                fPS (Yψ , Xψ , wψ ),                      (16)
+the 2-1 assembly of two rectangular plane features with form                                       ψ=1
+                                                                                                         Mψ
+                                                          B. Schleich, S. Wartzack / Computer-Aided Design 65 (2015) 18–33                                                    25
+
+
+
+
+                                                                                                             ψ=2
+                                                                                                                                ψ=1
+
+
+
+                                                                                                                     ψ=3
+
+
+
+
+                                  (a) Nominal parts of the example.                            (b) Partition of the relevant plane features.
+
+                                      Fig. 8. Illustrative example for the 3-2-1 positioning of planar parts (surface mesh representation).
+
+
+
+
+                  (a) Initial positions.                                                   (b) Position after assembly step w2 .
+
+
+
+
+                  (c) Position after assembly step w1 .                                    (d) Final position for the 2-1 positioning.
+
+Fig. 9. Dependence of the part position on the assembly step for a 2-1 positioning. (For interpretation of the references to colour in this figure legend, the reader is referred
+to the web version of this article.)
+
+
+Table 1                                                                                         weighted three-times the point-to-point distances of the last
+Objective function for the constrained registration of a 3-2-1 positioning.                     assembly step. However, an adaptive weighting of the assembly
+                                                                                                steps could also be performed to consider different form devi-
+                                                                                                ations of the contact surfaces. The point-wise averaging of the
+                                                                                                unsigned projected distance function is used to avoid influences
+                                                                                                of different cardinal numbers Mi (otherwise features with many
+                                                                                                points would have a stronger contribution to fΣ than features
+                                                                                                with less points).
+                                                                                               The registration itself is performed by minimizing the objective
+                                                                                            function fΣ , where a pseudo-code of the objective function fΣ for
+                                                                                            the 3-2-1 positioning is given in Table 1. In this context, non-linear
+                                                                                            constraints based on the signed projected distance dPS are added
+                                                                                            for every part feature Yψ according to the respective assembly
+    where wψ is the assembly direction of the respective assem-                             directions wψ in order to avoid part interference.
+    bly step, e.g. w3 = (0 0 −1). In this regard, the weights for
+    the average point distances are chosen to respect the assembly                          3.1.2. Difference surface computation for 3-2-1 positioning
+    steps as ω = {3; 2; 1} in analogy to [36], i.e. the point-to-point                         In contrast to the constrained registration approach, which
+    distances, which are relevant for the first assembly step, are                          solves the 3-2-1 positioning problem simultaneously, the
+26                                                      B. Schleich, S. Wartzack / Computer-Aided Design 65 (2015) 18–33
+
+
+
+
+                           ψ=3
+
+
+
+                                                                                            =2                                                ψ=1
+
+
+
+
+ (a) 3-Point assembly in z-direction.                        (b) 2-Point assembly in y-direction.                        (c) 1-Point assembly in x-direction.
+
+                                                    Fig. 10. 3-2-1 positioning employing the difference surface approach.
+
+
+
+
+                               (a) Part position after one iteration.                     (b) Part position after fifteen iterations.
+
+Fig. 11. Part positions of planar parts with form deviations for the difference surface approach: Inadmissible part interferences (red areas) can be observed after one iteration,
+whereas corresponding contact points result after fifteen iterations. (For interpretation of the references to colour in this figure legend, the reader is referred to the web
+version of this article.)
+
+
+difference surface method is employed to solve the three assem-                             value crit or the algorithm reaches a predefined number of itera-
+bly steps sequentially. For this purpose, the part position after the                       tions imax . A pseudo-code of this procedure is given in Table 2. The
+first assembly step is computed based on the 3D difference sur-                             change of the part position can for example be computed as the Eu-
+face approach for the translation in z-direction as can be seen                             clidean distance between a reference point in the data shape before
+from Fig. 10(a). Thereafter, the second assembly step is performed                          and after the positioning iteration. The iterative procedure avoids
+employing the 2D adaption of the difference surface algorithm                               inadmissible part positions and ensures, that the relative position-
+(Fig. 10(b)). The last assembly step is then a simple translation                           ing represents the part behaviour according to the given assembly
+along the x-direction (Fig. 10(c)), where the amount of translation                         sequence (see Fig. 11(b)).
+dx is given by:
+                                                                                            3.1.3. Results of the approaches for the 3-2-1 positioning
+dx = min(di ),       i = 1, . . . , M .                                         (17)
+                                                                                                The final assembly position for the two different approaches
+    For perfectly planar parts, the sequential execution of the three                       for the 3-2-1 positioning of planar parts are shown in Fig. 12,
+assembly steps seems admissible, since the data shape can be                                where part interferences are highlighted in red. As can be seen,
+freely moved along the mating planes of the model shape. How-                               both approaches lead to slight interference in the contact points
+ever, this does not hold when considering form deviations, since                            as expected, where the part interference at the bottom features
+they prevent free movements along the remaining coordinate di-                              is more distinct for the constrained registration than for the
+rections, which may lead to improper part positions after the posi-                         difference surface approach. Though, both approaches conform
+tioning. This can be seen from Fig. 11(a), where intersections (red                         to requirement R2. Furthermore, both methods converge to the
+areas) of the part surface meshes are computed employing a mesh                             nominal assembly position for nominal parts and therefore fulfil
+generator (tetgen) for illustration after the sequential execution                          requirement R3.
+of the three assembly steps. In order to solve this problem, simi-                              However, in order to compare the resulting part positions of
+larly to the ICP, an iterative execution of the three assembly steps is                     both approaches, the point projections of Y in X according to Eq.
+performed until the change of the part position falls below a critical                      (4) of the relevant part features are computed and compared. The
+                                                      B. Schleich, S. Wartzack / Computer-Aided Design 65 (2015) 18–33                                                    27
+
+
+
+
+                                 (a) Constrained registration for deviated parts.       (b) Difference surface for deviated parts.
+
+Fig. 12. Exemplary results of the 3-2-1 positioning. (For interpretation of the references to colour in this figure legend, the reader is referred to the web version of this
+article.)
+
+
+Table 2                                                                                     In the following, the positioning of cylindrical features with
+Algorithm of the relative positioning with multiple assembly steps.                      loose fit is illustrated by a pin-hole assembly as illustrated in Fig. 14
+                                                                                         and refers to a typical study case in the context of computer aided
+                                                                                         tolerancing [52].
+
+                                                                                         3.2.1. Constrained registration for cylindrical feature positioning
+                                                                                             The general formulation of the constrained registration prob-
+                                                                                         lem allows the distinction between relevant part features for the
+                                                                                         minimization and for the constraint formulation. In this regard, the
+                                                                                         contacting plane of the pin head (Opt. Feature in Fig. 14) is used
+                                                                                         for the minimization of the objective function, whereas a feature
+                                                                                         composed of the optimization feature, two cylinders, and the back
+directed distances between yi and yi∗ can be seen from Fig. 13,                          of the cylinder (Con. Feature in Fig. 14) is used for the constraint
+where it can be found, that both approaches lead to comparable                           formulation as can also be seen from Fig. 15. In doing so, the pin is
+results for this example. However, the distances for the side fea-                       positioned to obtain a minimal gap between the pin head and the
+tures (ψ = 1, 2) differ considerably between the methods, which                          hole considering the non-interference requirement for the whole
+is influenced by the weighting vector ω in the constrained regis-                        pin.
+tration approach. Though, the choice of adequate weights ω is a
+non-trivial problem and can be seen as a major drawback of this                          3.2.2. Difference surface computation for cylindrical feature position-
+method for the 3-2-1 positioning of planar features.                                     ing
+                                                                                             The assembly simulation based on the difference surface
+                                                                                         approach requires the definition of an assembly direction. For
+3.2. Positioning of cylindrical features
+                                                                                         the presented example, a straightforward idea is to choose this
+                                                                                         direction according to the predominant direction of the pin.
+   Beside planar features, the positioning of cylindrical fits, such as                  However, this may lead to implausible part positions in the final
+pin-and-hole connections, is of high importance in the assembly                          assembly depending on the part deviations of the pin head and the
+of mechanical products. In this context, a typical classification of                     hole opening, since part interference may occur between the pin
+such pin-and-hole connections is based on the clearance between                          body and the hole as can be seen from Fig. 16. In order to solve this
+the parts after the positioning. In this regard, it can generally be                     issue, the assembly direction should be adjusted. Though, so far,
+distinguished between loose and tight fits. The assembly processes                       there is no adequate algorithm to perform this efficiently. Thus, the
+of these fits differ in terms of the exerted assembly force, since                       choice of the ‘‘optimal’’ assembly direction holds some difficulties.
+tight fits require a higher mating force due to small elastic part                       Therefore, this approach may lead to implausible assembly
+deformations. As a consequence, these types of fit require different                     positions, which can be regarded as a drawback of the difference
+strategies from a computational point of view:                                           surface approach in the positioning of cylindrical features.
+
+ • Mating forces introduce small elastic part deformations in the
+                                                                                         3.2.3. Results of the approaches for the positioning of cylindrical
+   assembly of tight fits. Therefore, slight part interference is
+                                                                                         features
+   allowed in the relative positioning of rigid parts and require-
+                                                                                             In analogy to the result presentation for the 3-2-1 positioning,
+   ment R2 is dropped. Thus, the ICP or unconstrained registra-
+                                                                                         the assembly positions as well as the point distances between
+   tion approaches can be used to simulate the behaviour of tight
+                                                                                         the optimization feature are shown in Fig. 17 for both relative
+   fits.
+                                                                                         positioning approaches. It can be seen, that the difference surface
+ • Clearances between the parts result in the assembly of parts                          approach leads to a slightly tighter assembly position than the
+   with loose fit. Consequently, no part interference should oc-                         constrained registration method. However, it does not necessarily
+   cur, which is conform to R2. Hence, constrained registration ap-                      ensure the non-interference requirement for the complete pin,
+   proaches or the difference surface approach should be used for                        since only the planar contact between the pin head and the hole
+   the relative positioning of loose fits.                                               is considered.
+28                                                 B. Schleich, S. Wartzack / Computer-Aided Design 65 (2015) 18–33
+
+
+
+
+                       Fig. 13. Distances between the points of Y and their projections in X after the positioning for the three assembly steps.
+
+
+
+
+                                       Assembly Direction             Con.Feature             Opt.Feature         Assembly Pos.
+
+                                                Fig. 14. Pin-Hole example for the positioning of cylindrical features.
+
+
+3.3. Discussion of the approaches for the relative positioning                           strict sense. However, as mentioned before, this requirement is
+                                                                                         not relevant for realistic assemblies.
+   Both presented approaches for the relative positioning of point-                    • The constrained registration approach with (point) distance
+based Skin Model Shapes enable the assembly simulation of                                based objective functions is prone to inhomogeneous point
+non-ideal part representatives. Main similarities between these                          densities, i.e. feature areas with a high point density contribute
+approaches can be found in the fact, that they require the specifica-                    more to the objective function than sparely occupied areas. This
+tion of assembly characteristics, that they converge to the nominal                      may lead to implausible assembly positions. In order to avoid
+part position for nominal parts (R3) and that they prevent assem-                        this, volume based objective functions combined with point
+bly positions causing part interference (R2). However, major dif-                        based constraints can be employed. However, these problems
+ferences between both approaches can be found as follows:                                do not arise in the difference surface approach.
+• In contrast to the constrained registration method, the differ-                        Based on these similarities and differences as well as on the
+     ence surface approach aims not at minimizing the distances                       presented studies, it can be found, that the difference surface
+     between any point pair of the features employing optimization                    approach is well suited for simulating the assembly of parts along
+     algorithms, but computes deterministic contact points based on                   predominant assembly directions, such as for example planar
+     point-wise feature distances. Therefore, it does not fulfil R1 in a              contacts, whereas the constrained registration method should be
+                                                      B. Schleich, S. Wartzack / Computer-Aided Design 65 (2015) 18–33                                                      29
+
+
+
+
+Fig. 15. Pin in the Hole (left) as well as Optimization Feature (red) and Constraint Feature (blue) of the Pin (right). (For interpretation of the references to colour in this
+figure legend, the reader is referred to the web version of this article.)
+
+
+
+                                                                                          reported results hint at the need for further studies in future works,
+                                                                                          which should also aim at combining both approaches.
+
+                                                                                          4. Application in computer-aided tolerancing
+
+                                                                                             In order to illustrate the applicability of the presented assembly
+                   Assembly Direction           Assembly Position                         simulation approaches for computer-aided tolerancing, they are
+                                                                                          applied to two case studies, where the first is a typical tolerance
+Fig. 16. Deviated Pin in the Hole: The nominal assembly direction may lead to             stack-up and the second is an over-constrained assembly with
+implausible part positions for the difference surface approach.                           cylindrical fits.
+
+considered for assembly processes with ‘‘best-fit’’ requirements,                         4.1. Tolerance stack-up
+such as cylindrical joints and complex mating surfaces. However,
+it can be concluded, that a careful choice of relative positioning                           The first assembly is a typical case study as presented i. a.
+algorithms is required for different assembly processes. Indeed, the                      by Turner [53], which is a tolerance stack-up comprising two
+
+
+
+
+                             Fig. 17. Distances between the points of Y and their projections in X after the positioning for cylindrical features.
+
+
+
+
+                                                                                                                  a
+                                                                                            fb                                       ff
+                                                                                           fper   A                              fpos A B
+
+                                                                                                  B
+
+
+                                                                                                             A                fbot
+
+                                (a) Assembly group.                                 (b) Considered tolerances.
+
+                                                                Fig. 18. Case study for the tolerance analysis.
+30                                                              B. Schleich, S. Wartzack / Computer-Aided Design 65 (2015) 18–33
+
+
+
+
+                                                                                                                                             Toleranced
+                                                                                               Toleranced                                     Feature
+                                                                                                Feature                                                                          Perpend.
+                                                                                                                        Perpend.
+                                                                                                                                                                                  Plane
+                                                                                                                         Plane
+
+
+
+                     fper       A
+
+
+
+                                                                                                                   Reference
+                                                                       fper                                          Plane                                   Reference
+                                          A                                                                                                                    Plane
+
+            (a) Perpendicularity tolerance zone.                                         (b) Associated reference plane, toleranced feature and perpendicular plane (perpend.
+                                                                                         to the Ref. plane) with min. and max. distance.
+
+
+
+                                                                                                     Tolerance
+                                                                                                       Zone
+                                                          Tolerance                                                                      Perpend.
+                                                            Zone                                                                          Plane
+                                                                                       Perpend.
+                                                                                        Plane
+
+
+
+
+                                                                              Reference                            Reference
+                                                                                Plane                                Plane
+
+                                              (c) Tolerance zone (shifted perpend. Planes).
+
+Fig. 19. Determination of the Perpendicularity Tolerance: The perpendicularity tolerance can be found as the difference of the maximal and minimal distance between the
+toleranced feature and the plane perpendicular to the associated plane of the reference feature.
+
+
+
+
+                            a                                                    a
+
+                                                                                                            Reference
+                                                   fpos           B                                            B
+                                                            A                                                                                             Reference
+                                                                                                                                                              B
+        B
+                                                                                                                                 Reference
+                                                                               fpos                                                  A
+                       A                                                                                                                                                 Reference
+                                                                                                                                                                            A
+     (a) Position tolerance zone.                                                                  (b) Part positioned in the measurement fixture.
+
+
+
+
+                                                                                      Toleranced                                  Toleranced
+                                                                                       Feature                                     Feature
+                                                             Reference
+                                                                 B
+                                                                                                       Reference
+                                                                                                           B
+
+
+                                                                                Reference
+                                                                                   A
+                                                                                                                     Reference
+                                                                                                                        A
+                                                   (c) Distances between the toleranced feature and the measurement fixture.
+
+Fig. 20. Determination of the position tolerance: The position tolerance can be found as double the maximum absolute difference of the theoretical measure and the
+distances between the measurement fixture and the part.
+
+
+identical cubes enclosed by a bracket as can be seen from Fig. 18.                                   is measured as the minimum distance between the bracket and
+The gap s is considered as the functional key characteristic [54] and                                the second cube. The nominal values for the given dimensions are:
+                                                      B. Schleich, S. Wartzack / Computer-Aided Design 65 (2015) 18–33                                                     31
+
+
+
+
+Fig. 21. Resulting assembly for the first case study. (For interpretation of the references to colour in this figure legend, the reader is referred to the web version of this
+article.)
+
+
+
+
+Fig. 22. Distributions of the part tolerances: Gray distributions result from the manufacturing process with higher accuracy, blue deviation distributions result from lower
+accuracy. (For interpretation of the references to colour in this figure legend, the reader is referred to the web version of this article.)
+
+
+a = 90 mm, b = 200 mm, and s = 20 mm. In the following, a focus
+is set on the consideration of part deviations of the cube, whereas
+the bracket is considered as nominal.
+    The tolerance analysis approach starts with the generation of
+Skin Model Shapes based on shape modelling approaches [17,55].
+For this illustrative example, random geometric deviations are con-
+sidered, which are modelled by a random field approach [17,18].
+The Skin Model Shapes are then measured with regard to the spec-
+ified tolerances, where convex hull techniques are employed for
+the measurement of the flatness deviations [17,56], whereas the
+perpendicularity tolerance is determined by associated planes as
+can be seen from Fig. 19. In contrast to that, the position tolerance
+is computed by firstly assembling the part to a nominal measure-
+ment fixture by relative positioning methods and determining the
+distances between the toleranced feature and the measurement
+fixture using ray tracing approaches thereafter. The procedure is
+highlighted in Fig. 20.                                                                                         Fig. 23. Result of the first case study.
+    After the generation and measurement, the Skin Model Shapes
+are assembled employing the relative positioning approach based                          less accurate process. A further finding of this case study is, that
+on the difference surface, where a slight adoption of the algorithm                      relative positioning approaches cannot only be used to determine
+in Table 2 is employed in order to consider only the first two steps                     the relationship between part deviations and functional key char-
+of the 3-2-1 positioning. An illustrative assembly with magnified                        acteristics of the assembly, but also to measure part deviations of
+part deviations can be seen from Fig. 21, where the colours indicate                     Skin Model Shapes in conformance with tolerancing standards, as
+the part deviations.                                                                     for example for the position tolerance with multiple references.
+    In order to evaluate the effects of different tolerance specifica-
+tions on the gap distribution, two exemplary manufacturing pro-                          4.2. Over-constrained assembly
+cesses for the cube are compared, which lead to different deviation
+distributions for the first cube (f...1 ) and the second one (f...2 ) as can                 The second study case is an over-constrained assembly simi-
+be seen from Fig. 22. The results on the gap distribution can be seen                    larly to the examples studied in [7,57,58]. It consists of a part with
+from Fig. 23, where it can be found, that the manufacturing process                      two tied cylinders and their corresponding holes in the second part
+with higher accuracy results in a gap distribution with smaller vari-                    as shown in Fig. 24. The relevant constraint and optimization fea-
+ation and a mean closer to the nominal gap value compare to the                          tures are chosen in analogy to the example presented in Section 3.2.
+32                                              B. Schleich, S. Wartzack / Computer-Aided Design 65 (2015) 18–33
+
+
+
+
+                               Assembly Direction                     Constraint Feature                    Optimization Feature
+
+                                                Fig. 24. Over-constrained assembly for the second case study.
+
+
+
+
+                  (a) Skin model shape obtained from an injection moulding       (b) Result of the assembly simulation.
+                  simulation.
+
+                                                      Fig. 25. Skin model shape and resulting assembly.
+
+
+In contrast to the previous study case, the focus is set on the assem-            References
+blability evaluation employing Skin Model Shapes, which are gath-
+ered from an injection moulding simulation as can be seen from                     [1] Srinivasan V. Computational metrology for the design and manufacture of
+                                                                                       product geometry: a classification and synthesis. J Comput Inf Sci Eng 2006;7:
+Fig. 25(a) with magnified deviations. For the assembly simulation,                     3–9.
+the constrained registration approach based on the absolute pro-                   [2] Chase K, Parkinson A. A survey of research in the application of tolerance
+jected distance function fPS with the assembly direction as projec-                    analysis to the design of mechanical assemblies. Res Eng Des 1991;3:23–37.
+                                                                                   [3] Armillotta A. A method for computer-aided specification of geometric
+tion vector and the signed normal distances dPSN as constraints are                    tolerances. Comput-Aided Des 2013;45:1604–16.
+employed. Regarding the part assemblability, it can be found, that                 [4] Qureshi AJ, Dantan JY, Sabri V, Beaucaire P, Gayton N. A statistical tolerance
+the assembly is feasible, if the constrained optimization converges                    analysis approach for over-constrained mechanism based on optimization and
+                                                                                       monte carlo simulation. Comput-Aided Des 2012;44:132–42.
+and results in an adequate part position. The results of the assem-
+                                                                                   [5] Srinivasan V. A geometrical product specification language based on a
+bly simulation based on the constrained optimization approach for                      classification of symmetry groups. Comput-Aided Des 1999;31:659–68.
+the case study can be seen from Fig. 25(b), where it can be found                  [6] Ballu A, Mathieu L, Dantan JY. Global view of geometrical specifications.
+that the assembly is feasible though the presence of part deviations                   In: Bourdet P, Mathieu L, editors. Geometric product specification and veri-
+                                                                                       fication: integration of functionality. Netherlands: Springer; 2003. p. 13–24.
+as a consequence to shrinkage and warpage.                                         [7] Dantan JY, Ballu A, Mathieu L. Geometrical product specifications—model for
+                                                                                       product life cycle. Comput-Aided Des 2008;40:493–501.
+                                                                                   [8] Anwer N, Ballu A, Mathieu L. The skin model, a comprehensive geometric
+5. Conclusions and outlook                                                             model for engineering design. CIRP Ann—Manuf Technol 2013;62:143–6.
+                                                                                   [9] Hong Y, Chang T. A comprehensive review of tolerancing research. Int J Prod
+                                                                                       Res 2002;40:2425–59.
+    The investigation of variant parts’ positions in assemblies to                [10] Prisco U, Giorleo G. Overview of current cat systems. Integr Comput-Aided Eng
+analyse the effects of part deviations on assembly and functional                      2002;9:373–87.
+requirements is an ongoing challenge in computer-aided toler-                     [11] Marziale M, Polini W. A review of two models for tolerance analysis of an
+                                                                                       assembly: Jacobian and Torsor. Int J Comput Integr Manuf 2011;24:74–86.
+ancing research. In this contribution, two different classes of ap-               [12] Polini W. Taxonomy of models for tolerance analysis in assembling. Int J Prod
+proaches for the relative positioning of Skin Model Shapes have                        Res 2012;50:2014–29.
+been proposed, which make use of computational geometry algo-                     [13] Ameta G, Serge S, Giordano M. Comparison of spatial math models for
+                                                                                       tolerance analysis: tolerance-maps, deviation domain, and TTRS. J Comput Inf
+rithms. The first approach is based on a constrained optimization                      Sci Eng 2011;11:021004.
+formulation, whereas the second method employs the difference                     [14] Bo C, Yang Z, Wang L, Chen H. A comparison of tolerance analysis models for
+surface to compute deterministic contact points between parts.                         assembly. Int J Adv Manuf Technol 2013;68:739–54.
+These approaches have been applied to the assembly simulation                     [15] Mathieu L, Ballu A. A model for a coherent and complete tolerancing process.
+                                                                                       In: Davidson J, editor. Models for computer aided tolerancing in design and
+of point-based Skin Model Shapes in prominent tolerancing case                         manufacturing. Netherlands: Springer; 2007. p. 35–44.
+studies, where it can be found, that the difference surface approach              [16] Schleich B, Wartzack S. The implications of the skin model concept for
+is well suited for the 3-2-1 positioning, whereas the constrained                      computer aided tolerancing. In: Abramovici M, Stark R, editors. Smart product
+                                                                                       engineering. Lecture notes in production engineering, Berlin (Heidelberg):
+registration approach leads to adequate results for loose cylindrical                  Springer; 2013. p. 573–82.
+fits and ‘‘best-fit’’ problems. Both algorithms allow the considera-              [17] Schleich B, Anwer N, Mathieu L, Wartzack S. Skin model shapes: a new
+tion of form deviations already in the design of physical artefacts                    paradigm shift for geometric variations modelling in mechanical engineering.
+                                                                                       Comput-Aided Des 2014;50:1–15.
+and enable the tolerance simulation in conformance with interna-                  [18] Schleich B, Walter M, Wartzack S, Anwer N, Mathieu L. A comprehensive
+tional GD&T standards.                                                                 framework for skin model simulation. In: ASME (Ed.), Proceedings of the ASME
+    However, the presented work is only a first step towards a                         2012 11th Biennial conference on engineering systems design and analysis,
+                                                                                       Nantes. 2012. p. 567–76.
+comprehensive computer-aided tolerancing approach employing                       [19] Zhang M, Anwer N, Stockinger A, Mathieu L, Wartzack S. Discrete shape
+point-based models. Future research directions are the develop-                        modeling for skin model representation. Proc Inst Mech Eng B 2013;227:
+ment of simulation models covering all kinds of assembly situa-                        672–80.
+                                                                                  [20] Anwer N, Schleich B, Mathieu L, Wartzack S. From solid modelling to skin
+tions as well as the classification and validation of the employed                     model shapes: shifting paradigms in computer-aided tolerancing. CIRP Ann—
+approaches. As point-based models gain growing interest in the                         Manuf Technol 2014;63:137–40.
+CAD community and industrial geometry, these challenges are to                    [21] Azariadis PN, Sapidis NS. Drawing curves onto a cloud of points for point-based
+                                                                                       modelling. Comput-Aided Des 2005;37:109–22.
+be solved in a flourishing interplay and collaboration between                    [22] Li B, Roy U. Relative positioning of toleranced polyhedral parts in an assembly.
+these domains.                                                                         IIE Trans 2001;33:323–36.
+                                                        B. Schleich, S. Wartzack / Computer-Aided Design 65 (2015) 18–33                                                    33
+
+
+[23] Pottmann H, Leopoldseder S, Hofer M, Steiner T, Wang W. Industrial geometry:         [40] Samper S, Adragna PA, Favreliere H, Pillet M. Modeling of 2D and 3D assemblies
+     recent advances and applications in CAD. Comput-Aided Des 2005;37:                        taking into account form errors of plane surfaces. J Comput Inf Sci Eng 2009;
+     751–766.                                                                                  9:041005.
+[24] Shewart WA. Economic quality control of manufactured product. Bell Syst              [41] Pottmann H, Leopoldseder S, Hofer M. Simultaneous registration of multiple
+     Tech J 1930;9:364–89.                                                                     views of a 3D object. In: Intl. archives of the photogrammetry, remote sensing
+[25] Farmer L, Gladman C. Tolerance technology—computer-based analysis. CIRP                   and spatial information sciences, Vol. XXXIV, Part 3A, Commission III. 2002.
+     Ann—Manuf Technol 1986;35:7–10.                                                           p. 265–70.
+[26] Wirtz A. Vektorielle Tolerierung zur Qualitätssteuerung in der mechanischen          [42] Pottmann H, Leopoldseder S, Hofer M. Registration without ICP. Comput Vis
+     Fertigung. CIRP Ann—Manuf Technol 1988;37:493–8.                                          Image Underst 2004;95:54–71.
+[27] Gao J, Chase K, Magleby S. Generalized 3-d tolerance analysis of mechanical          [43] Flöry S. Constrained matching of point clouds and surfaces (Ph.D. thesis),
+     assemblies with small kinematic adjustments. IIE Trans 1998;30:367–77.                    Fakultät für Mathematik und Geoinformation der Technischen Universität
+[28] Ostrovsky-Berman Y, Joskowicz L. Relative position computation for assembly               Wien. Institut für Diskrete Mathematik und Geometrie; 2010.
+     planning with planar toleranced parts. Int J Robot Res 2006;25:147–70.               [44] Barber CB, Dobkin DP, Huhdanpaa H. The quickhull algorithm for convex hulls.
+[29] Franciosa P, Gerbino S, Patalano S. Variational modeling and assembly                     ACM Trans Math Software 1996;22:469–83.
+     constraints in tolerance analysis of rigid part assemblies: planar and               [45] Formosa F, Samper S. Modal expression of form defects. In: Davidson J,
+     cylindrical features. Int J Adv Manuf Technol 2010;49:239–51.                             editor. Models for computer aided tolerancing in design and manufacturing.
+[30] Besl P, McKay ND. A method for registration of 3-d shapes. IEEE Trans Pattern             Netherlands: Springer; 2007. p. 13–22.
+     Anal Mach Intell 1992;14:239–56.                                                     [46] Azariadis PN. Parameterization of clouds of unorganized points using dynamic
+[31] Rusinkiewicz S, Levoy M. Efficient variants of the ICP algorithm. In:                     base surfaces. Comput-Aided Des 2004;36:607–23.
+     Proceedings of the third international conference on 3-D digital imaging and         [47] Liu YS, Paul JC, Yong JH, Yu PQ, Zhang H, Sun JG, et al. Automatic least-
+     modeling, Quebec City. 2001. p. 145–52.                                                   squares projection of points onto point clouds with applications in reverse
+[32] Huang QX, Flöry S, Gelfand N, Hofer M, Pottmann H. Reassembling fractured                 engineering. Comput-Aided Des 2006;38:1251–63.
+     objects by geometric matching. ACM Trans Graph 2006;25:569–78.                       [48] Havel J, Herout A. Yet faster ray-triangle intersection (using sse4). IEEE Trans
+[33] Flöry S. Fitting curves and surfaces to point clouds in the presence of obstacles.        Vis Comput Graphics 2010;16:434–8.
+     Comput Aided Geom Design 2009;26:192–202.                                            [49] Horn BKP. Closed-form solution of absolute orientation using unit quaternions.
+[34] Flöry S, Hofer M. Surface fitting and registration of point clouds using                  J Opt Soc Amer A 1987;4:629–42.
+     approximations of the unsigned distance function. Comput Aided Geom                  [50] Söderberg R, Johannesson H. Tolerance chain detection by geometrical
+     Design 2010;27:60–77.                                                                     constraint based coupling analysis. J Eng Des 1999;10:5–24.
+[35] Pierce RS, Rosen D. Simulation of mating between nonanalytic surfaces                [51] Söderberg R, Lindkvist L, Carlson JS. Managing physical dependencies through
+     using a mathematical programing formulation. J Comput Inf Sci Eng 2007;7:                 location system design. J Eng Des 2006;17:325–46.
+     314–321.                                                                             [52] Dantan JY, Qureshi AJ. Worst-case and statistical tolerance analysis based
+[36] Stockinger A, Wittmann S, Martinek M, Meerkamm H, Wartzack S. Virtual                     on quantified constraint satisfaction problems and Monte Carlo simulation.
+     assembly analysis: Standard tolerance analysis compared to manufacturing                  Comput-Aided Des 2009;41:1–12.
+     simulation and relative positioning. In: Marjanovic, D., Storga, M., Pavkovic,       [53] Turner J, Wozny M. Tolerances in computer-aided geometric design. Vis
+     N., Bojcetic, N. (Eds.), Proceedings of the 11th international design conference          Comput 1987;3:214–26.
+     DESIGN 2010, Dubrovnik. 2010.                                                        [54] Thornton AC. A mathematical framework for the key characteristic process.
+[37] Stoll T, Wittmann S, Helwig S, Paetzold K. Registration of measured and                   Res Eng Des 1999;11:145–57.
+     simulated non-ideal geometry using optimization methods. In: Weckenmann,             [55] Schleich B, Wartzack S. A discrete geometry approach for tolerance analysis of
+     A. (Ed.), Proceedings of the 10th CIRP international seminar on computer aided            mechanism. Mech Mach Theory 2014;77:148–63.
+     tolerancing, Erlangen. 2007.                                                         [56] Roy U. Computational methodologies for evaluating form and positional
+[38] Stoll T, Wittmann S, Meerkamm H. Tolerance analysis with detailed part                    tolerances in a computer integrated manufacturing system. Int J Adv Manuf
+     modeling including shape deviations. In: Giordano, M., Villeneuve, F., Mathieu,           Technol 1995;10:110–7.
+     L. (Eds.), Proceedings of the 11th CIRP international conference on computer         [57] Ballu A, Plantec JY, Mathieu L. Geometrical reliability of overconstrained
+     aided tolerancing, Annecy. 2009.                                                          mechanisms with gaps. CIRP Ann—Manuf Technol 2008;57:159–62.
+[39] Schleich B, Anwer N, Mathieu L, Wartzack S. Contact and mobility simulation          [58] Beaucaire P, Gayton N, Duc E, Dantan JY. Statistical tolerance analysis of over-
+     for mechanical assemblies based on skin model shapes. J Comput Inf Sci Eng                constrained mechanisms with gaps using system reliability methods. Comput-
+     2015;15(2): 021009-021009-7.                                                              Aided Des 2013;45:1547–55.
+

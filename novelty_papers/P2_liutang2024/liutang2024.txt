@@ -1,0 +1,1250 @@
+                                                                          Measurement 237 (2024) 115227
+
+
+                                                                     Contents lists available at ScienceDirect
+
+
+                                                                               Measurement
+                                                       journal homepage: www.elsevier.com/locate/measurement
+
+
+
+
+An approach to robot welding path autonomous planning of the
+intersection weldment based on 3D visual perception
+Yan Liu a, * , Qiu Tang b
+a
+    School of Mechanical and Electronic Engineering, Shandong Jianzhu University, Jinan 250101, Shandong, China
+b
+    Scientific Journals Press, Shandong University, 17923 Jingshi Road, Jinan 250061, China
+
+
+
+
+A R T I C L E I N F O                                       A B S T R A C T
+
+Keywords:                                                   To improve the accuracy, an approach to robot welding path planning of the intersection weldment based on 3D
+3D visual perception                                        visual perception is proposed. It adopts the two-stage location scheme of “global 3D reconstruction + local
+Point-cloud processing                                      scanning correction”. First, this paper proposes an improved K-means clustering method based on the geometric
+Parameter identification
+                                                            features of workpiece point-cloud, to achieve accurate and fast point-cloud segmentation. Second, the inter­
+Welding robot path planning
+                                                            section parameters of workpiece can be quickly calculated by the proposed parameter identification method.
+                                                            Third, this paper plans the scanning path of laser scanner according to the identified parameters, and puts
+                                                            forward an algorithm of weld path points recognition combined with the actual weldments state. Then, the pose
+                                                            of robot welding torch is obtained by using spline fitting algorithm and welding torch attitude estimation al­
+                                                            gorithm. Finally, the experiments show the path planning error is about 0.3 mm, which has increased a lot than
+                                                            the published methods.
+
+
+
+
+1. Introduction                                                                                      The 3D vision system is equipped with a robot or automated equip­
+                                                                                                 ment to realize automatic perception and recognition of the workpiece.
+    The intersecting weldment is widely found in industries such as fire                         For example, detecting and locating objects and performing sorting,
+pipe fabrication and pressure vessel manufacturing. These sectors                                assembly tasks, etc[4]. It is the mainstream in robot intelligent welding
+adhere to stringent standards for the quality of weldments, as it is                             to obtain the workpiece point-cloud with 3D vision, and plan the TCP
+imperative to ensure their airtightness and ability to withstand high                            path and trajectory through data processing. In intersecting curve
+pressures[1]. Apart from welding current, speed and other process fac­                           welding, the challenges of robot autonomous welding technology based
+tors, welding quality is closely related to the trajectory accuracy of                           on 3D visual perception are: 1) The point-cloud data of intersecting
+welding torch. In contrast to traditional welding methods, robot welding                         workpiece obtained through 3D vision is large, and there are certain
+offers distinct advantages, including superior trajectory accuracy and                           random noise and errors. Therefore, how to use the point-cloud infor­
+consistent weld seam quality. Consequently, the exploration of robot                             mation for 3D reconstruction, design the algorithm of weld identifica­
+automation and intelligent welding techniques holds significant prac­                            tion and welding torch trajectory planning, and greatly improve the
+tical value, underscoring their importance in advancing industrial ap­                           algorithm accuracy is a major difficulty. 2) Due to the discrete nature of
+plications[2].                                                                                   point-cloud data, its geometric features cannot be accurately calculated
+    In welding occasions, the accuracy requirements for the robot torch                          by analytical method. Therefore, it is very difficult to divide the work­
+trajectory are generally millimeter level[3]. The model deviation is large                       piece surface point-cloud data into main and branch pipe, and identify
+and random for arbitrary placed weldments or non-ideal weldments                                 model parameters accurately and quickly. 3) The data accuracy ob­
+clamped on the positioner. At present, the above conditions are mainly                           tained by the mainstream 3D cameras is not high, and the data quality is
+through manual welding or robot teaching welding, whose welding ef­                              uneven, so it is necessary to design an algorithm with strong robustness
+ficiency is low and the welding quality is difficult to guarantee. Last but                      to avoid over-reliance on the measurement accuracy of 3D cameras.
+not least, most of the actual processing are non-standard intersecting                               At present, the research on trajectory planning of intersecting curve
+weldments.                                                                                       welding is constantly deepening and developing. The objective aiming
+
+
+
+    * Corresponding author at: School of Mechanical and Electronic Engineering, Shandong Jianzhu University, Jinan 250101, Shandong, China.
+      E-mail address: ly_sucro@sdu.edu.cn (Y. Liu).
+
+https://doi.org/10.1016/j.measurement.2024.115227
+Received 1 March 2024; Received in revised form 13 June 2024; Accepted 1 July 2024
+Available online 4 July 2024
+0263-2241/© 2024 Elsevier Ltd. All rights are reserved, including those for text and data mining, AI training, and similar technologies.
+Y. Liu and Q. Tang                                                                                                               Measurement 237 (2024) 115227
+
+
+at improving the welding quality, and promoting the application of               is more dependent on the sensor accuracy, and is used in planar weld
+robot technology in various industrial fields. The research direction of         welding occasion commonly.
+robot welding mainly focuses on path planning, weld identification and               To sum up, currently, weld extraction schemes based on 3D vision
+obstacle avoidance, it is also true for the welding of intersecting weld­        rely heavily on sensor measurement accuracy, their accuracy for weld
+ments. In terms of the intersection model establishment, the paper [5]           extraction is no greater than the sensor positioning accuracy. The
+established a geometric model of pipe-pipe intersection, which can               scheme based on 2D laser scanner relies on the predefined sensor
+cover a variety of intersecting modes. Basis on this model, the paper            scanning trajectory, that is to say the structural parameters of workpiece
+gives the parametric equation of theoretical intersecting curve, and in­         need to be known in advance. Or the scanning process can be executed
+troduces the trajectory planning method of robot welding briefly. In             by the way of manual teaching, but it is inefficient. There are also weld
+paper [6], a new scheme of intersecting pipes welding based on the               tracking schemes based on structured light vision, such as paper
+collaboration of two robots is proposed, which takes the dual-pipe               [19–21], which can achieve higher accuracy in the welding of flat fillet
+intersection structure (DPIS) as research object and utilizes the redun­         welds or straight welds. Intersecting curve is a kind of spatial complex
+dancy of two robots to make the robot trajectory planning more flexible.         curve with rapid curvature and torsion changes, so the weld tracking
+However, this scheme is costly and impractical. The aforementioned               scheme based on structured light vision is not suitable for this kind of
+studies have established mathematical model for the intersection                 spatial curve weld.
+structure. However, there exists a random deviation between the theo­                The challenges are mainly reflected in the following aspects: 1)
+retical model and the actual workpiece, which will directly affect tra­          Complexity. The welding task is highly complex, so the robot path
+jectory accuracy and welding quality.                                            planning needs to consider multiple factors, such as the geometry of
+    For non-ideal workpieces, the identification and reconstruction of           workpiece, the position and direction of the weld seam, and welding
+weld seam is the focus of welding tasks. In weld identification and              process parameters. 2) Accuracy. The welding path accuracy is crucial to
+reconstruction research, some researchers have adopted the laser scan­           welding quality. Small path deviation may lead to weld discontinuity,
+ning scheme due to the high accuracy of line laser sensors. In paper [7],        porosity, slag inclusion and other defects, reducing the strength and
+a limited number of actual weld path points are obtained by laser                reliability of welded joints. 3) Efficiency. Improving efficiency is the key
+scanning method, and the intersecting curve seam is fitted based on              to reducing costs and enhancing competitiveness. Through optimization
+NURBS. This method has high trajectory accuracy, but requires manual             algorithm and path planning, welding time is reduced, welding speed is
+input of model parameters to plan the scanning path, and its automation          increased, and production efficiency is improved. With the development
+is low. Tian et al. analyze the deviation source of intersecting curve           of intelligent technology, low-cost and intelligent solutions that take
+seams, and then build the deviation quantification and compensation              into account efficiency and accuracy are the mainstream. Therefore, a
+model [8], which reduces the seam deviation to a certain extent. But this        novel solution (global 3D reconstruction + local positioning) is pro­
+model depends on the distribution of actual weld seam data. The papers           posed. While the 3D vision is used to perceive the position and param­
+[9,10] propose a weld perception method based on linear structured               eters of workpiece, which improves the efficiency on the basis of
+light scanning, and a corresponding weld extraction algorithm is pro­            ensuring the measurement accuracy.
+posed according to the characteristics of different types of welds. This             The content is organized as follows: First, the point-cloud of inter­
+method also requires manual teaching or input the workpiece CAD                  secting workpiece is obtained by 3D camera and the registration splice
+model to generate the scan path.                                                 operation is performed. Then, the whole point-cloud is segmented and
+    With the development of 3D vision technology, its application in             the intersecting pipes are fitted to estimate their axial vector and radius.
+welding tasks has been widely concerned. Combined with mechanical                The mathematical model is further established to identify the intersec­
+structure of the workpieces, Yang et al. proposes a robust and automatic         tion parameters (branch pipe offset, intersecting angle, rotation angle,
+weld extraction system based on the point-cloud segmentation [11]. The           homogeneous transformation matrix). The above contents are intro­
+system can extract fillet weld, butt weld and lap weld for plane welds,          duced in chapters 2 and 3. Second, this paper uses these parameters to
+and has good robustness to complex welding environments. Lu and Yang             plan the scanning path of laser sensor, and the position of weld path
+et al. reconstruct the 3D workpiece model and design the weld extrac­            points can be calculated through the feature point recognition algorithm
+tion algorithm based on workpiece surface point-cloud data obtained by           (FPRA). Then the precise position of intersecting weld can be obtained
+the 3D vision [12–14]. This scheme is limited by the 3D camera accuracy          by fitting these weld path points. Combine the intersection parameters
+and the point-cloud quality, which resulting in an average accuracy of           to estimate the basic vectors of weld path points respectively, so as to
+the extracted weld seam. Based on the literature above, the weld                 compute the necessary information required for robot welding path
+extraction process based on workpiece point-cloud directly generally             planning. The above contents are introduced in chapter 4. Finally,
+follows these steps: point-cloud acquisition, registration and filtering,        chapter 5 verifies the method correctness by setting up two sets of
+weld path extraction. Since the process is connected in series, the errors       experiments.
+will gradually accumulate, resulting in the path accuracy is hard to be
+improved.                                                                        2. Acquisition and preprocessing of the weldment 3D point-
+    Deep learning has made remarkable achievements in image recog­               cloud data
+nition, and its research in welding is also being gradually developed. Li
+et al. builds a robot system for intelligent weld detection based on deep            There are many ways to acquire point-cloud data, including 3D
+learning method [15], and uses mask R-CNN to segment weld instances              cameras, 2D/3D laser scanners, etc. Considering the measurement range
+in weld identification. The weld path is extracted with high precision by        and accuracy, this paper selects an industrial 3D camera to obtain the
+combining image processing with Hough transform. To cope with the                point-cloud data of weldments. In data acquisition process, the camera
+complex diversity of weldments, Liu et al. proposes a vision-based               can be mounted either “eye in hand” or “eye to hand”. The former only
+model, which uses deep learning network combined with symbolic                   needs robot to carry a single camera to complete data acquisition, the
+repair method to plan the robot welding trajectory [16]. The experiment          efficiency and accuracy are relatively low. The latter requires multiple
+results show that this model has high accuracy in straight fillet weld           cameras to be mounted at different position, the system cost is relatively
+recognition. To solve the strong arc light and welding splash interfer­          high. Considering the above factors, the former installation is adopted in
+ence in welding environment, Zou et al. combines convolution filter and          this paper. The data acquisition and preprocessing flow is shown in
+deep reinforcement learning to propose a method based on visual                  Fig. 1.
+tracking and target detection to locate the weld feature points [17,18].
+The weld identification and positioning method based on deep learning
+
+                                                                             2
+Y. Liu and Q. Tang                                                                                                                Measurement 237 (2024) 115227
+
+
+
+
+                                         Fig. 1. The working principle diagram of data acquisition and preprocessing.
+
+
+2.1. Multiway point-cloud registration                                             labels consist of main pipe, branch pipe and intersecting band. The
+                                                                                   purpose of semantic segmentation is to segment the point-cloud
+    Multiway registration aims to accurately register multiple point               belonging to the main and branch pipes respectively. It can improve
+clouds to the same coordinate system to form a whole point-cloud.                  the fitting accuracy of standard cylinder, or identify the intersecting
+Limited by the 3D camera FOV and the mutual occlusion between                      band and then extract the intersecting curve. For intersecting workpiece,
+weldments, the whole point-cloud of workpiece surface requires robot to            their constituent elements are relatively single (pipes), which can be
+carry a 3D camera to shoot at multiple angles. There should be enough              segmented theoretically by using angle and normal features. However,
+overlap between two adjacent shooting angles, so as to perform high-               due to the actual point-cloud data only contains spatial location infor­
+precision registration according to camera FOV.                                    mation, and also exists measure errors, the effect of above method is not
+    First of all, the criteria for setting the optimal shooting angle are as       ideal (low classification accuracy). Therefore, this chapter proposes an
+follows: the position of each robot joint is far away from the singular            improved K-means segmentation method based on the geometric fea­
+configuration, the camera has a wide shooting FOV on the workpiece,                tures of intersecting workpiece point-cloud, and the process is shown in
+the distance between gravity center of each joint and robot base is small.         Fig. 2.
+When the camera is located at the optimal shooting angle, the overall                 For the registered and filtered point-cloud data {pi }, the eigenvalue
+error of point-cloud acquisition is considered to be the smallest. So the          decomposition of the covariance matrix of coordinates in the neigh­
+point-cloud data taken from other angles can be registered to this                 borhood of each point is carried out, in which the eigenvector corre­
+camera coordinate system. Then combining the robot pose BF T(θ) and                sponding to the smallest eigenvalue is the normal vector of this point.
+camera calibration matrix FC T, the workpiece point-cloud data in robot            Compared with the traditional K-means clustering algorithm, this
+base coordinate system {B} can be obtained.                                        method has the following three improvements:
+B
+    {pn } = BF T × FC T × C {pn }                                        (1)          (1) Initialization of class center points and axis vectors
+    Second, due to the large amount of point-cloud and random noise or
+errors, to improve registration accuracy, this paper adopts multiway                   The proper initial value of the center points can greatly improve the
+registration method based on pose graph optimization, the principle of             efficiency of classification. For specific workpiece such as DPIS, an
+which has been introduced in detail in papers [22–24] and will not be              initialization method based on the outer product of normal vectors is
+discussed here.                                                                    proposed in this section, as shown in Fig. 3, where symbols Rm and Rb
+                                                                                   represent the radius of ideal main and branch pipes respectively.
+                                                                                       First, four non-adjacent points p1,i , p1,i+1 , p1,i+2 and p1,i+3 are
+2.2. Point-cloud filtering                                                                                                                   ̅→ ̅̅̅→ ̅̅̅→
+                                                                                   randomly selected, and their unit normal vectors are N1,i , N1,i+1 , N1,i+2
+                                                                                         ̅̅̅→
+    The point-cloud data after registration contains a significant number          and N1,i+3 , respectively. Assuming that the above points belong to
+of overlapping points, with its quantity increasing exponentially.                 branch pipe, then take the normal vectors of any two points to calculate
+Furthermore, the numerous outliers and holes is attributed to the impact                                                    ̅̅→       ̅̅→
+                                                                                                                                        *
+                                                                                   their outer product, we can get vectors V1,bi and V1,bi , and calculate the
+of external environmental factors and equipment limitations. Only when
+they are properly handled in the filtering operation, can the normal               angle α1,i between the two vectors. If angle α1,i is less than the set
+vector estimation, surface reconstruction and semantic segmentation be             threshold, the above assumption is considered correct. Now
+better performed.                                                                          ̅̅→ ̅̅→
+                                                                                           V1,bi + V1,bi
+                                                                                                    *
+    As the key step of point-cloud preprocessing, different filters needs to       ̅→
+                                                                                   V1,b =                                                                  (2)
+                                                                                           ̅̅→ ̅̅→
+be designed according to the type of interference points. In this paper,                  |V1,bi + V1,bi
+                                                                                                    *
+                                                                                                         |
+the statistical filter is used to remove outliers (the removal effect is
+better for outliers with large density difference), the voxel filter is used           is the estimated value of branch pipe axis vector. Otherwise, it is
+to remove overlapping points (its advantage is that the contour feature            considered that the above assumption is wrong, and the points must be
+of point-cloud can be preserved during downsampling), the bilateral                selected again. Similarly, performing the same operation for the points
+                                                                                                                          ̅̅→
+filter is used to smooth out holes or unevenly distributed points (which           on main pipe, the estimated value V1,m of main pipe axis vector can be
+can preserve the edge features). The principle of these filters is not             obtained.
+described in this paper.                                                               Second, traverse all points in point-cloud {pi }. If the outer product
+                                                                                   vector of normal vectors of one point pi and its neighborhood point pi,j is
+2.3. Point-cloud semantic segmentation                                                                ̅̅→     ̅̅→
+                                                                                   parallel to vector V1,m or V1,b , the point pi is considered to belong main
+                                                                                   pipe or branch pipe. Assume that the main pipe point-cloud selected by
+    The minimum element of intersecting workpiece is the dual-pipe                 the above operations is {p1mi } and the branch pipe point-cloud is {p1bi }.
+intersection structure (DPIS). Within the point-cloud of DPIS, the class
+
+                                                                               3
+Y. Liu and Q. Tang                                                                                                                   Measurement 237 (2024) 115227
+
+
+
+
+                                                     Fig. 2. Flow chart of the improved K-means algorithm.
+
+
+
+
+                                         Fig. 3. The normal vectors of point-cloud and their outer product calculation.
+
+⎧
+⎪                                                                                    to axial vector) is selected respectively. Then, the circle centers C1,m and
+⎪
+⎪         1 ∑k1 1
+⎨ p1,b = k1 i=1 pbi
+⎪
+⎪                                                                                    C1,b and the radius R1m and R1b of these points are estimated by using the
+                                                                          (3)        plane-circle fitting algorithm. And the space equation of main pipe
+⎪
+⎪      1 ∑k2 1                                                                       central axis can be expressed as:
+⎪
+⎪ p =       p
+⎩ 1,m k2 j=1 mj
+⎪
+                                                                                     x − C1,m (1) y − C1,m (2) z − C1,m (3)
+                                                                                        ̅̅→      = ̅̅→        = ̅̅→                                           (4)
+      The above formula 3 can be used to estimate the two classification               V1,m (1)      V1,m (2)     V1,m (3)
+centers of intersecting workpiece point-cloud. Further, in point-clouds {
+                                                                                        Similarly, the space equation of branch pipe central axis can be
+p1mi } and {p1bi }, a set of points that are coplanar (the plane perpendicular
+
+                                                                                 4
+Y. Liu and Q. Tang                                                                                                                                                              Measurement 237 (2024) 115227
+
+
+obtained.                                                                                                  construction methods of coordinate system {Li } is:
+                                                                                                           ⎧ ̅→
+    (2) Estimation of point-cloud principal curvature                                                      ⎨ N2,i = (x, y, z)
+                                                                                                                                                                                                         (6)
+                                                                                                           ⎩ X = (− sinφ, cosφ, 0)
+                                                                                                             Y = (− cosγcosφ, cosγsinφ, xcosφ + ysinφ)
+      When studying the curvature of one spatial surface near a known
+point, it is necessary to describe the curvature of different curves passing                                     Where ϕ = arccos(z), γ = arctan(y/x). Then in frame {Li }, vector
+through the point, such as principal curvature, Gaussian curvature. The
+                                                                                                           p̅̅̅̅g
+                                                                                                             2,i 2,i+1 is represented as:
+                                                                                                                  ̅→
+normal curvature of one point on surface is defined as curvature of the
+                                                                                                                                                         ⎡       ⎤
+intersecting curve, which is intersected by the surface and the plane that                                                                                 1 0 0
+                                                                                                                                             T ̅→T
+determined by the normal vector and one tangent vector passing                                             p2,i g2,i+1 = p2,i p2,i+1 × [X , Y , N2,i ] × ⎣ 0 1 0 ⎦
+                                                                                                            ̅̅̅̅  ̅→      ̅̅̅̅ ̅→        T
+                                                                                                                                                                               (7)
+through the point. Since one point on the surface has tangents in all                                                                                      0 0 0
+directions, the principal curvature is defined as the maximum normal                                          According to the angle definitions in Fig. 4b, direction angle θi,2 =
+curvature κ1 and the minimum normal curvature κ2 . They measures the                                                     ̅→ /
+                                                                                                           arctan(p̅̅̅̅
+                                                                                                                    2,i g2,i+1 (2) ̅̅̅̅
+                                                                                                                                   p g ̅→(1)). Using Euler formula, we can obtain:
+variation trend of surface near one point, which is representative. The                                                                       2,i 2,i+1
+
+main and branch pipes in DPIS are different in surface curvature, which
+                                                                                                           κin = κ1 cos2 (θi,1 + θi,2 ) + κ2 sin2 (θi,1 + θi,2 )                                         (8)
+can be used as one of the geometric features to classify the point-cloud.
+Therefore, this section will introduce the estimation method of point-
+                                                                                                           The normal curvature of all points in point-cloud {pi } can be estimated
+cloud principal curvature.
+                                                                                                           by formula 5, and combined with formula 8 to form a matrix equation
+      Due to the discrete and disordered nature of point-cloud, there are
+                                                                                                           (form AX = B). Selecting the nonlinear combination of κ1 , κ2 , θi,1 as in­
+two methods for estimating its principal curvature: 1) Perform surface
+                                                                                                           dependent variable, the matrices A, B, X are expressed as:
+fitting on the points in neighborhood, and then calculate the principal
+                                                                                                                                                                     ⎡ ⎤
+curvature according to the first and second basic forms of surface. This
+method is complex, less robust and accurate. 2) Use the normal vectors                                         ⎡                                                ⎤    ⎢ k1n ⎥
+                                                                                                                 cos2 (θ1,2 ) cos(θ1,2 )sin(θ1,2 ) sin2 (θ1,2 )      ⎢ ⎥
+of adjacent points to estimate the normal curvature. That is construct a                                       ⎢      ⋮                ⋮                ⋮       ⎥    ⎢ ⋮ ⎥
+                                                                                                                                                                     ⎢ ⎥
+                                                                                                               ⎢                                                ⎥    ⎢ ⎥
+normal cross-section circle, as shown in Fig. 4.                                                           A = ⎢ cos (θi,2 ) cos(θi,2 )sin(θi,2 ) sin (θi,2 ) ⎥, B = ⎢ kin ⎥, X
+                                                                                                               ⎢    2                                 2         ⎥
+                                                                                                                                                                     ⎢ ⎥
+      In Fig. 4, point p2,i is any one point in point-cloud {pi }, point p2,i+1 is                             ⎣      ⋮                ⋮                ⋮       ⎦    ⎢ ⋮ ⎥
+                                                                                                                                                                     ⎢ ⎥
+in the neighborhood of point p2,i , plane S2,i is the tangent plane passing                                      cos2 (θm,2 ) cos(θm,2 )sin(θm,2 ) sin2 (θm,2 )      ⎣ m⎦
+                                                                                                                                                                       kn
+through point p2,i , point g2,i+1 is the projection of point p2,i+1 on plane
+                     ̅→         ̅̅̅→                                                                                ⎡                                ⎤
+S2,i , and vectors N2,i and N2,i+1 are the normal vectors of point p2,i and                                        k1 cos2 (θi,1 ) + k2 sin2 (θi,1 )
+point p2,i+1 , respectively. The direction vectors ei,1 and ei,2 are the sur­                                  = ⎣ (k2 − k1 )cos(θi,1 )sin(θi,1 ) ⎦                                                      (9)
+face principal direction at point p2,i and are orthogonal.                                                         k1 sin2 (θi,1 ) + k2 cos2 (θi,1 )
+                                                                             ̅→
+      The purpose of constructing a local coordinate system {Li : X, Y, N2,i }                                Because matrix A is column full rank, AX = B is an overdetermined
+with point p2,i as the origin is to describe the direction of projection point                             equation set, and only the least square solution can be calculated. Then
+g2,i+1 on plane S2,i . Using points p2,i and p2,i+1 to construct the normal                                the objective function of least square method is:
+section circle: an arc with direction p̅̅̅̅̅→ 2,i p2,i+1 as the tangent vector is                                         m
+                                                                                                                          ∑                                                                2
+constructed on the section determined by vectors N and p̅̅̅̅̅→
+                                                               ̅→
+                                                                           p 2,i ,         2,i 2,i+1
+                                                                                                             min                [κ1 cos2 (θi,1 + θi,2 ) + κ2 sin2 (θi,1 + θi,2 ) − κin ]                (10)
+                                                                                                           κ1 ,κ2 ,θi,1
+                                                                                                                          i=1
+whose circle center is point C2,i . In arc C2,i , the curvature of any point can
+be calculated by radius reciprocal:                                                                        Variable X can be estimated directly by using calculation formula of the
+               sinβ2,i                          nxy                                                        least square solution (X = (AT A)− 1 AT B), and then the principal curva­
+κin = −                       ≈ − √̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅√̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅                             (5)
+        |p2,i p2,i+1 |sinα2,i      n + n2 x2 + y2
+                                      2                                                                    ture of this point can be solved according to the method in papers
+                                             xy      z     i      i
+                                                                                                           [25,26].
+                                                              ̅→                                                         [           ]
+    In the above formula, α2,i is the angle between vectors − N2,i and                                                     X(1) X(2)
+                                                                                                           κ1 , κ2 = eig(             )                                         (11)
+   p ̅→, and β is the angle between vectors N and N
+p̅̅̅̅
+ 2,i 2,i+1            2,i
+                                                ̅→     ̅̅̅→
+                                                            . One of   2,i         2,i+1
+                                                                                                                           X(2) X(3)
+
+
+
+
+                                                         Fig. 4. Schematic diagram of the point-cloud principal curvature calculation.
+
+                                                                                                       5
+Y. Liu and Q. Tang                                                                                                                            Measurement 237 (2024) 115227
+
+                                                                                                                              ̅→
+                                                                                           whose unit direction vector is V0 (a0b0c0). And parameter R is the
+   (3) Definition of target class function                                                 cylinder radius, all these parameters are unknown to be obtained, as
+                                                                                           shown in Fig. 6. Therefore, the focus of this section is on how to identify
+    The objective function of traditional K-means clustering is the                        the above 7 parameters using data {p2mi } or {p2bi }.
+Euclidean distance between points and center points. That is only suit­                        Random Sample Consensus (RANSAC) and its variants are widely
+able for simple clustering tasks, and the effect is not ideal for spatial                  used to remove outliers from feature space, and estimate its model pa­
+dense point-cloud. Therefore, this section redefines the target class                      rameters with these interior points [28]. Compared with the least square
+function based on the above geometric features, and its expression is as                   method, the RANSAC can obtain an accurate mathematical model ac­
+follows:                                                                                   cording to data with higher proportion outliers, so it has strong
+⎧                                π                                                         robustness. Aiming at the proposed focus, traditional RANSAC algo­
+⎨ fom,i = ζ1 dmc,i + ζ2 |αmx,i − |+ζ3 |κ1 − κm |+ζ4 |dmx,i − Rm |
+⎪                                                              1
+                                 2                                                         rithm has the following defects: 1) If there are many points in the
+                                                                    (12)
+⎩ fob,i = ζ dbc,i + ζ |αbx,i − π |+ζ |κ1 − κb |+ζ |dbx,i − R1 |
+⎪                                                                                          domain, its cost (sum of fitting errors) will accumulate and increase, and
+            1         2             3             4
+                                2                            b
+                                                                                           it is easy to be replaced by lower-cost models, which will miss the
+     In formula 12, dmc,i and dbc,i are the Euclidean distance between                     optimal model. 2) The random selection of points will inevitably lead to
+current point and the center points of main and branch pipes. αmx,i and                    numerous ineffective calculations and cycles, resulting in low efficiency
+αbx,i are the angle between the normal vector of current point and the                     and impacting the production rhythm.
+axis vectors of main and branch pipes. κm and κb are the principle cur­                        This section presents a modified RANSAC cylinder fitting algorithm
+vature estimate of main and branch pipe. dmx,i and dmx,i are the distance                  with constraints, in which we improve the above defects: 1) The cost
+between current point and the central axis of main and branch pipes.                       calculation is rewritten, taking into account the number of points in
+     Since the dimensions of each component in formula 12 are different,                   domain and the fitting error. 2) Constraints are added in points random
+parameters ζ1 , ζ2 , ζ3 and ζ4 are set as the weights of each component,                   selection to make the algorithm more efficient. Its flow chart is shown in
+which need to be configured in accordance with the actual point-cloud.                     Fig. 7.
+If fom,i − fob,i is greater than the set threshold, the current point is clas­                 Assuming that the selected point-cloud data is {p2mi }, the construction
+sified as main pipe. Otherwise, if fob,i − fom,i is greater than the set                   method of important modules in Fig. 7 is as follows:
+threshold, the current point is classified as branch pipe. And if
+abs(fom,i − fob,i ) is less than the set threshold, the current point is classified           (1) Cylinder model initialization
+as the intersecting band. Therefore, the DPIS surface point-cloud can be
+divided into three parts (main pipe {p2mi }, branch pipe {p2bi } and inter­                    In Chapter 2, the cylinder model parameters have been preliminary
+                                                                                           estimated. Although the accuracy is not high, it is more than enough to
+secting band {p1ci }) by iterative computation according to the process
+                                                                                           serve as the initial value and ensure the fast convergence of algorithm.
+shown in Fig. 2.                                                                                                                          ̅̅→
+                                                                                           So the initial values of cylinder model are V1,m , C1,m , and R1m . Then,
+3. Data-driven based parameter identification method of the                                parameter minCost is calculated by model cost definition formula in
+intersection model                                                                         {p2mi }.
+
+    The model parameters of DPIS determine the position and shape of                          (2) Constraints of points random selection
+intersecting curve, which include the geometric parameters of all cyl­
+inders and the intersecting parameters between them. After semantic                           After the filtering operation described above, it is assumed that the
+segmentation, each part of the point-cloud can be processed separately,                    error between point-cloud data and ideal model is within the normal
+so as to reduce the mutual coupling and improve the processing accu­                       range. That is the angle α3,i between two outer products of any four
+racy. This section will introduce a new identification method for pa­                      normal vectors in the point-cloud meets the normal distribution, and its
+rameters of intersection model, as shown in Fig. 5.                                        probability density function f1 (α3,i ) is:
+                                                                                                                     (α3,i − μ1 )2
+3.1. The modified RANSAC fitting algorithm with constraints                                                1     −
+                                                                                                                         2σ21
+                                                                                           f1 (α3,i ) = √̅̅̅̅̅̅ e                                                      (14)
+                                                                                                         2πσ 1
+    Assume that point p(x, y, z) is any one point on the surface of main or
+branch pipe. Then according to paper [27], the mathematical descrip­                       Where μ1 and σ1 are the mean and standard deviation of angle α3,i
+tion of cylinder is as follows:                                                            respectively. To sum up, one random point and its N neighborhood (N
+                                                                                           points in total) are selected and the angles α3,i are calculated succes­
+(x − x0 )2 + (y − y0 )2 + (z − z0 )2 − [a0 (x − x0 ) + b0 (y − y0 ) + c0 (z − z0 )]2       sively. If the distribution law of angle α3,i satisfies the 3σ 1 rule, all points
+  = R2                                                                                     {p3mi } in this region are selected for subsequent calculation. Otherwise,
+                                                                                (13)       discard the point and select another one again.
+
+Where, C3,a (x0 , y0 , z0 ) represents one point on the cylinder central axis,                (3) Fast calculation algorithm of cylindrical surface
+
+
+
+
+                                               Fig. 5. The working principle diagram of parameter identification method.
+
+                                                                                       6
+Y. Liu and Q. Tang                                                                                                                  Measurement 237 (2024) 115227
+
+
+
+
+                                           Fig. 6. The intersection model and mathematical definition of cylinder.
+
+
+
+
+                                            Fig. 7. Flow chart of the modified RANSAC cylinder fitting algorithm.
+
+
+    First, this section uses principal component analysis method to                     ⎡                                       ⎤ ⎡ ⎤
+                                   ̅→                                                         cosβ1          0          sinβ1         0
+compute the cylinder axis vector V0 . The normal vector of each point in           ̅→ ⎣
+                                                                                   V0 =    sinα1 sinβ1     cosα1     − sincosβ1 ⎦ × ⎣ 0 ⎦                   (15)
+  3
+{pmi } is regarded as special “point”, and then these “points” are fitted to              − cosα1 sinβ1    sinα1      coscosβ1        1
+                                                                        ̅→
+a plane, whose normal vector is the estimated value of axis vector V0 .
+                                   ̅→                                                 According to formula 15, angles α1 , β1 and rotation matrix Rxy can be
+    Second, suppose that vector V0 can be obtained by rotating Z-axis              calculated. Therefore, if the inverse rotation transformation R−xy1 is
+around X-axis for angle α1 , and then rotating around Y-axis for angle β1
+                                                                                   applied to points {p3mi }, the axis vector of new points {p4mi } will be par­
+in robot base coordinate system [29]:
+                                                                                   allel to Z-axis.
+                                                                                       Finally, the point in {p4mi } is projected onto the XOY plane, and its X
+                                                                                   and Y coordinates are used for plane circle fitting to obtain the center
+
+
+                                                                               7
+Y. Liu and Q. Tang                                                                                                                                    Measurement 237 (2024) 115227
+
+
+coordinate and radius. Which are the estimated values of point C3,a and                         ⎡ ∂f
+                                                                                                     2,1            ∂f2,1 0 ∂f2,1 0 ∂f2,1 0 ∂f2,1 0 ∂f2,1 0 ∂f2,1               ⎤
+radius R. To sum up, each point of in {p2mi } is brought into formula 13, if                               (x00 )        (y0 )     (z0 )     (a0 )     (b0 )     (c0 )    (R0 )
+                                                                                              ⎢ ∂x0                 ∂y0        ∂z0       ∂a0       ∂b0       ∂c0       ∂R       ⎥
+abs(Ri − R) is less than the set threshold, it is considered as the interior                  ⎢
+                                                                                              ⎢
+                                                                                                                                                                       ⎥
+                                                                                                                                                                       ⎥
+point. Otherwise, it is the outlier point. The interior points is denoted as                  ⎢      ⋮         ⋮         ⋮         ⋮         ⋮         ⋮         ⋮     ⎥
+                                                                                              ⎢                                                                        ⎥
+{p5mi }.                                                                                      ⎢ ∂f2,i 0 ∂f2,i 0 ∂f2,i 0 ∂f2,i 0 ∂f2,i 0 ∂f2,i 0 ∂f2,i                  ⎥
+                                                                                            A=⎢                                                                        ⎥
+                                                                                              ⎢ ∂x0 (x0 ) ∂y0 (y0 ) ∂z0 (z0 ) ∂a0 (a0 ) ∂b0 (b0 ) ∂c0 (c0 ) ∂R (R0 ) ⎥,B
+                                                                                              ⎢                                                                        ⎥
+                                                                                              ⎢                                                                        ⎥
+   (4) Exact fitting algorithm of cylindrical surface                                         ⎢
+                                                                                              ⎢
+                                                                                                     ⋮         ⋮         ⋮         ⋮         ⋮         ⋮         ⋮     ⎥
+                                                                                                                                                                       ⎥
+                                                                                              ⎣ ∂f
+                                                                                                        0 ∂f2,n   0 ∂f2,n 0 ∂f2,n     0 ∂f2,n   0 ∂f2,n 0 ∂f2,n
+                                                                                                                                                                       ⎦
+                                                                                                  2,n
+                                                                                                      (x0 )     (y0 )     (z0 )     (a0 )     (b0 )     (c0 )    (R0 )
+     If the number of interior points is greater than the set threshold, it is                  ∂x0         ∂y0       ∂z0       ∂a0       ∂b0       ∂c0       ∂R
+considered that the interior points can fit the actual cylinder model, and                                                ⎡        ⎤
+it is necessary to further estimate the cylinder model as a candidate for                                                ⎢ x0 − x0 ⎥
+                                                                                                                         ⎢        0⎥
+the optimal model. Since each point in {p5mi } may be related to the                                                     ⎢          ⎥
+                                                                                                 ⎡
+                                                                                                   f2,1 (M0 )
+                                                                                                              ⎤          ⎢ y0 − y00 ⎥
+theoretical cylinder, it is an appropriate way to consider the model                                                     ⎢
+                                                                                                                         ⎢ z0 − z ⎥
+                                                                                                                                  0
+                                                                                                                                    ⎥
+                                                                                                 ⎢ ⋮ ⎥
+fitting from the perspective of minimum error of the whole point-cloud,                          ⎢            ⎥          ⎢
+                                                                                                                         ⎢
+                                                                                                                                  0⎥
+                                                                                                                                    ⎥
+                                                                                                 ⎢ f2,i (M0 ) ⎥,X = ΔM = ⎢
+                                                                                              =− ⎢                         a − a00 ⎥
+                                                                                                              ⎥
+rather than only considering the local points. Therefore, the least square                       ⎣ ⋮ ⎦                   ⎢ 0        ⎥
+                                                                                                                         ⎢ b0 − b ⎥
+                                                                                                                                  0
+method is adopted.                                                                                                       ⎢        0⎥
+                                                                                                   f2,n (M0 )            ⎢          ⎥
+     Suppose that the theoretical cylinder model is expressed by formula                                                 ⎢ c0 − c00 ⎥
+                                                                                                                         ⎢          ⎥
+13, and take the sum of all points fitting errors as the objective function                                              ⎣ R− R0 ⎦
+f2,obj . That is:
+⎧                                                                                                                                                                              (19)
+⎪
+⎪
+⎪ f2,i (M) = (xi − x0 )2 + (yi − y0 )2 + (zi − z0 )2
+⎪
+⎪                                                                                               Constructing the above matrices and introducing them in the least
+⎪
+⎨
+    − [a0 (xi − x0 ) + b0 (yi − y0 ) + c0 (zi − z0 )]2 − R2                                 square solution formula, the model correction ΔM can be calculated.
+                                                                        (16)
+⎪
+⎪
+⎪                 ∑n                 { 2                                                    The model parameters are constantly modified through iterative calcu­
+⎪
+⎪  f      = min i=1 f2,i (M), s.t. a0 + b0 + c0 = 1
+                         2                    2     2
+                                                                                            lation until ΔM is less than the set threshold, and then the model M at
+⎩ 2,obj
+⎪
+                                                                                            this time is used as a candidate for the optimal model.
+    Where f2,i is the error between any point in {p5mi } and the fitted
+model, M = (x0 , y0 , z0 , a0 , b0 , c0 , R) is defined as the cylinder model pa­              (5) Establishment of model evaluation index
+rameters. It can be seen from formula 16 that the error function is
+nonlinear. To transform function f2,i into form F = AX − B, the lineari­                        To find out the best candidate model, it is very important to establish
+zation is prerequisite.                                                                     the appropriate model evaluation index. First, the mean square value
+    Taylor formula builds a polynomial by calculating the partial de­                       emse of fitting error is the most intuitive measure. As expressed in formula
+rivative of function at one point, and using it to approximate any value                    20, the smaller the mean square value, the closer the fitted model is to
+of the function in the neighborhood of that point [30]. A Taylor                            the real data.
+expansion of function f2,i yields:                                                                  ∑n 2
+                                                                                                       i=1 f2,i       1         1
+                                                                                            emse =              keva = χ dis =      + Dnum (δ)                      (20)
+                      ∂f2,i                                                                             n             N        Vran
+f2,i ≈ f2,i (M0 ) +         (M0 )⋅ΔM                                             (17)
+                      ∂M                                                                       Second, the number of interior points is a crucial factor. With the
+                                                                                            same threshold, a higher number of interior points will result in a more
+Where M0 is the model value calculated in previous section, and
+                                                                                            accurate fitting model. Third, the distribution of interior points also
+∂f2,i      ∂f2,i 0                 ∂f2,i 0                 ∂f2,i 0                          plays an important role. A wider distribution range of the interior points
+      ΔM =      (x )⋅(x0 − x00 ) +      (y )⋅(y0 − y00 ) +      (z )⋅(z − z00 )
+∂M         ∂x0 0                   ∂y0 0                   ∂z0 0 0                          leads to a more uniform distribution, and better reflects the real state of
+        ∂f2,i 0                 ∂f2,i 0                  ∂f2,i 0                            workpiece surface. The distribution range can be quantified by the
+      +      (a )⋅(a0 − a00 ) +       (b )⋅(b0 − b00 ) +      (c )⋅(c0 − c00 )              volume Vran of 3D space composed by all points, and the distribution
+        ∂a0 0                   ∂b0 0                    ∂c0 0
+                                                                                            uniformity can be described by the variance Dnum (δ) of the points
+                                ∂f2,i
+                              +       (R )⋅(R − R0 )                                        number in neighborhood.
+                                ∂R 0
+                                                                                               Final, assigning different weights to different indicators:
+                                                                                 (18)
+                                                                                            cost = ξ1 emse + ξ2 keva + ξ3 χ dis                                                (21)
+   According to formulas 17 and 18, function f2,i has been linearized.
+The above linearization operation is performed on the error function of
+                                                                                            The model with the smallest cost value is selected as the optimal model
+each point in {p5mi }, and simplifying them into matrix operation form
+                                                                                            M. According to the method described in this section, the fitting models
+F = AX − B, then:
+                                                                                            Mm and Mb of point-cloud {p2mi } and {p2bi } can be calculated in turn.
+
+                                                                                            3.2. Construction of intersecting parameter identification model
+
+                                                                                                The relative pose relationship of two cylinders can be deduced from
+                                                                                            their model parameters. In this section, the identification method of
+                                                                                            intersecting parameters will be introduced in combination with DPIS
+                                                                                            mathematical model. Suppose that the axis vectors in the optimal model
+                                                                                                                                ̅̅→      ̅̅→
+                                                                                            of main and branch pipes are V2,m and V2,b , the points on the central axis
+                                                                                            are C2,m and C2,b , and the radii are R2,m and R2,b respectively.
+                                                                                                According to paper [5], it can be seen that the geometric model of
+                                                                                            ideal intersecting workpiece is shown in Fig. 6a. As can be seen from
+                                                                                            Fig. 8, if offset lx is not zero, the central axes of main and branch pipe is a
+Fig. 8. Schematic diagram of the intersecting parameters identification model.              group of lines with different planes, and the shortest distance between
+
+                                                                                        8
+Y. Liu and Q. Tang                                                                                                                                                    Measurement 237 (2024) 115227
+
+
+the two lines is offset lx . That is                                                                                 into formula 28, the weld seam of ideal DPIS can be obtained.
+      ̅̅̅̅̅→ ̅̅→ ̅→
+     |C2,m C2,b ⋅(V2,m × V2,b )|                                                                                     4. Model-driven based path planning method of the welding
+lx =        ̅̅→ ̅→                                                                                     (22)
+           |V2,m × V2,b |                                                                                            robot
+    Frames {W1 }, {m} and {b} in Fig. 6a represent the workpiece coor­
+                                                                                                                          The error of workpiece surface point-cloud obtained by 3D camera is
+dinate system, the main pipe coordinate system and the branch pipe
+                                                                                                                     cumulative step by step: the robot positioning error, the camera cali­
+coordinate system, respectively. The construction method of frame {W1 }
+                                                                                                                     bration error and the inherent error of point-cloud registration. In
+is as follows: take the main pipe axis vector as axis YW1 , take the pro­
+                                                                                                                     addition, the light interference of external environment and the surface
+jection intersecting point of branch pipe central axis on main pipe
+                                                                                                                     smoothness of workpiece will affect the point-cloud quality. Therefore,
+central axis as origin OW1 , take the outer product of axis YW1 and axis ZB
+                                                                                                                     it is necessary to perform weldment local scanning to correct the weld
+in frame {B} as axis XW1 . Then axis ZW1 can be determined according to
+                                                                                                                     deviation. Fig. 9 shows the working diagram of robot scanning and
+the right-hand rule. Frame {m} is constructed from frame {W1 } by
+                                                                                                                     welding path planning method.
+rotation angle βy around axis YW1 , and its origin Om coincides with frame
+{W1 }. The projection intersecting point of main pipe central axis on
+branch pipe central axis is the origin Ob of frame {b}.                                                              4.1. Laser scanner path planning and weld point identification
+    In frame {B}, suppose that the origins Om and Ob can be respectively
+represented as:                                                                                                          The 2D laser scanners have the advantages of high accuracy and data
+{                  ̅̅→                                                                                               acquisition frequency, making them ideal for use with 3D cameras. In
+   Om = C2,m + tm V2,m                                                                                               previous chapters, the intersection model parameters have been iden­
+                  ̅→                                                   (23)
+   Ob = C2,b + tb V2,b                                                                                               tified using 3D point-cloud. Therefore, the flexibility of line laser sensor
+                                                                                                                     in measurement range of X and Z direction can be utilized to plan the
+    The coefficients tm and tb are unknown variables and can be solved
+                                                                                                                     scanning path according to these model parameters. And then the weld
+according to the following equations.
+                                                                                                                     seam can be accurately located.
+{ ̅̅̅→
+  |Om Ob | =lx                                                                                                           First, the path scanning points and their attitude of laser scanner will
+                                                                  (24)
+  ̅→ ̅→ ̅̅̅→
+   Vm × Vb × Om Ob = 0                                                                                               be planned based on the working principle and FOV of laser scanner, as
+                                                                                                                     well as the characteristics of the weld curve. Such as the laser line should
+    Frame {b} is constructed by translation distance lx of frame {m}                                                 be as perpendicular to the weld tangent vector as possible, the situation
+along axis Xm and rotation angle αx around axis Xm . Therefore, the ho­                                              of workpiece blocking the laser propagation route should be avoided.
+mogeneous transformation matrix of frame {W1 } relative to robot base                                                The laser scanner and scanning models are established as shown in
+coordinate system {B} can be expressed as [31]:                                                                      Fig. 10.
+       ⎡
+         XW1 (1) YW1 (1) ZW1 (1) OW1 (1)
+                                          ⎤                                                                              Fig. 10a is the measurement range diagram of laser sensor, frame {l}
+       ⎢ XW1 (2) YW1 (2) ZW1 (2) OW1 (2) ⎥                                                                           is defined as the sensor coordinate system, dl,m is the reference mea­
+W1 T = ⎣ X                                                         (25)
+B      ⎢                                  ⎥
+          W1 (3) YW1 (3) ZW1 (3) OW1 (3) ⎦                                                                           surement distance of laser sensor in Z-direction, parameter ld is the
+            0       0        0        1                                                                              measurement range of laser sensor in Z-direction. Parameters lhig , lm and
+                                                                                                                     llow are the working width corresponding to the sensor X-direction
+    According to the definition of intersection model and its parameters,
+                                                                                                                     respectively. Fig. 7b is the feature description diagram of point Of on the
+rotation angle βy is caused by the clamping deviation. Since it is difficult
+                                                                                                                     intersecting curve, whose coordinates can be calculated by formula 28.
+for workpiece to reach the horizontal state when clamping, this
+                                                                                                                     Symbols πm and πb are the tangent planes of main and branch pipes at
+parameter is set to describe the workpiece pose more accurately. It can
+                                                                ̅̅̅→                                                 point Of , and their normal vectors are ̅→    nm and →nb respectively. The
+be seen from Fig. 8b that βy is the angle between vectors Om Ob and
+                                                                                                                     common perpendicular plane of ̅→    n and →
+                                                                                                                                                         m        n is plane π .
+                                                                                                                                                                  b            n
+̅̅̅̅→
+Om Obo , and when angle βy = 0, point Ob coincides with point Ob0 , so                                                    The dihedral angle φdih is defined as the angle between planes πm and
+point Ob0 is on axis XW1 . That is                                                                                   πb , and {f} is the moving characteristic coordinate system. Its con­
+                  ̅̅̅→                                                                                               struction method is as follows: axis Xf is parallel to the tangent vector of
+                  Om Ob ⋅(− XW1 )                                                                                    intersecting curve at point Of , and axis Zf is parallel to the angular
+βy = arccos           ̅̅̅→                                                                             (26)
+                     |Om Ob |                                                                                        bisector of angle φdih . The normal vector expressions are:
+                                                                                                                     ⎧
+    Rotation angle αx is defined as branch pipe inclination angle, which                                             ⎪
+is the angle between axis vectors of main and branch pipes:
+                                                                                                                     ⎪
+                                                                                                                     ⎪
+                                                                                                                     ⎪   nm = [x/R , 0, z/R ]T
+                                                                                                                         ̅→
+                                                                                                                     ⎪
+                                                                                                                     ⎪              m        m
+                                                                                                                     ⎪
+                                                                                                                     ⎪        ⎡                                 ⎤
+                 ̅̅→ ̅→                                                                                              ⎨           cosβy sinθ + sinβy cosαx cosθ
+αx = arccosV2,m ⋅V2,b                                                                                  (27)                   ⎢                                 ⎥                           (29)
+                                                                                                                     ⎪
+                                                                                                                     ⎪
+                                                                                                                     ⎪  nb = ⎢
+                                                                                                                        →                 − sinαx cosθ          ⎥
+     In summary, the intersection model parameters Pdpis [ BW1 T, βy , Rm , Rb ,                                     ⎪
+                                                                                                                     ⎪
+                                                                                                                     ⎪
+                                                                                                                     ⎪
+                                                                                                                              ⎣                                 ⎦
+                                                                                                                     ⎪          − sinβy sinθ + cosβy cosαx cosθ
+lx , αx ] have been calculated separately. According to the transformation                                           ⎩
+of spatial coordinate systems and the definition of spatial curve [29], the
+expression of ideal intersecting curve with rotation angle θ as an inde­                                                The coordinate system {f} and the dihedral angle are expressed as:
+pendent variable can be calculated in frame {W1 }:                                                                   ⎧
+                                                                                                                     ⎪
+                                                                                                                     ⎪
+                                                                                                                     ⎪
+            ⎧
+            ⎪                                                   √̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅            ⎪
+                                                                                                                     ⎪
+                                                                                                                     ⎪
+                                                                                                                     ⎪ Xf = ̅→
+                                                                                                                            nm × →nb/| ̅→
+                                                                                                                                        nm × →nb |
+            ⎪                                                                                          2             ⎪
+            ⎪ x = cosβy (Rb sinθ + lx ) + sinβy R2m − (Rb sinθ + lx )
+            ⎪
+            ⎪
+                                                                                                                     ⎪
+                                                                                                                     ⎪
+                                                                                                                     ⎪             /
+            ⎪
+            ⎨         √̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅                                                      ⎨ Yf = Zf × Xf |Z × X |
+                                                                                                                     ⎪
+                                                                                                                                       f    f
+ W1
+     f(θ) :      y = R2m − (Rb sinθ + lx )2 cotαx − Rb cscαx cosθ                                         (28)                                                                        (30)
+            ⎪                                                                                                        ⎪
+            ⎪
+            ⎪
+            ⎪                                                   √̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅            ⎪
+                                                                                                                     ⎪
+                                                                                                                     ⎪ Zf = ̅→
+                                                                                                                            n m + →
+                                                                                                                                  nb/ nm + →
+                                                                                                                                     ̅→      n
+            ⎪                                                                                                        ⎪                         b
+            ⎩ z = − sinβy (Rb sinθ + lx ) + cosβy R2m − (Rb sinθ + lx )2
+            ⎪                                                                                                        ⎪
+                                                                                                                     ⎪
+                                                                                                                     ⎪
+                                                                                                                     ⎪ β = π − arccos ̅→
+                                                                                                                     ⎪                   nm ⋅ ̅→
+                                                                                                                                              nm
+                                                                                                                     ⎪
+                                                                                                                     ⎩ dih
+                                                                                                                     ⎪
+Expression (28) is beneficial to the robot welding path planning under
+pipe-rotation mechanism. By bringing the estimated model parameters                                                      To accurately locate the actual weld, the X-direction of laser scanner
+                                                                                                                     is perpendicular to the weld curve, that is Xl //Yf and the direction of
+
+                                                                                                                 9
+Y. Liu and Q. Tang                                                                                                                                          Measurement 237 (2024) 115227
+
+
+
+
+                                          Fig. 9. The working principle diagram of welding path planning method.
+
+
+
+
+                                               Fig. 10. Model diagram of laser scanner and scanning attitude.
+
+
+axis Zl is opposite to axis Zf . As can be seen from Fig. 10b, frame {l} can        angle φdih ≤ α4,2 , it is necessary to increase distance dt and rotate laser
+be obtained from frame {f} through translation and rotation trans­                  scanner around axis Zl by angle γ 1 to ensure an effective measurement
+formation. That is:                                                                 area. That is:
+                                       ⎡                       ⎤                         ⎧
+                                         sinγ1 cosγ1     0  0                            ⎪
+                                                                                         ⎪ dl,m φdih ≥ α4,1
+                                       ⎢ cosγ 1 − sinγ1 0                                ⎪
+ f                          π                               0⎥                           ⎪
+                                                                                         ⎨                 lhig
+ l T = TZ (dt )⋅RX (π )⋅RZ ( + γ 1 ) = ⎣                                (31)
+                                       ⎢                       ⎥
+                            2              0       0    − 1 dt ⎦                    dt = dl,m +                      − ld α4,2 ≤ φdih < α4,1                (33)
+                                                                                         ⎪         2arctan(0.5φdih )
+                                           0       0     0  1                            ⎪
+                                                                                         ⎪
+                                                                                         ⎪
+                                                                                         ⎩
+                                                                                           dl,m + ld φdih < α4,2
+Where dt represents the distance between points Of and Ol (tool length).
+Considering the working range of laser scanner, we generally set dt =               Where angle γ 1 should be selected according to the actual size and
+dl,m to ensure the sensor maximum flexibility. However, due to the time-            experience. For convenience, the third situation above is generally
+varying characteristics of dihedral angle φdih , distance dt or sensor              avoided when scanning path selection.
+attitude have to be adjusted in some positions to ensure reliability of the             Second, to improve the scanning efficiency while maintaining
+collected data.                                                                     welding accuracy, it is an effective approach to select specific feature
+    Fig. 11 shows the profile of Fig. 10b along plane πn . The red lines are        points along the weld curve for fixed-point scanning. For spatial curves
+the intersection of plane πn with planes π m and πb respectively, and the           such as intersecting curve, their shape is completely determined by
+angle between two red lines is dihedral angle φdih . Angles α4,1 and α4,2           curvature and torsion. According to paper [27], the curvature kcur and
+represent the two boundaries of angle φdih .                                        torsion τcur of spatial curves at any point are defined as:
+⎧
+⎪                 lhig                                                                       |fʹ(θi ) × f ʹ (θi )|        (fʹ(θi ), f ʹʹ(θi ), f ʹʹ(θi ))
+⎨ α4,1 = 2arctan 2l
+⎪
+⎪                                                                                   kcur =                       τcur =                                                             (34)
+                     d                                                                            |fʹ(θi )|3                (fʹ(θi ) × f ʹ (θi ))2
+                                                                       (32)
+⎪
+⎪                 lhig                                                                  The first, second and third derivatives of formula 28 are calculated
+⎩ α4,2 = 2arctan
+⎪
+                  4ld                                                               respectively, the curvature and torsion of intersecting curve at this point
+    As can be seen from Fig. 11: when angle φdih ≥ α4,1 , distance dt can be        can be calculated by formula 34. According to the change rule of cur­
+flexibly set within the measurement range, and is generally set as the              vature and torsion, the feature points of intersecting curve are divided
+reference distance dl,m . When angle α4,2 ≤ φdih ≤ α4,1 , distance dt needs         into four categories in this section: extreme point, crease point, inflec­
+to be increased to ensure reliability of the measurement area. When                 tion point and twist point, as shown in Fig. 12.
+
+
+                                                                               10
+Y. Liu and Q. Tang                                                                                                                                                   Measurement 237 (2024) 115227
+
+
+                                                                                                         4.2. Robot welding path fitting and torch attitude estimation
+
+                                                                                                             The curvature and torsion of at one point determine the curve
+                                                                                                         approximate shape near this point, so the fitted curve of the above weld
+                                                                                                         feature points can represent the original weld curve approximately. This
+                                                                                                         section uses the cubic NURBS to fit the actual weld curve, and estimates
+                                                                                                         the welding torch attitude combined with the characteristics of inter­
+                                                                                                         secting curve.
+                                                                                                             According to literature [32], the function of m degree NURBS is
+                                                                                                         defined as:
+                                                                                                                  ∑n
+                                                                                                                       Ni,m (u)di wi
+                                                                                                         Q(u) = ∑i=0 n               0≤u≤1                                   (36)
+                                                                                                                     j=0 Nj,m (u)wj
+
+
+                                                                                                         Where {di } represents the control points, and {wi } represents their
+                                                                                                         weights. {Ni,m (u)} is the basic function defined on knot vector U, and {
+                                                                                                         Nʹ (u)} is the first-order derivative of {N (u)}. They can be computed
+                                                                                                          i,p                                                 i,m
+                                                                                                         by:
+   Fig. 11. The schematic diagram of planning and actual scanning profile.
+                                                                                                         ⎧                       {
+                                                                                                         ⎪                           1ui ≤ u ≤ ui+1                 0
+                                                                                                         ⎪
+                                                                                                         ⎪
+                                                                                                         ⎪          Ni,0 (u) =                        , suppose :     =0
+    They are defined as follows: The extreme point is defined as the data                                ⎪
+                                                                                                         ⎪
+                                                                                                         ⎪                           0others                        0
+                                                                                                         ⎪
+point where the curvature and torsion obtain the extreme value within a                                  ⎨
+                                                                                                                         u − ui                  ui+m+1 − u
+                                                                                                           Ni,m (u) =            Ni,m− 1 (u) +               Ni+1,m− 1 (u)                   (37)
+certain range (Fig. 12b). The crease point is defined as data point with                                 ⎪
+                                                                                                         ⎪
+                                                                                                         ⎪             ui+m − ui               ui+m+1 − ui+1
+discontinuous curvature or abrupt change (Fig. 12a). The inflection                                      ⎪
+                                                                                                         ⎪
+                                                                                                         ⎪                  p                        p
+                                                                                                         ⎩ Nʹi,m (u) =
+                                                                                                         ⎪
+point is defined as the data point at which the bending direction of the                                 ⎪                       Ni,m− 1 (u) −               Ni+1,m− 1 (u)
+                                                                                                                       ui+m − ui               ui+m+1 − ui+1
+curve changes (Fig. 12c). The twist point is defined as the data point
+where the curve twist direction changes (Fig. 12d).                                                           And the cumulative chord-length parametric method is adopted for
+    Third, the sensor data is collected to identify weld points. In actual                               construction of the knot vector U. Using the weld path points identified
+DPIS, there are complex conditions such as spot welding points and root                                  in previous section, the control points {di } is calculated inversely. By
+gap interference. So it is necessary to conduct classification discussion in                             substituting points {di } into formula 36, the fitted weld curve Q(u) is
+weld points recognition. As shown in Fig. 13.                                                            obtained. For robot welding task, the position and attitude of welding
+    The first type is normal weld point, its sensor data change is caused                                torch are the necessary information, and the influence of welding torch
+by the clearance of two workpieces. The second type has spot welding                                     attitude on welding quality cannot be ignored.
+points, the main and branch pipes are fixed together by spot welding                                          Because of the deviation between actual workpiece and the ideal
+during clamping. Its sensor data change is caused by solder protrusion.                                                                                         ̅̅→
+                                                                                                         DPIS model identified by point-cloud, vector Ol Of cannot be used as the
+The third type has gap interference, which is generated when processing                                  central axis vector of welding torch. In this section, the welding torch
+the main pipe holes.                                                                                     pose description in DPIS robot welding is given by combining the geo­
+    According to the data characteristics of above point types, the sensor                               metric features of ideal intersecting curve and its model parameters.
+data is classified and the abnormal data marked by blue ellipse is                                       From formulas 28 and 29, the mathematical relationship between the
+eliminated. Then the data curves on both sides are fitted by quadratic                                   position of one point on ideal intersecting curve and the normal vector of
+polynomial respectively, and the intersection of two curves is the actual                                the main branch pipe at this point can be derived. Applying this rela­
+weld point.                                                                                              tionship to the fitted weld curve, it can be obtained:
+⎧
+                                                                    T                                    ⎧
+⎪
+⎪
+               B
+                 P = BE T × El T × [ x 0 z 1 ]
+⎪
+⎪
+⎪
+                                                                                                         ⎪
+                                                                                                         ⎪
+                                                                                                         ⎪          Qx cosβy − Qz sinβy − lx Qx sinβy + Qz cosβy T
+⎪
+⎨
+                         √̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅             ⎪
+                                                                                                         ⎪   nm = (
+                                                                                                            ̅→                                      , 0,              )
+         − (b1 − b2 ) ± (b1 − b2 )2 − 4(a1 − a2 )(c1 − c2 )
+                                                                                                         ⎪
+                                                                                                         ⎪                        Rm                          Rm
+   x  =                                                                                      (35)        ⎪
+                                                                                                         ⎪
+                                                                                                         ⎪
+⎪   m                                                                                                    ⎪
+⎪
+⎪                               2(a1 − a2 )                                                              ⎪
+                                                                                                         ⎪
+                                                                                                         ⎪          Qx cosβy − Qz sinβy − lx fp sin2 αx fp sinαx cosαx T
+⎪
+⎪
+⎪                                                                                                        ⎨ ̅→nm = (                                 ,       ,          )
+⎩
+                     zm = a1 x2 + b1 x + c1                                                                                       Rb                     Rb      Rb           (38)
+                                                                                                         ⎪
+                                                                                                         ⎪
+                                                                                                         ⎪
+                                                                                                         ⎪  fp = (Q x sinβ y + Q  z cosβ y )cot α x  −  Q y
+   Where, B P is the homogeneous coordinate of one weld point, El T is                                   ⎪
+                                                                                                         ⎪
+                                                                                                         ⎪
+                                                                                                         ⎪
+the “hand-eye” calibration matrix of laser sensor, and BE T is the robot end
+                                                                                                         ⎪
+                                                                                                         ⎪
+                                                                                                         ⎪            nm + →
+                                                                                                                      ̅→     nb
+                                                                                                         ⎪ Zto = − | ̅→
+                                                                                                         ⎪
+                                                                                                         ⎪
+pose matrix.                                                                                             ⎩            nm + → nb |
+
+                                                                                                                Where Zto is the welding torch axis vector, and Q(Qx , Qy , Qz ) is the
+
+
+
+
+                                                              Fig. 12. The 4 types of spatial curve feature points diagram.
+
+                                                                                                    11
+Y. Liu and Q. Tang                                                                                                                  Measurement 237 (2024) 115227
+
+
+
+
+                                              Fig. 13. The types of weld path points and their scanning data.
+
+
+position of fitted curve. Formula 38 can be used to calculate the welding         company is selected, which has the advantages of small size, low cost,
+torch attitude at any point of the fitted weld curve. To make the torch           and simple operation. The detailed parameters of each experimental
+attitude more accurate, the two neighborhood point-clouds of one weld             equipment are shown in Table 1.
+path point are identified, then they are used to fit the main pipe tangent            The sensor calibration process is: 1) The 3D camera is mounted at the
+plane and branch tangent plane along with their normal vectors ̅→  nm and         robot end flange, the calibration checkerboard is fixed on the workbench
+nb respectively. Using formula 38 to recalculate the Zto value, the
+→                                                                                 and its position is a fixed value. Since the 3D camera can output both
+angular bisector vector is the final Zto value.                                   point cloud and grayscale images of the left and right cameras, the robot
+     Therefore, the pose of robot welding torch is described as D = [Q,           is controlled to shoot the calibration board at a limited set of different
+Zto ]. Referring to the programming rules, the pose information can be            positions and attitudes. Collecting the gray images output by 3D camera
+converted into robot program, which will be downloaded to robot                   and pose data of robot end flange, using the mature point cloud pro­
+controller for execution [33,34].                                                 cessing library PCL or Open3D to identify each corner of the checker­
+                                                                                  board image, and then the calibration matrix between 3D camera and
+5. Experiments                                                                    robot end flange is calculated by using the Zhang’s calibration method.
+                                                                                  2) The 2D laser scanner is mounted at the robot end flange, the standard
+    In the preceding chapters, this paper has introduced the 3D vision-           step part is used as mark point, which is fixed on the workbench and its
+based parameters identification method and the theories of robot
+welding path planning in detail. To verify the feasibility, an experiment
+platform consist of industrial robot, 3D camera and 2D laser scanner has          Table 1
+                                                                                  The detailed parameters of related equipment.
+been set up in this section, which will be used for data acquisition of
+intersecting workpieces and robot welding path verification.                       Industrial robot IRB2600
+
+                                                                                   Positioning accuracy       load capacity       Working radius     DOF
+5.1. Experimental setup                                                            0.05 mm                    20 kg               1.65 m             6
+
+
+    To reduce the impact of hardware platform on the proposed algo­                Laser scanner LJ-V7200
+rithm accuracy, we select the ABB industrial robot IRB2600 with high               Reference distance         Z-range             X-width            Z-accuracy
+positioning accuracy, whose load capacity and versatility both meet the            200                        48                  51/62/73           1um
+requirements of welding tasks. The high-resolution KEYENCE profile
+measuring instrument LJ-V7200 is chosen as laser scanner, which has a              3D depth camera PDN0800
+high sampling frequency and can measure materials with different                   Z-accuracy              Working radius         Resolution         FOV
+                                                                                   0.1 mm                  400–800                1280*1024          800*604
+reflective intensity. The 3D depth camera PDN0800 of V-Sensor
+
+                                                                             12
+Y. Liu and Q. Tang                                                                                                                  Measurement 237 (2024) 115227
+
+
+position is a fixed value. Moving the robot with different positions and            overlapping regions, outliers and useless points. Also the large number
+attitudes, so that the line laser can pass through the mark point from              of points is not conducive to subsequent calculation, so filtering is very
+different directions. Then collecting the data of 2D line laser and the             necessary.
+pose data of robot end flange. Finally, the 6-point method built in robot               After statistic filtering, voxel filtering, bilateral filtering and other
+controller is used to calculate the calibration matrix between 2D laser             combined filtering operations, the point-clouds in Fig. 15 is shown in
+scanner and robot end flange.                                                       Fig. 16. As can be seen from Fig. 16a, the number of points (blue) after
+    The unified descriptive coordinate system is the premise of data                filtering is greatly reduced. There is no overlap and useless regions, and
+fusion, this paper takes the robot base coordinate system as the reference          edge features are retained. Using the point-cloud semantic segmentation
+coordinate system. The detailed data fusion process is as follows: 1)               algorithm proposed in Chapter 2, the point-clouds in Fig. 16a are clas­
+First, the 3D camera is used to shoot at series fixed poses and sample the          sified and the results are shown in Fig. 16b. In Fig. 16b, the green points
+point-cloud data on workpiece surface, then the point-clouds and robot              belong to branch pipe, the red points belong to main pipe. The area
+pose data are transmitted to the industrial computer. Secondly, the                 formed by blue points is defined as intersecting band, where the points
+registration algorithm based on graph optimization is used to fuse the              belong to main and branch pipe at the same time. It can be seen that the
+surface point-cloud data on each adjacent pose, and then the whole                  segmentation accuracy is close to 100 %.
+point-cloud of workpiece surface is obtained. Finally, based on the sta­                Based on the intersection model parameter identification method
+tistical filtering method, the repetitive points and outliers in original           proposed in Chapter 3, the estimated cylinder parameters of main and
+point-cloud are removed. Then the point-cloud can be convert to robot               branch point-cloud are calculated respectively. Then the intersecting
+base coordinate system by combining robot joints position and camera                parameters of DPIS are computed, the identification results of inter­
+calibration matrix. 2) First, the scanning path is planned by using the             section model parameters of the two groups of experiments have been
+identified intersection parameters and the system parameters of 2D laser            shown in Table 2.
+scanner. Secondly, a limited set of weld profile data is collected using the            The homogeneous transformation matrices in Tab.2 are as follows:
+robot-carried 2D laser scanner, and the actual weld path point is                          ⎡                                         ⎤
+                                                                                             0.0012      0.99     0.004      84.25
+extracted with the help of path point recognition algorithm proposed in                    ⎢ − 0.99 0.0012           0     1250.85   ⎥
+this paper. Finally, combined with the robot joints position and the                Tp1 = ⎢                                          ⎥, T
+                                                                                           ⎣ 0         − 0.004 0.99         250.44 ⎦ p2
+calibration matrix of 2D laser scanner, the position of weld path points is                      0         0         0         1
+converted to robot base coordinate system. Then the weld position can                      ⎡                                            ⎤
+                                                                                                0.99      0.0056        0       1158.8
+be obtained by using curve fitting algorithm. In summary, the whole                        ⎢ − 0.0056      0.99     − 0.0037 367.1 ⎥
+point-cloud in robot base coordinate system is fused to plan the welding                 =⎢                                             ⎥                    (39)
+                                                                                           ⎣      0       0.0037      0.99       300.6 ⎦
+torch attitude, which is estimated in Section 4.2.                                                0          0          0          1
+    The experiment platform is shown in Fig. 14. The industrial robot
+adopts a fixed installation mode, and the vision sensor is not installed on         According to the parameters shown in Tab.2 and formula 38, the spatial
+the welding torch. It is installed on the end flange using a customized             models of DPIS are drawn respectively and compared with the point-
+support (reducing calibration error), so as to avoid the interference of            clouds in Fig. 16b, as shown in Fig. 17.
+welding torch on sensor FOV. At the same time, to improve the algo­                     The purple point-clouds in Fig. 17 are ideal models constructed by
+rithm robustness, two different sets of experiments are set up: the first           this paper, and the green point-clouds are actual point-cloud of the
+intersecting weldment has spot welds and is clamped by a positioner                 weldments. It can be seen that the two are almost completely consistent,
+(weldment 1 in Fig. 14), its clamping condition is ideal to simulate the            which proves the correctness of our parameter identification algorithm
+situation with tooling. The second intersecting weldment is placed                  of intersection model.
+arbitrarily in robot workspace (weldment 2 in Fig. 14) to simulate the                  The relevant parameters in Tab.2 are introduced into formulas 28
+randomness of small-scale, tooling-free processing.                                 and 34 to calculate the ideal intersecting curve and its curvature, torsion
+                                                                                    and other parameters respectively, and extract the necessary set of
+5.2. Results analysis                                                               points to ensure the curve shape and position according to the definition
+                                                                                    of feature points.
+    The experiment platform is used to collect surface point-clouds for                 Then, Chapter 4 plans the scanning path of laser scanner on the basis
+two groups of intersecting weldments at 6 different angles, and the effect          of the above point set. The planned path description can be calculated
+after point-cloud registration based on pose graph optimization is shown            according to formulas 29, 30 and 31, as shown in Fig. 18: The green
+in Fig. 15: the following two pictures are the depth maps of point-cloud.           rectangle represents the laser scanner and the red dashed line represents
+    As can be seen from Fig. 15, the registered point-clouds have a lot of          its central axis. The position and attitude of laser scanner relative to the
+
+
+
+
+                                           Fig. 14. Set up of the experiment platform and intersecting workpieces.
+
+                                                                               13
+Y. Liu and Q. Tang                                                                                                               Measurement 237 (2024) 115227
+
+
+
+
+                                       Fig. 15. The intersecting weldments and their point-clouds after registration.
+
+
+actual point-clouds are consistent with planned.                                  circles represent the central axis direction and end position of welding
+    Curve feature points are selected to scan the actual weld. After              torch respectively.
+processing and transforming, the scanning data is plotted and shown in                In welding tasks, the path deviation generally refers to the absolute
+Fig. 19.                                                                          distance between welding torch central axis and the weld tangent line.
+    Combined with the recognition algorithm for three types of weld               As can be seen from Fig. 20, there is a large deviation between the weld
+points proposed in Chapter 4, the laser scanning data is identified one by        curve extracted from the DPIS point-cloud directly and the fitted weld
+one. Bring the recognition results into formula 35, the position infor­           curve. The deviation depends on the accuracy of 3D camera, so it cannot
+mation of actual weld points is obtained. Then, the cubic NURBS is used           be used as the actual weld curve. In addition, the planned welding path
+to fit these weld points, which can represent the actual weld curve               and torch attitude are continuous without mutation, which can meet the
+within the welding error allowance. Finally, the pose description of              motion requirements of robot welding.
+welding torch is given by using the attitude estimation equation (for­                In path verification process, because the traditional visual inspection
+mula 38). And the generated robot program is downloaded to controller             method has certain errors and cannot be quantified, we use laser scanner
+for execution.                                                                    instead of welding torch to perform path verification operation inno­
+    The weld points after identification, weld curve after NURBS fitting,         vatively. The Z axis of laser scanner is used to simulate the welding torch
+and robot welding torch pose information are shown in Fig. 20. In                 axis, and the X and Z coordinates are used to quantify the distance be­
+Fig. 20a and 20b, the green curve is the fitted weld curve, and the purple        tween TCP and weld seam, making the measurement of path error more
+point-cloud is the intersecting weld, which is extracted from the DPIS            accurate. The laser scanner carried by robot is randomly pointed at a
+point-cloud directly. In Fig. 20c and 20d, the blue stars are actual weld         limited number of weld path points, then the scanning data is collected
+path points obtained by laser scanning, while the red lines and green             and the actual weld point is identified. If the coordinate (x, z) of one
+
+                                                                             14
+Y. Liu and Q. Tang                                                                                                                          Measurement 237 (2024) 115227
+
+
+
+
+                                                   Fig. 16. Workpiece point-cloud filtering and clustering results display.
+
+
+                                                                                            point is (0, dl,m ), it is considered that the planned path has no deviation
+Table 2
+                                                                                            from the actual weld at this point.
+The intersection model parameters identified by two groups of weldments.
+                                                                                                By using this method, the mean and variance of deviation between
+  Model parameters of the main pipe                                                         planned welding path points and actual weld points can be calculated, so
+  Radius        One point on central axis            Axis vector                            the precision of planned robot path can be evaluated. According to the
+  109.24/       (38.21,1250.8,250.62)/               (0.99,0.0012,-0.0039)/                 above method, 30 groups of data are collected for the two groups of
+    109.93      (1158.8,367.07,300.59)               (0.0056,0.99,0.0037)                   intersecting weldments, and the positions of identified weld points are
+                                                                                            shown in Fig. 21a and 21b respectively. As can be seen from Fig. 21, the
+  Model parameters of the branch pipe                                                       coordinates of weld points are all near (0, dl,m ), and the path planning
+  Radius       One point on central axis             Axis vector                            errors are about 0.3 mm, which meets the error requirements of robot
+  70.08/       (80.42,1238.8,402.67)/                (− 0.025,-0.0823,0.9963)/              welding adequately.
+    57.27      (1163.1,371.71,499.8)                 (0.0427 0.023 0.9988)
+
+  Intersecting parameters
+  Offset             Intersecting angle        Rotation angle      Pose relationship        5.3. Error analysis
+  − 0.52/-4.21       91.66/88.46               5.55/3.46           Tp1/Tp2
+                                                                                                The error analysis is an important step to evaluate the performance
+                                                                                            of algorithms or models. This paper mainly analyzes the error of weld
+                                                                                            point recognition, welding torch attitude and welding path. The laser
+                                                                                            scanner is used to scan a fixed standard intersection weld or straight
+
+
+
+
+                                            Fig. 17. The actual point-clouds and ideal data constructed by identified parameters.
+
+                                                                                       15
+Y. Liu and Q. Tang                                                                                                                Measurement 237 (2024) 115227
+
+
+
+
+                                                  Fig. 18. Planned path diagram of the line laser scanner.
+
+
+
+
+                                                      Fig. 19. The presentation of laser scanning data.
+
+
+fillet weld, then the recognition error is quantified by the mean distance         robot. Then, it is mounted on the welding torch, and a finite set of sensor
+between the identified path points and intersecting curve or straight              data and torch attitude data in robot controller are randomly sampled
+line. Through experiments, the accuracy of waypoint recognition is                 during the welding process. Finally, the average deviation between the
+about 0.08 mm.                                                                     actual and planned torch attitude is calculated. Through experiments,
+     The attitude sensor HWT9073 is used to measure the attitude data of           the welding torch attitude planning accuracy is about 1◦ .
+welding torch, which is designed by Wit-Motion. Its accuracy of pitch or                Limited by the lack of higher precision measuring devices, the path
+roll angle is 0.001◦ , and the accuracy of yaw angle is 0.1◦ . The attitude        planning error in this paper is estimated by the recognition error and
+sensor is fixed on the end flange of robot, the relative attitude rela­            fitting error of weld path points. The experiments show that the path
+tionship between robot base coordinate system and ground coordinate                planning error of the proposed method is less than 0.5 mm. To verify its
+system can be calculated according to the attitude data of the sensor and          advancement, we set two state-of-the-art methods based on 3D visual
+
+
+                                                                              16
+Y. Liu and Q. Tang                                                                                                            Measurement 237 (2024) 115227
+
+
+
+
+                                       Fig. 20. The fitted intersecting curve weld and welding torch path diagram.
+
+
+
+
+                                                Fig. 21. Schematic diagram of path accuracy verification.
+
+
+reconstruction and the “teaching-playback” method used for robotic               adopts “teaching-playback” programming: the weld position is visually
+welding as the comparison. The method 1 comes from paper [14], it                monitored by human, the positioning and orientation of welding torch
+employs a direct calculation approach, which involves acquiring the              are manually taught. The Table 3 shows the comparison between the
+point cloud of the workpiece, estimating its CAD model parameters, and           proposed method and the above three methods.
+subsequently performing direct computation of the theoretical inter­                The comparison results indicate that the proposed method effectively
+secting curve.                                                                   balances efficiency and accuracy. In particular, there is a significant
+   The method 2 comes from paper [12], it applies a filtering process to         improvement in accuracy, which has increased by an order of magni­
+the point cloud data, then constructs a feature histogram for calculating        tude. In summary, the experiments have proved the proposed 3D vision-
+the entropy map, and ultimately identifies the weld area. The method 3           based workpiece parameters identification and robot welding path
+
+
+                                                                            17
+Y. Liu and Q. Tang                                                                                                                        Measurement 237 (2024) 115227
+
+
+Table 3                                                                           Declaration of competing interest
+Comparison with the existing methods.
+  Comparison indicators   Method 1      Method 2   Method 3   Our method              The authors declare that they have no known competing financial
+                                                                                  interests or personal relationships that could have appeared to influence
+  Running time (s)        ≈10           ≈10        ≈600       ≈25
+  Path error (mm)         ≈1.6          ≈2.3       ≈0.7       ≈0.3                the work reported in this paper.
+
+                                                                                  Data availability
+planning methods, and obtained path has high precision to meet the
+welding tasks. Through analysis, the proposed method has low precision                No data was used for the research described in the article.
+requirements for 3D cameras, controllable cost and strong robustness.
+And the path deviation mainly comes from unavoidable factors such as              Acknowledgments
+workpiece irregularity and “hand-eye” calibration. While, this method
+can also be extended to the case of multi-pipe intersection structures                The authors gratefully thank the National Natural Science Founda­
+with DPIS as the basic element. In addition, the processing efficiency of         tion of China [under Grant No.62103234 and No.62303276], the project
+our proposed method needs to be further optimized, and the recognition            ZR2021QF027 and ZR2022QF031 supported by Shandong Provincial
+of welds with groove needs to be compensated.                                     Natural Science Foundation.
+
+6. Conclusions                                                                    References
+
+    Aiming at the automatic welding of DPIS, this paper proposes a 3D              [1] H. Ghariblu, M. Shahabi, Path planning of complex pipe joints welding with
+                                                                                       redundant robotic systems, Robotica 37 (6) (2019) 1020–1032.
+vision-based method for the path planning of robot autonomous weld­                [2] X. Wang, X. Zhou, Z. Xia, X. Gu, A survey of welding robot intelligent path
+ing. The scheme of “global 3D reconstruction + local scanning correc­                  optimization, J. Manuf. Process. 63 (2021) 14–23.
+tion” is adopted to identify and plan the robot TCP path without any               [3] S. Lauer, P. Wiese, S. Dryba, W. Flügge, Data-driven approach for robot-assisted
+                                                                                       multi-pass-welding thick sheet metal connections, Procedia Manuf. 52 (2020)
+parameter input. The proposed scheme improves the intelligence of                      95–100.
+robot welding platform, while the main contributions of this paper are             [4] R. Xiao, Y. Xu, Z. Hou, C. Chen, S. Chen, An adaptive feature extraction algorithm
+summarized as follows:                                                                 for multiple typical seam tracking based on vision sensor in robotic arc welding,
+                                                                                       Sens. Actuators, A 297 (2019) 111533.
+                                                                                   [5] L. Shi, X. Tian, C. Zhang, Automatic programming for industrial robot to weld
+   (1) Based on the geometric features of workpiece point-cloud, an                    intersecting pipes, Int. J. Adv. Manuf. Technol. 81 (9–12) (2015) 2099–2107.
+       improved K-means clustering method is proposed to achieve ac­               [6] J. Xiong, Z. Fu, H. Chen, J. Pan, X. Gao, X. Chen, Simulation and trajectory
+       curate and fast segmentation of the main and branch pipes.                      generation of dual-robot collaborative welding for intersecting pipes, Int. J. Adv.
+                                                                                       Manuf. Technol. 111 (7–8) (2020) 2231–2241.
+       Combined with the point-cloud geometric features (such as                   [7] Y. Liu, L. Shi, X. Tian, Weld seam fitting and welding torch trajectory planning
+       normal curvature, normal vector), this method improves on                       based on NURBS in intersecting curve welding, Int. J. Adv. Manuf. Technol. 95
+       traditional K-means in data initialization, target class function               (5–8) (2018) 2457–2471.
+                                                                                   [8] Y. Liu, J. Liu, X. Tian, An approach to the path planning of intersecting pipes weld
+       definition, so that different class point-clouds can be processed               seam with the welding robot based on non-ideal models, Rob. Comput. Integr.
+       separately to reduce the mutual coupling.                                       Manuf. 55 (2019) 96–108.
+   (2) Aiming at the noise and data amount in DPIS point-cloud, a data-            [9] B. Zhou, Y. Liu, Y. Xiao, R. Zhou, Y. Gan, F. Fang, Intelligent guidance
+                                                                                       programming of welding robot for 3D curved welding seam, IEEE Access 9 (2021)
+       driven model parameter identification method is proposed in this                42345–42357.
+       paper. By the modified RANSAC fitting algorithm with con­                  [10] N. Wang, K. Zhong, X. Shi, X. Zhang, A robust weld seam recognition method under
+       straints, the pipe model parameters represented by radius and                   heavy noise based on structured-light vision, Rob. Comput. Integr. Manuf. 61
+                                                                                       (2020) 101821.
+       axis vector can be quickly calculated. And the intersecting                [11] L. Yang, Y. Liu, J. Peng, Z. Liang, A novel system for off-line 3D seam extraction
+       parameter identification model can calculate the parameters                     and path planning based on point cloud segmentation for arc welding robot, Rob.
+       represented by the branch pipe inclination angle and offset dis­                Comput. Integr. Manuf. 64 (2020) 101929.
+                                                                                  [12] Lu S, Shi X, Tian X, Liu Y. Weld seam extraction of intersecting pipelines based on
+       tance, which has strong robustness.
+                                                                                       point cloud entropy. 2022 IEEE 11th Data Driven Control and Learning Systems
+   (3) Due to the limitations of point-cloud quality and accuracy, this                Conference. 2022;385-390.
+       paper proposes a model-driven robot path planning method,                  [13] Yang S, Shi X, Tian X, Liu Y. An approach to the extraction of intersecting pipes
+       which includes laser scanning path and robot welding path. Ac­                  weld seam based on 3D point cloud. 2022 IEEE 11th Data Driven Control and
+                                                                                       Learning Systems Conference. 2022;53-58.
+       cording to the identified parameters, the laser scanning path is           [14] Y. Geng, Y. Zhang, X. Tian, L. Zhou, A novel 3D vision-based robotic welding path
+       planned, and the weld path points are quickly recognized in line                extraction method for complex intersection curves, Rob. Comput. Integr. Manuf. 87
+       with actual weldment state. Then, the robot welding path is                     (2024) 102702.
+                                                                                  [15] J. Li, B. Li, L. Dong, X. Wang, M. Tian, Weld seam identification and tracking of
+       planned by using NURBS fitting algorithm and welding torch                      inspection robot based on deep learning network, Drones (basel). 6 (8) (2022) 216.
+       attitude estimation algorithm.                                             [16] J. Liu, T. Jiao, S. Li, Z. Wu, Y.F. Chen, Automatic seam detection of welding robots
+                                                                                       using deep learning, Autom. Constr. 143 (2022) 104582.
+                                                                                  [17] Y. Zou, T. Chen, X. Chen, J. Li, Robotic seam tracking system combining
+   Compared with advanced technologies such as deep learning and                       convolution filter and deep reinforcement learning, Mech. Syst. Sig. Process. 165
+object detection, the improved method has the advantages of fast speed,                (2022) 108372.
+high efficiency and strong robustness, which is the core innovation. Most         [18] Y. Zou, R. Lan, X. Wei, J. Chen, Robust seam tracking via a deep learning
+                                                                                       framework combining tracking and detection, Appl. Opt. 59 (14) (2020)
+importantly, the planning accuracy of our proposed method does not                     4321–4331.
+depend on the precision and quality of 3D point-cloud. That is to say that        [19] C. Wu, J. Hu, T. Lei, P. Yang, S. Gu, Research on robust laser vision feature
+our method can reduce the measurement cost, which is a highly valued                   extraction method for fillet welds with different reflective materials under
+                                                                                       uncertain interference, Opt. Laser Technol. 158 (2023) 108866.
+index for enterprises.
+                                                                                  [20] L. Deng, T. Lei, C. Wu, Y. Liu, S. Cao, S. Zhao, A weld seam feature real-time
+                                                                                       extraction method of three typical welds based on target detection, Measurement :
+CRediT authorship contribution statement                                               Journal of the International Measurement Confederation. 207 (2023) 112424.
+                                                                                  [21] T. Lei, Y. Rong, H. Wang, Y. Huang, M. Li, A review of vision-aided robotic
+                                                                                       welding, Comput. Ind. 123 (2020) 103326.
+   Yan Liu: Writing – original draft, Project administration, Method­             [22] ] Choi S, Zhou Q, Koltun V. Robust reconstruction of indoor scenes. 2015.
+ology, Funding acquisition, Data curation. Qiu Tang: Writing – review             [23] F. Lu, G. Chen, Y. Liu, Y. Zhan, Z. Li, D. Tao, Sparse-to-dense matching network for
+                                                                                       large-scale LiDAR point cloud registration, IEEE Trans. Pattern Anal. Mach. Intell.
+& editing, Visualization, Validation, Supervision, Funding acquisition,
+                                                                                       45 (9) (2023) 11270–11282.
+Formal analysis.
+
+                                                                             18
+Y. Liu and Q. Tang                                                                                                                                            Measurement 237 (2024) 115227
+
+[24] Y. Li, J. Dai, J. Tan, H. Liu, C. Chen, Global fine registration of point cloud in LiDAR        [29] J.J. Craig, Introduction to robotics: mechanics and control, 3rd edn., Prentice Hall,
+     SLAM based on pose graph, Ce Hui Xue Bao. 48 (3) (2019) 313–321.                                     London, 2003.
+[25] X. Zhang, H. Li, Z. Cheng, Y. Zhang, Robust curvature estimation and geometry                   [30] X. Mei, J. Huang, Differential geometry, Higher education press, Beijing, 2008.
+     analysis of 3D point cloud surfaces, Journal of Information and Computational                   [31] Bruno Siciliano, Lorenzo Sciavicco, Luigi Villani, Giuseppe Oriolo. Robotics:
+     Science. 6 (5) (2009) 1983–1990.                                                                     Modelling, Planning, and Control. (2008).
+[26] X. Zhang, H. Li, Z. Cheng, Curvature estimation of 3D point cloud surfaces through              [32] L. Piegl, W. Tiller, The NURBS book, 2nd edn., Springer, Berlin, 2003.
+     the fitting of normal section curvatures, Proceedings of Asia Graph. (2008) 72–79.              [33] S. Kucuk, Optimal trajectory generation algorithm for serial and parallel
+[27] G. Hongzhu, Wang Jinggeng, Fu. Ruonan, Space analytic geometry, Beijing Normal                       manipulators, Rob. Comput. Integr. Manuf. 48 (2017) 219–232.
+     University Press, Beijing, 2007.                                                                [34] S. Mitsi, K. Bouzakis, G. Mansour, D. Sagris, G. Maliaris, Off-line programming of
+[28] H. Li, J. Qin, X. Xiang, L. Pan, W. Ma, N.N. Xiong, An efficient image matching                      an industrial robot for manufacturing, Int. J. Adv. Manuf. Technol. 26 (3) (2005)
+     algorithm based on adaptive threshold and RANSAC, IEEE Access 6 (2018)                               262–267.
+     66963–66971.
+
+
+
+
+                                                                                                19
+

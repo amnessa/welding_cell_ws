@@ -1,0 +1,982 @@
+                                                                           Measurement 253 (2025) 117587
+
+
+                                                                      Contents lists available at ScienceDirect
+
+
+                                                                                Measurement
+                                                       journal homepage: www.elsevier.com/locate/measurement
+
+
+
+
+A novel BIM and vision-based robotic welding trajectory planning method
+for complex intersection curves
+Tiejun Li a , Shikang Meng a , Chaoyang Lu a , Yi Wu b, Jinyue Liu b,*
+a
+    School of Mechanical Engineering, Hebei University of Science and Technology, Shijiazhuang 050018, China
+b
+    School of Mechanical Engineering, Hebei University of Technology, Tianjin 300401, China
+
+
+
+
+A R T I C L E I N F O                                       A B S T R A C T
+
+Keywords:                                                   With the accelerated advancement of intelligent manufacturing, welding robots are increasingly utilized in in­
+Machine vision                                              dustrial fields such as aerospace, shipbuilding, and heavy machinery. Traditional teaching-playback and offline
+Robotic welding systems                                     programming methods are insufficient to meet the high-precision requirements for welding complex intersection
+Welding seam extraction
+                                                            curves. Additionally, machining and assembly errors in complex intersection curve components can cause de­
+Welding trajectory planning
+BIM
+                                                            viations in the taught welding paths, leading to discrepancies from the intended trajectories and compromising
+Point cloud registration                                    welding quality. To address these challenges, we propose a novel building information modeling (BIM) and
+                                                            vision-based robotic welding trajectory planning method. First, a BIM-based algorithm extracts weld features
+                                                            from the workpiece. Then, a registration algorithm using axis direction vector features aligns the workpiece
+                                                            model with the measured point cloud. The weld information is transformed into the robot base coordinate system
+                                                            to determine the initial weld position. A laser vision sensor dynamically corrects the welding path in real time.
+                                                            Experimental results demonstrate that the proposed method effectively achieves weld feature extraction, path
+                                                            planning, and real-time tracking, maintaining a welding accuracy within 1 mm. This significantly enhances the
+                                                            reliability of robotic welding in complex manufacturing environments.
+
+
+
+
+1. Introduction                                                                                   paths automatically using computer algorithms, by modeling the
+                                                                                                  working environment and the shape of the workpiece. While these
+    With the rapid advancement of industry, industrial robots are                                 traditional methods have significantly enhanced the automation level of
+increasingly utilized across various applications, including palletizing,                         robotic welding, the cumbersome teach and programming processes
+welding, assembly, painting, and testing. Compared to human operators,                            pose substantial challenges to the intelligent advancement of robotic
+industrial robots offer superior precision, reliability, and efficiency. In                       welding.
+manufacturing, the role of robotic welding is becoming increasingly                                   With the rapid advancement of visual sensor technology, particularly
+critical, establishing itself as an essential component of the production                         3D structured light vision [2,3], researchers have been able to accurately
+process. Currently, robotic welding mainly employs two modes: one is                              extract welding seam paths from visual information, significantly
+the teaching-playback mode, in which the operator manually controls                               improving the efficiency of offline three-dimensional path planning
+the robot in 3D space for teaching. The robot records the angle of each                           [4–6]. For example, Geng et al. [7] proposed a 3D vision-based method
+joint or the pose of the end effector. When the welding task begins, the                          for welding path extraction, enabling welding of curved seams. Zhang
+robot reproduces the motion along the taught trajectory. The second                               et al. [8] developed a vision-guided welding path planning method that
+mode is offline programming, which is divided into two types: vision                              achieved welding for multi-blade wheel structures without the need for
+sensor-based offline programming and theoretical model-based offline                              teaching or programming. Yu et al. [9] successfully addressed the
+programming [1]. In vision sensor-based offline programming, the                                  challenges of identifying and positioning featureless targets using neural
+method primarily uses feedback from vision sensors to adjust the                                  networks and machine vision. Wang et al. [10] further introduced a
+welding trajectory in real time, helping the robot detect the position and                        trajectory recognition method based on binocular stereo vision, which
+orientation of the workpiece during the welding process. On the other                             greatly enhanced the accuracy and stability of welding paths. The
+hand, theoretical model-based offline programming generates welding                               research primarily focuses on improving the accuracy and real-time
+
+
+    * Corresponding author.
+      E-mail address: ljy@hebut.edu.cn (J. Liu).
+
+https://doi.org/10.1016/j.measurement.2025.117587
+Received 7 October 2024; Received in revised form 21 March 2025; Accepted 14 April 2025
+Available online 21 April 2025
+0263-2241/© 2025 Elsevier Ltd. All rights are reserved, including those for text and data mining, AI training, and similar technologies.
+T. Li et al.                                                                                                                   Measurement 253 (2025) 117587
+
+
+
+
+                                                           Fig. 1. The robotic welding system.
+
+
+correction of welding paths through visual and laser technologies. One           tasks involving complex intersection curves, where the teaching process
+category of studies employs laser and visual sensors to detect and track         is cumbersome and error-prone. The offline programming mode offers
+seam positions in real-time, improving path planning precision [11,12].          higher automation and adaptability but requires high precision in
+Another category applies deep learning to solve the problem of                   machining and assembly, limiting its applicability. While significant
+featureless target positioning, enhancing the adaptability of path plan­         advancements have been made in vision sensors, path planning, and
+ning [13,14]. Additionally, some studies directly generate welding paths         real-time tracking, the integration of BIM, point cloud registration, and
+using point cloud data and visual technologies, further improving the            real-time tracking remains underexplored, especially in the context of
+stability and robustness of the welding process [15,16].                         complex intersection curve welding tasks. To address this gap, this paper
+    In practical applications, the integration of laser vision sensors en­       proposes a novel BIM and vision-based robotic welding trajectory
+sures the adaptability and real-time performance of robotic welding              planning method for complex intersection curves, which integrates vi­
+systems [17–19]. For instance, Zou et al. [20] proposed a point cloud            sual perception with geometric information from BIM, complementing
+acquisition method based on laser vision sensor scanning, effectively            the strengths of both technologies.
+enhancing the welding accuracy of complex curved workpieces. Wang                    The innovation of this paper lies in the combination of BIM and
+et al. [11] developed a real-time tracking welding control system,               vision technologies, along with an innovative point cloud registration
+improving the adaptability of robots to complex structural components.           algorithm that aligns BIM geometry with actual point cloud data, miti­
+Xiao et al. [21], utilizing a binocular collaborative system, achieved           gating path deviation caused by machining and assembly errors. Addi­
+autonomous guidance for welding through the cooperation of cameras               tionally, a real-time correction mechanism using laser vision sensors
+and laser vision sensors. Although technologies such as vision sensors           automatically adjusts the welding trajectory based on real-time de­
+and neural networks have achieved significant advancements in welding            viations, enhancing welding stability. These innovations fill the gap in
+path planning, their practical application in complex environments re­           real-time correction in complex environments, offering significant ad­
+mains challenging [22–24]. For instance, the stability of vision sensors         vantages for complex intersection curve welding tasks.
+can be compromised under harsh conditions such as high temperatures                  This approach offers the following benefits:
+and intense lighting. Additionally, deep learning algorithms rely heavily
+on large volumes of high-quality labeled data, increasing deployment               (1) Welding Path Point Extraction: The proposed method accu­
+costs. Furthermore, the limited generalization capability of these algo­               rately extract the welding path point coordinates of the current
+rithms restricts their applicability in diverse industrial scenarios [25].             workpiece position without the need for programming or
+Therefore, effectively addressing the demands of complex environments                  teaching.
+remains a critical challenge for the industrial implementation of these            (2) Fast and Efficient Point Cloud Registration: We introduce a
+technologies.                                                                          registration method that combines the direction vector of the
+    Moreover, model-based offline programming methods, especially                      pipeline axis with the intersection of vector lines, enhancing both
+techniques that extract workpiece geometric information from BIM and                   the efficiency and accuracy of point cloud registration.
+Computer-Aided Design (CAD) systems and convert it into robotic                    (3) Welding Trajectory Planning: The proposed method enables
+commands, have been widely applied in welding path planning. Shen                      automatic planning of the welding path and torch attitude,
+et al. [26] proposed a method for creating welding models and per­                     particularly for complex intersection curve welds.
+forming path planning in STEP format, while Tavares et al. [27] com­               (4) Real-Time Tracking of Welds: Based on the registration results
+bined BIM and Synthetic Aperture Radar (SAR) to develop a                              from the model and point clouds, extracted weld information is
+collaborative welding system, effectively improving welding quality.                   converted into the robot base coordinate system as the initial
+However, existing path planning methods still face limitations in                      welding path. The laser vision sensor then guides real-time
+handling complex welding tasks, requiring further research and                         tracking and correction of the welding path.
+improvement [28].
+    The teaching-playback mode is simple and easy to implement but                  The remainder of this paper is organized as follows: Section 2 in­
+requires human intervention and lacks flexibility, especially in welding         troduces the composition and system framework of the hardware
+
+
+                                                                             2
+T. Li et al.                                                                                                                                Measurement 253 (2025) 117587
+
+
+                                                                                       Table 2
+                                                                                       The characteristics of laser vision sensors.
+                                                                                        Case                     Parameter                                  Value
+
+                                                                                        1                        Optimal viewing distance                   127.5 mm
+                                                                                        2                        Depth                                      117 mm
+                                                                                        3                        Line-of-sight range                        91–218 mm
+                                                                                        4                        Frame rate                                 450 fps
+
+
+
+
+                    Fig. 2. 3D camera structure drawing.
+
+
+Table 1
+The characteristics of 3D camera.
+  Case           Parameter                            Value
+
+  1              Working principle                    Binocular structured light
+  2              Optimum working distance             350 ± 200 mm
+  3              Maximum working distance             700 mm
+  4              Typical acquisition time (s)         0.8–1.3 s
+  5              Resolution                           1280 × 1024
+  6              Repeat accuracy                      ±0.1 mm
+
+
+
+
+                                                                                                 Fig. 4. Complex intersection curve structural parts model.
+
+
+                                                                                       detailed in Table 1. Fig. 3 depicts the schematic of the laser vision
+                                                                                       sensor, which consists of an industrial camera and a line laser generator.
+                                                                                       The line laser generator projects a laser line, while the industrial camera
+                                                                                       captures image data. Required weld feature information is extracted
+                                                                                       through subsequent data processing. Table 2 provides the parameters of
+                                                                                       the laser vision sensor.
+
+                                                                                       2.2. Experiment model
+                Fig. 3. The principle of laser vision sensors.
+                                                                                           As shown in Fig. 4, this paper uses a complex intersection curve as
+platform. Section 3 discusses BIM-based weld feature extraction and                    the research model. The weld at the complex intersection curve exhibits
+point cloud registration. Section 4 covers welding trajectory planning                 characteristics of a spatial arc curve, and its welding quality directly
+and seam tracking. Section 5 presents the experimental results and                     influences the stability and reliability of the final industrial product.
+analysis, Section 6 describes the conclusion of this paper.                            During the production process, the welded workpiece typically un­
+                                                                                       dergoes two welding stages. The first weld is primarily intended to fix
+2. The hardware system platform and method framework                                   the position and is usually performed through manual spot welding,
+                                                                                       which is not the focus of this article [7]. The second welding stage in­
+2.1. The hardware system platform                                                      volves precision welding, and the quality of this weld is critical to the
+                                                                                       overall quality of the final product. Therefore, the core problem to be
+    Fig. 1 shows the hardware system platform, primarily consisting of a               solved in this paper is to realize the robot automatic welding of this
+welding motion control system centered around a robotic arm, com­                      welding stage.
+plemented by a 3D vision system that includes a structured light camera                    The proposed method in this study is applicable to the straight and
+and a laser vision sensor. The schematic diagram of the 3D camera is                   curved weld types in existing robot welding. The primary research
+presented in Fig. 2, which comprises an infrared camera, an RGB cam­                   objective of this study is to address the automation of complex inter­
+era, and a structured light camera. This system employs raster structured              section curve welding tasks, particularly for intersection workpiece
+light scanning and reconstructs point cloud data using a binocular image               types. These welds typically involve complex 3D curves and multi-
+recovery algorithm. The specific parameters of the 3D camera are                       degree-of-freedom welding trajectories, posing significant challenges
+
+                                                                                   3
+T. Li et al.                                                                                                                   Measurement 253 (2025) 117587
+
+
+                                                                                   (2) 3D reconstruction and point cloud preprocessing: The robotic
+                                                                                       arm is equipped with a 3D camera to reconstruct the welding
+                                                                                       operation scene from various positions and orientations, followed
+                                                                                       by preprocessing of the point cloud data.
+                                                                                   (3) Point cloud registration: BIM data and point clouds are aligned
+                                                                                       using a registration algorithm that integrates coarse registration
+                                                                                       of pipe axis eigendirection vectors with fine registration using the
+                                                                                       Iterative Closest Point (ICP) method for point-to-surface
+                                                                                       alignment.
+                                                                                   (4) Welding trajectory planning: Leveraging the geometric infor­
+                                                                                       mation from the BIM model, an improved dihedral angular
+                                                                                       structure method is employed for welding trajectory planning
+                                                                                       [2], optimizing the orientation of the welding torch for the three-
+                                                                                       dimensional curve weld task.
+                                                                                   (5) Weld tracking: Taking into account the errors generated during
+                                                                                       processing and assembly, the initial welding path directs the laser
+                                                                                       vision sensor to track and correct the weld in real time.
+
+                                                                                 3. BIM-based weld feature extraction and point cloud
+                                                                                 registration
+
+                      Fig. 5. The method framework.                              3.1. Weld feature extraction
+
+for traditional welding methods. The focus of this study is to develop an        3.1.1. BIM file parsing
+automated robotic welding technology that can autonomously recognize                 In this article, Tekla Structures (TS) software serves as the primary
+and track complex welds, combining path planning, machine vision,                tool for processing CAD and BIM information. Utilizing the processing
+BIM, and real-time tracking systems to significantly improve welding             and assembly drawings of the welded workpiece, a BIM model is
+quality and efficiency.                                                          established through TS, with weld seam information incorporated based
+                                                                                 on the processing drawings. Subsequently, the model file is converted
+2.3. System framework                                                            into an IFC format data file using the built-in IFC export function of TS
+                                                                                 software. The IFC file is a STEP-based physical format that not only
+    Fig. 5 shows the system framework of this paper, which is organized          encapsulates the CAD data from the BIM model but also includes
+into three main components: the vision-based part, the BIM-based part,           extensive meta-information, such as spatial layout and detailed de­
+and the vision-BIM interaction part. The framework involves the                  scriptions of the welded components. According to the IFC standard,
+following steps:                                                                 each functional layer consists of distinct modules, ensuring information
+                                                                                 within the modules to remain independent. To facilitate the extraction
+    (1) IFC file analysis: The process begins with exporting the Industry        of weld feature information, this paper employs the IfcOpenShell-
+        Foundation Classes (IFC) file from the BIM model of the work­            Python toolkit, an open-source library tailored for software developers
+        piece to be welded, followed by analysis to extract the relevant         and advanced BIM users working with IFC. Building on this foundation,
+        weld information.                                                        we develop a weld extraction algorithm capable of accurately parsing
+
+
+
+
+                                               Fig. 6. Description of component position information in IFC.
+
+                                                                             4
+T. Li et al.                                                                                                                             Measurement 253 (2025) 117587
+
+
+and calculating key information for all weld features from the IFC file.
+This includes weld coordinates, weld types, chamfer dimensions,
+component shape sizes, and coordinate system positions.
+
+3.1.2. BIM weld feature extraction
+    We develop a weld feature information extraction algorithm based
+on IFC files, leveraging the advantages of BIM technology to accurately
+retrieve corresponding component geometry, position and orientation
+information. To achieve this functionality, it is essential to parse the
+ObjectPlacement and Representation attributes of components in the
+IFC files according to the established rules and standards for component                            Fig. 7. Complex intersection curve weld points.
+positioning. As a neutral data exchange standard, the IFC file format is
+not reliant on any specific software platform. Upon analyzing the IFC
+file, we identified the entity name IFCFASTENER as the unique identifier
+for fasteners, indicating that a component is connected to or interacts
+with other components. The attribute WELD denotes the welded
+connector, allowing us to extract relevant weld seam information from
+the IFCFASTENER entity. This extracted information can subsequently
+guide the robotic welding process.
+    The rules for describing the location information of components
+according to the IFC standard are illustrated in Fig. 6. The Object­
+Placement property defines the spatial positioning of the component.
+The IfcLocalPlacement entity establishes a local coordinate system
+representation based on a relative coordinate system. The Placemen­                                             Fig. 8. Curved weld points.
+tRelTo property of the IfcLocalPlacement entity represents the hierar­
+chical nesting method used to form the relative coordinate system,
+thereby constructing the spatial relationship between the components.
+    This article focuses primarily on building elements such as columns,
+plates and tubes. The IfcBuildingStorey entity serves as a reference for
+the relative coordinate system, with its coordinate system being derived
+from the IfcBuilding entity, which is defined within the global coordi­
+nate system established by the IfcSite entity. The IfcSite entity defines
+the overarching global coordinate system for the entire project, without
+a reference coordinate system of its own. The IfcLocalPlacement refer­
+ences an IfcAxis2Placement3D entity through its RelativePlacement
+property, which describes a local coordinate system relative to another
+coordinate system. Within this context, the Location property specifies                                         Fig. 9. Straight weld points.
+the origin coordinates, the Axis property indicates the direction of the Z-
+axis, and the RefDirection property defines the direction of the X-axis.
+                                                                                   (IFCFASTENER) to the global coordinate system of the BIM model. By
+The direction of the Y-axis can then be calculated based on the orien­
+                                                                                   applying these transformation matrices, all the weld seam coordinates
+tations of the X and Z-axis. When multiple reference layers exist in the           p
+                                                                                     M defined by the IfcCartesianPointList3D in the IFCFASTENER object
+project file, each containing nested local coordinate systems, a series of
+                                                                                   can be transformed from their respective local coordinate systems to the
+4 × 4 transformation matrix TIFC are constructed through layer-by-layer
+                                                                                   global coordinate system of the BIM model.
+queries. These matrix are then recursively multiplied to ultimately
+                                                                                      Finally, the coordinates of all the weld points p MB in the global co­
+calculate the absolute coordinate system position of the target compo­
+                                                                                   ordinate system of the weld workpiece BIM model are obtained, as
+nent, IFCFASTENER within the BIM coordinate system.
+                                                                                   shown in Fig. 7, representing the complex intersection curve weld
+    As an example, for the research model of the complex intersection
+                                                                                   points.
+curve model in this study, the weld seam feature extraction algorithm
+first reads the IFC file of the BIM model. It then searches for and extracts       TIFC = TIFC1 ⋅TIFC2 ⋅TIFC3                                                     (1)
+all entities named IFCFASTENER (which represent weld points) in the
+file. Each object corresponds to an IfcPolygonalFaceSet property. Ac­
+                                                                                   p
+                                                                                       MB = TIFC ⋅ p M                                                            (2)
+cording to the IFC standard [32], IfcPolygonalFaceSet is a geometric                   In Eqs. (2), MB represents the coordinate arrangement matrix of all
+                                                                                                         p
+representation entity used to define a set of polygonal faces. It references       weld points within the global coordinate system of the BIM model, while
+the IfcCartesianPointList3D entity through its Coordinates attribute. The          p
+                                                                                     M represents the coordinate expansion matrix of all 3D coordinate
+IfcCartesianPointList3D entity is specifically used to define a list of 3D         points defined in IfcCartesianPointList3D.
+coordinate points, containing an array of 3D points (x, y, z), which are               As shown in Fig. 7, the complex intersection curve weld feature
+the discrete vertex coordinates of the weld seam entities. Next, based on          points are extracted using the weld feature extraction algorithm pro­
+the nested reference relationships shown in Fig. 6, all IfcCarte­                  posed in the previous section. Furthermore, this method is capable of
+sianPointList3D entities for the weld seams are traversed to obtain the            extracting various types of welds, including curved and straight welds,
+coordinates of each weld point p M. The IFC file adopts a three-layer              as shown in Fig. 8 and Fig. 9.
+nested local coordinate system structure. In Eqs. (1), three trans­
+formation matrices, TIFC1 , TIFC2 and TIFC3 are defined. These matrices
+represent the transformation of the weld point coordinates from each               3.2. Point cloud construction and preprocessing
+local coordinate system to the next higher-level coordinate system.
+Together, these transformation matrices form the transformation matrix             3.2.1. Model point cloud construction and preprocessing
+TIFC that maps from the coordinate system of the target object                        To ensure that the complex intersection curve workpiece maintains
+
+                                                                               5
+T. Li et al.                                                                                                                             Measurement 253 (2025) 117587
+
+
+                                                                                      the transformation relationship between the two point clouds can be
+                                                                                      expressed as:
+                                                                                      Mqi = pi                                                               (3)
+                                                                                                                                                            [  ]
+                                                                                                                                                         R t
+                                                                                          In this context, the coordinate transformation matrix M =
+                                                                                                                                                         0 1
+                                                                                      represents a 3 × 3 rotation matrix, while t denotes a 3 × 1 displacement
+                                                                                                        { }Nq
+                     Fig. 10. Point cloud preprocessing.
+                                                                                      vector. Let Qʹ = qʹi i=1  correspond to the correct spatial orientation of
+                                                                                      the measured point cloud Q within the coordinate system P. The trans­
+                                                                                      formation relationship between Q and Qʹ is defined as Mqi = qʹi . By
+an accurate relative spatial attitude during actual operation, it is
+                                                                                      applying the coordinate transformation matrix M, the orientation of the
+essential to construct a standard model that meets the design re­
+                                                                                      measured point cloud Q can be adjusted to align its relative spatial
+quirements as a benchmark. We convert IFC format files to STEP format
+                                                                                      attitude with that of the model point cloud P. Consequently, the objec­
+files; however, STEP format models are not in point cloud format and
+                                                                                      tive of point cloud registration is to compute a transformation matrix M
+therefore cannot be directly used for point cloud registration. To address
+                                                                                      that maps the measured point cloud to the model point cloud.
+this, point cloud processing software is employed to convert the CAD
+model in STEP format into a point cloud file in Point Cloud Data (PCD)
+format. This is achieved by generating random points on the surface of                3.3. Point cloud registration based on pipe axis features
+the model to create a point cloud representation. We denote the
+                                               N                                         The point cloud registration process consists of two stages: coarse
+generated model point cloud as P = {pi }i=1 p
+                                              ,with Np representing the
+                                                                                      registration and fine registration. Coarse registration is intended to
+total number of points in the point cloud, ensuring that the point cloud
+                                                                                      preliminarily align the two point clouds, using the resulting trans­
+data accurately reflects the geometry of the model.
+                                                                                      formation matrix as the initial estimate for subsequent fine registration.
+3.2.2. Measured point cloud construction and preprocessing
+                                                                                      3.3.1. Coarse registration
+    In this paper, a 3D camera is employed to acquire point cloud data.
+                                                                                          Several methods exist for coarsely registering the measured point
+First, the camera is calibrated in relation to the robot’s Eye-In-Hand
+                                                                                      cloud Q to the model point cloud P. A traditional approach involves
+calibration, and then the 3D point cloud data of the complex intersec­
+                                                                                      manually selecting feature points, while another commonly used
+tion curve workpiece is collected. Due to the complex spatial structure of
+                                                                                      method is principal component analysis (PCA). However, PCA is highly
+the complex intersection curve and the camera’s field of view, point
+                                                                                      sensitive to outliers. To enhance the accuracy and efficiency of coarse
+cloud data is captured from both the front (the side closest to the robotic
+                                                                                      registration, this paper proposes a method based on the characteristics
+arm) and the back of the complex intersection curve workpiece at the
+                                                                                      of the direction vector of the pipe axis. This method consists of two steps:
+optimal shooting distance of the 3D camera, as shown in Fig. 10(a) with
+                                                                                      first, a cylinder model is fitted to the segmented point cloud by applying
+red and blue point clouds. During data acquisition, it is inevitable that
+                                                                                      the cylinder equation, which allows for the extraction of the direction
+background elements, including people and objects, are also captured.
+                                                                                      vector of the pipe axis. This direction vector is then used to compute the
+Additionally, environmental interference and operational factors intro­
+                                                                                      optimal rotation matrix between the two point clouds. Next, the trans­
+duce numerous noise points and outliers in the point cloud data,
+                                                                                      lation vector is then calculated using the complex intersection curve of
+necessitating further preprocessing. To ensure high initial point cloud
+                                                                                      the lines where the direction vectors of the two axes in the intersecting
+quality for subsequent registration, it is essential to filter out this noise.
+                                                                                      line point cloud are located, as shown in Fig. 11.
+This paper utilizes conditional filtering to define the positional range of
+                                                                                          The proposed method is divided into five steps:
+the workpiece, thereby eliminating redundant background interference,
+                                                                                          Step 1: Voxel Meshing: The point cloud space is divided into uniform
+as shown in Fig. 10(b). Subsequently, statistical filtering is applied to
+                                                                                      three-dimensional grids, retaining a representative point from each grid
+refine the point cloud data, resulting in the measured point cloud,
+                     N                                                                while discarding the other points, thereby simplifying the data and
+denoted as Q = {qi }i=1
+                      q
+                        , with Nq representing the number of points in the            reducing computational complexity. In this method, to reduce the
+dataset. The final measured point cloud retains a number of points that               computational load and complexity of the point cloud data while pre­
+closely matches that of the model point cloud, as depicted in Fig. 10(c),             serving its geometric features, the entire point cloud is divided into n ×
+which illustrates the preprocessed point cloud data.                                  n × n voxel grid, where n = 5 in this study. This step performs down-
+                                                                                      sampling by replacing the original points with representative points
+3.2.3. Calculate the coordinate transformation matrix                                 from each voxel, effectively reducing noise.
+   In order to registration the model point cloud P and the measured                      Step 2: Normal Estimation: The normal vectors of the measured
+point cloud Q into the same coordinate system, the coordinate transfer                point cloud Q are estimated using a K-dimensional tree (Kd-tree) search
+matrix M from Q to P is calculated from the point cloud registration, and             method, which calculates the normal direction for each point. In this
+
+
+
+
+                      Fig. 11. The process of coarse registration: (a) calculate the best rotation matrix; (b) find the best translation vector.
+
+                                                                                  6
+T. Li et al.                                                                                                                                                     Measurement 253 (2025) 117587
+
+
+context, the model point cloud P originates from the transformation of                                    ⎛           ⎞⎛            ⎞T
+the BIM model, for which normal vector information is already                                                  ∑1 2         ∑1 2
+                                                                                                          ⎝V          ⎠⎝V           ⎠ , according to Ref. [29], for any positive definite
+                                                                                                                  /             /
+
+available.
+    Step 3: Cylindrical Model Detection and Extraction: The Sample                                        matrix AAT and orthogonal matrix B, the following equation holds:
+Consensus (SAC) segmentation algorithm from the Point Cloud Library                                            (   )      (     )
+(PCL), particularly the SAC Segmentation from Normals method, is                                          trace AAT ⩾trace BAAT                                             (8)
+employed to detect and extract cylindrical shapes from both the
+                                                                                                             For any orthogonal matrix B trace(XH)⩾trace(BXH), B and X are
+measured point clouds Q and model point clouds P. Given that the
+                                                                                                          orthogonal matrix.
+research object comprises two cylinders, the cyclic fitting method is
+applied to each cylinder separately, storing their model coefficients,                                    Ro = X = VUT                                                                        (9)
+including the direction vector information of the axes. The corre­
+                                                                                                             When trace(RH) reaches its maximum value, Ro = VUT becomes the
+sponding measured point clouds A = {αi }Ni=1 and model point clouds B =
+                                                                                                          desired rotation matrix. We define the optimal translation vector as the
+{βi }Ni=1 are represented as axisA1、axisA2 and axisB1、axisB2 in Fig. 11.                                  vector connecting the intersection points of the lines along which the
+The positive direction of each axis is determined by comparing the angle                                  direction vectors of the two axes are situated. Let Point1 and Point2
+between the vector extending from the cylinder’s centroid to the                                          represent the intersection points of the two point clouds to be aligned.
+centroid of the cylindrical surface and the axis direction vector.                                        Thus, the optimal translation vector t can be expressed as:
+    Step 4: Intersection Calculation: With the axis direction vector in­
+formation from both point clouds, the intersection points of the two                                      t = O1 − Ro O2                                                                    (10)
+direction vectors are identified. This step first verifies the existence of at                                O1 and O2 represent the coordinates Point1 and Point2 of the inter­
+least two cylindrical fitting results. If found, the direction vectors and                                section points, respectively, with Ro being the rotation matrix calculated
+points on the lines of these cylinders are extracted, and the coordinates                                 previously. At this stage, the initial coordinate transformation matrix Mo
+of their intersection are computed using geometric methods.                                               between the model point cloud and the measured point cloud has been
+    Step 5: Calculation of the Optimal Transformation Matrix: The                                         established through coarse registration.
+optimal rotation matrix is calculated based on the axis direction vectors                                       [       ]
+obtained from the model and measured point clouds in the previous                                                 Ro to
+                                                                                                          Mo =                                                                  (11)
+steps. Using singular value decomposition (SVD) on the given set of axis                                          O 1
+direction vectors, the optimal rotation matrix between the two coordi­                                       In summary, the details of the initial point cloud allocation algorithm
+nate systems is derived. Subsequently, the translation vector is                                          based on the direction vector of the pipeline axis are as follows:
+computed using the coordinates of the intersection points after rotation,                                  Algorithm 1 Finding the rotation matrix R and transformation matrix T when the
+facilitating preliminary registration of the point clouds.                                                 correspondence between direction vectors is unknown.
+    Assuming that the axis direction vectors in the two point clouds
+                                                                                                           Input: Vector set A = {αi }Ni=1 , Vector set B = {βi }Ni=1 , Point1,Point2
+correspond, the objective is to determine a rotation matrix Ro that aligns
+                                                                                                             Output: Rotation matrix R and Transformation matrix T1: Initialize matrix H to a
+all the corresponding direction vectors. Specifically, we aim to find the                                    zero matrix
+rotation matrix that minimizes the sum of distances between the axis                                         2: for i ≤ 1 to |A|
+direction vectors. The registration error function E quantifies the                                          3: H ⇐ H + βi * αi^T
+                                                                                                             4: end for
+registration error between the axial direction vectors of the two point
+                                                                                                             5: Perform SVD decomposition of H to obtain U and V
+clouds, as shown in Eqs. (4):                                                                                6: R ⇐ V * U^T
+      n
+      ∑                                                                                                      7: if det(R) < 0 then
+E=          ‖αi − Ro βi ‖2                                                                      (4)          8: Adjust the sign of the third column of V
+        i                                                                                                    9: R ⇐ V * U^T
+                                                                                                             10: end if
+    αi is the axial direction vector of the measured point cloud, βi is the                                  11: Compute the translation vector T ⇐ point1 − R * point2
+axial direction vector of the model point cloud, and Ro is the rotation                                      12: Construct the transformation matrix transform: The top-left 3x3 submatrix is R,
+                                                                                                             the top-right 3x1 submatrix is T, and the bottom row is [0, 0, 0, 1]
+matrix. This formula serves as a simplified expression of the ICP error
+                                                                                                             13: Return: R and T
+function and can be solved using a similar approach. The proof is as
+follows:
+      n                            n
+                                                                                                          3.3.2. Fine registration
+      ∑                            ∑
+E=          ‖αi − Ro βi ‖2 =               (αi − Ro βi )T (αi − Ro βi )                                       Through coarse registration, we can obtain the initial transformation
+        i                          i                                                                      matrix between the model point cloud P and the measured point cloud
+      n
+      ∑ (                                      )                                                          Q. However, significant deviations in distance and angle remain, making
+  =            αTi αi + βTi βi − 2αTi Ro βi                                                     (5)       the registration accuracy insufficient for welding applications. There­
+        i
+                                                                                                          fore, further refinement through precision registration is necessary.
+    To achieve the minimum value of E, we need to maximize F =                                            Among various point cloud fine registration algorithms, the ICP algo­
+∑n T
+   i αi Ro βi , noting that the trace of the matrix is equal to itself. This re­                          rithm proposed by Besl et al. [30] stands out as a classic method. This
+ceives to the following equation:                                                                         algorithm identifies the nearest matching point pairs between two point
+        n
+                           (
+                              n
+                                         )       (
+                                                     n
+                                                                )                                         clouds and applies a rigid transformation to minimize the error. The
+      ∑                      ∑                     ∑
+F=          T
+           αi Ro βi = trace        T
+                                 αi Ro βi = trace           T
+                                                        Ro αi βi = trace(Ro H)                            convergence speed and final position of the algorithm depend heavily on
+        i                              i                               i                                  the accuracy of the matched point pairs, which is largely influenced by
+                                                     n
+                                                     ∑                                                    the initial spatial relationship between the two point clouds. Poor initial
+                                               H=          αTi βi                                         alignment can lead to inaccurate matches, negatively affecting conver­
+                                                       i
+                                                                                                          gence speed and potentially trapping the algorithm in a local optimum,
+                                                                                                (6)       preventing it from reaching a global solution. Consequently, after coarse
+ The SVD of H is broken down as:                                                                          registration, we employ an improved Point-to-Plane ICP algorithm,
+    ∑                                                                                                     which converges more rapidly than traditional point-to-point methods
+H=U    VT                                                                                       (7)       [31]. While the traditional ICP algorithm uses the minimum distance
+                                                                            ∑              ∑              between corresponding points as its registration criterion, the Point-to-
+     Let        X =        VUT ,           then      XH =           VUT U       VT =   V       VT =
+
+                                                                                                      7
+T. Li et al.                                                                                                                      Measurement 253 (2025) 117587
+
+
+                                                                                                       ∑( (              ) )2
+                                                                                    Mopt = argminMf           Mf ⋅pi − qi ⋅ni                             (12)
+                                                                                                        i
+
+
+                                                                                    Mopt and MF are the 4 × 4 rigid transformation Matrix.
+                                                                                        The target matrix Mf for fine registration is determined by using the
+                                                                                    initial coordinate transformation matrix Mo , obtained from coarse
+                                                                                    registration, as the starting point for the ICP algorithm. The final total
+                                                                                    registration matrix can then be expressed as M = Mf ⋅Mo .
+                                                                                        The final registration matrix in Eq. (13) is:
+                                                                                           ⎡                                                      ⎤
+                                                                                              0.978845       0.191587     0.071808       201.204
+                                                                                           ⎢ - 0.199318 0.972156          0.123232 - 7.19775 ⎥
+               Fig. 12. Point-to-plane error between two surfaces.                  Mf = ⎢                                                        ⎥      (13)
+                                                                                           ⎣ - 0.046199 - 0.134938 0.989776             - 140.208 ⎦
+                                                                                                  0              0            0             1
+
+                                                                                       The coarse registration matrix in Eq. (14) is:
+                                                                                         ⎡                                                      ⎤
+                                                                                            0.181543      - 0.04678     - 0.98227     231.474
+                                                                                         ⎢ - 0.971817 - 0.16128         - 0.17193     - 964.591 ⎥
+                                                                                    Mo = ⎢
+                                                                                         ⎣ - 0.150378 0.985799
+                                                                                                                                                ⎥         (14)
+                                                                                                                       - 0.074741      - 231.43 ⎦
+                                                                                                0             0             0             1
+
+                                                                                     The total registration matrix in Eq. (15) is:
+                                                                                      ⎡                                                          ⎤
+                                                                                         - 0.019284 - 0.005901 - 0.999797               226.359
+                                                                                      ⎢ - 0.999473 - 0.025983          0.019431        - 1019.59 ⎥
+                                                                                    M=⎢
+                                                                                      ⎣ - 0.026092 0.999645
+                                                                                                                                                 ⎥        (15)
+                                                                                                                      - 0.005396       - 249.806 ⎦
+                                                                                              0             0              0               1
+
+                                                                                    4. Weld trajectory planning and weld tracking
+
+                                                                                    4.1. Weld trajectory planning
+
+                                                                                        Using the proposed weld feature extraction algorithm, we obtain all
+                                                                                    weld point coordinates p MB in the model coordinate system, as well as
+                                                                                    the registration matrix M that registration the model point cloud to the
+                                                                                    measured point cloud. Consequently, the coordinate transformation
+               Fig. 13. The weld points in measured point cloud.
+                                                                                    matrix p MR for all weld coordinate points in the base coordinate system
+                                                                                    of the manipulator can be expressed as:
+Plane ICP minimizes the sum of the squared distances from points in the
+source point cloud to the tangent planes of the corresponding points in
+                                                                                    p
+                                                                                        MR = M⋅ p MB                                                      (16)
+the target point cloud, as shown in Fig. 12.                                            Fig. 13 shows the results of mapping the calculated coordinate points
+                              (              )T
+   Specifically, let pi = pix , piy , piz , 1 be a point in the model point         onto the measured point cloud. The green points represent the weld path
+            (                  )T                                                   points, which are utilized to generate linear interpolation instructions
+cloud, qi = qix , qiy , qiz , 1   be the corresponding target point in the          for the robot based on specific rules. Subsequently, by transmitting the
+                                        (           )T                              job file to the robot controller, the robot can be directed to execute the
+measured point cloud, and ni = nix , niy , niz , 1 be the unit normal
+                                                                                    welding path trajectory.
+vector at point qi . The objective of each iteration of the ICP algorithm is
+                                                                                        Different from the conventional linear weld welding planning task,
+to minimize Mopt the following expression:
+                                                                                    the complex intersection curve welding task cannot evade obstacles by
+
+
+
+
+                                                          Fig. 14. The diagram of welding torch posture.
+
+                                                                                8
+T. Li et al.                                                                                                                        Measurement 253 (2025) 117587
+
+
+merely adjusting the position of waypoints due to its complex three-
+dimensional curve variations. Instead, obstacle avoidance requires
+adjusting the torch attitude at each waypoint. To address this, the atti­
+tude of the welding torch is utilized as a decision variable to construct a
+weld coordinate system, as shown in Fig. 14(a), where {OH : XH , YH , ZH }
+represents the weld coordinate system and {OG : XG , YG , ZG } represents
+the torch coordinate system.
+    In Fig. 14(b), the coordinates of any one weld point OH on the
+complex intersection curve can be derived from Eqs. (16), where l1 and
+l2 represent the intersection lines of the main pipe and the branch pipe,
+and weld point OH . The plane formed by these two intersecting lines is
+referred to as the normal vector plane.                                                           Fig. 15. The welding path and attitude diagram.
+    In addition to the coordinates of the weld point, it is essential to
+consider the projection angle θ of this weld points OH on XH OH YH planes.
+                                                                                         ⎡                      ⎤
+This variable represents the angle θ at which the weld curve is projected                  xXG   xYG   xZG   xp
+onto plane XH OH YH and can range from 0 to 2π . Each point on a complex                 ⎢ yXG   yYG   yZG   yp ⎥
+                                                                                    TG = ⎣
+                                                                                         ⎢                      ⎥                                           (22)
+intersection curve can be uniquely determined by this projection angle                     zXG   zYG   zZG   zp ⎦
+θ.                                                                                          0     0     0    1
+     n1 and ̅→
+    ̅→       n2 are the unit normal vectors of normal plane 1 and normal                The specific results of the welding path and welding torch orienta­
+plane 2 at weld point OH . The angle φ between normal plane 1 and                   tion are presented in Fig. 15. The green points represent the weld path
+normal plane 2, referred to as the weld angle, can be expressed as the              points, while the blue line indicates the axis of the welding torch
+dihedral angle, which is defined as follows:                                        ZH − axis. Finally, the Euler angles representing the welding torch’s
+                                                                                    orientation are calculated using the pose homogeneous matrix TG at the
+φ = π − arccos( ̅→
+                n1 ⋅ ̅→
+                      n2 )                                              (17)
+                                                                                    current weld point.
+    The unit normal vector from the weld point to the main pipe is:
+                       ⎡ ⎤
+                         x                                                          4.2. Weld trackings
+           1
+ n1 = √̅̅̅̅̅̅̅̅̅̅̅̅̅̅̅ ⎣ 0 ⎦
+̅→                                                                (18)
+        x2 + z2 z
+                                                                                        Considering that there is a deviation between the actual workpiece
+    x and z are the coordinate values of the weld coordinate point,                 and the model, at the same time, there is a cumulative error in point
+respectively.                                                                       cloud reconstruction and point cloud registration, which will cause the
+    The unit normals from the weld point to the branch pipe are:                    initial welding trajectory to deviate from the generated welding trajec­
+       ⎡      ⎤                                                                     tory, so it is necessary to accurately locate the weld again. Compared to
+         cosθ                                                                       3D point clouds, feature point extraction based on laser vision sensors is
+̅→
+ n2 = sinθ ⎦
+       ⎣                                                         (19)
+                                                                                    easier to handle. However, directly using the laser vision sensor-based
+          0
+                                                                                    method for feature point extraction requires an initial trajectory to
+    The optimal welding effect is achieved when the direction of the                guide the laser vision sensor in identifying and extracting the weld seam
+torch aligns with the bisector of the weld angle. Selecting the angular             feature points. Therefore, in this paper, the weld seam features extracted
+bisector of dihedral angle φ as the centerline for the robotic welding              using BIM and the welding trajectory and torch posture generated after
+torch ensures that the distance from the welding torch to both sides of             3D point cloud registration, as discussed in the previous section, are
+the weld is equal. This approach minimizes the risk of collision between            used as the initial trajectory to guide the laser vision sensor in weld seam
+the welding torch and the pipe, facilitating even heating of the weld pool          tracking. In certain complex geometries or when the position of the
+and promoting a well-formed weld seam.                                              welding workpiece changes, laser vision sensors may encounter occlu­
+    As shown in Fig. 14b, the axis of the welding torch ZH − axis is parallel       sion issues. For welding geometric regions that cannot be covered by the
+to the bisector of the dihedral angle φ and points outward from the weld.           laser vision sensor, our algorithm first integrates the weld positions from
+The tangent of the weld, formed by the XH − axis and the complex                    the BIM model to calculate the optimal welding posture, as shown in
+intersection curve at weld point OH , aligns in the same direction. The             Fig. 14. Additionally, the algorithm can leverage data from the
+orientation of YH − axis is established using the right-hand rule.                  completed weld tracking process to predict the occluded areas.
+    The weld coordinate system {OH } is constructed as follows:                         Specifically, the algorithm selects the bisector of the dihedral angle
+⎧          ̅→                                                                       φ, based on the previously computed weld points and welding gun
+⎪           n1 × ̅→n2                                                               posture from the BIM model, as the centerline for the robot’s welding
+⎪
+⎪  XH = ̅→ ̅→
+⎪
+⎪
+⎪
+⎨        ‖  n 1 ×  n2 ‖                                                             gun. This minimizes the risk of collisions while ensuring that the laser
+     YH = ZH × XH                                                       (20)        vision sensor remains within its optimal working field of view.
+⎪
+⎪
+⎪
+⎪          ̅→
+            n   + ̅→
+                  n                                                                 Furthermore, by analyzing the positions, angles, and continuity of
+⎪            1      2
+⎩ ZH = ̅→
+⎪                                                                                   neighboring known points along the welding trajectory, the algorithm
+         ‖ n + ̅→
+               1  n ‖
+                   2
+                                                                                    infers the general shape and location of the occluded regions. In addi­
+     The weld torch coordinate system {OG } is constructed as follows:              tion, the algorithm incorporates structural information from the BIM
+⎧                                                                                   model to further refine the prediction, ensuring that the inferred geo­
+⎨   XG = XH
+                                                                                    metric data aligns closely with the actual welding trajectory.
+  YG = ZG × XG                                                          (21)
+⎩                                                                                       In this paper, we utilize a laser vision sensor to guide the robotic arm
+   ZG = − ZH
+                                                                                    in tracking the generated welding trajectory and torch orientation as the
+   The coordinates of all extracted weld points are substituted into Eqs.           initial path. By preprocessing the images obtained from the laser vision
+(18), (19), (20) and (21) to obtain the pose homogeneous matrix TG of               sensor, through laser fringe refinement and weld feature point extrac­
+weld points on the complex intersection curve.                                      tion, we derive precise weld information. This data is then aligned with
+                                                                                    the coordinate calibration to convert it to the robot base coordinate
+                                                                                    system, enabling real-time weld tracking and pose compensation during
+
+                                                                                9
+T. Li et al.                                                                                                                        Measurement 253 (2025) 117587
+
+
+                                                                                      the welding process. The experimental workflow is shows in Fig. 16.
+
+                                                                                      5. Experimental results and analysis
+
+                                                                                      5.1. Method experimental results
+
+                                                                                          Fig. 17 shows the build experiment platform to verify the proposed
+                                                                                      method. while Fig. 18 presents the experimental results of the extracted
+                                                                                      initial weld path. In these results, the green points represent the weld
+                                                                                      points, and the blue line indicates the Z-axis direction of the welding
+                                                                                      torch. We analyze these results to assess the robustness of the proposed
+                                                                                      welding path extraction method.
+
+                                                                                      5.2. Method efficiency analysis
+
+                                                                                         Run-time is a critical metric for evaluating the performance of a
+                                                                                      method, especially in industrial production where high welding effi­
+                                                                                      ciency is required. To comprehensively assess the efficiency of the
+                                                                                      method proposed in this paper, we recorded the average run-time on a
+                                                                                      computer with an i5 CPU and 16 GB of RAM, as shown in Table 3. For
+                                                                                      the welding trajectory planning of complex intersection curve welds, the
+                                                                                      entire process takes approximately 6 s, with point cloud acquisition and
+                                                                                      registration taking 4 s, accounting for about 80 % of the total time. The
+                                                                                      precise registration process requires gradual optimization of all the
+                                                                                      points in the point cloud, which involves substantial computation.
+                                                                                      Multi-threading, parallel computing, or distributed computing frame­
+               Fig. 16. Laser vision sensor weld seam tracking.
+                                                                                      works can be employed to distribute the computational tasks and
+                                                                                      improve efficiency. The BIM welding feature extraction and trajectory
+                                                                                      planning algorithms, which process key welding feature information
+                                                                                      with relatively fewer data, consume less than 2 s on average.
+                                                                                         Based on this data, the efficiency of the proposed method meets the
+                                                                                      requirements of most industrial production applications. While ensuring
+                                                                                      computational efficiency, the method maintains relatively low hardware
+                                                                                      costs, ensuring its feasibility and economic viability in industrial pro­
+                                                                                      duction. To further improve efficiency, enhancements in hardware and
+                                                                                      algorithms can provide significant improvements. By adopting a higher-
+                                                                                      spec industrial computer, GPU-accelerated point cloud registration, and
+                                                                                      multi-threaded computing, the computation time can be effectively
+
+                                                                                      Table 3
+                                                                                      The method running time.
+                                                                                       Case          Steps                            Average running times (ms)
+
+                                                                                       1             Form a point cloud model         2532
+                                                                                       2             IFC welding seam extraction      364
+                                                                                       3             Point cloud registration         3039
+                     Fig. 17. The experiment platform.                                 4             Welding trajectory planning      503
+                                                                                       5             The whole time                   6438
+
+
+
+
+                                                                  Fig. 18. The experiment results.
+
+                                                                                 10
+T. Li et al.                                                                                                                        Measurement 253 (2025) 117587
+
+
+                                                                                 primarily include the teaching-playback approach and weld seam in­
+                                                                                 formation extraction using 3D camera-acquired point cloud data. To
+                                                                                 validate the proposed method in this study, we compare it against the
+                                                                                 teaching-playback approach and the vision-based robot weld seam
+                                                                                 extraction method described in [7]. This comparison highlights the
+                                                                                 advantages of the proposed method in terms of accuracy, efficiency, and
+                                                                                 stability.
+                                                                                     The teaching-playback approach has significant advantages for
+                                                                                 simple, single welding tasks and small-batch production. However, it
+                                                                                 exhibits clear limitations when applied to high-precision, large-scale
+                                                                                 production and complex workpieces, particularly for 3D curve welding
+                                                                                 tasks. Its accuracy heavily depends on manual operations, and its effi­
+                                                                                 ciency is relatively low, especially in industrial environments requiring
+                Fig. 19. The manual teaching welding path.
+                                                                                 high automation and stability. In contrast, the vision-based robot weld
+                                                                                 seam extraction method described in [7] improves efficiency and ac­
+                                                                                 curacy. However, this approach relies heavily on the precision and
+reduced. We conducted a series of tests on an experimental platform
+                                                                                 quality of point cloud reconstruction, requiring multiple acquisitions
+equipped with an i9 CPU and GeForce RTX 4090 GPU, and the results
+                                                                                 and stitching of point cloud data before welding. This process increases
+showed that the total process time could be reduced to approximately 4
+                                                                                 computational load and error accumulation. Additionally, it does not
+s. Additionally, we considered the computational demands for more
+                                                                                 address issues such as weld path deviation caused by thermal defor­
+complex scenarios. As the size and complexity of the workpieces in­
+                                                                                 mation of the workpiece during welding.
+crease, the computational costs for registration and path planning will
+                                                                                     Unlike the aforementioned methods, the proposed hybrid method
+also rise. Therefore, this method not only demonstrates economic effi­
+                                                                                 effectively integrates vision perception with model geometric informa­
+ciency and high performance in current welding tasks but also shows
+                                                                                 tion by using BIM files as input models to extract weld seam information.
+good scalability, maintaining high real-time performance in more
+                                                                                 A feature-based point cloud registration algorithm is employed to map
+complex industrial scenarios.
+                                                                                 geometric information from the BIM model to actual point cloud data.
+                                                                                 This approach significantly reduces path deviations caused by
+5.3. Method error analysis                                                       machining and assembly errors, achieving an initial weld path planning
+                                                                                 accuracy with an average error of less than 1 mm. Furthermore, the
+    To validate the accuracy of the proposed method, we used the                 proposed method incorporates real-time tracking using a laser vision
+“teaching-playback” method as a reference baseline to test the accuracy.         sensor. The initial weld path guides the laser vision sensor to track the
+The mean error (ME) and root mean squared error (RMSE) in the x ,y,              weld seam, enabling precise acquisition of the 3D geometry of the
+and z directions were calculated. First, we manually taught 30 weld              workpiece surface and weld seam. Real-time tracking ensures accurate
+points uniformly and compared the error with the welding trajectory              weld seam positioning and provides path corrections. This capability is
+fitted curve obtained using the proposed method. The welding path is
+shown in Fig. 19, where the blue line segment represents the welding
+trajectory fitted curve of the proposed method, and the red points               Table 4
+represent the manually taught weld points. The errors between the                The experiment error results.
+manually taught weld points and the welding path obtained by the                  Case            Error(mm)          x                   y               z
+proposed method along the x ,y, and z axes are shown in Fig. 20.
+                                                                                  1               ME                 0.559               0.996           0.784
+    Table 4 displays the experimental error results. As shown in Table 4,         2               RMSE               0.684               0.630           0.576
+the ME between the weld points obtained by the proposed method and
+the manually taught points is less than 1 mm, and the RMSE is less than
+0.7, fully meeting the welding error requirements. Therefore, the
+                                                                                 Table 5
+welding trajectory obtained using the proposed method can completely             The efficiency comparison of the two methods.
+replace the welding trajectory obtained through manual teaching.
+                                                                                  Methods                           Running times                     ME (mm)
+
+                                                                                  Teaching-playback                 8 ± 2 min                         0
+5.4. Comparison analysis                                                          Ref.[7]                           10 ± 2 s                          1.2 ± 0.2
+                                                                                  The paper method                  6±1s                              0.8 ± 0.2
+     Current methods for complex intersection curve weld path planning
+
+
+
+
+                                                   Fig. 20. The schematic diagram of x, y, z axes error.
+
+                                                                            11
+T. Li et al.                                                                                                                    Measurement 253 (2025) 117587
+
+
+
+
+                                                   Fig. 21. Three plane butt straight fillet weld model.
+
+
+particularly beneficial in complex industrial environments, effectively           curve. Therefore, 3D curve welding demands a higher precision robotic
+addressing path deviations and environmental variations while                     control system, more complex algorithm support, and a real-time feed­
+enhancing welding quality and stability. The tracking process is illus­           back mechanism. In contrast, linear welding, with lower technical re­
+trated in Fig. 16, and Table 5 presents a comparison of the running times         quirements, is less challenging. Thus, complex intersection curves
+and mean error (ME) across the three methods.                                     welding is more technically demanding and valuable in practical
+    Currently, research combining BIM and vision technology in the                applications.
+fields of welding and construction assembly is relatively limited. The               However, linear and 2D curve welding trajectory planning can still
+main related works include steel structure welding [27] and construc­             be effectively performed. This experiment demonstrated the generaliz­
+tion assembly scenarios [33]. Reference [27] presents a collaborative             ability of the proposed method and validated its robustness in the
+welding system that automatically coordinates welding tasks based on              welding trajectory planning process for different types of workpieces.
+BIM standards and uses a SAR system for calibration, enabling efficient           We plan to extend this method to a wider range of workpiece types in
+automated welding of butt and fillet welds in steel structure welding             future work.
+scenarios. The projection error can be controlled within 3 mm.
+    However, despite the significant progress made by this system in              6. Conclusion
+steel structure welding, its application range is limited, and it does not
+address high-difficulty welding tasks, such as complex intersection                   This study addresses challenges such as welding path deviation
+curves. In contrast, the method proposed in this study not only effec­            caused by processing and assembly errors and the complexity of teach­
+tively integrates BIM and vision technology but also focuses on solving           ing in complex intersection curve welding tasks. we propose a novel BIM
+the path planning and weld tracking issues in complex intersection curve          and vision-based robotic welding trajectory planning method. Experi­
+welding tasks, demonstrating superior accuracy and robustness.                    mental results show that this method enables seam feature extraction,
+Compared with the above method, a method including the above-                     path planning, and real-time tracking, with welding accuracy main­
+mentioned “Teaching-playback” and the mentioned Reference [7], our                tained within 1 mm. It significantly improves the reliability of robotic
+approach can handle more complex welding paths, especially in com­                welding in complex manufacturing environments. Compared to existing
+plex intersection curve welding tasks, showing enhanced robustness and            methods, the proposed approach offers the following advantages:
+stability.
+                                                                                    (1) Automation: The method achieves automatic welding trajectory
+                                                                                        planning, eliminating the need for manual teaching and complex
+5.5. Generalized verification                                                           programming, significantly enhancing welding efficiency and
+                                                                                        production automation.
+    As shown in Fig. 21, to verify the generalizability of the proposed             (2) Accuracy and Stability: It solves the problem of path deviation
+method, we selected a butt joint linear fillet weld on a three-plane                    due to model and workpiece errors and thermal deformation in
+workpiece as the validation object. The goal was to assess the applica­                 offline programming, ensuring high accuracy and stability during
+bility of the proposed method to common types of welds, rather than                     the welding process.
+focusing on a specific workpiece. The selected weld type is widely used             (3) Robustness: By integrating BIM models, point cloud data, and
+in various industrial applications, including but not limited to steel                  laser technology, it reduces the reliance on point cloud data
+structure welding and automotive manufacturing. This weld type is                       quality, enhancing system adaptability and robustness in com­
+highly representative, ensuring that the validation results possess strong              plex industrial environments.
+generalizability and scalability. First, based on the method outlined in
+this paper, we established the BIM model of the three-plane butt joint                The proposed method is not only applicable to complex intersection
+linear fillet weld. Then, the weld seam feature extraction algorithm was          curve seams but can also be applied to more common straight seams in
+applied to extract the weld seam feature data, and the extraction results         tasks such as steel structure welding. Additionally, we discuss the
+are shown in Fig. 21(b). Afterward, the registration algorithm was used           feasibility and potential challenges of the method in industrial appli­
+to align the workpiece model and the measured point cloud, obtaining              cations. This approach performs excellently in complex welding tasks
+the initial welding trajectory of the three-plane butt joint linear fillet        and is especially suitable for high-precision 3D curve welding in com­
+weld, which guides the laser vision sensor for weld seam tracking.                plex industrial environments. However, challenges remain in practical
+    While the primary focus of this study is on 3D curve welding, where           applications: variations in workpieces, noise, and interference in in­
+the welding trajectory is not only a curve in three-dimensional space but         dustrial environments may affect sensor accuracy, requiring further
+also often involves complex curvature changes, it is important to note            validation of system stability under different conditions. The complexity
+that 3D curve welding requires the robot to continuously adjust its po­           of path planning and real-time correction increases when handling
+sition and orientation to ensure precise torch placement along the entire
+
+                                                                             12
+T. Li et al.                                                                                                                                             Measurement 253 (2025) 117587
+
+
+multiple workpieces. Future research may focus on optimizing algo­                               [7] Y. Geng, Y. Zhang, X. Tian, L. Zhou, A novel 3D vision-based robotic welding path
+                                                                                                     extraction method for complex intersection curves, Robot. Comput.-Integr. Manuf.
+rithms to improve processing capability and efficiency. Future work will
+                                                                                                     87 (2024) 102702.
+further expand the potential application of this method in more complex                          [8] Y. Zhang, Y. Geng, X. Tian, L. Zhou, Feature extraction and robot path planning
+scenarios.                                                                                           method in 3D vision-guided welding for multi-blade wheel structures, Opt. Lasers
+                                                                                                     Eng. 176 (2024) 108066.
+                                                                                                 [9] S. Yu, Y. Guan, J. Hu, J. Hong, H. Zhu, T. Zhang, Unified seam tracking algorithm
+CRediT authorship contribution statement                                                             via three-point weld representation for autonomous robotic welding, Eng. Appl.
+                                                                                                     Artif. Intell. 128 (2024) 107535.
+    Tiejun Li: Supervision, Methodology, Funding acquisition, Concep­                           [10] H. Wang, C. Chen, Y. Liu, B. Ren, Y. Zhang, X. Zhao, Y. Chi, A novel approach for
+                                                                                                     robotic welding trajectory recognition based on pseudo-binocular stereo vision,
+tualization. Shikang Meng: Writing – original draft, Validation, Meth­                               Opt. Laser Technol. 174 (2024) 110669.
+odology, Formal analysis. Chaoyang Lu: Visualization, Validation. Yi                            [11] H. Wang, Y. Chi, X. Zhao, Y. Liu, Y. Liang, B. Yang, Versatile robotic welding
+Wu: Validation, Software, Project administration. Jinyue Liu: Super­                                 system integrating laser positioning, trajectory fitting and real-time tracking, Opt.
+                                                                                                     Laser Technol. 170 (2024) 110250.
+vision, Funding acquisition, Data curation, Conceptualization.                                  [12] K. Xue, Z. Wang, J. Shen, S. Hu, Y. Zhen, J. Liu, D. Wu, H. Yang, Robotic seam
+                                                                                                     tracking system based on vision sensing and human-machine interaction for multi-
+Funding                                                                                              pass MAG welding, J. Manuf. Process. 63 (2021) 48–59.
+                                                                                                [13] M. Mobaraki, S. Ahani, R. Gonzalez, K. Yi, K. Heusden, G. Dumont, Vision-based
+                                                                                                     seam tracking for GMAW fillet welding based on keypoint detection deep learning
+   This work was supported by the National Natural Science Foundation                                model, J. Manuf. Process. 117 (2024) 315–328.
+of China (Grant No. U20A20283), the Key R&D Program of Hebei                                    [14] D. Boldrin, L. Tosatti, B. Previtali, A. Demir, Seam tracking and gap bridging during
+                                                                                                     robotic laser beam welding via grayscale imaging and wobbling, Robot. Comput.-
+Province (Grant No. 22311801D).
+                                                                                                     Integr. Manuf. 89 (2024) 102774.
+                                                                                                [15] W. Guo, X. Huang, B. Qi, X. Ren, H. Chen, X. Chen, A novel versatile method for
+Declaration of competing interest                                                                    generating machining path directly from point cloud, J. Manuf. Process. 120
+                                                                                                     (2024) 15–27.
+                                                                                                [16] Z. Zhang, L. Malashkhia, Y. Zhang, E. Shevtshenko, Y. Wang, Design of Gaussian
+    The authors declare that they have no known competing financial                                  process based model predictive control for seam tracking in a laser welding digital
+interests or personal relationships that could have appeared to influence                            twin environment, J. Manuf. Process. 80 (2022) 816–828.
+the work reported in this paper.                                                                [17] R. Xiao, Y. Xu, Z. Hou, C. Chen, S. Chen, An adaptive feature extraction algorithm
+                                                                                                     for multiple typical seam tracking based on vision sensor in robotic arc welding,
+                                                                                                     Sens. Actuator A-Phys. 297 (2019) 111533.
+Acknowledgements                                                                                [18] Q. Nguyen, H. Hua, P. Pham, Development of a vision system integrated with
+                                                                                                     industrial robots for online weld seam tracking, J. Manuf. Process. 119 (2024)
+                                                                                                     414–424.
+   We sincerely thank the National Natural Science Foundation of                                [19] L. Deng, T. Lei, C. Wu, Y. Liu, S. Cao, S. Zhao, A weld seam feature real-time
+China (Grant No. U20A20283) and the Key R&D Program of Hebei                                         extraction method of three typical welds based on target detection, Measured 207
+Province (Grant No. 22311801D) for their financial support. In addition,                             (2023) 112424.
+                                                                                                [20] Y. Zou, R. Zhan, Research on 3D curved weld seam trajectory position and
+we would like to express our gratitude to the teachers and students who                              orientation detection method, Opt. Lasers Eng. 162 (2023) 107435.
+have consistently supported and assisted this research. We also thank                           [21] R. Xiao, Y. Xu, Z. Hou, F. Xu, H. Zhang, S. Chen, A novel visual guidance
+our research group for the continuous efforts throughout this research.                              framework for robotic welding based on binocular cooperation, Robot. Comput.-
+                                                                                                     Integr. Manuf. 78 (2022) 102393.
+                                                                                                [22] L. Hao, H. Wang, Y. Shen, X. Wang, K. Xu, A novel multi-seam extraction method
+Appendix A. Supplementary data                                                                       for structured workpieces with medium-thick plates based on DLP vision,
+                                                                                                     Measured 223 (2023) 113808.
+   Supplementary data to this article can be found online at https://doi.                       [23] C. Wu, P. Yang, T. Lei, D. Zhu, Q. Zhou, S. Zhao, A teaching-free welding position
+                                                                                                     guidance method for fillet weld based on laser vision sensing and EGM technology,
+org/10.1016/j.measurement.2025.117587.                                                               Optik 262 (2022) 169291.
+                                                                                                [24] J. Guo, Z. Zhu, B. Sun, T. Zhang, A novel field box girder welding robot and
+Data availability                                                                                    realization of all-position welding process based on visual servoing, J. Manuf.
+                                                                                                     Process. 63 (2021) 70–79.
+                                                                                                [25] N. Din, L. Zhang, M. Nawaz, Y. Yang, Multi-model feature aggregation for
+     Data will be made available on request.                                                         classification of laser welding images with vision transformer, J. King Saud Univ.-
+                                                                                                     Comput, Inf. Sci. 36 (2024) 102049.
+                                                                                                [26] W. Shen, T. Hu, C. Zhang, Y. Ye, Z. Li, A welding task data model for intelligent
+References                                                                                           process planning of robotic welding, Robot. Comput.-Integr. Manuf. 64 (2020)
+                                                                                                     101934.
+ [1] C. Zheng, Y. An, Z. Wang, H. Wu, X. Qin, B. Eynard, Y. Zhang, Hybrid offline               [27] P. Tavares, C. Costa, L. Rocha, P. Malaca, P. Costa, A. Moreira, A. Sousa, G. Veiga,
+     programming method for robotic welding systems, Robot. Comput.-Integr. Manuf.                   Collaborative Welding System using BIM for Robotic Reprogramming and Spatial
+     73 (2022) 102238.                                                                               Augmented Reality, Autom. Constr. 106 (2019) 102825.
+ [2] Y. Geng, M. Lai, X. Tian, X. Xu, Y. Jiang, Y. Zhang, A novel seam extraction and           [28] F. Ferraguti, F. Pini, T. Gale, F. Messmer, C. Storchi, F. Leali, C. Fantuzzi,
+     path planning method for robotic welding of medium-thickness plate structural                   Augmented reality based approach for on-line quality assessment of polished
+     parts based on 3D vision, Robot. Comput.-Integr. Manuf. 79 (2023) 102433.                       surfaces, Robot. Comput.-Integr. Manuf. 59 (2019) 158–167.
+ [3] Y. Ma, J. Fan, Z. Zhou, S. Zhao, F. Jing, M. Tan, WeldNet: A deep learning based           [29] K. Arun, T. Huang, S. Blostein, Least-squares fitting of two 3-D point sets, IEEE
+     method for weld seam type identification and initial point guidance, Expert Syst.               Trans. Pattern Anal. Mach. Intell. 9 (1987) 698–700.
+     Appl. 238 (2024) 121700.                                                                   [30] P. Besl, N. McKay, A method for registration of 3-D shapes, IEEE Trans. Pattern
+ [4] S. Chen, J. Liu, B. Chen, X. Suo, Universal fillet weld joint recognition and                   Anal. Mach. Intell. 14 (1992) 239–256.
+     positioning for robot welding using structured light, Robot. Comput.-Integr. Manuf.        [31] K. Low, Linear least-squares optimization for point-to-plane icp surface
+     74 (2022) 102279.                                                                               registration, Chapel Hill, University of North Carolina. 4 (2004) 1–3.
+ [5] Y. He, Y. Xu, Y. Chen, H. Chen, S. Chen, Weld seam profile detection and feature           [32] I. Wiki, IFC Wiki, On-line: http://www.ifcwiki.org/ (Accessed: 24/12/2024).
+     point extraction for multi-pass route planning based on visual attention model,            [33] C. Liu, J. Wu, X. Jiang, Y. Gu, L. Xie, Z. Huang, Automatic assembly of
+     Robot. Comput.-Integr. Manuf. 37 (2016) 251–261.                                                prefabricated components based on vision-guided robot, Autom. Constr. 162
+ [6] Y. Liu, Q. Tang, X. Tian, S. Yang, A novel offline programming approach of robot                (2024) 105385.
+     welding for multi-pipe intersection structures based on NSGA-II and measured 3D
+     point-clouds, Robot. Comput.-Integr. Manuf. 83 (2023) 102549.
+
+
+
+
+                                                                                           13
+

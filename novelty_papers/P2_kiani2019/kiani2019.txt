@@ -1,0 +1,301 @@
+                                        Automatic Spot Welding Feature
+                                         Recognition From STEP Data
+                               Muhammad Ali Kiani                                                             Hasan Aftab Saeed
+                  Department of Mechanical Engineering                                           Department of Mechanical Engineering
+             NUST College of Electrical & Mechanical Engineering                            NUST College of Electrical & Mechanical Engineering
+                            Rawalpindi, Pakistan                                                           Rawalpindi, Pakistan
+                           ali_mct37@yahoo.com                                                       hasan.saeed@ceme.nust.edu.pk
+
+
+             Abstract—Automatic feature recognition is the process of                     Automated welding offers improved weld quality, higher
+         extracting significant information out of a CAD model without                 output, less waste and less labour cost as compared to its
+         any human intervention. It is an important task between CAD                   manual counterpart. Automation can therefore especially
+         and CAPP, which itself is a bridge between CAD and CAM.                       benefit applications where weld quality is critical; where
+         Automated feature recognition is therefore a pivotal component                identical parts are to be mass produced using welding; or
+         in the integration of CAD/CAPP/CAM. Research in feature                       where the components have received considerable value
+         recognition has generated substantial interest; however, to date              addition before welding.
+         the majority of feature recognition techniques have focused on
+         extracting machining features.                                                    In the present research, extraction of welding features has
+                                                                                       been done to make the process plan more efficient. To solve
+             This work is an attempt to develop a framework for                        the CAD/CAPP interface problems, the implementation of a
+         automatic feature recognition of spot welding from a neutral file             feature recognition module in CAPP systems is imperative, in
+         STEP (AP 203). This study explains the software development in                which manufacturing information, geometric and topological
+         Python language for feature recognition that works as an                      data are extracted, recognized and stored together. For this
+         intermediary between CAD and CAPP. A three-dimensional                        purpose, a neutral format is required for facilitating a
+         assembly with multiple spot welds was created in Creo 3.0. The                relationship between CAD/CAPP/CAM systems.
+         three main features of spot welding are: (1) Total number of spot
+         welds; (2) Coordinates and diameter of each spot weld; and (3)                    Many neutral formats are available to translate the design
+         The plane of weld. Rule-based technique is employed for                       data; e.g. IGES, STEP, DXF, STL files. In this paper, the STEP
+         recognizing these features. The computer program has been                     AP 203 file is taken as an input to the system developed. STEP is
+         implemented and successfully tested on several components. An                 an international standard protocol for technical product data
+         illustrative case study is presented demonstrating the validity of            exchange. It caters to all aspects of the design, manufacturing,
+         the method.                                                                   marketing and supply of a product and its components."
+            Keywords—Feature recognition, STEP AP 203, CAD, CAPP,
+         Python.                                                                                            II. LITERATURE REVIEW
+                                                                                           Extracting features from a CAD model is an unavoidable
+                                  I.   INTRODUCTION                                    task in a CAPP system in order to plan further processing. Past
+                                                                                       attempts to recognize form features for manufacturing
+             Feature recognition plays a crucial role in CAD/CAM
+                                                                                       purposes can broadly be categorized into syntactic pattern
+         integration. A feature is any detail of interest on the surface of
+                                                                                       recognition, rule-, hint-, graph- and artificial neural network-
+         a component. Considering their applications, form features are
+                                                                                       based systems. All automatic feature recognition consists of
+         classified into welding features, machining features, assembly
+                                                                                       two basic components: one to define the feature to be
+         features, fixturing features and analysis features. Features are
+                                                                                       extracted, and the second to specify the feature extraction
+         generic shapes or other characteristics of a component which
+                                                                                       technique. Many researchers have proposed methodologies
+         engineers utilize to associate knowledge needed to reason
+                                                                                       and algorithms to extract the relevant data; some of them
+         about the component. Automatic feature recognition (AFR) is
+                                                                                       extract the data directly from the CAD model, some extract
+         considered a vital task to build a relationship between CAD
+                                                                                       data from a neutral file to generate the NC codes.
+         and CAM. Extensive research has been carried out on
+         recognizing features from solid models. However, while much                       Proctor and Kramer [1] proposed a prototype machining
+         work has been performed on recognizing machining features                     system in which product and process data replace the NC
+         from the solid model, welding feature recognition has attracted               programs at run time. This prototype created a data format
+         less attention to date. Automated welding is arguably the most                which is consistent with STEP. Lau et al. [2] used the STEP
+         difficult manufacturing process, and feature recognition is an                design file to recognize characteristics that are restricted to
+         integral part of it.                                                          prism components only. Babic et al. [3] reviewed the major
+                                                                                       AFR techniques for different problems and categorized them
+
+             978-1-7281-3073-6/19/$31.00 ©2019 IEEE
+
+
+
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:27:02 UTC from IEEE Xplore. Restrictions apply.
+         broadly as extraction of 1) geometric primitives, and 2) feature              (1) Total number of spot welds; (2) Coordinates and diameter
+         patterns.                                                                     of each spot weld; and (3) The plane of the weld.
+             Kannan and Shunmugam [4] presented a feature
+         recognition system which acts as an input for a feature
+         reasoning system. First a 3D model in constructed in the CAD
+         software. Then the 3D product data is translated into STEP AP
+         203 format. The features of the relevant data are then
+         recognized, and the central 3D plane generated. Marjudi et al.
+         [5] reviewed and compared the IGES and STEP data files.
+         Keong et al. [6] extracted geometrical features from drawings
+         and identified manufacturing features from STEP input, where
+         the output was AP 224.
+             Sivakumar et al. [7] extracted the manufacturing information
+         from the STEP file for cylindrical parts and generated the NC
+         codes from the extracting features, to be used by the CNC
+         machine. The proposed program worked as an interface between
+         CAD and CAM for machining. Malleswari et al. [8] proposed an
+         interface between CAD and CAPP which reduces the error owing
+         to CAPP’s inability to understand 3D geometry. Jaider et al. [9]
+                                                                                                 Fig. 3.1. Flow chart of the WELDING
+         focused on reducing the number of process planes where features
+                                                                                                               FEATURE READER program
+         interact with one another by taking into account manufacturing
+         rules as well as material removal principles. Venu et al. [10]
+         developed a methodology to recognize manufacturing features of
+         prismatic parts from a STEP file. A new concept called Object                     i.   Algorithm Steps
+         Slicing Approach (OSA) was introduced in which an imaginary
+                                                                                           The following steps were used for parsing the STEP file:
+         plane is traversed along various axial directions to identify the
+         manufacturing features of the part. Zehtaban et al. [11] presented
+         a framework to recognize similarity that would assist in searching            Step#1 Read the STEP file in read-only mode and then save
+         for and retrieving similar models from a given CAD model. Venu                the file in local workspace. The following steps will be done
+         et al.                                                                        in the locally saved file.
+         [12] developed a framework to recognize B-spline surface
+         features and their sub-types from a 3D CAD model                              Step#2 Split the file by semi colon and save in the form of an
+         represented in AP 203 neutral file format.                                    array.
+
+             Although significant progress has been made in feature                    Step#3 Check step file validity: whether config-controlled
+         recognition for machining operations, at present, there seems                 design or not.
+         to be no fully automated welding feature recognition system.
+         The extraction of welding information from a neutral format is                Step#4 Check for the shell-based surface model. If it’s true,
+         therefore an unfulfilled need for industry. This study aims to
+                                                                                       then parse this line number to find the hash tag. Then count
+         extract relevant information from a neutral file for spot-
+                                                                                       the number of hash tags in that line. From this the total
+         welding operations. The STEP file-based technique has caught
+                                                                                       number of spot welds in design is found out.
+         the attention of the authors because of its capability to
+         recognize features along with their dimensions.
+                                                                                       Step#5 Find open shell. Get the lines of that token and extract
+                                                                                       the information of advanced face by these tokens. Then match
+                                 III. METHODOLOGY                                      that token by parsing the file and reach the advanced face of
+            The" feature data will be extracted from STEP neutral                      the open shell.
+         format with the help of a computer program named
+         ‘WELDING FEATURE READER’. The working of the                                  Step#6 Calculate the hash tag numbers in advanced face which
+         program algorithm is described in the flow chart of Fig. 3.1.                 yields the pointers of face outer bound and the plane. In the
+         The major steps are as follows:                                               next step hash tag of face outer bound will be used by the edge
+            A. The program accepts STEP AP 203 files as input. The                     loop. Whereas plane information can be taken as it is.
+         STEP file can be generated in many solid modelers such as
+         Pro-E and CATIA."...                                                          Step#7 Scan hash tags of edge loop and then use these hash
+                                                                                       tags to get the information of the edge curve.
+            B. Then it translates the data into an equivalent boundary
+         representation (B-Rep).
+                                                                                       Step#8 The edge curve contains three hash tags; the last hash
+            C. Then the equivalent structure is arranged in three menus,               tag yields the information of the circle. In circle the value
+         where the three main features of spot welding are highlighted:
+
+
+
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:27:02 UTC from IEEE Xplore. Restrictions apply.
+         without hash tag denotes the radius of the spot weld whereas                  is STEP AP 203 neutral file. The tree filters need to be
+         the hash tag value gives the coordinates of the spot weld.                    enabled.
+
+
+            ii.     Hierarchy of welding strings
+             Initially, the design is drawn in Creo 3.0 and converted into
+         a STEP file. This file is fed as input to the feature recognition
+         program. The program starts searching the file with the string
+         OPEN_SHELL             and     it    ends     at    the    string
+         CARTESIAN_POINT. It looks for strings such as
+         ADVANCED_FACE,                         FACE_OUTER_BOUND,
+         CARTESIAN POINT, PLANE etc. in a hierarchal manner.
+         The hierarchies of welding string are shown in Fig. 3.2.
+             In the given case study, the number of spots welds are
+         three, so three open _shells are found, each with different
+         entities attached to it. Another method is searching the line
+         SHELL_BASED_SURFACE_MODEL with hash tag #85.
+         The number of pointers present in the manifold surface model
+         gives the number of spot welds in the geometry. The spot-
+         welding string is OPEN_SHELL, and entity numbers are #28,
+         #56 and #84 (Fig. 3.4).
+
+                                                                                              Fig. 3.3. All three spots weld are shown with their diameters
+
+
+
+                                                                                                   IV.                  RESULTS
+                                                                                       "A An easy to use GUI has been designed and developed in
+                                                                                       the present work. When the Python program is executed, a
+                                                                                       window opens, as shown in Fig. 4.1, and asks for an input file.
+                                                                                       The program only accepts a file with .stp extension, i.e. a
+                                                                                       STEP file, as shown in Fig. 4.2. When a file is selected and
+                                                                                       opened, a new window pops up that shows the total number of
+                                                                                       spot welds, followed by each spot weld one by one in column
+                                                                                       form, as shown in Fig. 4.3. Clicking on any spot weld will
+                                                                                       yield all the information about the spot weld in a new window
+                                                                                       (Figs. 4.4 through 4.6).
+                                                                                           The features of the first spot weld of our case study are
+                                                                                       shown in Fig. 4.4. The diameter of the spot weld is 25 mm, the
+                                                                                       coordinates of the weld are (-34.820, 47.216, 78.500), and the
+                                                                                       plane passes through the cartesian point (-34.820, 47.216,
+                         Fig. 3.2. Hierarchy of spot-welding strings                   78.500) with direction cosines as shown. It should be noted
+                                                                                       that the cartesian point of the plane and the coordinates of the
+                                                                                       spot weld are the same.
+           iii.    Case study                                                              For the second weld, the diameter of the weld is 35 mm
+              The case study takes an assembly drawing drawn in Creo                   and the coordinates of the weld are (-70.880, 107.916,
+         3.0 with three spot welds. The parts are drawn by using the B                 72.630). The surface attached to them is shown by advanced
+         spline curve and the two overlapping sheets are assembled and                 face hash tag number. Information of plane is shown by the
+         constrained, as shown in Fig. 3.3. WELDING FEATURE                            cartesian point through which the plane passes. The direction
+         READER reads the export file of the assembly and compiles                     ratio 1 is (0.847, 0.532, 0), while the direction ratio 2 is
+         the spot-welding information. The export file considered here                 (0.532, -0.847, 0), as shown in Fig. 4.5.
+
+
+
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:27:02 UTC from IEEE Xplore. Restrictions apply.
+             Coordinates of the third spot weld are extracted as (-
+         50.820, 73.850, 146.150), the weld diameter as 30 mm, and
+         the hash tags of edge loop, face outer bound, and advanced
+         face as #81, #82 and #83 respectively, as shown in Fig. 4.6.
+
+
+
+
+                                                                                                     Fig. 4.1. First window asking for a step file
+
+
+
+
+                                                                                                           Fig. 4.2. Second window which shows it only
+                                                                                                                 accepts files with an .stp extension
+
+
+
+
+                                                                                                  Fig. 4.3. Information about the total number of welds
+                     Fig. 3.4 Partial step file related to spot welding
+
+
+
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:27:02 UTC from IEEE Xplore. Restrictions apply.
+                                                                                                                  V.     CONCLUSIONS
+                                                                                           In this work, an attempt has been made to design and
+                                                                                       develop a feature recognition computer program that is
+                                                                                       capable of extracting spot-welding data in the form of the
+                                                                                       relevant parameters from a STEP file. The developed program
+                                                                                       can be applied to industrial components such as thin curved
+                                                                                       sheets mostly used in the automobiles industry. Different types
+                                                                                       of welding processes are used in industry for permanently
+                                                                                       joining parts, but this program facilitates the extraction of
+                                                                                       spot-welding features only. The process of yielding relevant
+                                                                                       welding parameters from a STEP file without any human
+                                                                                       intervention is an indispensable step towards development of a
+                                                                                       fully-automated welding system."
+                                                                                           A theoretical study was performed to read a STEP neutral
+                                                                                       file. Data from the STEP neutral file was extracted with the
+                                                                                       help of the developed program WELDING FEATURE
+                        Fig. 4.4. First spot weld with its features                    READER. Three modules were developed, each one dealing
+                                                                                       with the three significant parameters, namely: 1) total number
+                                                                                       of spot welds in the assembly; 2) coordinates of the spot
+                                                                                       welds; and 3) diameter of the welds and their respective
+                                                                                       planes. "The "algorithm employed in this work was coded in
+                                                                                       Python and the program can be executed on any computer.
+                                                                                       " An effort has therefore been made to take the first step of
+                                                                                       introducing the technology “STEP to welding features” to the
+                                                                                       manufacturing community. The main concept is to build a
+                                                                                       relationship between CAD and CAM by using a neutral,
+                                                                                       platform independent format. The resulting features are meant
+                                                                                       to be used as an input to Computer Aided Process Planning
+                                                                                       (CAPP).
+
+
+                                                                                                                       REFERENCES
+
+                                                                                       [1]   F.M. Proctor and T.R. Kramer, “A feature Based machining system
+                                                                                             using STEP,” National Institute of Standards and Technology (NIST),
+                                                                                             1998.
+                       Fig. 4.5. Second spot weld with its features
+                                                                                       [2]   H.C.W. Lau, C.K.M. Lee, B.C. Jiang, I.K. Hui, and K.F. Pun,
+                                                                                             “Development of a computer-integrated system to support CAD to
+                                                                                             CAPP,” International Journal of Advanced Manufacturing Technology,
+                                                                                             26(9):1032-1042, 2005.
+                                                                                       [3]   B. Babic, N. Nesic and Z. Milijkovic, “A review of automated feature
+                                                                                             recognition with rule-based pattern recognition,” Computers in Industry,
+                                                                                             59(4):321-337, 2008.
+                                                                                       [4]   T.R. Kannan and M.S. Shunmugam, “Processing of 3D sheet metal
+                                                                                             components in STEP AP 203 format Part I: feature recognition system”.
+                                                                                             International Journal of Production Research, 47(4), 941-964, 2009.
+                                                                                       [5]   S. Marjudi, M.F.M. Amran, K.A. Abdullah, S. Widyarto, N.A.A. Majid
+                                                                                             and R. Sulaiman, “A review and comparison of IGES and STEP”, World
+                                                                                             Academy of Science, Engineering And Technology, Vol. 62, 2010.
+                                                                                       [6]   C.W. Keong and Y. Yusof, “Developing a feature-based system for
+                                                                                             automated machining feature recognition (ISO 10303 AP 224) of
+                                                                                             prismatic components,” Applied Mechanics and Materials, Vols. 229-
+                                                                                             231, 2375-2379, 2012.
+                                                                                       [7]   S. Sivakumar and V. Dhanalakshmi, “A feature-based system for
+                                                                                             CAD/CAM integration through STEP file for cylindrical parts,” Indian
+                                                                                             Journal of Engineering and Material Sciences, 20(1):21-26, 2013.
+                        Fig. 4.6. Third spot weld with its features
+                                                                                       [8]   V. N. Malleswari, P. M.Valli and M. M. M. Sarcar, “Automatic
+                                                                                             Recognition of Machining Features using STEP Files,” International
+                                                                                             Journal of Engineering Research & Technology, Vol. 2, Issue 3, 2013.
+
+
+
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:27:02 UTC from IEEE Xplore. Restrictions apply.
+         [9]  O. Jaider, A. Elmesbahi, and R. Ahmed, “Automatic feature recognition    [11] L. Zehtaban, O. Elazhary and D. Roller,D (2016), “A framework for
+              for rotational parts,” 11th World Congress On Computational                   similarity recognition of CAD models,” Journal of Computational
+              Mechanics, 2014.                                                              Design and Engineering, Vol. 3, Issue 3, pp. 274–285, 2016.
+         [10] B. Venu, V.R. Komma and D. Srivastava, “A methodology to recognize       [12] B. Venu, V.R. Komma, D. Srivastava, “STEP-based feature recognition
+              manufacturing features of prismatic parts from STEP AP 203 file,”             system for B-spline surface features,” International Journal of
+              Materials Today: Proceedings, Vol. 2, Issues 4-5, pp.3170-3177, 2015.         Automation and Computing, Vol. 14, Issue 4, pp. 500-512, 2018.
+
+
+
+
+Authorized licensed use limited to: ULAKBIM UASL - MIDDLE EAST TECHNICAL UNIVERSITY. Downloaded on December 21,2026 at 12:27:02 UTC from IEEE Xplore. Restrictions apply.
+

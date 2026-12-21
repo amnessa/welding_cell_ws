@@ -1,0 +1,919 @@
+                                                    Robotics and Computer–Integrated Manufacturing 87 (2024) 102702
+
+
+                                                                  Contents lists available at ScienceDirect
+
+
+                                      Robotics and Computer-Integrated Manufacturing
+                                                          journal homepage: www.elsevier.com/locate/rcim
+
+
+Full length article
+
+A novel 3D vision-based robotic welding path extraction method for complex
+intersection curves
+Yusen Geng, Yuankai Zhang, Xincheng Tian ∗, Lelai Zhou ∗
+Center for Robotics, School of Control Science and Engineering, Shandong University, Jinan 250061, China
+Engineering Research Center of Intelligent Unmanned System, Ministry of Education, Jinan 250061, China
+
+
+
+ARTICLE               INFO                               ABSTRACT
+
+Keywords:                                                With the rapid development of robot technology, robotic welding technology has gradually been applied in
+Robotic welding                                          the complex co-main intersection pipeline welding field. However, due to the existence of clamping errors and
+3D vision                                                processing dimensional errors in intersecting pipes of the same specification, the actual welding path deviates
+Complex intersection curves
+                                                         from the taught path and cannot meet the accuracy requirements of robot welding, which further hinders
+Welding path extraction
+                                                         the development and application of robotic welding in this field. To solve these problems, we propose a 3D
+Without programming and teaching
+                                                         vision-based robotic welding path extraction method for complex intersecting curves without programming and
+                                                         teaching. We begin by selecting the complex co-main intersection pipeline as the research object and building
+                                                         a robotic welding system based on 3D vision. Through mathematical analysis of the complex intersecting
+                                                         pipe model and an analysis of the internal coordinate transformation relationship within the welding system,
+                                                         we establish a mathematical model of the complex intersection curves at any clamping position in the
+                                                         manipulator coordinate system. On this basis, We propose a multi-view point cloud stitching method using
+                                                         Eye-in-Hand calibration and the ICP algorithm to obtain a complete co-main intersection pipeline point
+                                                         cloud. Subsequently, we propose a mathematical model parameter-solving algorithm based on the co-main
+                                                         intersection pipeline point cloud. Finally, the obtained actual parameters of the workpiece are combined with
+                                                         the established mathematical model to extract the welding path of the robot’s current position. Experimental
+                                                         results demonstrate that the proposed method can automatically extract welding seams for complex intersection
+                                                         curves without the need for programming and teaching.
+
+
+
+1. Introduction                                                                                   With the development of technology, researchers are gradually per-
+                                                                                              forming full-process robot high-precision cutting, splicing, clamping,
+    The welding of complex intersection curves is prevalent in var-                           and welding of intersecting pipes, and even using advanced building
+ious industrial production processes, including pipeline engineering,                         information modeling (BIM) technology to assist in planning the robotic
+pressure vessel manufacturing, and the petrochemical industry. With                           motion trajectory and posture [2]. However, considering the skill levels
+the continuous improvement of productivity, more and more com-                                of operators and the imperative of cost control for many enterprises, the
+panies are turning to robotic welding to replace traditional manual                           above-mentioned methods cannot be widely adopted.
+welding for intersecting pipes. Robotic welding primarily employs two                             Nowadays, the primary approach for small and medium-sized en-
+modes: the ‘‘teaching-playback’’ mode, in which the welding path is                           terprises to address these challenges still revolves around the laser
+determined through operator teaching, and the ‘‘offline programming’’
+                                                                                              weld seam tracking method based on two-dimensional (2D) image
+mode, which relies on the theoretical model of the workpiece to gener-
+                                                                                              processing [3–6]. Initially, the operator teaches the laser scanning path
+ate the welding path. Both modes generate a fixed welding path before
+                                                                                              roughly. Subsequently, a laser projector projects the laser on the plane
+welding. However, in actual production, errors in pipe processing,
+                                                                                              of the welding seam while a camera captures the laser pattern from
+inaccuracies in pipe splicing, and variations in pipe clamping positions
+can lead to slight deviations between the theoretical and physical mod-                       another angle. Finally, using the 2D image processing method, the
+els [1]. These discrepancies may cause the welding path to diverge from                       corresponding depth information is matched to complete the correction
+the robotic taught path, ultimately diminishing the welding quality of                        of the taught welding seam or the extraction of the welding seam during
+complex intersecting curves.                                                                  the robotic welding process.
+
+
+  ∗ Corresponding authors at: Center for Robotics, School of Control Science and Engineering, Shandong University, Jinan 250061, China.
+     E-mail addresses: txch@sdu.edu.cn (X. Tian), zhoulelai@sdu.edu.cn (L. Zhou).
+
+https://doi.org/10.1016/j.rcim.2023.102702
+Received 16 May 2023; Received in revised form 1 October 2023; Accepted 2 December 2023
+Available online 8 December 2023
+0736-5845/© 2024 Elsevier Ltd. All rights reserved.
+Y. Geng et al.                                                                                       Robotics and Computer-Integrated Manufacturing 87 (2024) 102702
+
+
+    For instance, Yan et al. [7] performed laser pre-scanning of the                   Table 1
+                                                                                       The characteristic parameters of the cameras.
+welding position and achieved intersecting curve welding by algorith-
+mically processing the scanned image and combining it with positioner                   Case        Parameters                         Value
+
+matching. Jia et al. [8] designed a real-time robotic weld tracking                     1           Recommended working                300–600
+                                                                                        2           Distance range (mm)                220 × 160@0.3 m
+system using a laser vision sensor and completed real-time track-
+                                                                                        3           Near-end field of view (mm)        430 × 320@0.6 m
+ing welding of intersecting seams through an extended and adopted                       4           Resolution                         1280 × 1024
+Kalman Filter with a Spatio-Temporal Context algorithm. Zou et al. [9]                  5           Calibration precision (mm)         0.1
+proposed a welding seam extraction method for butt welds based on a                     6           Typical acquisition time (s)       0.6–1.1
+three-line stripe laser vision sensor. Xiao et al. [10] proposed an adap-
+tive feature extraction algorithm based on a laser vision sensor suitable
+for tracking multiple welding seams. Although the above methods can
+                                                                                2. The hardware system platform and method framework
+accurately extract welding seams, since the laser structured light is a
+local sensor and cannot perceive the global environment. Therefore,
+operators need to perform rough teaching of the scanning path [11–              2.1. The hardware system platform
+13]. However, the curvature and torsion constantly change for complex
+intersection curves, resulting in different welding inclinations and ro-            Fig. 1 shows the hardware system platform. It is mainly divided
+tation angles everywhere. Additionally, the pipeline itself can cause           into the welding motion control system with the manipulator as the
+interference with the welding equipment. Consequently, the increased            core and the 3D vision system with the 3D structured light camera as
+operational complexity of rough teaching leads to the inefficiency of           the core. The 3D vision system is controlled by an industrial personal
+these methods.                                                                  computer (IPC) and is combined with the manipulator by the Eye-In-
+    With the development of 3D structured light vision sensing tech-            Hand method. The manipulator used in this paper is ABB IRB2600
+nology, researchers gradually use 3D structured light vision to extract         20 Kg, and the 3D camera is Mech-Mind Nano. The specific parameters
+the welding path. Compared with the laser seam tracking method, the             of the camera are shown in Table 1.
+3D vision method can avoid the complicated teaching work of laser
+                                                                                    As shown in Fig. 2, this paper takes the complex co-main inter-
+scanning path. At the same time, it can perceive the global environment
+                                                                                section pipeline as the research model. This model is widely used
+and accurately obtain the 3D information of the welding seam. For
+                                                                                in industrial production. When the size error in the pipe processing
+example, Geng et al. [14] used 3D point cloud processing to realize
+                                                                                and clamping errors between the pipe and the positioner lead to poor
+simple curve welding of impeller blades. Zhang et al. [15] used the 3D
+reconstruction method to realize the recognition of spatial curve weld-         application of the traditional robot welding model. In this process, the
+ing seam. Vrushali Patil et al. [16] completed the robot welding path           quality of welding will determine the quality of the final industrial
+planning using a plane-structured light sensor to take the two space            product [18–21]. Therefore, the robotic and automatic welding of this
+butt plates’ point clouds. Since the 3D structured light has a broader          process without programming and teaching is the core problem to be
+field of view, it can accurately perceive the surrounding environment           solved in this paper.
+and obtain the 3D information of the workpiece. Therefore, the welding
+seam extraction based on 3D vision becomes a new solution to solve the
+                                                                                2.2. Method framework
+above problems.
+    In our previous study, we investigated an approach for extracting
+welding seams on complex intersection curves based on a 3D point                   Fig. 3 shows the system framework of the paper method.
+cloud to address the above problems [17]. However, the quality of
+the point cloud of the welding seam position acquired each time                    1. Established the mathematical model: Through the error anal-
+cannot be guaranteed due to the intersection curves’ complexity and                   ysis of the complex co-main intersecting pipeline, we established
+ambient light’s influence. As a result, we proposed a novel 3D vision-                the mathematical model of the complex intersection curves at
+based robotic welding path extraction method for complex intersection                 any clamping position.
+curves. This approach offers the following benefits:                               2. Shooting pose planning: As shown in Fig. 4, due to the three-
+                                                                                      dimensional structure of complex intersecting curves, to obtain a
+   (1) Automatic welding path extraction: (1) The proposed method                     complete model point cloud, the positioner must rotate a certain
+       can automatically extract welding seams without programming                    angle forward and backward to take two shots. (The angle can
+       and teaching, and improves welding efficiency.                                 be defined by yourself without affecting subsequent calculations.
+   (2) Accurate welding path extraction: The proposed method can                      This paper sets it to ±45◦ .)
+       accurately obtain the welding path of the current clamping                  3. Point cloud rough stitching: We perform rough stitching of
+       position. It solves the problem of teaching welding path off-                  the two parts of the captured point cloud by the Eye-in-Hand
+       set caused by workpiece processing size errors and workpiece                   calibration to restore the stitched point cloud to 0◦ position
+       welding clamping errors, and improves welding quality.                         before the localizer rotation.
+   (3) Robust welding path extraction: The proposed method com-                    4. Point cloud fine registration: The Iterative closest point (ICP)
+       bines the mathematical model and the point cloud, reducing the
+                                                                                      algorithm is used for fine registration of the rough spliced point
+       quality requirements for the acquired point cloud and improving
+                                                                                      cloud.
+       the method’s robustness.
+                                                                                   5. Pipes cylindrical fitting: Cylindrical fitting is performed on
+    The paper has the following works. Section 2 introduces the com-                  main and branch pipes using a RANSAC-based cylindrical fitting
+position of the hardware system platform and the system framework.                    algorithm to obtain main and branch axes.
+In Section 3, we established a mathematical model of the complex                   6. Calculate the parameters: We calculate the required mathe-
+intersection curves at any clamping position in the manipulator coor-                 matical model parameters based on the axes of the main pipe
+dinate system. In Section 4, we propose a scheme for point cloud fine                 and branch pipe.
+registration and a method for solving mathematical model parameters                7. Welding path extraction: Bring the relevant parameters ob-
+based on the point cloud. Section 5 shows the experimental results and                tained by calculating the point cloud model into the mathemat-
+analysis. Section 6 describes the conclusion of this paper.                           ical model to complete the welding path extraction.
+
+                                                                            2
+Y. Geng et al.                                                                                                  Robotics and Computer-Integrated Manufacturing 87 (2024) 102702
+
+
+
+
+                                                                      Fig. 1. The hardware system platform.
+
+
+                                                                                            3. Establish the mathematical model
+
+                                                                                            3.1. The mathematical model in main pipe coordinate system
+
+                                                                                                 Fig. 5 shows the complex co-main intersecting pipeline model. The
+                                                                                            main pipe coordinate system is 𝑋𝑀 𝑌𝑀 𝑍𝑀 ({𝑀}), and the central axis
+                                                                                            is 𝑌𝑀 . The branch pipe coordinate system is 𝑋𝐵 𝑌𝐵 𝑍𝐵 ({𝐵}), and the
+                                                                                            central axis is 𝑌𝐵 . The eccentric distance is represented as 𝑒, and the
+                                                                                            inclination angle is denoted as 𝛼. R and r are the radii of the main and
+                                                                                            branch pipes, respectively. 𝜃𝐵 represents the circular angle of the point
+                                                                                            𝑃 , which ranges from 0◦ to 360◦ , and is defined as the angle between
+                                                                                            the direction vector from the coordinate origin to the point and the
+                                                                                            positive direction of the 𝑍𝐵 axis [22,23].
+                                                                                                 We translate the {𝑀} coordinate system along the 𝑋𝑀 axis by a
+                                                                                            distance 𝑒 to obtain the 𝑋 ′ 𝑌 ′ 𝑍 ′ coordinate system. Then, we rotate the
+                                                                                            𝑋 ′ 𝑌 ′ 𝑍 ′ coordinate system around the 𝑋𝑀 axis by an angle 𝛼 to get the
+                                                                                            {𝐵} coordinate system .
+                                                                                                 According to the parameters (𝛼, 𝑒), we can get the homogeneous
+                                                                                            transformation matrix between {𝑀} and {𝐵} as:
+                 Fig. 2. The complex co-main intersection pipeline model.
+                                                                                                         ⎡ 1     0        0       𝑒 ⎤
+                                                                                                         ⎢                           ⎥
+                                                                                            𝑀            ⎢ 0   cos 𝛼   − sin 𝛼    0 ⎥
+                                                                                                                                                                           (1)
+                                                                                            𝐵 𝑇 (𝛼, 𝑒) = ⎢ 0   sin 𝛼    cos 𝛼     0 ⎥
+                                                                                                         ⎢ 0     0        0       1 ⎥⎦
+                                                                                                         ⎣
+                                                                                               The points on the complex intersection curves in {𝑀} as 𝑀 𝑃 =
+                                                                                            [𝑀                ]                               [                 ]
+                                                                                              𝑃𝑥 , 𝑀 𝑃𝑦 , 𝑀 𝑃𝑧 and the points in {𝐵} as 𝐵 𝑃 = 𝐵 𝑃𝑥 , 𝐵 𝑃𝑦 , 𝐵 𝑃𝑧 . 𝑀 𝑃
+                                                                                                𝐵
+                                                                                            and 𝑃 satisfy the following constraint equations.
+                                                                                                       ⎧ 𝑀 𝑃𝑥2 + 𝑀 𝑃𝑧2 = 𝑅2
+                                                                                                       ⎪ 𝐵 2 𝐵 2
+                                                                                                       ⎪ 𝑃𝑥 + 𝑃𝑧 = 𝑟2
+                                                                                            𝑀          ⎪
+                                                                                              𝑃 &𝐵 𝑃 ∶ ⎨ 𝑀 𝑃 = 𝑀𝐵
+                                                                                                                  𝑇 𝐵𝑃                                                     (2)
+                                                                                                       ⎪ 𝐵
+                                                                                                       ⎪ 𝑃𝑥 = 𝑟 sin 𝜃𝐵
+                                                                                                       ⎪ 𝐵 𝑃 = 𝑟 cos 𝜃
+                                                                                                       ⎩    𝑧          𝐵
+
+                                                                                                By combining Eqs. (1) and (2), according to the parameters
+                                                                                            (𝑅, 𝑟, 𝛼, 𝑒), we can obtain the mathematical model of the complex
+                                                                                            intersection curves in the {𝑀} coordinate system with respect to the
+                                                                                            circumferential angle 𝜃𝐵 of the branch pipe.
+
+                                                                                                               ⎧ 𝑀
+                             Fig. 3. The method framework.                                                         𝑃𝑥 = 𝑟 sin 𝜃𝐵 + 𝑒
+                                                                                                               ⎪               √
+                                                                                            𝑀                  ⎪ 𝑀𝑃 =                (           )2
+                                                                                              𝑃 (𝑅, 𝑟, 𝛼, 𝑒) ∶ ⎨    𝑦     cot 𝛼 𝑅2 − 𝑟 sin 𝜃𝐵 + 𝑒 −𝑟 cos 𝜃𝐵 ∕ sin 𝛼
+                                                                                                                        √
+                                                                                                               ⎪ 𝑀              (          )2
+                                                                                                               ⎪   𝑃𝑧 = 𝑅2 − 𝑟 sin 𝜃𝐵 + 𝑒
+                                                                                                               ⎩
+                                                                                                                                                                           (3)
+
+                                                                                        3
+Y. Geng et al.                                                                                                             Robotics and Computer-Integrated Manufacturing 87 (2024) 102702
+
+
+
+
+                                                                      Fig. 4. Shooting pose planning method.
+
+
+                                                                                                𝛾 is the component in the 𝑍𝐽 axis direction of the angle between
+                                                                                             the 𝑋𝑀 axis and the 𝑋𝐽 axis, which is the angle between 𝑚⃖⃖⃗ and 𝑋𝑀 .
+                                                                                             The angle obtained by:
+
+                                                                                             ⎧ 𝛾= arccos < 𝑚, 𝑋
+                                                                                             ⎪              ⃖⃖⃗ ⃖⃖⃖⃖⃖⃖  ⃗
+                                                                                                                      𝑀 >, 𝑖𝑓 z𝑀 ≥ 0,𝛾= −𝛾;
+                                                                                             ⎨ < 𝑚,  ⃖⃖⃖⃖⃖⃖
+                                                                                                          ⃗       ⃖
+                                                                                                                  ⃗
+                                                                                                                  𝑚  ⃖⃖⃖⃖⃖
+                                                                                                                    ⋅𝑋  𝑀⃗                                                            (6)
+                                                                                                 ⃖⃖⃗ 𝑋𝑀 > = | | , 𝑖𝑓 z𝑀 < 0,𝛾=𝛾;
+                                                                                             ⎪                 |𝑚⃖⃗|||𝑋
+                                                                                                                      ⃖⃖⃖⃖⃖
+                                                                                                                          ⃗||
+                                                                                             ⎩                           𝑀
+
+
+
+                                                                                                According to the parameters (𝛽, 𝛾), we can get the rotation matrix
+                                                                                             between {𝑀} and {𝐽 } as:
+                                                                                              𝐽 𝑅 = 𝑅 (𝛽) 𝑅 (𝛾) 𝑅 (0)
+                                                                                              𝑀      𝑧     𝑦     𝑥
+                                                                                               ⎡ 1             0            0    ⎤ ⎡ cos 𝛾           0    sin 𝛾   ⎤
+                                                                                                                                                                                      (7)
+                                                                                              =⎢ 0           cos 𝛽       − sin 𝛽 ⎥ ⎢   0             0      0     ⎥
+                                                                                               ⎢                                 ⎥⎢                               ⎥
+                                                                                               ⎣ 0           sin 𝛽        cos 𝛽 ⎦ ⎣ − sin 𝛾          0    cos 𝛾   ⎦
+
+                                                                                                 The origin of the {𝐽 } is 𝑂𝐽 (0, 0, 0). From the relationship between
+                                                                                             𝑂𝑀 (𝑥𝑂𝑀 , 𝑦𝑂𝑀 , 𝑧𝑂𝑀 ) and 𝑂𝐽 , we can get the homogeneous transforma-
+                                                                                             tion matrix between {𝑀} and {𝐽 } as:
+
+                                                                                                              ⎡ cos 𝛾 cos 𝛽                     − sin 𝛾   sin 𝛾 cos 𝛽   𝑥𝑂𝑀    ⎤
+                 Fig. 5. The complex co-main intersecting pipeline model.
+                                                                                                 (         )  ⎢ cos 𝛾 sin 𝛽                     cos 𝛽     sin 𝛾 sin 𝛽   𝑦𝑂 𝑀   ⎥
+                                                                                              𝐽 𝑇 𝛾, 𝛽, 𝑂
+                                                                                                          𝑀 =
+                                                                                                              ⎢                                                                ⎥      (8)
+                                                                                              𝑀               ⎢ − sin 𝛾                            0         cos 𝛾      𝑧𝑂𝑀    ⎥
+                                                                                                              ⎢                                                                ⎥
+                                                                                                              ⎣      0                             0           0         1     ⎦
+3.2. The mathematical model in manipulator coordinate system
+                                                                                                   According to Eq. (8) and 𝑀 𝑃 , we can get the point 𝐽 𝑃 =
+       In the above process, we have obtained the coordinate expression of                   [𝐽                  ]
+                                                                                                 𝑃𝑥 , 𝐽 𝑃𝑦 , 𝐽 𝑃𝑧 on the complex intersection curves in the {𝐽 } when the
+complex intersecting curves in the coordinate system of the main pipe.
+                                                                                             branch pipe axis 𝐵     ⃖⃖⃖⃖⃖⃖⃖⃖
+                                                                                                                           ⃗                                ⃖⃖⃖⃖⃗
+                                                                                                                       𝑎𝑥𝑖𝑠 is in the same direction as the 𝑍𝐽 . However, due
+However, the final welding path coordinates are in the manipulator co-
+ordinate system. Therefore, we need to solve the complex intersecting                        to clamping and workpiece size errors, we cannot ensure they are in
+curves coordinates in the manipulator coordinate systems at any spatial                      the same direction. Therefore, we set the angle between the 𝐵          ⃖⃖⃖⃖⃖⃖⃖⃖
+                                                                                                                                                                           ⃗
+                                                                                                                                                                       𝑎𝑥𝑖𝑠 and
+position through coordinate transformation [24–26].                                          ⃖⃖⃖⃖⃗
+                                                                                             𝑍𝐽 as 𝜃. The angle obtained by:
+       The manipulator coordinate system is the target coordinate system
+𝑋𝐽 𝑌𝐽 𝑍𝐽 ({𝐽 }). Therefore, we set the direction vectors of the lower 𝑋       ⃖⃖⃖⃖⃖𝐽⃗,       ⎧ 𝜃= arccos < 𝐵      ⃖⃖⃖⃖⃖⃖⃖⃖
+                                                                                                                         ⃗ ⃖⃖⃖⃖⃗
+                                                                                             ⎪                       𝑎𝑥𝑖𝑠 , 𝑍𝐽 >
+𝑌⃖⃖⃖⃗
+   𝐽 ,  and ⃖⃖⃖⃖⃗
+            𝑍  𝐽  axes to (1,0,0), (0,1,0), and (0,0,1) axes respectively.                   ⎨ <𝐵⃖⃖⃖⃖⃖⃖⃖⃖
+                                                                                                        ⃗   ⃖⃖⃖⃖⃗          𝐵⃖⃖⃖⃖⃖⃖
+                                                                                                                                 ⃗⋅𝑍⃖⃖⃖𝐽⃗
+                                                                                                                              𝑎𝑥𝑖𝑠                                                    (9)
+                                                                                                          , 𝑍     >  =   | ⃖⃖⃖⃖⃖⃖⃗|| ⃖⃖⃖⃗|
+       As shown in Fig. 5, the main pipe rotation axis 𝑀     ⃖⃖⃖⃖⃖⃖⃖⃖⃖
+                                                                     ⃗
+                                                                 𝑎𝑥𝑖𝑠 , namely the
+                                                                                             ⎪      𝑎𝑥𝑖𝑠       𝐽
+                                                                                                                         |𝐵𝑎𝑥𝑖𝑠 ||𝑍𝐽 |
+                                                                                             ⎩                           |         || |
+direction vector of 𝑌𝑀 is expressed as:
+ ⃖⃖⃖⃖⃖⃖⃖⃖⃖
+         ⃗ ⃖⃖⃖⃖⃖⃗                                                                                 According to the 𝜃, we get the correction matrix 𝑇 :
+ 𝑀   𝑎𝑥𝑖𝑠 = 𝑌𝑀 = (𝑥𝑀 , 𝑦𝑀 , 𝑧𝑀 )                                                  (4)
+       According to Fig. 6, we translate the {𝑀} coordinate system around                            ⎡ 1             0            0          0 ⎤
+                                                                                                     ⎢                                          ⎥
+                                                                                                       0           cos 𝜃       − sin 𝜃       0 ⎥
+the 𝑍𝑀 axis by angle 𝛽 and then rotate the angle 𝛾 around the 𝑌𝑀 axis                        𝑇 (𝜃) = ⎢                                                                              (10)
+to obtain the manipulator coordinate system {𝐽 }.                                                    ⎢ 0           sin 𝜃        cos 𝜃        0 ⎥
+                                                                                                     ⎢ 0             0            0          1 ⎥⎦
+       𝛽 is the component in the 𝑌𝐽 direction of the angle between the                               ⎣
+𝑋𝑀 axis and the 𝑋𝐽 axis, which is the angle between 𝑚(𝑥    ⃖⃖⃗ 𝑚 , 𝑦𝑚 , 0) and
+⃖⃖⃖⃖⃖𝐽⃗(1, 0, 0). The angle obtained by:
+𝑋                                                                                                After the calculation of the whole process, we can transform the
+                                                                                             complex intersecting curve coordinates obtained by Eq. (3) in {𝑀} into
+⎧ 𝛽= arccos < 𝑚, 𝑋
+⎪             ⃖⃖⃗ ⃖⃖⃖⃖⃖𝐽⃗ >, 𝑖𝑓 y𝑀 ≥ 0,𝛽=𝛽;                                                  {𝐽 } by:
+⎨ < 𝑚,           𝑚⋅𝑋 ⃖⃖⃖⃗                                                         (5)
+    ⃖⃖⃗ 𝑋𝐽 > = ⃖⃗ | 𝐽 | , 𝑖𝑓 y𝑀 < 0,𝛽= −𝛽;
+        ⃖⃖⃖⃖⃖
+            ⃗
+⎪             |𝑚⃖⃗|||𝑋⃖⃖⃖𝐽⃗||                                                                 𝐽 𝑃 (𝑅, 𝑟, 𝛼, 𝑒, 𝛽, 𝛾, 𝜃) = 𝑇 ⋅ 𝐽 𝑇 ⋅ 𝑀 𝑝                                             (11)
+⎩                                                                                                                             𝑀
+
+
+                                                                                         4
+Y. Geng et al.                                                                                               Robotics and Computer-Integrated Manufacturing 87 (2024) 102702
+
+
+
+
+                                                      Fig. 6. The schematic diagram of coordinate system conversion.
+
+
+
+
+  Fig. 7. The original point cloud and the downsampled point cloud of the model.
+
+
+                                                                                                         Fig. 8. The principle of Eye-In-Hand calibration.
+4. Parameters calculation and welding path extraction
+
+    By establishing a mathematical model, we can accurately locate
+the complex intersecting curves welding seam at any position in the
+manipulator coordinate system through parameters (𝑅, 𝑟, 𝛼, 𝑒, 𝛽, 𝛾, 𝜃).
+    Next, to overcome the workpiece processing size error and work-
+piece welding clamping error, we use the 3D point cloud of the model
+at the current clamping position to complete the acquisition of relevant
+parameters and finally achieve the extraction of the welding path.
+
+4.1. Point cloud rough stitching based on the eye-in-hand calibration
+
+    As shown in Fig. 7(a), we take two shots of the complex co-main
+intersecting pipeline and generate point clouds according to Section 2.2
+shooting pose planning method.
+    As shown in Fig. 7(b), due to a large amount of point data, the point                          Fig. 9. The point cloud in the manipulator coordinate system.
+cloud model is down-sampled. After downsampling, we perform rough
+stitching of the two-part point clouds based on inverse robot kinematics
+and the Eye-in-Hand calibration method.                                                      After calculation, the point cloud in the manipulator coordinate
+    Due to the consistent relationship between the robot base and the                   system is shown in Fig. 9.
+calibration board depicted in Fig. 8, the following Eq. (12) holds for                       The paper method takes the 0◦ position of the positioner shown
+any two poses during the robot’s movement [27,28].                                      in Fig. 4 as the reference position for stitching. To restore the two-
+ 𝐵𝑎𝑠𝑒 𝑇
+      𝐸𝑛𝑑2 ×
+              𝐸𝑛𝑑2 𝑇
+                     𝐶𝑎𝑚𝑒𝑟𝑎2 ×
+                               𝐶𝑎𝑚𝑒𝑟𝑎2 𝑇
+                                        𝑂𝑏𝑗𝑒𝑐𝑡
+                                                                                        part point cloud to the reference position, we need to obtain the
+                                                                             (12)       rotation axis of the main pipe and rotate the two-part point cloud to
+ = 𝐵𝑎𝑠𝑒 𝑇𝐸𝑛𝑑1 × 𝐸𝑛𝑑1 𝑇𝐶𝑎𝑚𝑒𝑟𝑎1 × 𝐶𝑎𝑚𝑒𝑟𝑎1 𝑇𝑂𝑏𝑗𝑒𝑐𝑡
+                                                                                        the positioner 0◦ position along the rotation axis of the main pipe. The
+   Firstly, after performing multiple motion calibrations on the robot,
+                                                                                        complex co-main pipe is a cylindrical pipe, so this paper adopts the
+we can obtain the rotation matrix 𝐸𝑛𝑑 𝑇𝐶𝑎𝑚𝑒𝑟𝑎 by Eq. (12). Then, we
+                                                                                        method of cylinder fitting to the main pipe’s point cloud to obtain the
+obtain the matrix 𝐵𝑎𝑠𝑒 𝑇𝐸𝑛𝑑 according to the shooting pose. Finally, the
+                                                                                        main pipe’s rotation axis.
+points 𝑃𝐶𝑎𝑚𝑒𝑟𝑎 in the manipulator coordinate system are solved by:
+                                                                                             According to Fig. 10, 𝑃0 (𝑥0 , 𝑦0 , 𝑧0 ) is a point on the cylinder axis 𝐿,
+ 𝑃𝐵𝑎𝑠𝑒 = 𝐵𝑎𝑠𝑒 𝑇𝐸𝑛𝑑 ⋅ End 𝑇𝐶𝑎𝑚𝑒𝑟𝑎 ⋅ 𝑃𝐶𝑎𝑚𝑒𝑟𝑎                                   (13)       (𝑙, 𝑚, 𝑛) is the direction vector of the cylinder axis L, and 𝑅 is the radius
+
+                                                                                    5
+Y. Geng et al.                                                                                                   Robotics and Computer-Integrated Manufacturing 87 (2024) 102702
+
+
+                                                                                                    rotation axis as 𝑂𝑀 , and then we can get the rotation matrix
+                                                                                                    𝑀 𝑇 between {𝑀} and {𝐽 }.
+                                                                                                    𝑟
+                                                                                                     𝑀 𝑇 = 𝐽 𝑇 −1
+                                                                                                     𝐽     𝑀
+                                                                                                      ⎡   0.999         4.259e−3      3.208e−7        88.908 ⎤
+                                                                                                      ⎢         −3                                            ⎥
+                                                                                                        −4.259e           0.999       −1.366e−9      −1250.26 ⎥           (15)
+                                                                                                     =⎢
+                                                                                                      ⎢ −3.208e−7           0             1          −251.468 ⎥
+                                                                                                      ⎢     0               0             0             1     ⎥
+                                                                                                      ⎣                                                       ⎦
+
+                                                                                                 2. Steps 2 and 3: We turn the {𝑀} along the 𝑌𝑀 axis by 45◦ to
+                                                                                                    the right and −45◦ to the left to obtain the coordinate systems
+                                                                                                    { ′}       {    }
+                                                                                                      𝑀 and 𝑀 ′′ .
+                                                                                                 3. Step 4: Transform the current point cloud back to the manipu-
+                                                                                                    lator coordinate system.
+
+                                                                                             After rough stitching, the point cloud at positioner 0◦ position in the
+                   Fig. 10. The cylindrical equation parameters.                             manipulator coordinate system is shown in Fig. 12:
+
+                                                                                             4.2. Point cloud fine registration based on the ICP algorithm
+of the cylinder [29]. These seven parameters can determine a cylinder
+                                                                                                 Due to the slight error in the Eye-In-Hand calibration process,
+equation as:
+                                                                                             there will be a small stitching error in the point cloud after rough
+ (𝑥 − 𝑥0 )2 + (𝑦 − 𝑦0 )2 + (𝑧 − 𝑧0 )2 − 𝑅2                                                   stitching. After several experiments, we found that the error does not
+    [𝑙(𝑥−𝑥0 )+𝑚(𝑦−𝑦0 )+𝑛(𝑧−𝑧0 )]2                                                 (14)       affect the welding quality [30,31]. However, considering the error’s
+ =            𝑙2 +𝑚2 +𝑛2                                                                     transferability and the scheme’s stability, we used the iterated closest
+     According to the parameters of the cylindrical equation and the                         points (ICP) algorithm to perform a fine registration on the point cloud
+requirements for the stability of the algorithm, we fit the main pipe                        after rough stitching.
+point cloud using the random sample consensus (RANSAC) cylindrical                               The core idea of the ICP algorithm is iterative optimization, which
+fitting algorithms. The specific algorithm is as follows:                                    minimizes the distance between two point clouds by continuously
+Algorithm 1: RANSAC-based Cylinder Fitting                                                   adjusting their poses. It has become the mainstream algorithm of local
+                                                                                             registration because of its simple idea and high precision [32,33].
+ 1 Input: Point cloud data 𝑃 , maximum iterations 𝑁, inlier                                      We assume that the two matching point sets are
+    threshold 𝑇                                                                                      {
+                                                                                             𝐴𝑃 = 𝐴𝑃 , 𝐴𝑃 , ⋯ , 𝐴𝑃
+                                                                                                                       }      𝐵
+                                                                                                                                    {𝐵                     }
+                                                                                                        1    2        𝑚 and 𝑃 =        𝑃1 , 𝐵 𝑃2 , ⋯ , 𝐵 𝑃𝑛 . After decen-
+ 2 Output: Best-fitting cylinder parameters (𝑥0 , 𝑦0 , 𝑧0 , 𝑅, 𝐿)
+                                                                                             tralization and Singular Value Decomposition (SVD) decomposition, we
+ 3 Initialize best parameters: (𝑥0 , 𝑦0 , 𝑧0 , 𝑅, 𝐿) ← (0, 0, 0, 0, (0, 0, 0));
+                                                                                             can obtain the initial rotation matrix of the two matched point sets:
+ 4 Initialize best inlier count 𝐼best ← 0;                                                         [         ]
+ 5 for 𝑖 ← 1 to 𝑁 do
+                                                                                                      𝑅 𝑇
+                                                                                             𝐻=                                                                       (16)
+ 6     Randomly select 3 points from 𝑃 to form a candidate                                            𝑉 𝑆
+         cylinder;                                                                              𝑅 is the rotation matrix, 𝑇 is the translation vector, 𝑉 is the
+ 7     Fit a cylinder to the selected points;                                                perspective transformation vector, and 𝑆 is the scaling factor. Since
+ 8     Calculate the inlier set 𝐼 by finding points within distance                          there is only rotation and translation in point cloud transformation, so
+         𝑇 to the fitted cylinder;                                                           V = [0, 0, 0] and 𝑆= 1.
+ 9     Calculate the number of inliers |𝐼|;                                                     After the calculation of Eq. (17), we obtain the objective function
+10     if |𝐼| > 𝐼best then                                                                   between the two matching points:
+11          Update best parameters: (𝑥0 , 𝑦0 , 𝑧0 , 𝑅, 𝐿) ← parameters                                      ∑
+             of the fitted cylinder;                                                          𝐸 (𝑅, 𝑡) = 1𝑛 𝑛𝑖=1 ‖ 𝐴     𝐵      ‖
+                                                                                                                 ‖ 𝑃𝑖 − 𝑅 𝑃𝑖 − 𝑡‖                               (17)
+12          Update best inlier count: 𝐼best ← |𝐼|;                                               Through continuous iteration to change the values of 𝑅 and 𝑇 in
+13     end                                                                                   Eq. (16), When the objective function value 𝐸 (𝑅, 𝑡) between the two
+14 end                                                                                       matching point sets is less than the set threshold, fine registration is
+15 Return (𝑥0 , 𝑦0 , 𝑧0 , 𝑅, 𝐿);                                                             completed. The specific process code is as follows:
+                                                                                                 𝜖 is the requirement for registration accuracy in this algorithm,
+     The smaller the threshold 𝑇 and the larger the maximum iterations                       which means the maximum distance between two points after regis-
+𝑁, the higher the accuracy, but at the same time the efficiency will                         tration. The smaller the value of the 𝜖, the higher the accuracy, but at
+decrease. Combining algorithm efficiency and fitting accuracy, we set                        the same time the efficiency will decrease. We set this value to 0.1 mm
+the threshold 𝑇 of interior points to 0.1 mm and the maximum itera-                          based on the accuracy and algorithm efficiency requirements. During
+tions 𝑁 to 100. Through many experiments, this set of parameters is                          subsequent use of the algorithm, this value remains constant.
+sufficient for the algorithm to be used in the paper method. These two                           The point cloud after fine registration is shown in Fig. 13:
+parameters remain unchanged during subsequent use of the algorithm.
+     After main pipe cylinder fitting, we obtain the 𝑅 as 109.613 mm; the                    4.3. Parameters solving
+(𝑙, 𝑚, 𝑛) as (0.999, 4.26e−3 , 3.208e−7 ); the 𝑃0 as (−88.908, 1250.26, 251.468);
+     After obtaining the main pipe rotation axis, we restore the two parts                   4.3.1. The main pipe parameters solving
+of the point cloud to the 0◦ position of the positioner according to the                        After point cloud fine registration, the position of the point cloud
+steps shown in Fig. 11.                                                                      will change slightly. To ensure the accuracy of subsequent calculations,
+                                                                                             we re-fit the main pipe point cloud using the Ransac cylindrical fitting
+     1. Step 1: According to the conversion method of the manipula-                          algorithms and then determine its relevant parameters as the final
+        tor coordinate system and the main pipe coordinate system in                         calculation parameters. The main pipe parameters results are shown
+        Section 3.2, we temporarily take a point 𝑃0 on the main pipe                         in Table 2:
+
+                                                                                         6
+Y. Geng et al.                                                                                                   Robotics and Computer-Integrated Manufacturing 87 (2024) 102702
+
+
+
+
+                                                       Fig. 11. Return to 0◦ position coordinate transformation diagram.
+
+
+                                                                                           Algorithm 2: Iterative Closest Point (ICP) Algorithm
+                                                                                            1 Input: Source point cloud 𝐴 𝑃 , Target point cloud 𝐵 𝑃 , Distance
+                                                                                               threshold 𝜖
+                                                                                            2 Output: Point cloud after registration 𝑃
+                                                                                            3 Initialize transformation matrix 𝐻 as an identity matrix;
+                                                                                            4 Initialize a variable 𝐸 with a large value;
+                                                                                            5 while true do
+                                                                                            6     Find correspondences between points in 𝐴 𝑃 and 𝐵 𝑃 based
+                                                                                                    on proximity
+                                                                                            7     Use SVD decomposition to calculate the current
+                                                                                                    transformation matrix 𝐻current to minimize the error
+                                                                                                    between corresponding points
+                                                                                            8     𝐻𝑐𝑢𝑟𝑟𝑒𝑛𝑡 ← 𝐻                 ⊳ Update transformation matrix
+                                                                                                    𝐵𝑃 ′ = 𝑅 𝐵𝑃 + t        ⊳ Calculate new point set by matrix
+                                                                                                        𝑖    𝑖
+                                                                                                    transformation
+                                                                                            9
+                                                                                                  𝐵𝑃 ′ ← 𝐵𝑃                                 ⊳ Update point set
+                                                                                                      𝑖
+                 Fig. 12. The point cloud at positioner 0◦ position.
+                                                                                                             1 ∑ ‖𝐴
+                                                                                                                𝑛
+                                                                                                                          𝐵      ‖
+                                                                                           10     𝐸𝑐𝑢𝑟𝑟𝑒𝑛𝑡 = 𝑛    ‖ 𝑃𝑖 − 𝑅 𝑃𝑖 − 𝑡‖ ⊳ Find the current objective
+                                                                                                                 𝑖=1
+                                                                                                   function
+                                                                                           11    𝐸𝑐𝑢𝑟𝑟𝑒𝑛𝑡 ← 𝐸 ⊳ Update previous error for the next iteration
+                                                                                           12    if 𝐸𝑐𝑢𝑟𝑟𝑒𝑛𝑡 < 𝜖 then
+                                                                                           13        Break         ⊳ Convergence condition: Change in error is
+                                                                                                      small
+                                                                                           14    end
+                                                                                           15 end
+                                                                                                             𝐴
+                                                                                           16 Return: 𝑃 = 𝑃 + 𝑃
+                                                                                                                  𝐵
+
+
+
+
+                                                                                                   Table 2
+                  Fig. 13. The point cloud after fine registration.                                The main pipe parameters.
+                                                                                                     Case              Parameters            Value
+                                                                                                     1                 𝑅                     108.914 mm
+                                                                                                     2                 ⃖⃖⃖⃖⃖⃖⃖⃖⃖
+                                                                                                                       𝑀       ⃗             (1, −8.635e−5 , −1.456e−5 )
+4.3.2. The branch pipe parameters solving                                                                                  𝑎𝑥𝑖𝑠
+                                                                                                     3                 𝑃0                    (−38.848, 1248.75, 253.046)
+   We use the same cylindrical fitting algorithms to fit the branch pipe
+point cloud. The branch pipe parameters results are shown in Table 3:
+
+                                                                                              As shown in Fig. 14, according to the data in Tables 2 and 3, We
+4.3.3. The rest parameters solving                                                         arbitrarily select two points 𝐴(𝑥𝑎 , 𝑦𝑎 , 𝑧𝑎 ) and 𝐵(𝑥𝑏 , 𝑦𝑏 , 𝑧𝑏 ) on the 𝑀⃖⃖⃖⃖⃖⃖⃖⃖⃖
+                                                                                                                                                                               ⃗
+                                                                                                                                                                           𝑎𝑥𝑖𝑠 ,
+                                     ⃖⃖⃖⃖⃖⃖⃖⃖⃖
+   After obtaining the rotation axis 𝑀       ⃗    ⃖⃖⃖⃖⃖⃖⃖⃖⃗                                                                                            ⃖⃖⃖⃖⃖⃖⃖⃖
+                                                                                                                                                              ⃗
+                                                                                           and two points 𝐶(𝑥𝑐 , 𝑦𝑐 , 𝑧𝑐 ) and 𝐷(𝑥𝑑 , 𝑦𝑑 , 𝑧𝑑 ) on the 𝐵𝑎𝑥𝑖𝑠 . 𝑀(𝑥𝑚 , 𝑦𝑚 , 𝑧𝑚 )
+                                         𝑎𝑥𝑖𝑠 and 𝐵𝑎𝑥𝑖𝑠 , we need to find
+the common vertical line between them.                                                                                          ⃖⃖⃖⃖⃖⃖⃖⃖⃖
+                                                                                           and 𝑁(𝑥𝑛 , 𝑦𝑛 , 𝑧𝑛 ) are the feet of 𝑀       ⃗    ⃖⃖⃖⃖⃖⃖⃖⃖⃗
+                                                                                                                                    𝑎𝑥𝑖𝑠 and 𝐵𝑎𝑥𝑖𝑠 respectively. 𝑀 and 𝑁
+
+
+                                                                                       7
+Y. Geng et al.                                                                                                            Robotics and Computer-Integrated Manufacturing 87 (2024) 102702
+
+         Table 3                                                                                          Table 4
+         The branch pipe parameters.                                                                      The main parameters of the complex intersection curves.
+            Case               Parameters           Value                                                  Case              Parameters                    Value
+            1                  𝑟                    78.294 mm                                              1                 𝑅                             108.914 mm
+            2                  ⃖⃖⃖⃖⃖⃖⃖⃖
+                               𝐵  𝑎𝑥𝑖𝑠
+                                      ⃗             (−2.352e−2 , −7.037e−2 , 0.997)                        2                 𝑟                             78.294 mm
+            3                  𝑃0                   (78.294, 1243.13, 329.349)                             3                 ⃖⃖⃖⃖⃖⃖⃖⃖⃖
+                                                                                                                             𝑀   𝑎𝑥𝑖𝑠
+                                                                                                                                      ⃗                    (1, −8.635e−5 , −1.456e−5 )
+                                                                                                           4                 ⃖⃖⃖⃖⃖⃖⃖⃖
+                                                                                                                             𝐵  𝑎𝑥𝑖𝑠
+                                                                                                                                    ⃗                      (−2.352e−2 , −7.037e−2 , 0.997)
+                                                                                                           5                 𝑂𝑀                            (80.0946, 1248.74, 253.044)
+                                                                                                           6                 𝑂𝑁                            (80.0945, 1248.52, 253.029)
+                                                                                                           7                 𝑒                             −0.224555 mm
+                                                                                                           6                 𝛼                             91.352◦
+
+
+                                                                                                               Table 5
+                                                                                                               The value of 𝛽, 𝛾, 𝜃.
+                                                                                                                Case                      Parameters                  Value
+                                                                                                                                                                                   ◦
+                                                                                                                1                         𝛽                           −4.94743e−3
+                                                                                                                                                                                  ◦
+                                                                                                                2                         𝛾                           −8.34258e−4
+                                                                                                                3                         𝜃                           4.25493◦
+
+
+
+
+                                                                                                      The main parameters of the complex intersection curves of the paper
+                                                                                                   model have been solved, and the results are shown in Table 4:
+                                                                                                      The complex intersection curves in {𝑀} obtained according to
+         Fig. 14. The Schematic diagram of finding the common vertical line.                       Table 4 is shown in Fig. 16.
+
+                                                                                                   4.4. Welding path extraction
+
+                                                                                                      After obtaining the complex intersection curves in the {𝑀}, we
+                                                                                                   calculate the 𝛽, 𝛾, and 𝜃 angles according to Eq. (5), Eq. (6), Eq. (9),
+                                                                                                   Fig. 6 and related expressions of the paper in Chapter 3.2. The final
+                                                                                                   results are shown in Table 5:
+                                                                                                      The final transformation matrix from {𝑀} to {𝐽 } is:
+                                                                                                          ⎡     1              8.635e−5              −1.456e−5     80.0946 ⎤
+                                                                                                          ⎢         −5                                                     ⎥
+                                                                                                    𝐽 𝑇 = ⎢ −8.635e                1                 1.257e−9      1248.74 ⎥
+                                                                                                                                                                                             (22)
+                                                                                                    𝑀     ⎢ 1.456e−5               0                     1         253.044 ⎥
+                                                                                                          ⎢     0                  0                     0            1    ⎥
+                                                                                                          ⎣                                                                ⎦
+                                                                                                      The correction matrix in Eq. (16) is:
+                                                                                                       ⎡ 1          0        0                0 ⎤
+                                                                                                       ⎢                                         ⎥
+                                                                                                         0        0.997    −0.074             0 ⎥
+                                                                                                    𝑇 =⎢                                                                                     (23)
+                                                                                                       ⎢ 0        0.074    0.997              0 ⎥
+                                                                                                       ⎢ 0          0        0                1 ⎥⎦
+                     Fig. 15. The Schematic diagram of solving angle 𝛼.                                ⎣
+                                                                                                       According to Eq. (11), we get the complex intersection curves in the
+                                                                                                   manipulator coordinate system as shown in Fig. 17.
+are solved as:                                                                                         Since the obtained welding path is a curve, we use the ‘‘straight
+ {                                                                                                 instead of curved’’ welding mode for robot welding. Therefore, we must
+     𝑀(𝜉1 (𝑥𝑏 − 𝑥𝑎 ) + 𝑥𝑎 , 𝜉1 (𝑦𝑏 − 𝑦𝑎 ) + 𝑦𝑎 , 𝜉1 (𝑧𝑏 − 𝑧𝑎 ) + 𝑧𝑎 )                              perform discrete interpolation on the obtained complex intersection
+                                                                                      (18)
+     𝑁(𝜉2 (𝑥𝑑 − 𝑥𝑐 ) + 𝑥𝑐 , 𝜉2 (𝑦𝑑 − 𝑦𝑐 ) + 𝑦𝑐 , 𝜉2 (𝑧𝑑 − 𝑧𝑐 ) + 𝑧𝑐 )                              curves to complete the final welding path extraction.
+                                                                                                       As shown in Fig. 18(a), the interpolation process is based on the
+    𝜉1 and 𝜉2 are the distances between A and B, C and D.
+                                                                                                   smallest circumscribed circle projected by the intersecting curve on
+{
+      ⃖⃖⃖⃖⃖⃗ ⋅ 𝑀𝑁
+               ⃖⃖⃖⃖⃖⃖⃖⃖⃗ = 0                                                                       the 𝑥–𝑦 plane and interpolates according to a certain step angle. The
+     𝐴𝐵
+                                                                                      (19)         intersection of the straight line composed of the circumscribed circle
+     ⃖⃖⃖⃖⃖⃖⃗ ⋅ 𝑁𝑀
+     𝐶𝐷        ⃖⃖⃖⃖⃖⃖⃖⃖⃗ = 0
+                                                                                                   interpolation point, the center of the circle, and the intersecting curve
+   We combine Eqs. (18) and (19) to obtain 𝜉1 and 𝜉2 , and further                                 is used as the interpolation point.
+                                                                                                       Considering that the step angle is too large, direct substitution of
+obtain the feet 𝑀 and 𝑁. Next, we obtain the eccentric distance 𝑒 by:
+                                                                                                   the curve cannot be achieved; if the step angle is too small, the robot
+     √
+                                                                                                   motion will jitter. Therefore, after multiple sets of experiments, the step
+ 𝑒 = (𝑥𝑚 − 𝑥𝑛 )2 + (𝑦𝑚 − 𝑦𝑛 )2 + (𝑧𝑚 − 𝑧𝑛 )2                     (20)
+                                                                                                   angle of the model in this paper was set to 3◦ . The final welding path
+   As shown in Fig. 15, we take 𝑀 as the origin 𝑂𝑀 of {𝑀}, and 𝑁 as                                in the manipulator coordinate system is shown in Fig. 18(b).
+the origin 𝑂𝐵 of {𝐵}. Then we move 𝑀  ⃖⃖⃖⃖⃖⃖⃖⃖⃖
+                                              ⃗      ⃖⃖⃖⃖⃖⃖⃖⃖⃗
+                                          𝑎𝑥𝑖𝑠 and 𝐵𝑎𝑥𝑖𝑠 to the midpoint 𝑂                         5. Experiments and results
+of 𝑀𝑁 in parallel to obtain direction vectors 𝑀  ⃖⃖⃖⃖⃖⃖⃖⃖⃖⃖⃖
+                                                      ′ ⃗ and 𝐵     ⃖⃖⃖⃖⃖⃖⃖⃖⃖⃖
+                                                                       ′ ⃗. Finally,
+                                                       𝑎𝑥𝑖𝑠              𝑎𝑥𝑖𝑠
+we find the angle 𝛼 between the component vectors 𝑀 and 𝐵      ⃖⃖⃖⃗              ⃖⃖⃖⃖⃖⃖⃖⃖⃖⃖⃖
+                                                                          ⃖⃖⃗ of 𝑀    ′ ⃗
+                                                                                       𝑎𝑥𝑖𝑠           Fig. 19 shows the build experiment platform to verify the proposed
+and 𝐵⃖⃖⃖⃖⃖⃖⃖⃖⃖⃖
+        ′ ⃗ on the 𝑂 plane.
+                                                                                                   method.
+          𝑎𝑥𝑖𝑠
+                                                                                                      We analyzed the experimental results on the welding platform
+ ⎧ 𝑀
+   ⃖⃖⃖⃗ = (𝑥𝑀 , 0, 𝑧𝑀 )
+ ⎪                                                                                                 to verify the effectiveness, accuracy, and robustness of the proposed
+   ⃖⃖⃗ = (𝑥B , 0, 𝑧𝐵 )
+ ⎨ 𝐵                                                                                  (21)         welding path extraction method after obtaining the welding path of
+ ⎪ 𝛼= arccos < 𝑀,  ⃖⃖⃖⃗ 𝐵
+                        ⃖⃖⃗ >                                                                      complex intersection curves.
+ ⎩
+
+                                                                                               8
+Y. Geng et al.                                                                                          Robotics and Computer-Integrated Manufacturing 87 (2024) 102702
+
+
+
+
+                                                    Fig. 16. The complex intersection curves in {𝑀}.
+
+
+
+
+                                                     Fig. 17. The complex intersection curves in {𝑟}.
+
+
+
+
+                                           Fig. 18. The interpolation point selection process and result diagram.
+
+
+5.1. Efficiency analysis of the method                                           method to welding path extraction for the complex co-main intersecting
+                                                                                 pipeline based on an i5 CPU computer with 16 GB of memory. The
+    Running time is a pivotal factor to reflect the performance of the           results are shown in Table 6.
+method. Due to the high requirements for welding efficiency in indus-               The above is a common industrial computer configuration on the
+trial production, we record the average time required for the paper              market. At this time, this method takes about 10 s to complete the
+
+                                                                             9
+Y. Geng et al.                                                                                              Robotics and Computer-Integrated Manufacturing 87 (2024) 102702
+
+
+
+
+                 Fig. 19. The schematic diagram of 𝑥, 𝑦, 𝑧 axes error.                              Fig. 21. The schematic diagram of 𝑥, 𝑦, 𝑧 axes error.
+
+
+         Table 6                                                                    Table 7
+         The method running time.                                                   The experiment error results.
+
+          Case        Steps                               Running times (ms)         Case           Error             𝑥                   𝑦                    𝑧
+
+          1           Point cloud rough stitching         2328                       1              𝑀𝐸                1.012 mm            0.942 mm             1.238 mm
+          2           Point cloud fine registration       4549                       2              𝑅𝑀𝑆𝐸              0.582               0.536                0.693
+          3           Main pipe cylindrical fitting       1876
+          4           Branch pipe cylindrical fitting     1015
+          5           Welding path extraction             237
+          6           The whole time                      10 005
+
+
+
+
+                                                                                                 Fig. 22. The result after removing part of the point cloud.
+
+
+
+
+                                                                                    the interpolation points of the path obtained by the paper method in
+                                                                                    Fig. 18(b). The errors of the manual teaching welding path and the
+                                                                                    paper method welding path on the 𝑥, 𝑦, and 𝑧 axes are shown in Fig. 21.
+                                                                                    (Blue Points: The manual teaching welding path; Red Points: The paper
+                                                                                    method welding path.)
+                     Fig. 20. The manual teaching welding path.
+                                                                                       Table 7 shows the experiment error results.
+                                                                                       As shown in Table 7, the 𝑀𝐸 between the welding points acquired
+                                                                                    by the proposed method and manual teaching is less than 1.3 mm,
+welding path extraction of a single complex co-main intersecting pipe,              and the 𝑅𝑀𝑆𝐸 is less than 0.7, which fully meets the welding error
+which meets the needs of most traditional production companies. To                  requirements. Therefore, the welding path obtained by the proposed
+pursue higher efficiency, companies can increase costs and use higher               method can completely replace the obtained by manual teaching.
+configuration industrial computers, use GPUs to process point clouds,
+and enable multi-threading to improve efficiency. We have added a set               5.3. Robustness analysis of the method
+of experiments with CPU i7 and GPU GTX1660 SUPER, and the entire
+process can be shortened to about 4s.                                                   Unlike other methods, the paper method has lower requirements on
+                                                                                    the quality of the weld seam point cloud. To verify the robustness of
+5.2. Errors analysis of the method                                                  the method, we conduct two sets of experiments.
+                                                                                        Firstly, we partially remove the point cloud of the welding seam
+   In order to verify the accuracy of the proposed method, we set                   position, and the result is shown in Fig. 22.
+the welding path of the paper model in ‘‘teaching-playback’’ mode as                    Next, we extract the welding path according to the paper method
+the benchmark to test the precision by calculating the maximum error                steps, and the extraction results are shown in Fig. 23.
+(𝑀𝐸) in 𝑥, 𝑦, and 𝑧, root mean square error (𝑅𝑀𝑆𝐸).                                     Finally, we adjusted the shooting pose and reacquired two parts
+   Firstly, we took 20 points of the welding position by manual teach-              of the model’s point cloud show in Fig. 24. Then, we completed the
+ing and fitted the 20 points to obtain the manual teaching welding                  welding path extraction according to the paper method. The result is
+path under the manipulator coordinate system. The manual teaching                   shown in Fig. 25.
+welding path is shown in Fig. 20.                                                       We compared the 𝑥, 𝑦, and 𝑧 coordinates of the welding paths
+   We use the method described in Fig. 18(a) to select the interpolation            obtained from the three experiments, and the results are shown in
+points of the manual teaching path in Fig. 20, and then compare it with             Fig. 26. (Blue Points: The manual teaching welding path; Red Points:
+
+                                                                               10
+Y. Geng et al.                                                                                                  Robotics and Computer-Integrated Manufacturing 87 (2024) 102702
+
+
+
+
+   Fig. 23. Welding path extraction result after removing part of the point cloud.
+
+
+
+                                                                                           Fig. 26. The comparison of the 𝑥, 𝑦, and 𝑧 coordinate errors in the welding paths
+                                                                                           obtained from the three experiments.
+
+
+
+
+            Fig. 24. The reacquired two parts of the model’s point cloud.
+
+
+
+
+                                                                                                             Fig. 27. The oblique co-main pipeline model.
+
+
+
+
+  Fig. 25. The welding path extraction result after adjusting the shooting posture.
+
+
+
+
+The paper method welding path after removing part of the point
+cloud; Green Points: The paper method welding path after adjusting
+the shooting posture.)                                                                                     Fig. 28. The oblique co-main pipeline point cloud.
+   After experiments, the welding path extracted by the above pro-
+cess has almost no deviation. Therefore, it can be verified that the
+paper method is less affected by the point cloud quality and has high                          In previous work in our lab, we proposed an approach for ex-
+robustness.
+                                                                                           tracting complex intersecting curves welding seams based on 3D point
+                                                                                           cloud [17]. The method extracts the key points of the point cloud by
+5.4. Comparison with existing method                                                       calculating the normal vector. Then it uses the non-uniform rational B-
+                                                                                           spline curve algorithm to fit the key points to complete the extraction
+    Currently, the complex intersection curves welding path extraction                     of the welding path of the complex intersection curves.
+methods are mainly by manual teaching and laser seam tracking meth-                            Nextly, to verify the proposed algorithm, we take the ‘‘teaching
+ods. Due to the limitations of the experimental equipment, the laser                       playback’’ mode commonly used in robotic welding and the method
+seam tracking method cannot complete the relevant verification. Still,                     in Ref. [17] as comparison methods to illustrate the advantages of
+through the process flow analysis, the laser seam tracking method                          the proposed method. The welding path obtained by the ‘‘teaching
+requires coarse teachings of the scanning path. Therefore, its welding                     playback’’ mode is the target path. Since the experimental process is
+efficiency is lower than the paper method.                                                 affected by manual operation, equipment hardware configuration, and
+
+                                                                                      11
+Y. Geng et al.                                                                                                 Robotics and Computer-Integrated Manufacturing 87 (2024) 102702
+
+
+
+
+                                                      Fig. 29. The oblique common pipe welding path extraction results.
+
+
+         Table 8                                                                            (1) It automatically extracts the welding seam position without the
+         The efficiency comparison of the two methods.
+                                                                                                need for programming and teaching of robot, thereby enhancing
+          Methods                     Running times          𝑀𝐸 (mm)                            welding efficiency.
+          ‘‘Teaching-playback’’       10 ± 3 min             0 mm                           (2) It addresses the problem of teaching welding path deviations
+          Ref. [17]                   20 ± 2 s               2 ± 0.2 mm
+                                                                                                caused by workpiece processing dimensional and clamping er-
+          The paper method            10 ± 2 s               1.2 ± 0.2 mm
+                                                                                                rors, thereby improving welding quality.
+                                                                                            (3) (3) It combines mathematical models with point cloud, reduces
+                                                                                                the quality requirements for obtaining them, and enhances the
+subtle fluctuations in the number of collected model point cloud points,                        method’s robustness.
+we display the experimental results in Table 8 as a range.
+    Table 8 shows the comparison results of the three methods. Since                      CRediT authorship contribution statement
+the ‘‘teaching-playback’’ mode of robotic welding requires manual
+teaching of the welding path, it consumes a lot of time. In contrast, the
+                                                                                             Yusen Geng: Conceptualization, Methodology, Software, Writing –
+efficiency of Ref. [17] has been dramatically improved, but the process
+                                                                                          original draft, Validation, Funding acquisition. Yuankai Zhang: Data
+requires point cloud reconstruction, so the time-consuming is higher
+                                                                                          curation, Methodology, Software, Formal analysis. Xincheng Tian:
+than the algorithm in this paper. Regarding the algorithm’s accuracy,
+                                                                                          Conceptualization, Supervision, Project administration. Lelai Zhou:
+Ref. [17] is affected by the accuracy of point cloud reconstruction, and
+                                                                                          Conceptualization, Supervision.
+its 𝑀𝐸 error is also higher than the proposed method.
+
+5.5. Generalized verification                                                             Declaration of competing interest
+
+    As shown in Fig. 27, to verify the generalizability of the paper                          The authors declare that they have no known competing finan-
+method, we selected the oblique co-main pipeline as the verification                      cial interests or personal relationships that could have appeared to
+object and then used a 3D camera to obtain two point clouds in front                      influence the work reported in this paper.
+and left of it. The obtained point cloud are shown in Fig. 28.
+    Next, we perform welding path extraction on the model according                       Data availability
+to the paper method, and the final result is shown in Fig. 29.
+    This part of the experiment collected two parts of oblique co-main                       Data will be made available on request.
+pipeline point clouds. After we completed the point cloud splicing, even
+if part of the point cloud at the weld position is missing, we can still
+                                                                                          Acknowledgments
+complete the extraction of the welding path very well. This experiment
+proves the generalizability of the method in the article and also verifies
+its robustness in the welding path extraction process of different types                     This work was supported by Shandong Provincial Key Research and
+of co-main pipelines.                                                                     Development Program, China (No. 2022CXGC020204, No. 2022CXGC010101),
+                                                                                          National Key Research and Development Program of China (No.
+6. Conclusion                                                                             2022YFB4702504), Taishan Industry Leading Talent Project, China.
+
+    In addressing the issue of the actual welding path deviating from                     References
+the robot’s taught path due to workpiece clamping errors and dimen-
+sional discrepancies during complex intersecting curve robotic welding,                    [1] L. Yang, J. Fan, B. Huo, E. Li, Y. Liu, Image denoising of seam images with deep
+this paper proposes a 3D vision-based robotic welding path extrac-                             learning for laser vision seam tracking, IEEE Sens. J. 22 (6) (2022) 6098–6107.
+tion method for complex intersecting curves, eliminating the need for                      [2] P. Tavares, C.M. Costa, L. Rocha, et al., Collaborative welding system using BIM
+                                                                                               for robotic reprogramming and spatial augmented reality, Autom. Constr. 106
+manual programming and teaching. This method enables independent
+                                                                                               (2019) 102825.
+positioning of complex intersecting curve welding paths while stream-                      [3] L. Yan, L. Jiang, X. Tian, An approach to the path planning of intersecting
+lining the often complex tasks of teaching and programming in welding                          pipes weld seam with the welding robot based on non-ideal models, Robot.
+path planning. The method offers several advantages:                                           Comput.-Integr. Manuf. 55 (9–12) (2019) 96–108.
+
+
+                                                                                     12
+Y. Geng et al.                                                                                                           Robotics and Computer-Integrated Manufacturing 87 (2024) 102702
+
+
+ [4] Z. Zhao, J. Luo, Y. Wang, L. Bai, J. Han, Additive seam tracking technology                  [19] J. Liu, Z. Fan, S.I. Olsen, K.H. Christensen, J.K. Kristensen, Boosting active
+     based on laser vision, Int. J. Adv. Manuf. Technol. 116 (1–2) (2021) 197–211.                     contours for weld pool visual tracking in automatic arc welding, IEEE Trans.
+ [5] Z. Jia, T. Wang, J. He, L. Li, K. Wu, Real-time spatial intersecting seam tracking                Autom. Sci. Eng. 14 (2) (2017) 1096–1108.
+     based on laser vision stereo sensor, Measurement 149 (2020) 106987.                          [20] G. Zhang, Y. Zhang, S. Tuo, Z. Hou, W. Yang, Z. Xu, Y. Wu, H. Yuan, K. Shin,
+ [6] Y. Geng, M. Lai, X. Tian, X. Xu, Y. Jiang, Y. Zhang, A novel seam extraction and                  A novel seam tracking technique with a four-step method and experimental
+     path planning method for robotic welding of medium-thickness plate structural                     investigation of robotic welding oriented to complex welding seam, Sensors 21
+     parts based on 3D vision, Robot. Comput.-Integr. Manuf. 79 (2023) 102433.                         (9) (2021) 3067.
+ [7] K. Yan, Research on Intersecting Curve Welding Robot System Based on Laser                   [21] J. Forest, J. Salvi, E. Cabruja, C. Pous, laser stripe peak detector for 3d scanners.
+     Vision (Doctoral dissertation, Dissertation), Shandong University, 2018.                          a fir filter approach, 2017, pp. 646–649.
+ [8] Z. Jia, T. Wang, J. He, L. Li, K. Wu, Real-time spatial intersecting seam tracking           [22] L. Hong, B. Wang, Z. Xu, Z. Yan, Research on off-line programming method of
+     based on laser vision stereo sensor, Measurement 149 (2020).                                      spatial intersection curve welding based on VTK, Int. J. Adv. Manuf. Technol.
+ [9] Y. Zou, C. Shang, P. Li, K. Zuo, Features extraction of butt joint for tailored blank             106 (2020) 1587–1599.
+     laser welding based on three-line stripe laser vision sensor, in: 29th Chinese               [23] J. Xiong, Z. Fu, H. Chen, J. Pan, X. Gao, X. Chen, Simulation and trajectory
+     Control and Decision Conference, CCDC, 2017, pp. 7736–7739.                                       generation of dual-robot collaborative welding for intersecting pipes, Int. J. Adv.
+[10] R. Xiao, Y. Xu, Z. Hou, C. Chen, S. Chen, An adaptive feature extraction algorithm                Manuf. Technol. 111 (2020) 2231–2241.
+     for multiple typical seam tracking based on vision sensor in robotic arc welding,            [24] Amruta Rout, B.B.V.L Deepak, B.B. Biswal, Advances in weld seam tracking
+     Sensors Actuators A 297 (2019) 111533.                                                            techniques for robotic welding: A review, Robot. Comput.-Integr. Manuf. 56 (4)
+[11] Z. Tan, B. Zhao, Y. Ji, X. Xu, Z. Kong, T. Liu, M. Luo, A welding seam positioning                (2019) 12–37.
+     method based on polarization 3D reconstruction and linear structured light                   [25] F. Wu, J. Duan, P. Ai, Z. Chen, Z. Yang, X. Zou, Rachis detection and three-
+     imaging, Opt. Laser Technol. 151 (2022).                                                          dimensional localization of cut off point for vision-based banana robot, Comput.
+[12] Y. Zhang, Y. Jiang, X. Tian, X. Xu, Y. Geng, A point cloud-based welding                          Electron. Agric. 198 (2022) 107079.
+     trajectory planning method for plane welds, Int. J. Adv. Manuf. Technol. 125                 [26] J. Fan, F. Jing, Z. Fang, M. Tan, Automatic recognition system of welding
+     (3–4) (2023) 1645–1659.                                                                           seam type based on SVM method, Int. J. Adv. Manuf. Technol. 92 (1–4) (2017)
+[13] P. Zhou, R. Peng, M. Xu, V.W. Wu, D. Navarro-Alarcon, Path planning with                          989–999.
+     automatic seam extraction over point cloud models for robotic arc welding, IEEE              [27] R.Y. Tsai, R.K. Lenz, A new technique for fully autonomous and efficient 3 d
+     Robot. Autom. Lett. 6 (2021) 5002–5009.                                                           robotics hand/eye calibration, IEEE Trans. Robot. Autom. 5 (3) (1989) 345–358.
+[14] Y. Geng, Y. Zhang, X. Tian, X. Shi, X. Wang, Y. Cui, A novel welding path                    [28] M. Li, Z. Du, X. Ma, W. Dong, Y. Gao, A robot hand-eye calibration method of
+     planning method based on point cloud for robotic welding of impeller blades,                      line laser sensor based on 3D reconstruction, Robot. Comput.-Integr. Manuf. 71
+     Int. J. Adv. Manuf. Technol. 119 (11) (2022) 8025–8038.                                           (2021) 102136.
+[15] K. Zhang, M. Yan, T. Huang, J. Zheng, Z. Li, 3D reconstruction of complex spatial            [29] Y. Geng, Y. Zhang, X. Tian, X. Shi, X. Wang, Y. Cui, A method of welding path
+     weld seam for autonomous welding by laser structured light scanning, J. Manuf.                    planning of steel mesh based on point cloud for welding robot, Int. J. Adv.
+     Process. 39 (2019) 200–207.                                                                       Manuf. Technol. 116 (9–10) (2021) 2943–2957.
+[16] V. Patil, I. Patil, V. Kalaichelvi, R. Karthikeyan, Extraction of weld seam in               [30] C. Fan, L. Chang, A novel algorithm for circle curve fitting based on the least
+     3D point clouds for real time welding using 5 DOF robotic arm, in: 2019 5th                       square method by the points of the Newton’s rings, Int. Conf. Comput. (2016)
+     International Conference on Control, Automation and Robotics, Vol. 116, No.                       256–260.
+     9–10, ICCAR, 2019, pp. 727–733.                                                              [31] B. Zhou, Y. Liu, Y. Xiao, R. Zhou, Y. Gan, F. Fang, A discrete method of
+[17] S. Yang, X. Shi, X. Tian, Y. Liu, An approach to the extraction of intersecting                   sphere-pipe intersecting curve for robot welding by offline programming, Robot.
+     pipes weld seam based on 3D point cloud, in: 2022 IEEE 11th Data Driven                           Comput.-Integr. Manuf. 57 (6) (2019) 404–411.
+     Control and Learning Systems Conference, DDCLS, IEEE, 2022, pp. 53–58.                       [32] P. Li, R. Wang, Y. Wang, W. Tao, Evaluation of the ICP algorithm in 3D point
+[18] X. Li, X. Li, S.S. Ge, M.O. Khyam, C. Luo, Automatic welding seam tracking and                    cloud registration, IEEE Access 8 (2020) 68030–68048.
+     identification, IEEE Trans. Ind. Electron. 64 (9) (2017) 7261–7271.                          [33] X. Shi, T. Liu, X. Han, Improved iterative closest point (ICP) 3D point cloud
+                                                                                                       registration algorithm based on point cloud filtering and adaptive fireworks for
+                                                                                                       coarse registration, Int. J. Remote Sens. 41 (8) (2020) 3197–3220.
+
+
+
+
+                                                                                             13
+

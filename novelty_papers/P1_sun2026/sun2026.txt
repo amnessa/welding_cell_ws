@@ -1,0 +1,1297 @@
+                                                     Robotics and Computer–Integrated Manufacturing 100 (2026) 103243
+
+
+                                                                   Contents lists available at ScienceDirect
+
+
+                                       Robotics and Computer-Integrated Manufacturing
+                                                           journal homepage: www.elsevier.com/locate/rcim
+
+
+Full length article
+
+A novel robotic welding trajectory planning system for steel structure
+workpieces based on vision-guided virtual assembly
+Jiaqi Sun a , Ze’an Liu a , Yanfang Feng a , Feng Pan b , Ke Xiang b , Xuanyin Wang a                                       ,∗
+a
+    State Key Laboratory of Fluid Power and Mechatronic Systems, Zhejiang University, Hangzhou 310058, China
+b
+    Zhejiang Sunny Optical Intelligence Technology Co., Ltd., Hangzhou 310052, China
+
+
+
+ARTICLE                 INFO                              ABSTRACT
+
+Keywords:                                                 The welding robot system plays a crucial role in welding production in the construction industry. However,
+3D vision                                                 existing welding trajectory planning methods face challenges in achieving both accuracy and efficiency when
+Vision-guided virtual assembly                            dealing with large-scale steel structure workpieces that feature numerous weld seams with complex spatial
+Steel structure workpieces
+                                                          distributions. Inspired by human welders, who rely on visual perception to assemble components and determine
+Robotic welding trajectory planning
+                                                          welding trajectories based on feature edges and relative component placement, a novel and flexible welding
+Without teaching and programming
+                                                          trajectory planning system based on vision-guided virtual assembly is proposed. The proposed system consists
+                                                          of three core tasks. Firstly, a process for extracting candidate weld seams from CAD mesh models is proposed
+                                                          to delineate potential welding areas for each component. Secondly, a point cloud registration process with
+                                                          multi-scale feature focusing is proposed to achieve accurate vision-guided virtual assembly of the workpiece.
+                                                          Finally, based on the virtual assembly result, a novel process for robotic welding trajectory planning based on
+                                                          the joint analysis of geometric feature edge clusters and spatial mesh distribution is proposed to generate safe
+                                                          and effective robot programs. According to an extensive series of experiments, the proposed robotic welding
+                                                          trajectory planning system effectively overcomes the limitations of existing methods, and achieves accurate
+                                                          and efficient welding of steel structure workpieces in the construction industry.
+
+
+
+1. Introduction                                                                               programming (OLP) software [4–6]. However, costly and complex,
+                                                                                              those methods are not popular among small and medium-sized enter-
+1.1. Motivation                                                                               prises (SMEs) [7]. Consequently, researchers are now concentrating
+                                                                                              on automatic programming based on generic CAD software [8–10]
+    The welding robot system plays a crucial role in modern integrated                        or open-source technologies [11,12]. The CAD-based methods require
+manufacturing systems, providing an automatic, efficient, and highly                          workpiece calibration before welding, which employs the traditional
+adaptive mode for welding production in the construction industry [1].                        three-point calibration method to align the workpiece model in the
+Steel structures are widely used due to their high strength, high stiffness                   software with the actual workpiece. However, similar to manual on-
+and recyclable material properties. However, the complex and diverse                          line teaching programming, this calibration process is laborious and
+structural forms of steel structures, along with various welding joint                        error-prone, thus requiring skilled operators [13]. Furthermore, as-
+forms, make traditional teaching programming inefficient and cum-                             sembly errors of steel structure workpieces in the construction indus-
+bersome [2]. Consequently, there is a sharp increase in demand for
+                                                                                              try lead to discrepancies between the actual workpiece and its CAD
+automatic robotic welding trajectory planning solutions in the steel
+                                                                                              model, potentially resulting in deviations and quality defects during
+structure processing.
+                                                                                              welding [14].
+    Automatically planning the robot end-effector trajectory using the
+                                                                                                  The CAD-based solutions rely on precise assembly of workpieces and
+CAD model of the workpiece is an intuitive and efficient approach.
+                                                                                              manual calibration. To address these limitations, an increasing number
+The core of this method is to convert the design features of the
+                                                                                              of researchers have integrated vision sensors into welding robots to
+workpieces to the machining features of the seams [3]. The weld seams
+are generally modeled based on connections and constraints, and the                           enable environmental perception. The designed vision-based meth-
+welding pose is determined by the surrounding surfaces. Research on                           ods obtain environmental point clouds through various vision sensors,
+some CAD-based methods has been conducted using commercial offline                            and use the geometric features to identify weld seams and generate
+
+
+     ∗ Corresponding author.
+       E-mail address: xywang@zju.edu.cn (X. Wang).
+
+https://doi.org/10.1016/j.rcim.2026.103243
+Received 23 June 2025; Received in revised form 9 December 2025; Accepted 16 January 2026
+Available online 22 January 2026
+0736-5845/© 2026 Elsevier Ltd. All rights are reserved, including those for text and data mining, AI training, and similar technologies.
+J. Sun et al.                                                                                     Robotics and Computer-Integrated Manufacturing 100 (2026) 103243
+
+
+robot programs, thereby enhancing system flexibility, accuracy, and             analyzing the feature edges of components and their relative positions
+efficiency [15]. Significant research achievements have been attained           after assembly.
+based on processing local point clouds. Zhou et al. [16] proposed weld              Drawing inspiration from the vision-guided assembly process of
+seam extraction algorithms tailored to different types of weld seams.           human welders, a vision-guided virtual assembly process based on point
+A laser structured light sensor was utilized to acquire the ordered             cloud registration is selected to progressively align and assemble the
+point cloud of the workpiece surface. Weld points were sequentially             component models into the real environment. For the steel structure
+extracted from each row of the point cloud to form a sequence. Finally,         workpieces in the construction industry, the individual parts produced
+NURBS curves were used to optimally generate weld seam trajectories.            through casting or cutting strictly adhere to specific dimensional stan-
+Zhang et al. [17] manually defined multiple scanning paths for a                dards [24,25] and closely match their CAD models, as well as the
+laser structured light sensor and extracted weld seam features from             components assembled locally by certain parts. Therefore, the deviation
+the obtained grayscale images. The spatial curve of the weld seam               between the physical workpiece assembly and its CAD model is mainly
+was reconstructed using a cubic smoothing spline. Zhou et al. [18]              caused by inaccuracies in the top-level assembly. This virtual assembly
+controlled the robot by hand gesture to scan and obtain a partial point         process can mitigate this deviation while also avoiding the manual
+cloud of the workpiece. They applied a gradient-based edge detection            calibration process of the workpiece. To reduce visual perception time
+method to detect edge points and generated smooth 6-DOF (degrees                and the volume of processed data, this process relies solely on local 3D
+of freedom) welding paths. Zou et al. [19] used the moving least                visual data acquired through single-view scanning with a 3D sensor.
+squares (MLS) method to smooth the local point cloud scanned by a                   Furthermore, potential welding areas within each component need
+laser structured light sensor. They selected points with the greatest           to be extracted as candidate weld seams from each component nec-
+smoothness as weld seam feature points and established the weld seam            essary for the top-level assembly. After virtual assembly, weld seam
+local coordinate system.                                                        identification and robotic welding trajectory planning are automati-
+    However, steel structure workpieces contain a significant number            cally executed by analyzing the relative position between the candi-
+of weld seams, and manually defining a large number of scanning                 date weld seams and the assembled components. This eliminates the
+paths severely limits the system efficiency. Therefore, to achieve more         need for manual determination of positions and sequences of weld
+comprehensive and efficient weld seam recognition, it is necessary to           seams through a human-computer interaction interface, significantly
+investigate multi-weld seam detection methods based on the global               enhancing the systems automation level.
+point cloud. Yang et al. [20] proposed a 3D weld seam extraction                    Building upon the aforementioned observations and insights, a
+algorithm based on point cloud segmentation to extract weld seams               novel robotic welding trajectory planning system based on vision-
+of corner joints, butt joints, and lap joints. Geng et al. [21] designed        guided virtual assembly is introduced in this paper, aiming to overcome
+a weld seam extraction method based on the results of the improved              the limitations of the existing methods and achieve accurate and effi-
+random sample consensus (RANSAC) multi-plane fitting algorithms,                cient welding of steel structure workpieces in the construction industry.
+which is capable of simultaneously extracting multiple weld seams from          The innovative research contributions are applied to the three core
+medium and thick plate structural parts. Xu et al. [22] introduced a            tasks: candidate weld seam extraction, vision-guided virtual assembly,
+                                                                                and robotic welding trajectory planning.
+3D point cloud segmentation model based on a convolutional neural
+                                                                                    1. A process for extracting candidate weld seams from CAD mesh
+network to segment 3D point clouds of air rudders. Subsequently,
+                                                                                models is proposed. This process employs the proposed feature edge
+weld seam feature points were extracted from each smallest enclosing
+                                                                                clustering and filtering algorithm based on bidirectional growth guided
+sphere. Ahmed et al. [23] proposed a novel edge and corner detection
+                                                                                by directional similarity as the core. The objective of this process is to
+algorithm for unstructured point clouds and applied it to weld seam
+                                                                                delineate potential welding areas for each component.
+detection of panel workpieces.
+                                                                                    2. A point cloud registration process with multi-scale feature fo-
+    In the construction industry, the structural complexity of workpieces
+                                                                                cusing is proposed. This process employs the proposed point pair
+leads to intersecting and interlaced weld seams. While existing research
+                                                                                feature (PPF) registration method driven by feature point extraction
+on weld seam recognition and path planning based on global point
+                                                                                and constrained by geometric distribution of point pairs as the core. The
+clouds is only applicable to workpieces with relatively simple geo-
+                                                                                objective of this process is to reduce the interference from local unre-
+metric structures, and some methods represented by [23] require the
+                                                                                lated points and ultimately enhance both the efficiency and accuracy of
+manual selection of actual weld seams from numerous identified line
+                                                                                vision-guided virtual assembly processes of steel structure workpieces.
+segments, thereby resulting in inefficiency for welding applications in
+                                                                                    3. A novel process for robotic welding trajectory planning based on
+the construction industry. Furthermore, the process of comprehensive
+                                                                                the joint analysis of geometric feature edge clusters and spatial mesh
+and high-quality 3D reconstruction through visual sensors is not only
+                                                                                distribution is proposed, to effectively transform assembly information
+time-consuming but also results in a large volume of data, which brings
+                                                                                into a safe, accurate, and efficient robotic welding program.
+challenges to the efficiency of robotic welding path planning.
+    Based on the aforementioned analysis, the CAD-based method shows            2. System structure and framework
+good adaptability for complex workpiece structures. However, the
+manual calibration process for workpieces and the deviations between                The structure of the proposed welding robot system is shown in
+them and their CAD models limit the efficiency and accuracy. Con-               Fig. 1. All components are connected via Ethernet. Owing to the high
+versely, the vision-based method ensures high precision of welding              anti-interference capability, scanning speed, and accuracy [26], a laser
+path planning, but struggles to strike a balance between adaptability           structured light sensor based on the triangulation principle is selected
+to diverse welding application scenarios and overall process efficiency.        to form an eye-in-hand system. It is connected to the robot control
+These existing robotic welding trajectory planning methods still have           cabinet and achieves time synchronization through the Network Time
+numerous limitations in dealing with steel structure workpieces with            Protocol (NTP). In the process of scanning the workpiece, each frame of
+large-scale and complex structures in the construction industry.                the laser point cloud and the corresponding robot pose are transmitted
+                                                                                to the industrial computer for 3D reconstruction. Subsequently, trajec-
+1.2. Contribution                                                               tory planning is conducted within the industrial computer to generate
+                                                                                robot programs for actual welding.
+    By analyzing the comprehensive welding process of human welders,                The proposed integrated trajectory planning system features a mod-
+it can be observed that they rely on vision to assemble workpiece com-          ular architecture, whose framework is depicted in Fig. 2. The entire
+ponents, and determine the positions and sequences of weld seams by             workflow of the trajectory planning system is divided into offline and
+
+                                                                            2
+J. Sun et al.                                                                                     Robotics and Computer-Integrated Manufacturing 100 (2026) 103243
+
+
+
+
+                                                  Fig. 1. The structure of the robotic welding system.
+
+
+
+
+                                   Fig. 2. The framework of the proposed robotic welding trajectory planning system.
+
+
+online stages. The CAD mesh models of all components in all assem-             all workpieces, including workpiece names, component IDs, names,
+blies, along with the CAD-integrated data that contain their candidate         and bounding box volumes. Each workpiece may contain multiple
+weld seams, are prepared in advance and stored in the CAD database.            components, with their original CAD models stored in STereoLithog-
+In the online stage, after acquiring large-scale 3D visual data of the         raphy (STL) format. Candidate weld seams are extracted for each
+workpiece, the corresponding CAD-integrated files are imported from            component and then integrated into the original CAD model to create
+the CAD database. During the vision-guided virtual assembly, each              CAD-integrated data, which are organized according to the polygon file
+component is precisely positioned in the world coordinate system.              format (PLY) specification. Simultaneously, the bounding box volume
+Based on this assembly result, trajectory planning for robotic welding         of each component is calculated and recorded in the CSV file to guide
+is conducted, which ultimately enables the robot to execute the actual         the sequence of virtual assembly, which signifies that the component
+welding operation.                                                             has been successfully integrated into the CAD database.
+
+                                                                               3.2. Candidate weld seam extraction
+3. CAD integration and data repository
+                                                                                   Workpieces typically undergo cutting and sanding processes to en-
+3.1. CAD database                                                              sure the quality of the weld surface. Therefore, the physical workpieces
+                                                                               and their 3D models have distinct geometric feature edges. A process
+   The structure of the CAD database is designed specifically for effi-        for extracting candidate weld seams from CAD mesh models is pro-
+cient data management. A comma-separated values (CSV) file serves              posed to delineate the potential welding areas for each component, as
+as an index for the CAD database, which stores information about               demonstrated in Fig. 3(a).
+
+                                                                           3
+J. Sun et al.                                                                                                 Robotics and Computer-Integrated Manufacturing 100 (2026) 103243
+
+
+
+
+                    Fig. 3. (a) The process for extracting candidate weld seams. (b) The feature edge clustering and filtering algorithm.
+
+
+3.2.1. Geometric feature edge extraction                                              Where ∠(𝑒𝑖 , 𝑒𝑗 ) denotes the smaller angle between the two feature
+    The dihedral angle of a common edge between adjacent triangular               edges 𝑒𝑖 and 𝑒𝑗 . 𝛼th = 𝜋6 is the angular threshold introduced in the
+facets, which reflects the smoothness of the edge, is calculated from the         discussion of Eq. (2) for cylindrical surface discretization.
+normal vectors of these two facets. For two adjacent triangular facets                Each feature edge 𝑒𝑖 is associated with a label 𝐋(𝑒𝑖 ) ∈ Z≥−1 , where
+𝑇 1 and 𝑇 2 sharing a common edge 𝑒, let their unit normal vectors be             𝐋(𝑒𝑖 ) = −1 indicates that the feature edge 𝑒𝑖 has not yet been assigned
+𝐧1 and 𝐧2 . The dihedral angle associated with the edge 𝑒, denoted by             to any cluster, and 𝐋(𝑒𝑖 ) = 𝑘 indicates that 𝑒𝑖 has been assigned to the
+𝜃(𝑒) ∈ [0, 𝜋], is computed by Eq. (1):                                            𝑘-th cluster 𝑘 . Cluster labels are assigned during the forward-growing
+                   (     )                                                        process as edges are incorporated into a cluster.
+𝜃(𝑒) = 𝜋 − arccos 𝐧1 ⋅ 𝐧2 .                                           (1)             ∙ Forward-growing process
+                                                                                      In the forward-growing process, breadth-first search (BFS) is ap-
+    Given the edge set 𝐸 of a triangular mesh, the set of geometric
+                                                                                  plied. Eq. (5) defines the one-step forward-growing function, which
+feature edges  is extracted by Eq. (2):
+                                                                                  selects unclustered edges that are both topologically adjacent and
+     ⋃{        |
+                           }
+=       𝑒 ∈ 𝐸 | 𝜃(𝑒) > 𝜃th .                                   (2)               directionally aligned with 𝑒𝑖 :
+               |                                                                            ⋃{                                         }
+                                                                                                        |
+   For cylindrical surface discretization, at least 12 edges is required           (𝑒𝑖 ) =     𝑒𝑗 ∈  |(𝑖𝑗 ⋅ 𝑖𝑗 = 1) ∧ (𝐋(𝑒𝑗 ) = −1) .               (5)
+                                                                                                        |
+to approximate a circle (central angle 𝛼th = 𝜋6 ). The dihedral angle
+                                                                                      By convention, we extend  to operate on any subset  ⊆  by
+threshold, defined as 𝜃th = 𝜋 − 𝛼th = 5𝜋 6
+                                           , directly corresponds to the          Eq. (6):
+supplementary angle of the discretization error.                                            ⋃
+                                                                                   () =       (𝑒𝑖 ).                                                 (6)
+                                                                                           𝑒𝑖 ∈
+3.2.2. Feature edge clustering and filtering
+    Geometric feature edges need to be clustered into distinct candidate              A seed edge 𝑒𝑠 is selected from the set of unclustered and non-
+weld seams based on their directional similarities. However, as shown             isolated feature edges, as specified in Eq. (7):
+                                                                                       {                                     }
+in the feature edge extraction result in Fig. 3(a), this method based
+                                                                                          𝑖     | ∑                  𝑖
+on the dihedral angle threshold is sensitive to mesh quality and fine             𝑒𝑠 = 𝑒 ∈  |(       𝑖𝑗 > 1) ∧ (𝐋(𝑒 ) = −1) .                   (7)
+                                                                                                | 𝑗
+geometric details, resulting in isolated feature edges that do not share                                𝑒 ∈
+                                                                                        ∑
+endpoints with any other feature edges. Consequently, such isolated               Here, 𝑒𝑗 ∈ 𝑖𝑗 denotes the total number of feature edges in  that are
+feature edges are less likely to represent valid candidate weld seams             topologically connected to 𝑒𝑖 , and it is required to exceed 1 so that the
+and need to be eliminated. However, removing one feature edge may                 seed is non-isolated.
+inadvertently create new isolated ones. Therefore, after each removal,                 Starting from 𝑒𝑠 , the cluster is continuously expanded by iteration
+a search for new isolated feature edges is necessary.                             through Eq. (8).
+    Based on the foregoing analysis, a feature edge clustering and                            {
+                                                                                                 ( 𝑡−1 (𝑒𝑠 )), 𝑡 > 0
+filtering algorithm based on bidirectional growth guided by directional            𝑡 (𝑒𝑠 ) =                          .                                 (8)
+                                                                                                    {𝑒𝑠 },       𝑡=0
+similarity is proposed, as illustrated in Fig. 3(b). Feature edges with
+similar orientations are clustered through forward region growing, and            Here,  𝑡 (𝑒𝑠 ) represents the feature edges clustered in the 𝑡-th iteration.
+the isolated feature edges are initially filtered out during the growing              The iteration terminates when  𝑡 (𝑒𝑠 ) = ∅. Let 𝑇 be the total number
+process. After the initial forward region growing, a backward-growing             of iterations. Then the raw forward-growing result raw can be derived
+process, tracing back from the endpoint of the region growth to the               from Eq. (9):
+starting point, is introduced for continuous removal of the isolated ones                  ⋃
+                                                                                           𝑇
+within the cluster.                                                               raw =          𝑡 (𝑒𝑠 ).                                                               (9)
+                                       { }𝑛                                                𝑡=0
+    For the feature edge set  = 𝑒𝑖 𝑖=0 , the topological adjacency
+matrix  ∈ {0, 1}(𝑛+1)×(𝑛+1) and the directional similarity matrix  ∈                ∙ Backward-growing process
+{0, 1}(𝑛+1)×(𝑛+1) are defined by Eqs. (3) and (4), respectively.                      The backward-growing process prunes the forward-growing re-
+       {                                                                          sults through depth-first backtracking. In a symmetric manner to Eqs. (5)–(6),
+         1, 𝑒𝑖 ∩ 𝑒𝑗 ≠ ∅
+𝑖𝑗 =                     .                                           (3)         the one-step backward-growing function is defined by Eq. (10):
+         0, otherwise
+       {                                                                                    ⎧                      ⎫
+         1, ∠(𝑒𝑖 , 𝑒𝑗 ) ≤ 𝛼th                                                              ⋃⎪       |∑             ⎪
+𝑖𝑗 =                         .                                       (4)         () =    ⎨ 𝑝
+                                                                                              𝑒 ∈  |          < 2⎬.                                                   (10)
+         0,      otherwise                                                                          |        𝑝𝑞
+                                                                                            ⎪         𝑒𝑞 ∈        ⎪
+                                                                                            ⎩                      ⎭
+
+                                                                              4
+J. Sun et al.                                                                                         Robotics and Computer-Integrated Manufacturing 100 (2026) 103243
+
+
+                                                                                        The calibration of the hand-eye system determines a transformation
+                                                                                   matrix 𝐸𝐿
+                                                                                             𝑇 between the laser coordinate system of the laser structured
+                                                                                   light sensor and the end coordinate system of the robot. A marked
+                                                                                   point on the top edge of the horizontally placed triangular prism
+                                                                                   serves as the calibration point. Initially, the robot is controlled to
+                                                                                   bring the welding torch tip into contact with the calibration point,
+                                                                                   and its coordinates in the robot base coordinate system are recorded.
+                                                                                   The laser is then projected onto the calibration point in at least three
+                                                                                   distinct orientations. During each projection, the robot pose 𝐵  𝐸𝑖
+                                                                                                                                                       𝑇 is
+                                                                                   recorded, and the coordinates of the calibration point in the laser co-
+                                                                                                          𝑖
+                                                                                   ordinate system 𝐿 𝑃 are obtained by computing the intersection points
+                                                                                   through the RANSAC line fitting algorithm. Each projection satisfies the
+                                                                                   transformation relationship as given in Eq. (15):
+                                                                                   [𝐵 ]                    [𝐿𝑖 ]
+                                                                                      𝑃                       𝑃
+                                                                                          =𝐵𝐸 𝑖 𝑇 ⋅ 𝐸
+                                                                                                    𝐿 𝑇 ⋅        .                                     (15)
+                                                                                      1                      1
+              Fig. 4. Coordinate systems of the welding robot system.                                                        𝑖
+                                                                                      Based on the recorded 𝐵𝐸𝑖
+                                                                                                                𝑇 and 𝐿 𝑃 in 𝑛 projections, the hand-eye
+                                                                                                          𝐸
+                                                                                   transformation matrix 𝐿 𝑇 can be calculated by Eq. (16).
+                                                                                      [[       ]     [𝐿𝑛 ]] [        [𝐵 ]            [𝐵 ]]
+                                                                                          𝐿1 𝑃
+   Starting from  𝑇 (𝑒𝑠 ), the backward-growing process is applied                𝐸                    𝑃       1      𝑃        𝑛      𝑃
+                                                                                   𝐿𝑇            ,…,        = 𝐸
+                                                                                                              𝐵   𝑇⋅      ,…,𝐸𝐵   𝑇⋅       .        (16)
+through Eq. (11). In the 𝑠-th iteration, isolated edges are detected and                   1           1               1               1
+removed dynamically from the feature edge set .
+{ 𝑠 𝑇                                                                                  For efficient visual perception, a strategy combining wide range and
+   ( (𝑒𝑠 )) = ( 𝑇 −𝑠 (𝑒𝑠 ))                                                    high frame rate is adopted in scanning. During this process, the laser
+                                .                                   (11)
+      = ∖𝑠 ( 𝑇 (𝑒𝑠 ))                                                          structured light sensor captures point cloud data from the workpiece
+   Here, 𝑠 ( 𝑇 −𝑠 (𝑒𝑠 )) represents the isolated edges included by               surface, while the robot moves along a pre-defined fixed linear trajec-
+forward-growing in the (𝑇 − 𝑠)-th iteration. All isolated edges                    tory and continuously records the position and orientation in the world
+⋃𝑇      𝑠  𝑇 −𝑠 (𝑒 )) need to be removed from the raw forward-growing              coordinate system. A timestamp is embedded in both the point cloud
+  𝑠=0  (        𝑠
+results raw to obtain the feature edge cluster 𝑘 by Eq. (12).                    and robot pose data, indicating the exact capture time of each frame,
+                                                                                   and is used to match the robot pose corresponding to each frame of
+                ⋃
+                𝑇
+                                                                                   point cloud. Finally, each frame of point cloud is transformed into the
+𝑘 = raw ∖           𝑠 ( 𝑇 −𝑠 (𝑒𝑠 )).                                (12)
+                𝑠=0
+                                                                                   world coordinate system through Eqs. (13) and (15) to reconstruct the
+                                                                                   3D surface of the workpiece.
+    An empirical length threshold of 10 mm is introduced, reflecting                   The reconstruction result contains a significant volume of redundant
+the typical minimum length of a valid weld seam. Consequently, each                data, primarily due to the inclusion of the welding platform during
+remaining feature edge cluster corresponds to a candidate weld seam                scanning. The pass-through filtering method is used to quickly define
+in the CAD model.                                                                  the region of interest (ROI). A point 𝑝(𝑥, 𝑦, 𝑧) is kept only if 𝑧 > 𝑧𝑔 ,
+                                                                                   meaning that only points above the welding platform are retained,
+4. Vision-guided virtual assembly
+                                                                                   where 𝑧𝑔 is obtained by manipulating the robot to make the tip of
+                                                                                   the welding torch contact the welding platform. Subsequently, the
+4.1. Visual perception
+                                                                                   statistical filtering method is applied to eliminate noise.
+    The coordinate systems of the welding robot system are shown in
+Fig. 4. The precise visual perception and welding trajectory planning              4.2. Point cloud registration process with multi-scale feature focusing
+require the calibration of the world coordinate system and the hand-eye
+vision system. Large-scale steel structure workpieces require robots on                The primary challenge in vision-guided virtual assembly is accu-
+linear tracks to expand the motion range. The world coordinate system              rately estimating the 6D pose for each component. The point pair
+𝑂𝑊 − 𝑥𝑦𝑧 aligns with the robot base coordinate system 𝑂𝐵 − 𝑥𝑦𝑧 when                feature (PPF) method proposed by Drost et al. [27] is an outstanding
+the motion platform is at home position, while the directional deviation           approach for 6D pose estimation, effectively integrating global and
+between its 𝑥-axis and the direction of the linear track needs to be               local information to handle clutter and occlusion [28,29]. In the rest
+calculated. First, the six-point calibration method is used to calibrate           of this paper, it is referred to as Drost-PPF. Current research has
+the welding torch coordinate system 𝑂𝑇 − 𝑥𝑦𝑧. During the calibration               primarily focused on improving robustness to noise [30] and enhancing
+of the world coordinate system, the motion platform is moved to at                 computational efficiency [31,32].
+least two positions while the robot is controlled to keep the tip of the               In the application scenario of this study, the point cloud data
+welding torch in contact with a fixed calibration point. The coordinate            are acquired using a high-precision laser structured light sensor and
+transformation for each contact is given by Eq. (13):                              have undergone ROI selection and denoising, thereby ensuring high
+𝑊         𝑖                                                                        data quality. Nevertheless, two additional issues remain to be tackled.
+    𝑝 = 𝐵 𝑝 + 𝐯̂ ⋅ 𝑊  𝑑.                                                (13)
+                   𝐵𝑖                                                              Firstly, different from typical edge occlusion scenarios addressed by
+    In the 𝑖-th contact, 𝑊  𝑑 is the displacement of the moving platform,          other existing PPF refinement approaches, the occlusion within each
+                         𝐵𝑖
+      𝑖
+and 𝐵 𝑝 is the position of the fixed point in the robot base coordinate            component is more prevalent due to assembly relationships between
+system.                                                                            various components. This scenario presents greater challenges for ac-
+    Based on the invariance of 𝑊 𝑝 across 𝑛 contacts, the Eq. (14) is              curate local matching. Additionally, when handling large-scale steel
+derived and the direction of the linear track 𝐯̂ can be calculated.                structure workpieces, even with the implementation of the aforemen-
+[ 2      1        𝑛     1
+                           ]       [                          ]                    tioned high-speed scanning strategy, the large volume of data still
+ 𝐵
+    𝑝 − 𝐵 𝑝, … , 𝐵 𝑝 − 𝐵 𝑝 = 𝐯̂ ⋅ 𝑊1 𝑑 − 𝑊2 𝑑, … , 𝑊1 𝑑 − 𝑊
+                                                          𝐵𝑛 𝑑 .     (14)          exceeds the capabilities of existing PPF refinement approaches designed
+                                           𝐵   𝐵    𝐵
+                                                                                   to mitigate computational burden.
+
+                                                                               5
+J. Sun et al.                                                                                           Robotics and Computer-Integrated Manufacturing 100 (2026) 103243
+
+
+
+
+                               Fig. 5. The framework of the point cloud registration process with multi-scale feature focusing.
+
+
+    To address the aforementioned issues, an improved point pair fea-              points and different planes is vital for enhancing the global descriptive
+ture algorithm is proposed. The core contributions are as follows: (1)             capability of the point pair feature space.
+The point pair relationship generation method driven by geometric                      A robust and fast criterion for extracting geometric feature points
+feature point extraction is proposed, which focuses on pairing salient             is to extract regions with significant curvature variations. However,
+structural elements. (2) The voting method constrained by geometric                single-view visual perception with scene occlusions leads to incom-
+distribution of point pairs is proposed, which aims to reduce local error          plete reconstruction of partial surfaces and compromised curvature
+matching. Correspondingly, an optimized algorithm structure is intro-              estimation near occluded regions. Therefore, an additional process for
+duced to integrate these contributions. Technical details are discussed            shape feature analysis is necessary to capture feature points on the
+in Sections 4.2.1–4.2.3.                                                           boundary. The following steps are used to extract shape feature points
+                                                                                   and curvature feature points.
+    Since the PPF algorithm primarily focuses on aligning global-scale
+                                                                                       For point cloud  = {𝑝𝑖 }, the    ( ) KD-tree structure is built. For each
+geometric features to minimize interference from locally irrelevant
+                                                                                   point 𝑝𝑖 , its neighborhood  𝑝𝑖 is defined as the set of all points
+points, fine alignment of local features is required to refine overall
+                                                                                   within 5 mm of 𝑝𝑖 , and the corresponding weighted covariance matrix
+registration. By integrating the above process, a point cloud registration
+                                                                                   cov𝑖 is computed by Eq. (18):
+process with multi-scale feature focusing is proposed. The framework                       ∑                𝑗     𝑖 𝑗    𝑖 ⊤
+of this process is depicted in Fig. 5. The improved point pair feature al-                    𝑝𝑗 ∈ (𝑝𝑖 ) (𝑝 − 𝜇 )(𝑝 − 𝜇 )
+                                                                          ∗        cov𝑖 =                                    ,                               (18)
+gorithm forms the core of the point cloud registration process, and 𝑠𝑚̂ 𝑇                                  | (𝑝 )|
+                                                                                                                𝑖
+
+represents the global geometric feature alignment result. Subsequently,                                     ∑
+                                                                                   where 𝜇 𝑖 = | 1(𝑝𝑖 )| 𝑝𝑗 ∈ (𝑝𝑖 ) 𝑝𝑗 denotes neighborhood centroid.
+the pose refinement focuses on aligning rich local feature information
+                                                                                       Let 𝜆1𝑖 ⩾ 𝜆2𝑖 ⩾ 𝜆3𝑖 be eigenvalues of cov𝑖 with corresponding eigen-
+in the model point cloud 𝑚 and the scene point cloud 𝑠. Iterative
+                                                                                   vectors 𝐯1𝑖 , 𝐯2𝑖 , 𝐯3𝑖 . The points exhibit a distinctive distribution pattern
+closest point (ICP) is employed to minimize residual errors between
+                                                                                   along the principal directions of the local surface geometry. Specifi-
+local corresponding points, yielding the refined pose estimate 𝑠𝑚̂   𝑇 for
+                                                                                   cally, as shown in Fig. 6, the eigenvectors 𝐯1𝑖 (blue), 𝐯2𝑖 (green), and
+virtual assembly.                                                                  𝐯3𝑖 (red) align with directions of decreasing point density: the first
+                                                                                   principal direction 𝐯1𝑖 corresponds to the edge direction with the densest
+4.2.1. Point pair relationship generation method driven by geometric feature       distribution, the second direction 𝐯2𝑖 is perpendicular to the edge with
+point extraction                                                                   moderate density, and the third direction 𝐯3𝑖 represents the surface
+    The point pair feature 𝐹 is a rotation and translation-invariant de-           normal with the sparsest distribution. So the normal vector of 𝑝𝑖 is given
+scriptor defined for an ordered pair of points, which maps the geometric           by 𝐧𝑖 = 𝐯3𝑖 , and Eq. (19) is designed to filter out points with similar
+relationship between a reference point 𝑝𝑟 and a pairing point 𝑝𝑝 to a              distribution along the principal directions and isolate points where the
+4-dimensional vector by Eq. (17)[27]:                                              distributions significantly differ along all three principal directions. The
+  (      ) (           (     ) (       ) (        ))                               points 𝑝𝑖 that satisfy Eq. (19) are most representative of edge features
+𝐹 𝑝𝑟 , 𝑝𝑝 = ‖𝐝‖2 , ∠ 𝐧𝑟 , 𝐝 , ∠ 𝐧𝑝 , 𝐝 , ∠ 𝐧𝑟 , 𝐧𝑝 ,                    (17)       in the point cloud and are considered as shape feature points.
+                                                                                           ⋃
+where 𝐝 = 𝑝𝑟 − 𝑝𝑝 is the difference vector, 𝐧𝑟 and 𝐧𝑝 are the surface              {𝑝𝑒 } =     {𝑝𝑖 ∈ |𝜆2𝑖 ∕𝜆1𝑖 ≤ 𝜀𝑡ℎ ∧ 𝜆3𝑖 ∕𝜆2𝑖 ≤ 𝜀𝑡ℎ }.                     (19)
+normals at the two points, and ∠ (𝐱, 𝐲) represents the angle between
+                                                                                                                                              ( )
+the two vectors 𝐱 and 𝐲.                                                               By calculating the difference of normal vectors in  𝑝𝑖 to reflect
+    Drost-PPF simply takes the downsampled points as reference points                                                                    𝑖
+                                                                                   the curvature change in this region. The points 𝑝 that satisfy Eq. (20)
+to generate the global model description. However, this leads to a                 are considered curvature feature points.
+limited proportion of discriminative point pair features. To overcome                      ⋃              1      ∑                         𝜋
+this limitation, a strategy for generating point pair relationships driven         {𝑝𝑐 } =   {𝑝𝑖 ∈ |(               arccos(|𝐧𝑖 ⋅ 𝐧𝑗 |)) > }.         (20)
+                                                                                                       | (𝑝𝑖 )|  𝑗∈ (𝑝𝑖 )
+                                                                                                                                           6
+by geometric feature point extraction is proposed to preserve the most
+comprehensive and high-quality point pair features.                                   Finally, the curvature feature points and edge feature points are
+    Specifically, the reference points are the downsampled geometric               merged to form geometric feature points as reference points {𝑝𝑟 } by
+feature points extracted from the original point cloud. Meanwhile,                 Eq. (21).
+the pairing points are defined as the entire downsampled original
+                                                                                   {𝑝𝑟 } = {𝑝𝑒 } ∪ {𝑝𝑐 }.                                                         (21)
+point cloud, as capturing the relative relationships between feature
+
+                                                                               6
+J. Sun et al.                                                                                                      Robotics and Computer-Integrated Manufacturing 100 (2026) 103243
+
+
+                                                                                                    Based on the aforementioned considerations, a voting method con-
+                                                                                                strained by geometric distribution of point pairs is proposed. This
+                                                                                                strategy incorporates both the coplanarity metric and spatial saliency
+                                                                                                into the voting values, aiming to mitigate the influence of coplanar
+                                                                                                and densely distributed point pairs during the voting process, thereby
+                                                                                                ultimately decreasing the possibility of generating erroneous voting
+                                                                                                results.
+                                                                                                    For the coplanarity metric 𝜂𝑐 , the coplanar degeneration of point
+                                                                                                pair features occurs when both normal vectors (𝐧𝑖𝑚𝑟 and 𝐧𝑗𝑚𝑝 ) of the
+                                                                                                point pair (𝑚𝑖𝑟 , 𝑚𝑗𝑝 ) tend to be orthogonal to the relative displacement
+                                                                                                                               ‖        ‖
+                                                                                                vector 𝐝𝑖𝑗 = (𝑚𝑖𝑟 − 𝑚𝑗𝑝 )∕ ‖𝑚𝑖𝑟 − 𝑚𝑗𝑝 ‖ , causing PPF 𝐹 (𝑚𝑖𝑟 , 𝑚𝑗𝑝 ) to lose
+                                                                                                                               ‖        ‖2
+                                                                                                distinctiveness. Therefore, the coplanar degeneration coefficient of the
+                                                                                                                            𝑗
+                                                                                                model point pair (𝑚𝑖𝑟 , 𝑚𝑝 ) is defined by Eq. (22).
+                                                                                                     1 | 𝑖       | |          |
+                                                                                                𝜂𝑐 =   (|𝐧 ⋅ 𝐝 | + |𝐧𝑗 ⋅ 𝐝 |).                                       (22)
+                                                                                                     2 | 𝑚𝑟 𝑖𝑗 | | 𝑚𝑝 𝑖𝑗 |
+                Fig. 6. Principal directions of local point distribution.                           When 𝜂𝑐 = 0, the normal vectors are orthogonal to the displacement
+                                                                                                vector, indicating that the point pair is completely coplanar.
+                                                                                                    The spatial saliency metric 𝜂𝑠 is quantified by the Euclidean dis-
+                                                                                                tance. To achieve scale invariance and maintain a balanced contribu-
+                                                                                                tion between 𝜂𝑐 and 𝜂𝑠 , 𝜂𝑠 is designed and normalized to the range [0, 1]
+                                                                                                by Eq. (23), where 𝑑model is the diameter of the model bounding sphere
+                                                                                                and provides an upper bound on the distances between any two points
+                                                                                                in the model.
+                                                                                                     ‖ 𝑗       ‖
+                                                                                                     ‖𝑚𝑝 − 𝑚𝑖𝑟 ‖
+                                                                                                     ‖         ‖2
+                                                                                                𝜂𝑠 =              .                                                  (23)
+                                                                                                        𝑑model
+
+                                                                                                   Finally, the voting value 𝑣𝑖𝑗 for the point pair (𝑚𝑖𝑟 , 𝑚𝑗𝑝 ) is calculated
+                                                                                                by Eq. (24):
+
+                                                                                                𝑣𝑖𝑗 = 𝜂𝑐 + 𝜂𝑠 .                                                              (24)
+Fig. 7. Two scenarios presenting challenges to the accuracy of the voting
+results. (a) The phenomenon that some pairing points have the same distance
+and normal vector with the reference point. (b) The phenomenon of superim-                      4.2.3. Optimized PPF structure with dual-stage hashing
+posed point cloud from distinct components within the scene.                                        Since the model is pre-stored in the CAD database, the point pair
+                                                                                                features of the model point cloud, the point pair voting values, and
+                                                                                                the local alignment transformations [27] of point pairs to the global
+                                                                                                coordinate system can also be precomputed and stored. By combining
+4.2.2. Voting method constrained by geometric distribution of point pairs
+                                                                                                the core contributions above, an optimized structure of the point pair
+      Methods of point pair matching and transformation estimation be-
+                                                                                                feature method is integrated into the system architecture presented in
+tween model and scene by point pair feature are referred to Drost-PPF.
+                                                                                                this paper. The detailed structure is depicted in Fig. 8, which is divided
+However, Fig. 7 depicts challenges impacting the precision of matching
+                                                                                                into offline and online stages. The offline stage focuses on model
+and voting results in this study. Here, 𝑚 and 𝑠 denote points in the
+                                                                                                processing, while the online stage is dedicated to scene processing.
+model point cloud {𝑚𝑖 } and scene point cloud {𝑠𝑖 }, respectively. Super-
+                                                                                                    In the offline stage, model reference points are generated by ex-
+scripts indicate point indices, and subscripts 𝑟 or 𝑝 distinguish reference
+                                                                                                tracting geometric feature points. During this stage, each reference
+or pairing points. In Fig. 7(a), point pairs (𝑚𝑖𝑟 , 𝑚𝑗𝑝 ), (𝑚𝑖𝑟 , 𝑚𝑘𝑝 ), (𝑚𝑖𝑟 , 𝑚𝑛𝑝 ) are
+                                                                                                point is matched with all pairing points, and point pair features, along
+distributed in the same plane, which can easily lead to a lack of                               with their corresponding voting values under geometric distribution
+discrimination of point pair features. As a result, scene point pairs that                      constraints, are calculated. Additionally, the corresponding local trans-
+possess such point pair features may yield ambiguous results during                             formations are also computed, and all results are stored in two distinct
+the matching process, leading to the inability to produce correct and                           hash tables. The global model description hash table uses the model
+prominent peaks in the voting process.                                                          point pair feature 𝐹 (𝑚𝑟 , 𝑚𝑝 ) as the key, and stores the model reference
+      Additionally, in Fig. 7(b), due to the the overlap of points from                         point 𝑚𝑟 , the model local alignment angle 𝛼𝑚 , and the voting value 𝑣
+different components in the scene point cloud, the pairing points of                            as the associated value. The local model transformation hash table uses
+the reference point 𝑠𝑒𝑟 include points 𝑠𝑓𝑝 , 𝑠𝑔𝑝 , and 𝑠𝑣𝑝 belonging to other                   the model reference point 𝑚𝑟 as the key, with the corresponding local
+components, whereas these point pairs should not have any matching                              model point pair transformation 𝑔𝑚 𝑇 as the value.
+results. However, since 𝑠𝑓𝑝 and 𝑠𝑔𝑝 lie in the immediate neighborhood of                            In the online stage, the same point pair generation method is applied
+𝑠𝑒𝑟 , and due to the abundance of point pairs sharing the similarly small                       to the scene point cloud, while only point pairs with a distance smaller
+Euclidean distance within the model point cloud, these scene point                              than 𝑑model are considered to enhance the possibility that the point pairs
+pairs have a significant possibility of erroneously obtaining matching                          belong to the same component. For each scene point pair, the corre-
+results, which directly leads to incorrect voting outcomes. Furthermore,                        sponding model point pair is retrieved by accessing the global model
+scene point pairs that are far apart from each other exhibit more                               description hash table using the calculated scene point pair feature.
+discriminative point pair features and reflect a more global mapping                            Subsequently, a Hough-like voting scheme is applied to determine the
+relationship between the model and the scene. Therefore, the confi-                             matching model reference point for each scene reference point. The
+dence of the matching result of the point pair (𝑠𝑢𝑝 , 𝑠𝑒𝑟 ) is relatively high,                 transformations between the matched reference points are calculated
+while the possibility of erroneous matching of the irrelevant point pair                        based on accessing the local model transformation hash table. Finally,
+(𝑠𝑣𝑝 , 𝑠𝑒𝑟 ) is relatively low. Overall, the voting results generated by these                  these transformations are clustered to obtain the optimal alignment
+                                                                                                             ∗
+scene point pairs also have higher accuracy.                                                    estimate 𝑠𝑚̂𝑇 for the global geometric feature scale.
+
+                                                                                            7
+J. Sun et al.                                                                                            Robotics and Computer-Integrated Manufacturing 100 (2026) 103243
+
+
+
+
+                                               Fig. 8. The optimized structure of the proposed PPF algorithm.
+
+
+
+4.2.4. Virtual assembly sequence determination                                            ⋃
+                                                                                          𝑇
+                                                                                 𝑡 = (         𝑗 ) ⧵ 𝑡 .                                                        (28)
+   The multi-component assembly process employs a spatial saliency                        𝑗=1
+metric (SSM) to determine the assembly priority of components. The
+SSM for component 𝑛 is computed based on its bounding box, as defined               The detection of actual weld seam feature points reduces to solving
+by Eq. (25):                                                                     the constrained proximity problem by Eq. (29):
+       ∏                                                                               ⋃            |
+𝑛 =         (𝑏max    min
+               𝑛,𝑑 − 𝑏𝑛,𝑑 ),                                     (25)            𝑘 =     {𝑝𝑖𝑘 ∈ 𝑘 |(𝑝𝑖𝑘 , 𝑡 ) < 𝜏𝑑 }.                          (29)
+                                                                                                    |
+        𝑑∈{𝑥,𝑦,𝑧}
+                                                                                 Where (𝑝𝑖𝑘 , 𝑡 ) = min𝑇 ∈𝑡 𝒟 (𝑝𝑖𝑘 , 𝑇 ) denotes the signed distance function
+where 𝑏min𝑛,𝑑
+               and 𝑏max
+                    𝑛,𝑑
+                        represent the minimum and maximum bounds                 (SDF), which computes the minimum distance between point 𝑝𝑖𝑘 and all
+along dimension 𝑑.                                                               triangular elements of mesh 𝑡 . Here, 𝒟 (𝑝𝑖𝑘 , 𝑇 ) calculates the Euclidean
+     Components are virtually assembled in descending order of SSM.              distance between point 𝑝𝑖𝑘 and triangle 𝑇 . The SDF calculation is
+The scene point cloud {𝑠𝑖 } is dynamically updated after assembling              implemented through the method in [33]. And the distance threshold
+component 𝑛 by Eq. (26):                                                         𝜏𝑑 is set to 3 mm, which represents the maximum allowable gap for
+               ⋃
+{𝑠𝑖 } = {𝑠𝑖 } ⧵ {𝑝 ∈ {𝑠𝑖 }|𝑝 ∈ ({𝑚𝑖 }𝑛 )},                     (26)             weld seams.
+                                                                                     Fig. 9 illustrates the method for extracting weld seam feature points.
+where ({𝑚𝑖 }𝑛 ) denotes the occupied spatial region of model point              Component 1 serves as the constraint scene of Component 2. The red
+cloud of component 𝑛.                                                            and yellow points denote weld seam feature points extracted from
+                                                                                 the refinement points of their respective candidate weld seams. It is
+5. Robotic welding trajectory planning                                           noteworthy that candidate weld seam cluster 𝑗 should not be consid-
+                                                                                 ered an actual weld seam; however, a small number of its refinement
+    The assembly of components results in intricate stacking, posing             points may still be mistakenly identified as weld seam feature points.
+challenges for robotic welding trajectory planning. A process for robotic        Therefore, a length threshold can be applied to filter out these points.
+welding trajectory planning based on the joint analysis of geometric             The length threshold is set to 10 mm, following the same approach used
+feature edge clusters and spatial mesh distribution is proposed. The core        in the feature edge clustering and filtering method in Section 3.2.
+work of the process involves the extraction of weld seam feature points,
+path planning and pose estimation, and welding sequence planning.
+                                                                                 5.2. Welding path and pose planning
+
+5.1. Weld seam feature points extraction
+                                                                                     In the welding process, if a collision between the torch and the
+                                                                                 workpiece is detected, the welding torch motion should be halted and
+    The weld seam feature localization is formulated as a constrained
+                                                                                 its pose should be adjusted to maintain the integrity of the welding
+geometric proximity problem between assembled components. The
+                                                                                 path. Inspired by this, a collision-avoidance welding path and pose
+actual weld seam feature points are defined as candidate weld seam
+                                                                                 planning method based on multi-scale mesh analysis guided by the
+refinement points located at the intersection of adjacent components.
+                                                                                 weld seam path is proposed. Firstly, focusing on the neighboring mesh
+For the 𝑘-th candidate weld seam cluster 𝑘 = {𝑒𝑖𝑘 }, each edge 𝑒𝑖𝑘 with
+                                                                                 of the weld seam path, the welding torch pose is estimated and the
+endpoints 𝑞 𝑖 , 𝑞 𝑖+1 ∈ R3 generates refinement points via Eq. (27):
+                                                                                 motion space is constructed using weld seam feature points as the initial
+           𝑖
+        ⋃
+        𝑁
+              |           𝑛                                                      path points. Subsequently, the global mesh and welding torch motion
+𝑖𝑘 =     {𝑝𝑛 |𝑝𝑛 = 𝑞 𝑖 + 𝑖 (𝑞 𝑖+1 − 𝑞 𝑖 )}.                          (27)
+              |          𝑁                                                       space are jointly analyzed to determine the potential collision positions
+        𝑛=0
+                                                                                 and correct the welding paths and poses accordingly.
+                    ‖𝑞 𝑖+1 −𝑞 𝑖 ‖
+Where 𝑁 𝑖 =          2
+                       is the sampling count, and the resolution 𝛿 is set
+                 𝛿                                           ⋃
+to 0.5 mm. The complete refinement point set for 𝑘 is 𝑘 = 𝑒𝑖 ∈𝑘 𝑖𝑘 .         5.2.1. Welding torch pose estimation method focusing on neighboring mesh
+                                                                𝑘
+    For the mesh of the 𝑡-th component 𝑡 in assembly {1 , … , 𝑇 },                In welding pose planning, the direction of the welding torch is
+the constraint scene is defined by Eq. (28):                                     aligned with the normal vector of the weld seam feature point to ensure
+
+                                                                             8
+J. Sun et al.                                                                                            Robotics and Computer-Integrated Manufacturing 100 (2026) 103243
+
+
+                                                                                       Finally, the complete welding torch pose estimation results are
+                                                                                    shown in Fig. 10(c).
+
+                                                                                    5.2.2. Welding path and pose correction method focusing on global mesh
+                                                                                        The discrete coordinate systems of the weld seam feature points only
+                                                                                    preliminarily define the trajectory of the welding operation through
+                                                                                    local-scale mesh analysis. Further focus on global-scale mesh analysis
+                                                                                    is required to ensure collision-avoidance trajectories, which is for-
+                                                                                    mulated as constrained motion space optimization over the welding
+                                                                                    torch’s configuration space. A collision-avoidance welding path and
+                                                                                    pose correction method based on global mesh collision detection is
+                                                                                    proposed.
+                                                                                        Specifically, as depicted in Fig. 11(a), the motion space is sampled
+                                                                                    through exponential probing along the direction of welding torch 𝐳𝑠𝑛 .
+                                                                                    For each weld seam feature point set 𝑖 , the 𝑗-th sampling result 𝑖𝑗 is
+                                                                                    defined by Eq. (35):
+             Fig. 9. The weld seam feature points extraction method.
+                                                                                           ⋃ { |                           }
+                                                                                    𝑖𝑗 =        𝑠𝑛𝑖 |𝑠𝑛𝑖 = 𝑝𝑛𝑖 + 2𝑗 𝛿0 𝐳𝑖𝑛 .                           (35)
+                                                                                           𝑛
+                                                                                                     |
+                                                                                          𝑝𝑖 ∈𝑖
+that the torch is perpendicular to the welding area. A method for
+                                                                                         Where 𝛿0 is set to 10 mm, and the step length 2𝑗 𝛿0 doubles after each
+determining the normal vector of weld seam feature points based on
+                                                                                    sampling iteration until it reaches a maximum of 160 mm, which cor-
+searching the adjacent different meshes for closest facets is proposed.
+                                                                                    responds to the typical distance from the neck to the tip of the welding
+     As shown in Fig. 10(a), 𝐧𝑖 is the normal vector of the triangle
+                                                                                    torch. For each sampled position 𝑠𝑛𝑖 , the signed distance (𝑠𝑛𝑖 , ) to the
+facet in  that contains the feature edge 𝑒𝑖 with endpoints 𝑞 𝑖 and
+                                                                                    global mesh  = {1 , … , 𝑇 } is computed, and the collision points
+𝑞 𝑖+1 . 𝐧𝑖 is the normal vector of the closest triangle facet in  to 𝑞 𝑖 ,
+                                                                                    {𝑐 𝑛 } are identified based on the transition between internal and exter-
+which is obtained synchronously by calculating Eq. (29). To ensure that
+                                                                                    nal states across adjacent sampled positions, as represented by Eq. (36):
+the welding torch maintains a relatively vertical pose along vertical
+                                                                                              ⋃ { |                                  }
+seams, the final normal vector 𝐧𝑖𝑞 of the control point 𝑞 𝑖 is calculated           {𝑐 𝑛 } =        𝑠𝑛𝑖 |(𝑠𝑛−1 , ) ⋅ (𝑠𝑛𝑖 , ) ≤ 0 .                     (36)
+by Eq. (30):                                                                                     𝑗
+                                                                                                        |   𝑖
+                                                                                            𝑠𝑛𝑖 ∈𝑖
+
+𝐧𝑖𝑞 = 𝐧𝑖 + 𝐧𝑖 + 𝐳𝑤 .                                                  (30)           For collision point 𝑐 𝑛 , the collided triangular facet 𝑇 𝑛 is defined as
+    Here, 𝐧𝑖𝑞 is not normalized in order to preserve its original projection        the closest one in . Subsequently, as shown in Fig. 11(b), the path
+lengths along the three axes of the coordinate system.                              correction point 𝑡𝑛 is defined as the point in the weld seam feature
+    Let 𝜀 represent the total number of weld seam feature points in                 points that is the closest to the collision triangle element 𝑇 𝑛 :
+feature edge 𝑒𝑖 , and let 𝑝𝑗𝑖 represent the 𝑗-th weld seam feature point
+                                                                                    𝑡𝑛 = arg min 𝒟 (𝑝𝑛𝑖 , 𝑇 𝑛 ).                                                   (37)
+from 𝑞 𝑖 in 𝑒𝑖 , then its normal vector 𝐧𝑗𝑝𝑖 is calculated by Eq. (31) using                 𝑛
+                                                                                             𝑝𝑖 ∈𝑖
+spherical linear interpolation (Slerp) to achieve a smooth orientation                    The corrected 𝑧-axis orientation 𝐳̂ 𝑡𝑛 is then computed by the normal
+transition:                                                                         vector 𝐧𝑛𝑇 of 𝑇 𝑛 in Eq. (38):
+         sin ((1 − 𝑡) 𝜃)𝐧𝑖𝑞 + sin (𝑡𝜃)𝐧𝑖+1
+                                       𝑞                                                      𝐳𝑡𝑛 + 𝐧𝑛𝑇
+𝐧𝑗𝑝𝑖 =                                       ,                          (31)        𝐳̂ 𝑡𝑛 =               .                                                (38)
+                       𝑠𝑖𝑛𝜃                                                                 ‖ 𝑛        ‖
+                                                                                            ‖𝐳𝑡 + 𝐧𝑛𝑇 ‖
+where 𝑡 = 𝑗∕𝜀, 𝜃 = arccos(𝐧𝑖𝑞 ⋅ 𝐧𝑖+1                                                        ‖          ‖2
+                                 𝑞 ).
+     To accurately determine the complete pose of welding torch, dis-                   The method for correcting the welding path and welding torch pose
+crete coordinate systems for the weld seam feature points are estab-                is illustrated in Fig. 11(c). Control points {𝑘𝑛 } are defined as the path
+lished as shown in Fig. 10(b). For the weld seam feature point 𝑝𝑛𝑠 ∈ 𝑠 ,           correction points and the endpoints of the weld seam feature points.
+the coordinate system is established according to the following steps:              From the weld seam feature points, the points located between adjacent
+     (1) Set the normal vector of 𝑝𝑛𝑠 as the 𝑧-axis of the coordinate system        control points (𝑘𝑛 , 𝑘𝑛+1 ) are selected as the corrected path points when
+  𝑛
+𝐳𝑠 .                                                                                the 𝑧-axes of (𝑘𝑛 , 𝑘𝑛+1 ) face each other, represented by {(𝑘𝑛+1 − 𝑘𝑛 ) ⋅ 𝐳̂ 𝑘𝑛 ⩾
+     (2) The moving direction vector 𝐯𝑛𝑠 is computed by Eq. (32):                   0∧(𝑘𝑛+1 −𝑘𝑛 )⋅̂𝐳𝑘𝑛+1 ⩽ 0}, since the welding torch will not collide with any
+                                                                                    component when moving along these path points. Then the 𝑧-axis of the
+           𝑝𝑛+1
+            𝑠   − 𝑝𝑛−1
+                    𝑠
+𝐯𝑛𝑠 =                    .                                              (32)        discrete weld seam coordinate system for the path points is corrected by
+         ‖ 𝑛+1        ‖
+         ‖𝑝𝑠 − 𝑝𝑛−1𝑠 ‖                                                              Eq. (31) using Slerp after normalization. Finally, the 𝑦-axis and 𝑥-axis
+         ‖            ‖2
+                                                                                    of all the corrected path points are redefined according to the methods
+    (3) The 𝑦-axis 𝐲𝑠𝑛 of the coordinate system is computed by Eq. (33):
+                                                                                    in Eqs. (32)–(34) to obtain welding torch poses corrected for collision
+                                                                                    avoidance.
+𝐲𝑠𝑛 = 𝐳𝑠𝑛 × 𝐯𝑛𝑠 .                                                       (33)
+                                                                                    5.3. Welding sequence planning
+   The obtained 𝐲𝑠𝑛 is perpendicular to the movement plane of the
+welding torch, representing the pitch orientation of the welding torch
+                                                                                        To ensure the safety of the welding torch during entry into and exit
+during welding. In order to avoid singular or self-collision welding
+                                                                                    from the welding path, regulations stipulate that the torch should enter
+poses, it is necessary to stipulate that 𝐲𝑠𝑛 points downwards relative to
+                                                                                    by reversing along the normal vector at the starting point and exit by
+the 𝑥𝑊 𝑂𝑊 𝑦𝑊 plane, and any 𝐲𝑠𝑛 that does not satisfy 𝐲𝑠𝑛 ⋅ 𝐳𝑤 < 0 should
+                                                                                    following the normal vector at the ending point. Correspondingly, as
+be reversed.
+                                                                                    demonstrated in Fig. 12(a), the welding guide points are designated
+   (4) The 𝑥-axis 𝐱𝑠𝑛 of the coordinate system is computed by Eq. (34):
+                                                                                    as the points obtained by translating the endpoints of the welding path
+                                                                                    along their normal vectors for a certain distance, and appended to both
+𝐱𝑠𝑛 = 𝐲𝑠𝑛 × 𝐳𝑠𝑛 .                                                       (34)        ends of the welding path points. Therefore, these welding guide points
+
+                                                                                9
+J. Sun et al.                                                                                         Robotics and Computer-Integrated Manufacturing 100 (2026) 103243
+
+
+
+
+Fig. 10. The method of establishing discrete weld seam feature point coordinate systems. (a) The method of determining the normal vector of weld seam feature
+point based on searching the adjacent different meshes for closest facets. (b) The method of determining three unit orthogonal basis vectors starting from point
+𝑝𝑛𝑠 . (c) The established complete discrete weld seam feature point coordinate systems for this weld seam and their relationship to the welding torch pose.
+
+
+
+
+Fig. 11. The process of collision-avoidance welding path and pose correction method based on global mesh collision detection. (a) The method of establishing
+the welding torch motion space and detecting collision. (b) The method of extracting trajectory correction points based on collided triangular facets. (c) The
+method of correcting welding paths and poses.
+
+
+that comprehensively reflect welding paths and poses can be used as                 6.1. Experiment platform
+an important basis for welding sequence planning.
+    A welding sequence planning method based on closest welding                         The experimental platform is configured as shown in Fig. 14. The
+guide point searching is proposed to minimize the total path of the                 HNC-RJH605 welding robot and linear track form a seven-axis robot,
+whole welding process. As illustrated in Fig. 12(b), the search begins              paired with an Aotai NBC-500RP welding machine. A laser structured
+from the designated initial welding position to identify the welding                light sensor is mounted at the end of the welding robot and configured
+guide point closest to the welding torch tip 𝑂𝑇0 as the starting guide              to capture data at 120 frames per second. The laser structured light
+point, marking the entry point for welding the corresponding welding                sensor employs a red laser with a wavelength of 660 nm and is
+path, and the ending guide point for this welding path is determined                equipped with a corresponding bandpass filter mounted in front of the
+accordingly. Subsequently, with this endpoint serving as the new search             CMOS. As a result, it is insensitive to variations in lighting conditions
+reference, the searching process is repeated until all welding guide                and maintains a 𝑧-axis repeatability of 0.02 mm over a measurement
+points are marked in order. Finally, the welding sequence is planned                range of 200 mm to 1200 mm along the 𝑧-axis.
+as shown in Fig. 12(b).
+                                                                                    6.2. Candidate weld seam extraction experiment
+6. Experimental research and analysis
+                                                                                        Experimental validations are conducted to evaluate the candidate
+    In this section, to validate the effectiveness and stability of the             weld seam extraction process proposed in Section 3.2. Initially, the
+robotic welding trajectory planning system proposed in this study, we               process is applied to each component of two steel structure workpieces.
+devise the following experimental process for each of the two typical               Fig. 15 showcases the results of geometric feature edge extraction and
+steel structure workpieces depicted in Fig. 13. These workpieces, com-              clustering. In this figure, all extracted feature edges are uniformly ren-
+monly found in bridge and building construction, encompass a diverse                dered in red, while the different clusters of these feature edges, which
+range of welding scenarios including horizontal, vertical, and curved               represent candidate weld seams, are color-coded for clarity. Each dis-
+weld seams, thereby comprehensively reflecting the actual welding                   tinct cluster is assigned a unique color, with the same color representing
+requirements in the construction industry.                                          all edges that belong to one specific cluster. Furthermore, to evaluate
+
+                                                                               10
+J. Sun et al.                                                                                           Robotics and Computer-Integrated Manufacturing 100 (2026) 103243
+
+
+                                                                                      the adaptability of the algorithm, the method is further applied to the
+                                                                                      workpieces in [19,20,34–36], with the results presented in Fig. 16. To
+                                                                                      more comprehensively illustrate the feature edge clustering result, the
+                                                                                      final step of filtering based on edge cluster length is omitted in these
+                                                                                      experiments, retaining only the filtering of isolated feature edges. The
+                                                                                      experimental results indicate that the proposed candidate weld seam
+                                                                                      extraction method can effectively extract geometric feature edges from
+                                                                                      mesh models and accurately cluster and filter them, demonstrating
+                                                                                      excellent performance and wide applicability.
+
+                                                                                      6.3. Vision-guided virtual assembly experiment
+
+                                                                                      6.3.1. Evaluation criteria
+                                                                                          Experimental validations are conducted to evaluate the complex
+                                                                                      point cloud registration process for multi-scale feature focusing in
+                                                                                      vision-guided virtual assembly proposed in Section 4.2. Due to the
+Fig. 12. The welding sequence planning method based on closest welding                symmetry of the workpiece components, the average distance of model
+guide point searching. (a) The method of translating the endpoints of the             points for symmetric objects (ADD-S) calculated by Eq. (39) is used
+welding path along their normal vectors for a certain distance to obtain              as the evaluation metric for assessing the accuracy of point cloud
+welding guide points. The welding path endpoints are represented by small             registration.
+solid circles, while the welding guide points are represented by larger hollow
+                                                                                                 1 ∑               ‖(𝑆 ̂          ) (            )‖
+circles, with colors distinguishing their respective welding paths. (b) The           ADD-S =                min ‖      𝑅𝑝 + 𝑆𝑀̂ 𝑡 − 𝑆𝑀 𝑅𝑞 + 𝑆𝑀 𝑡 ‖
+                                                                                                                                                  ‖.
+                                                                                                                𝑖} ‖ 𝑀                                (39)
+result of welding sequence planning. The numbers indicate the sequence in
+                                                                                                 𝑀
+                                                                                                    𝑝∈{𝑚𝑖 }
+                                                                                                            𝑞∈{𝑚   ‖                              ‖
+which the welding torch passes through the welding guide points, and arrows
+represent the complete trajectory of the welding torch from the start guide              Where 𝑀 is the number of points of the model point cloud {𝑚𝑖 }, 𝑝
+point, through the welding path points, and finally to the end guide point.           and 𝑞 denote points from {𝑚𝑖 }, 𝑆𝑀̂𝑇 = (𝑆𝑀̂𝑅, 𝑆𝑀̂ 𝑡) is the estimated pose
+                                                                                      from point cloud registration, and 𝑆𝑀 𝑇 = (𝑆𝑀 𝑅, 𝑆𝑀 𝑡) is the ground-truth
+                                                                                      pose.
+
+                                                                                      6.3.2. Parameter and threshold selection for vision-guided virtual assembly
+                                                                                          We provide an explanation for the selection of parameters and
+                                                                                      thresholds used in the experiments. Through a series of downsampling
+                                                                                      trials, the voxel size is determined to be 0.05 times the diameter 𝑑model
+                                                                                      of the model bounding sphere in the point pair generation process.
+                                                                                      At this resolution, the downsampled point cloud preserves relatively
+                                                                                      complete shape features while substantially reducing the point count,
+                                                                                      thereby improving computational efficiency.
+                                                                                          To determine the threshold 𝜀𝑡ℎ in Eq. (19), we systematically vary
+                                                                                      𝜀𝑡ℎ and conduct multiple sets of shape feature point extraction tests,
+                                                                                      particularly focusing on point clouds lacking curvature features. Ac-
+                                                                                      cordingly, the point cloud selected for analysis is the remaining scene
+Fig. 13. Two typical steel structure workpieces. (a) Diaphragm. The stiffener
+                                                                                      point cloud after registering the first component. As shown in Fig. 17, a
+component consists of four plates, which are precisely assembled by workers
+                                                                                      threshold of 0.7 achieves optimal extraction performance. Specifically,
+on a separate production line and secured through welding. (b) Steel beam.
+                                                                                      it effectively extracts the boundary points of the point cloud while
+                                                                                      suppressing excessive extraction of non-boundary points. In contrast,
+                                                                                      using smaller threshold values results in fewer extracted points, while
+                                                                                      using larger values tends to extract more internal points, which are not
+                                                                                      required for shape feature extraction. Based on these observations, a
+                                                                                      threshold value of 0.7 is selected as the optimal setting.
+
+                                                                                      6.3.3. Ablation studies on key components of the proposed PPF registration
+                                                                                      algorithm
+                                                                                          First, to validate the effectiveness of the key components of the
+                                                                                      proposed point pair feature registration algorithm, a series of ablation
+                                                                                      experiments are designed and conducted to investigate the independent
+                                                                                      impacts on performance of two mechanisms: the point pair relationship
+                                                                                      generation mechanism driven by geometric feature point extraction
+                                                                                      introduced in Section 4.2.1 and the voting mechanism constrained
+                                                                                      by geometric distribution of point pairs proposed in Section 4.2.2,
+                                                                                      particularly in handling significant interference from a large number
+                                                                                      of irrelevant points. The components are registered according to the
+                                                                                      strategy proposed in Section 4.2. Given that the registration process of
+                                                                                      the first component confronts the most significant interference and the
+                     Fig. 14. The experiment platform.                                largest data volume, our ablation experiments primarily focus on this
+                                                                                      particular process.
+                                                                                          To expand the data for the ablation experiments, virtual cameras
+                                                                                      are used to render and capture depth maps of the assembled workpiece
+
+                                                                                 11
+J. Sun et al.                                                                                              Robotics and Computer-Integrated Manufacturing 100 (2026) 103243
+
+
+
+
+Fig. 15. The results of geometric edge feature extraction and clustering. (a)–(e) correspond to the experimental results of each component of the two workpieces
+in this study.
+
+
+
+
+  Fig. 16. The results of geometric edge feature extraction and clustering. (a)–(e) correspond to the experimental results of the workpieces in [19,20,34–36].
+
+
+                                                                                       model in this study, which are then converted into 3D point clouds.
+                                                                                       Fig. 18 illustrates the method of dataset creation and a subset of the
+                                                                                       dataset. A total of 100 sets of point clouds are captured from different
+                                                                                       viewpoints for each workpiece, and the cameras are arranged according
+                                                                                       to a Fibonacci distribution [37], where the coordinates of the 𝑖-th
+                                                                                       camera are calculated using Eq. (40):
+                                                                                                       √
+                                                                                       ⎧
+                                                                                       ⎪           𝜙 = 5−12
+                                                                                       ⎪                𝑖
+                                                                                               𝑧𝑖 = 𝑅( 2𝑁  + 0.5)
+                                                                                       ⎨ 𝑖       √                     .                                             (40)
+                                                                                       ⎪𝑥 = 𝑅( √1 − 𝑧𝑖 2 ⋅ cos (2𝜋𝑖𝜙))
+                                                                                       ⎪ 𝑦𝑖 = 𝑅( 1 − 𝑧 2 ⋅ sin (2𝜋𝑖𝜙))
+                                                                                       ⎩                𝑖
+
+
+                                                                                          In our dataset collection, the number of cameras is 𝑁 = 100, and the
+Fig. 17. Shape feature point extraction results under different thresholds.            radius of the camera distribution sphere is 𝑅 = 𝑑model . To completely
+(a)–(e) correspond to the experimental results for 𝜀𝑡ℎ = 0.5–0.9, respectively.
+                                                                                       capture the first component’s geometric features and ensure that the
+
+                                                                                  12
+J. Sun et al.                                                                                                Robotics and Computer-Integrated Manufacturing 100 (2026) 103243
+
+
+
+
+                                                  Fig. 18. The method of dataset creation and a subset of the dataset.
+
+
+    Table 1
+    Ablation studies to evaluate the influence of each section in our PPF registration method.
+      Point pair relationship generation method           Voting mechanism with point pair             Workpiece             ADD-S (mm)               Running time (s)
+      driven by geometric feature point                   geometric distribution constraints
+                                                                                                       Diaphragm             1.863                    2.615
+      Y                                                   Y
+                                                                                                       Steel beam            2.428                    1.234
+                                                                                                       Diaphragm             2.103                    15.717
+      N                                                   Y
+                                                                                                       Steel beam            2.835                    10.548
+                                                                                                       Diaphragm             2.612                    3.183
+      Y                                                   N
+                                                                                                       Steel beam            3.588                    1.571
+                                                                                                       Diaphragm             2.925                    18.981
+      N                                                   N
+                                                                                                       Steel beam            4.023                    12.264
+
+
+
+
+point clouds resemble those obtained from laser structured light scan-                    study, we initially apply the K-PPF method to a point cloud with the
+ning, the minimum height of the cameras is set to half the radius of                      same downsampling density as in our method and gradually increase
+the distribution sphere. Table 1 records the registration accuracy and                    the density of the downsampled point cloud to approach that of the
+efficiency of each ablation experiment.                                                   original point cloud. The downsampling density is controlled by the
+    Analysis of the experimental results reveals that, in the absence of                  ratio coefficient 𝜅, which is the voxel size relative to the diameter 𝑑model
+the point pair relationship generation mechanism driven by geometric                      of the model’s bounding sphere.
+feature point extraction, the existence of numerous redundant and                             Experimental results recorded in Table 2 show that under the same
+interference point pairs leads to a significant decrease in efficiency,                   point cloud density, using K-PPF’s point pair relationship generation
+accompanied by a degradation in registration accuracy. Furthermore,                       strategy results in a significant decrease in registration accuracy com-
+when the voting mechanism constrained by geometric distribution of                        pared to our method. Even under increased point cloud density, the
+point pairs is removed, the inability to effectively suppress the negative                registration accuracy does not surpass that of our method, while leading
+influence of erroneous and non-discriminative point pairs on the pose                     to an unacceptable increase in computation time.
+voting results ultimately leads to a substantial decline in registration                      We believe that methods such as K-PPF work well with objects
+performance.                                                                              composed of curved surfaces, as their geometric feature points are
+                                                                                          widely distributed in space. In such scenarios, point pair relationships
+6.3.4. Comparative analysis of point pair generation method in construction               generated solely from geometric feature points can create a high-
+industry scenarios                                                                        dimensional point pair feature space, accurately reflecting the global
+    Furthermore, in the point pair relationship generation method                         geometric characteristics of the model. However, the steel structure
+driven by geometric feature point extraction, a relatively dense down-                    workpieces addressed in this study primarily consist of planar struc-
+sampling of the point cloud is performed to obtain the pairing points,                    tures, with geometric feature points concentrated solely at the edges
+and the downsampled geometric feature points extracted from the point                     of these planes. Relying solely on feature points to generate point
+cloud are used as reference points for point pair feature matching. To                    pairs overlooks the crucial relationships between these points and the
+compare the advantages of this strategy in the specific scenarios of                      surrounding planar structures, thereby constraining the dimensionality
+the construction industry, we select K-PPF [32] as the representative                     of the point pair feature space. Therefore, merely increasing the density
+of improved PPF methods and conduct comparative studies on its                            of geometric feature points does not endow the point pair features
+innovative point pair relationship generation technique. The K-PPF                        generated by K-PPF with a stronger capacity to depict global geometric
+method directly extracts feature points from the original point cloud,                    information than the point pair features generated by our method, and
+utilizing these feature points as both reference and pairing points.                      thus does not yield an advantage in point cloud registration accuracy.
+To more specifically compare the two methods and to address the                           Moreover, the substantial expansion of the search space dimension
+problem of the large volume of the original point cloud data in this                      significantly increases the complexity of point pair feature matching,
+
+                                                                                     13
+J. Sun et al.                                                                                                    Robotics and Computer-Integrated Manufacturing 100 (2026) 103243
+
+
+                Table 2
+                Comparative studies to evaluate the advantages of our point pair relationship generation method.
+                 Point pair relationship generation method              𝜅                      Workpiece             ADD-S (mm)                  Running time (s)
+                                                                                               Diaphragm             1.863                       2.615
+                 Ours                                                   0.05
+                                                                                               Steel beam            2.428                       1.234
+                                                                                               Diaphragm             2.766                       1.488
+                                                                        0.05
+                                                                                               Steel beam            3.071                       0.886
+                                                                                               Diaphragm             2.294                       3.794
+                 K-PPF’s                                                0.03
+                                                                                               Steel beam            2.667                       2.958
+                                                                                               Diaphragm             2.056                       14.216
+                                                                        0.02
+                                                                                               Steel beam            2.461                       12.432
+
+
+
+         Table 3
+         Accuracy and efficiency of point cloud registration process.
+           Workpiece               OBB size                  Average point spacing (mm)               Component ID           ADD-S (mm)              Running time (s)
+                                   (mm)
+                                   1121.941                                                           1                      0.216                   3.703
+           Diaphragm               ×852.537                  0.241                                    2                      0.205                   2.154
+                                   ×181.055                                                           3                      0.198                   0.631
+                                   729.207                                                            1                      0.242                   3.025
+           Steel beam              ×261.084                  0.234                                    2                      0.183                   0.988
+                                   ×181.019                                                           3                      0.179                   0.622
+
+
+
+                                                                                               6.4. Robotic welding trajectory planning experiment
+
+                                                                                               6.4.1. Experimental evaluation of robotic welding trajectory planning
+                                                                                                   Experimental validations are conducted to evaluate the robotic
+                                                                                               welding trajectory planning process based on the joint analysis of
+                                                                                               geometric feature edge clusters and spatial mesh distribution proposed
+                                                                                               in Section 5. As demonstrated in Fig. 20, this process successfully plans
+                                                                                               welding path, welding torch orientation, and welding pose. We high-
+                                                                                               light and zoom in on the refined results of welding path and pose ad-
+                                                                                               justments to visually represent the smoothness and collision-avoidance
+                                                                                               capabilities of the planned welding trajectory.
+                                                                                                   Furthermore, we evaluate the accuracy and efficiency of welding
+                                                                                               path planning. In each experiment, the robot is manipulated to obtain
+                                                                                               teaching points uniformly distributed along each weld seam. We cal-
+Fig. 19. The vision-guided virtual assembly effects of the two workpieces.                     culate the maximum error (ME) and root mean square error (RMSE)
+(a)–(c) represent the registration results of each component of the diaphragm                  by measuring the shortest Euclidean distances between the teaching
+workpiece. (d)–(f) represent the registration results of each component of the                 points and the welding path points of each weld seam planned by our
+steel beam workpiece.                                                                          method. Additionally, the average runtime is recorded, as summarized
+                                                                                               in Table 4. The ME of path planning is less than 1.1 mm, the RMSE
+                                                                                               is under 0.7 mm, and the average runtime is under 5 s. An ME of less
+leading to a marked reduction in registration efficiency. The compar-                          than 1.5 mm is considered acceptable [21], therefore both the accu-
+ative studies demonstrate the advantages of the point pair generation                          racy and efficiency meet the welding requirements for steel structure
+method proposed in this paper.                                                                 workpieces.
+
+                                                                                               6.4.2. Comparative evaluation with CAD-based and vision-based methods
+6.3.5. Experimental validation on real-world visual perception data                                To evaluate the advantages of the proposed system, we compare
+    Finally, we evaluate the effectiveness of the registration process                         our approach with CAD-based and vision-based methods through ex-
+in the real-world visual perception data. To obtain the ground-truth                           perimental evaluations. For comparison with CAD-based methods, the
+pose 𝑆𝑀 𝑇 = (𝑆𝑀 𝑅, 𝑆𝑀 𝑡) of each component, five points are selected from                      complete CAD model of the assembly is not used, as the top-level
+                                                                                               assembly of the workpieces exhibits inherent randomness and does not
+its CAD model as anchor points, and their corresponding points are
+                                                                                               strictly adhere to specific dimensional standards. Instead, we manually
+selected from the point cloud. The ground-truth 6D pose transforma-
+                                                                                               locate each component by obtaining five teaching points corresponding
+tion matrix for each component is calculated using the singular value
+                                                                                               to the five anchor points selected in Section 6.3 as a replacement for
+decomposition (SVD) method [38]. The registration results for each
+                                                                                               the vision-guided virtual assembly process, and employ the welding
+component are shown in Fig. 19, and Table 3 records the registration
+                                                                                               trajectory planning method outlined in Section 5.
+accuracy and efficiency for each component. The dimensions of the                                  Due to the complexity of the workpieces and weld seams in our
+workpiece assembly are represented using the oriented bounding box                             study, current vision-based methods using global point clouds such
+(OBB) size of the scene point cloud, while the density of the scene point                      as those proposed in [20,21,23] often fall short. Therefore, to ensure
+cloud is characterized by its average point spacing. It can be observed                        a meaningful comparison with vision-based methods, we specifically
+that the point cloud registration process proposed in this paper achieves                      chose two different approaches based on local point clouds proposed
+excellent performance on the real-world visual perception data and                             in [19,39], as they are capable of handling a wide variety of weld seam
+exhibits high registration efficiency when handling large-scale point                          types and represent the current state-of-the-art. Both methods use the
+clouds.                                                                                        same scanning path obtained through manual teaching. The results of
+
+                                                                                          14
+J. Sun et al.                                                                                              Robotics and Computer-Integrated Manufacturing 100 (2026) 103243
+
+
+
+
+                                                     Fig. 20. The results of robotic welding trajectory planning.
+
+
+                          Table 4
+                          Accuracy and efficiency of welding trajectory planning.
+                           Workpiece            Number of weld seam             ME (mm)               RMSE (mm)               Running time (s)
+                           Diaphragm            13                              1.094                 0.655                   4.844
+                           Steel beam           12                              0.827                 0.532                   4.265
+
+
+
+
+    Table 5
+    Comparative studies to evaluate the advantages of the proposed robotic welding trajectory planning system.
+      Method                    Workpiece            Teaching points          Point cloud                 Total                       ME (mm)           RMSE (mm)
+                                                     acquiring time (s)       acquiring time (s)          running time (s)
+                                Diaphragm            0                        35.148                      46.480                      1.094             0.655
+      Ours
+                                Steel beam           0                        28.436                      37.336                      0.827             0.532
+                                Diaphragm            889.4                    0                           894.3                       0.765             0.425
+      CAD-based
+                                Steel beam           815.6                    0                           819.9                       0.529             0.327
+                                Diaphragm            405.7                    289.384                     709.6                       0.698             0.376
+      Vision-based [19]
+                                Steel beam           370.6                    218.163                     600.1                       0.549             0.335
+                                Diaphragm            405.7                    289.384                     701.2                       0.593             0.348
+      Vision-based [39]
+                                Steel beam           370.6                    218.163                     593.8                       0.587             0.344
+
+
+
+the two methods are presented in Figs. 21 and 22, respectively, where
+the detected weld seam feature points are highlighted by red dots and
+red arrows. Table 5 shows the accuracy and efficiency of the three
+methods applied to the workpieces in this study.
+    The experimental results show that our method is slightly less
+accurate than the comparison methods while still meeting the welding
+accuracy requirements, but possesses a considerable advantage in terms
+of efficiency. The CAD-based comparison method compensates for er-
+rors introduced by vision-guided virtual assembly, and the selected
+vision-based approaches further eliminate both virtual assembly errors
+and manufacturing deviations in the components. Nevertheless, the                       Fig. 21. The results of weld seam extraction for the three types of weld seams
+long total running time of the CAD-based method is primarily attributed                 in this study using the method in [19]. (a) Horizontal weld seam. (b) Vertical
+to the manual teaching, and the accuracy of this method also depends                    weld seam. (c) Curved weld seam.
+on the operator’s proficiency. Due to the large number of weld seams,
+the vision-based approaches also require significant time for manually
+defining the scanning paths. Even in specific batch production scenarios                6.4.3. Applicability studies on workpieces with diverse characteristics
+where the scanning paths are predefined, considerable time is still
+required for visual perception of each weld seam. The comparative                          To explore the adaptability of the proposed system, additional
+studies clearly demonstrate the advantages of the proposed robotic                      experiments are conducted to evaluate its performance on workpieces
+welding trajectory planning system.                                                     with diverse characteristics. Specifically, we design an atypical hybrid
+
+                                                                                  15
+J. Sun et al.                                                                                             Robotics and Computer-Integrated Manufacturing 100 (2026) 103243
+
+
+                                                                                        6.4.4. Actual welding validation on the two typical workpieces
+                                                                                            Finally, we conduct actual welding experiments on the two typical
+                                                                                        workpieces. Before welding, the process parameters for each weld
+                                                                                        seam need to be preconfigured. In order to ensure the welding quality
+                                                                                        of the vertical weld seams in the steel beam workpieces, the swing
+                                                                                        welding technique is applied during the welding of these weld seams.
+                                                                                        It is important to note that the robot executes exactly the welding
+                                                                                        trajectories generated by our proposed system. Therefore, the positional
+                                                                                        accuracy of the actual welding path is directly determined by the
+                                                                                        accuracy of the planned trajectory. As demonstrated in Section 6.4.1,
+Fig. 22. The results of extracting weld feature points from each frame point            the ME of the planned trajectories is less than 1.1 mm, and the RMSE
+cloud using the method in [39]. (a)–(c) show the processing results of different        is less than 0.7 mm. Consequently, the actual welding motion in these
+point cloud frames.
+                                                                                        experiments is expected to fall within the same accuracy range. The
+                                                                                        welding processes and results are shown in Fig. 26, demonstrating that
+                                                                                        the accuracy of the trajectory planning ensures high-quality welding.
+                                                                                        This further validates the effectiveness of the proposed robotic welding
+                                                                                        trajectory planning system based on vision-guided virtual assembly.
+
+                                                                                        7. Conclusions
+
+                                                                                            Through a comprehensive literature review, we analyze the limita-
+                                                                                        tions of existing CAD-based and vision-based robotic welding trajectory
+                                                                                        planning methods for large steel structure workpieces with numerous,
+                                                                                        spatially complex weld seams in the construction industry. Inspired
+Fig. 23. The assembled atypical hybrid test workpiece used in the applicability         by the human welder activities, this paper proposes an innovative
+study. (a) shows the composition of the workpiece: a smaller and rusted H               trajectory planning system for welding robots based on vision-guided
+section steel, a rusted steel pipe, and a sandblasted purlin plate. (b) shows a         virtual assembly. Compared with conventional CAD-based methods, it
+size comparison between the atypical hybrid workpiece and the steel beam in             significantly reduces the deviation between physical workpieces and
+this study.                                                                             their CAD models, while avoiding the cumbersome workpiece cali-
+                                                                                        bration process. In contrast to vision-based methods, it eliminates the
+                                                                                        need for comprehensive and high-quality 3D reconstruction, thereby
+test workpiece consisting of a smaller and rusted H section steel, a                    reducing both the time consumption and volume of acquired data
+rusted steel pipe, and a sandblasted purlin plate, as shown in Fig.                     for visual perception. Additionally, it eliminates the need for manual
+23. These components vary in scale, size, shape, and surface texture,                   determination of positions and sequences of weld seams, significantly
+making them suitable for studying the applicability of the proposed                     enhancing the automation and intelligence of welding robots.
+robotic welding trajectory planning system. Including the two typical                       Correspondingly, to realize the advantages of the proposed sys-
+workpieces, the workpieces tested in this applicability study include a                 tem, innovative research contributions have been integrated into its
+total of three types of surface textures: rusted, glossy, and sandblasted.              constituent modules, as summarized below:
+    Fig. 24 presents the results of the applicability experiment on the                     1. A process for extracting candidate weld seams from CAD mesh
+atypical hybrid test workpiece. Table 6 summarizes the efficiency and                   models is proposed to delineate the potential welding areas for each
+accuracy of the proposed robotic welding trajectory planning system                     component. Its effectiveness and adaptability have been verified exper-
+when addressing typical and atypical workpieces. It can be observed                     imentally.
+that the errors in vision-guided virtual assembly and welding trajectory                    2. A point cloud registration process with multi-scale feature fo-
+planning are not significantly affected by variations in surface texture                cusing is proposed for vision-guided virtual assembly of steel structure
+or component size. This is attributed to the capability of the laser struc-             workpieces in the construction industry. The efficiency and accuracy of
+tured light sensor to acquire high-quality point clouds for workpieces                  the process have been experimentally validated, and the effectiveness of
+with above three different surface textures. Moreover, the density of                   key components have been verified through ablation and comparative
+reference points and pairing points in the PPF registration method, as                  studies.
+described in Section 4.2.1, scales with the component size to maintain                      3. A novel process for robotic welding trajectory planning based
+feature resolution. The experimental results show that the proposed                     on the joint analysis of geometric feature edge clusters and spatial
+robotic welding trajectory planning system is effective for workpieces                  mesh distribution is proposed. The maximum error of the planned
+with varying scales, shapes, sizes, and surface textures.                               path is less than 1.1 mm, and the root mean square error of less
+    In construction scenarios, occlusion is a common challenge when                     than 0.7 mm. Additionally, the advantages and adaptability of the
+scanning steel structure workpieces due to their complex assembly                       proposed system have been demonstrated through comparative and
+configurations and overlapping components. Therefore, simple wide-                      adaptability experiments. Finally, actual welding experiments confirm
+range scanning often fails to capture complete geometric features of                    that the proposed robotic welding trajectory planning system meets the
+the workpieces. This limitation significantly hampers the performance                   requirements for welding applications in the construction industry.
+of methods based on global point clouds, which heavily rely on the
+completeness of 3D data for weld seam feature extraction. In contrast,                  8. Discussion
+the proposed robotic welding trajectory planning system demonstrates
+a certain degree of robustness against occlusion. As shown in Fig.                          Although the system has made significant progress in automating
+25, even in cases where the weld seam lies within a region with                         trajectory planning, there are several areas for improvement in future
+sparse or absent point cloud data, the system is still able to generate a               research.
+feasible welding trajectory based on CAD data and vision-guided virtual                     1. Realizing autonomous process planning. The system currently
+assembly. These results provide strong evidence supporting the superior                 lacks the capability to automatically select welding process param-
+adaptability of the proposed system.                                                    eters. These parameters therefore still require manual configuration.
+
+                                                                                   16
+J. Sun et al.                                                                                             Robotics and Computer-Integrated Manufacturing 100 (2026) 103243
+
+
+
+
+Fig. 24. The results of the applicability experiment on this atypical hybrid test workpiece. (a) Candidate weld seam extraction results. (b) Vision-guided virtual
+assembly results. (c) Robotic welding trajectory planning results.
+
+
+Table 6
+Efficiency and accuracy of the proposed robotic welding trajectory planning system when addressing typical and atypical workpieces.
+ Workpiece            Point cloud                 Virtual assembly          Welding trajectory planning             Total                       ME                RMSE
+                      acquiring time (s)          running time (s)          running time (s)                        running time (s)            (mm)              (mm)
+ Diaphragm            35.148                      6.488                     4.844                                   46.480                      1.094             0.655
+ Steel beam           28.436                      4.635                     4.265                                   37.336                      0.827             0.532
+ Hybrid               17.469                      5.527                     2.329                                   26.325                      0.889             0.564
+
+
+
+
+Fig. 25. Experimental demonstration of system robustness to partial occlusion.
+The welding path (highlighted in red) can be successfully planned even when
+the weld seam lies in a region with sparse or missing point cloud data.
+
+
+
+
+Although the proposed system can pre-store welding process param-
+eters corresponding to each candidate weld seam of each component
+in mass production scenarios, parameter selection is not yet fully
+automated. Future research will focus on developing methods capa-
+ble of autonomously determining optimal welding process parameters
+based on real-time visual feedback, thereby further reducing manual
+intervention.
+    2. Addressing the high requirement for consistency between com-
+ponent models and physical entities. The system is designed under
+the condition that the components are manufactured in accordance
+with standard specifications [24,25]. While the system effectively ad-                    Fig. 26. Actual welding experiments on the two typical workpieces.
+dresses assembly errors through vision-guided virtual assembly and is
+capable of planning all fillet weld seam welding trajectories between
+components, it still demands a high degree of precision between the                   a series of applicability studies, the system demonstrates robust per-
+component models and the physical entities. Deviations in component                   formance across different assembly scenarios and structural variations.
+manufacturing may introduce errors in the planned trajectory. Future
+                                                                                      These findings indicate that the proposed method is not limited to spe-
+work will integrate seam tracking technology to improve adaptability
+                                                                                      cific workpiece types and possesses a certain degree of generalization
+to manufacturing deviations.
+    3. Further expanding the scope of application. The workpieces                     capability. Future work will focus on applying the proposed system
+evaluated in this study are representative components in practical man-               to the production of a wider variety of steel structural components.
+ufacturing, specifically including diaphragms and steel beams. Through                Moreover, the system will be extended to more manufacturing scenarios
+
+                                                                                 17
+J. Sun et al.                                                                                                       Robotics and Computer-Integrated Manufacturing 100 (2026) 103243
+
+
+where the components are standardized in design but involve non-                               [15] Amit Kumar Bedaka, Joel Vidal, Chyi-Yeu Lin, Automatic robot path integration
+standardized assembly processes to further validate the versatility and                             using three-dimensional vision and offline programming, Int. J. Adv. Manuf.
+                                                                                                    Technol. 102 (2019) 1935–1950.
+scalability of the proposed approach in real-world industrial settings.
+                                                                                               [16] Bo Zhou, Yirong Liu, Yao Xiao, Rui Zhou, Yahui Gan, Fang Fang, Intelligent
+                                                                                                    guidance programming of welding robot for 3D curved welding seam, IEEE
+CRediT authorship contribution statement                                                            Access 9 (2021) 42345–42357.
+                                                                                               [17] Ke Zhang, Minzhi Yan, Tianyu Huang, Jian Zheng, Zhuguo Li, 3D reconstruction
+    Jiaqi Sun: Writing – review & editing, Writing – original draft, Vi-                            of complex spatial weld seam for autonomous welding by laser structured light
+                                                                                                    scanning, J. Manuf. Process. 39 (2019) 200–207.
+sualization, Validation, Software, Methodology, Formal analysis, Data
+                                                                                               [18] Peng Zhou, Rui Peng, Maggie Xu, Victor Wu, David Navarro-Alarcon, Path
+curation, Conceptualization. Ze’an Liu: Writing – review & editing,                                 planning with automatic seam extraction over point cloud models for robotic
+Software, Methodology. Yanfang Feng: Resources, Project administra-                                 arc welding, IEEE Robot. Autom. Lett. 6 (3) (2021) 5002–5009.
+tion, Funding acquisition. Feng Pan: Resources, Project administration,                        [19] Yanbiao Zou, Runqin Zhan, Research on 3D curved weld seam trajectory position
+Funding acquisition. Ke Xiang: Resources, Funding acquisition. Xu-                                  and orientation detection method, Opt. Lasers Eng. 162 (2023) 107435.
+                                                                                               [20] Lei Yang, Yanhong Liu, Jinzhu Peng, Zize Liang, A novel system for off-line 3D
+anyin Wang: Writing – review & editing, Supervision, Resources,
+                                                                                                    seam extraction and path planning based on point cloud segmentation for arc
+Project administration, Funding acquisition, Conceptualization.                                     welding robot, Robot. Comput.-Integr. Manuf. 64 (2020) 101929.
+                                                                                               [21] Yusen Geng, Min Lai, Xincheng Tian, Xiaolong Xu, Yong Jiang, Yuankai Zhang, A
+Declaration of competing interest                                                                   novel seam extraction and path planning method for robotic welding of medium-
+                                                                                                    thickness plate structural parts based on 3D vision, Robot. Comput.-Integr.
+                                                                                                    Manuf. 79 (2023) 102433.
+    The authors declare that they have no known competing finan-
+                                                                                               [22] Chuqiao Xu, Junliang Wang, Jie Zhang, Chao Lu, A new welding path planning
+cial interests or personal relationships that could have appeared to                                method based on point cloud and deep learning, in: 2020 IEEE 16th International
+influence the work reported in this paper.                                                          Conference on Automation Science and Engineering, CASE, 2020, pp. 786–791.
+                                                                                               [23] Syeda Mariam Ahmed, Yan Zhi Tan, Chee Meng Chew, Abdullah Al Mamun,
+Acknowledgments                                                                                     Fook Seng Wong, Edge and corner detection for unorganized 3d point clouds
+                                                                                                    with application to robotic welding, in: 2018 IEEE/RSJ International Conference
+                                                                                                    on Intelligent Robots and Systems, IROS, 2018, pp. 7350–7355.
+    This work was supported by the Department of Education of Zhe-                             [24] GB/T 11263-2017, Hot Rolled H and T Section Steel, Standards Press of China,
+jiang Province, China [grant number FX2024117].                                                     Beijing, China, 2017, (In Chinese).
+                                                                                               [25] GB/T 17116.3-2018, Pipe Supports and Hangers-Part 3: Middle Connection
+                                                                                                    Attachments and Building Structure Attachments, Standards Press of China,
+Data availability
+                                                                                                    Beijing, China, 2018, (In Chinese).
+                                                                                               [26] Xiaobin Xu, Zhongwen Fei, Jian Yang, Zhiying Tan, Minzhou Luo, Line structured
+    Data will be made available on request.                                                         light calibration method and centerline extraction: A review, Results Phys. 19
+                                                                                                    (2020) 103637.
+                                                                                               [27] Bertram Drost, Markus Ulrich, Nassir Navab, Slobodan Ilic, Model globally, match
+References                                                                                          locally: Efficient and robust 3D object recognition, in: 2010 IEEE Computer
+                                                                                                    Society Conference on Computer Vision and Pattern Recognition, 2010, pp.
+ [1] Weidong Shen, Tianliang Hu, Chengrui Zhang, Yingxin Ye, Zhengyu Li, A welding                  998–1005.
+     task data model for intelligent process planning of robotic welding, Robot.               [28] Tomas Hodan, Frank Michel, Eric Brachmann, Wadim Kehl, Anders GlentBuch,
+     Comput.-Integr. Manuf. 64 (2020) 101934.                                                       Dirk Kraft, Bertram Drost, Joel Vidal, Stephan Ihrke, Xenophon Zabulis, et al.,
+ [2] Wei Zhang, Junhua Li, The application of intelligent welding robots and visual                 Bop: Benchmark for 6d object pose estimation, in: Proceedings of the European
+     detection algorithms in building steel structures, Scalable Comput.: Pr. Exp. 25               Conference on Computer Vision, ECCV, 2018, pp. 19–34.
+     (5) (2024) 4265–4273.                                                                     [29] Lilita Kiforenko, Bertram Drost, Federico Tombari, Norbert Krüger, Anders Glent
+ [3] Zhenyu Liu, Wanghui Bu, Jianrong Tan, Motion navigation for arc welding robots                 Buch, A performance evaluation of point pair features, Comput. Vis. Image
+     based on feature mapping in a simulation environment, Robot. Comput.-Integr.                   Underst. 166 (2018) 66–80.
+     Manuf. 26 (2) (2010) 137–144.                                                             [30] Stefan Hinterstoisser, Vincent Lepetit, Naresh Rajkumar, Kurt Konolige, Going
+ [4] Arnd Sett, Karl Vollmann, Computer based robot training in a virtual environ-                  further with point pair features, in: European Conference on Computer Vision,
+     ment, in: 2002 IEEE International Conference on Industrial Technology, vol. 2,                 2016, pp. 834–848.
+     2002, pp. 1185–1189.                                                                      [31] Zhengtao Xiao, Jian Gao, Dongqing Wu, Lanyu Zhang, Xin Chen, A fast 3D object
+ [5] Carlos Ye Zhu, J. Norberto Pires, Amin Azar, A novel multi-brand robotic                       recognition algorithm using plane-constrained point pair features, Multimedia
+     software interface for industrial additive manufacturing cells, Ind. Robot 47 (4)              Tools Appl. 79 (2020) 29305–29325.
+     (2020) 581–592.                                                                           [32] Zhexue Ge, Xiaolei Shen, Quanqin Gao, Haiyang Sun, Xiaoan Tang, Qingyu Cai,
+ [6] Perla Maiolino, Richard Woolley, David Branson, Panorios Benardos, Atanas                      A fast point cloud recognition algorithm based on keypoint pair feature, Sensors
+     Popov, Svetan Ratchev, Flexible robot sealant dispensing cell using RGB-D sensor               22 (16) (2022) 6289.
+     and off-line programming, Robot. Comput.-Integr. Manuf. 48 (2017) 188–195.                [33] Francis Williams, Point cloud utils, 2022, https://www.github.com/fwilliams/
+ [7] Zengxi Pan, Joseph Polden, Nathan Larkin, Stephen Van Duin, John Nor-                          point-cloud-utils.
+     rish, Recent progress on programming methods for industrial robots, Robot.                [34] Yanbiao Zou, Tao Chen, Laser vision seam tracking system based on image
+     Comput.-Integr. Manuf. 28 (2) (2012) 87–94.                                                    processing and continuous convolution operator tracker, Opt. Lasers Eng. 105
+ [8] Weidong Zhu, Weiwei Qu, Lianghong Cao, Di Yang, Yinglin Ke, An off-line                        (2018) 141–149.
+     programming system for robotic drilling in aerospace manufacturing, Int. J. Adv.          [35] Yusen Geng, Yuankai Zhang, Xincheng Tian, Lelai Zhou, A novel 3D vision-based
+     Manuf. Technol. 68 (2013) 2535–2545.                                                           robotic welding path extraction method for complex intersection curves, Robot.
+ [9] Komlan Kolegain, François Leonard, Sandra Chevret, Amarilys Ben Attar, Gabriel                 Comput.-Integr. Manuf. 87 (2024) 102702.
+     Abba, Off-line path programming for three-dimensional robotic friction stir               [36] Weihua Fang, Xincheng Tian, A novel model-based welding trajectory planning
+     welding based on Bézier curves, Ind. Robot 45 (5) (2018) 669–678.                              method for identical structural workpieces, Robot. Comput.-Integr. Manuf. 89
+[10] S. Mitsi, K.-D. Bouzakis, G. Mansour, D. Sagris, G. Maliaris, Off-line programming             (2024) 102772.
+     of an industrial robot for manufacturing, Int. J. Adv. Manuf. Technol. 26 (2005)          [37] Ze’an Liu, Xuanyin Wang, Bin Pu, Jixiang Tang, Jiaqi Sun, WireframePose:
+     262–267.                                                                                       Monocular 6-D pose estimation of metal parts based on wireframe extraction
+[11] Amit Kumar Bedaka, Chyi-Yeu Lin, CAD-based offline programming platform                        and matching, IEEE Trans. Instrum. Meas. 73 (2024) 1–10.
+     for welding applications using 6-DOF and 2-DOF robots, in: 2020 International             [38] K.S. Arun, T.S. Huang, S.D. Blostein, Least-squares fitting of two 3-D point sets,
+     Conference on Advanced Robotics and Intelligent Systems, ARIS, 2020, pp. 1–4.                  IEEE Trans. Pattern Anal. Mach. Intell. PAMI-9 (5) (1987) 698–700.
+[12] Lei Hong, Baosheng Wang, Zhenqin Xu, Zhuwen Yan, Research on off-line                     [39] Hui Wang, Youmin Rong, Songming Xiang, Jiajun Xu, Yifan Peng, Yu Huang, 3D
+     programming method of spatial intersection curve welding based on VTK, Int.                    curve weld seam path and posture planning based on line laser sensors, Robot.
+     J. Adv. Manuf. Technol. 106 (2020) 1587–1599.                                                  Comput.-Integr. Manuf. 94 (2025) 102985.
+[13] Pedro Neto, Nuno Mendes, Direct off-line robot programming via a common CAD
+     package, Robot. Auton. Syst. 61 (8) (2013) 896–910.
+[14] Chen Zheng, Yushu An, Zhanxi Wang, Haoyu Wu, Xiansheng Qin, Benoît Eynard,
+     Yicha Zhang, Hybrid offline programming method for robotic welding systems,
+     Robot. Comput.-Integr. Manuf. 73 (2022) 102238.
+
+
+                                                                                          18
+

@@ -1,0 +1,803 @@
+                                                                     Automation in Construction 175 (2025) 106221
+
+
+                                                                        Contents lists available at ScienceDirect
+
+
+                                                                  Automation in Construction
+                                                             journal homepage: www.elsevier.com/locate/autcon
+
+
+
+
+Self-adaptive seam detection framework for unmanned structural steel
+welding robots in unstructured environments
+Yuzhen He a,b, Zhaoqi Huang a , Haotian Liu a , Jingang Ye a , Yujie Lu a , Xianzhong Zhao a,b,*
+a
+    College of Civil Engineering, Tongji University, Shanghai 200092, China
+b
+    Shanghai Qi Zhi Institute, Shanghai 200092, China
+
+
+
+
+A R T I C L E I N F O                                         A B S T R A C T
+
+Keywords:                                                     Existing vision-based seam detection frameworks for structural steel welding robots perform well in static,
+Robotic welding                                               predefined workspaces but struggle in dynamic, unstructured real production environments. Therefore, a self-
+Seam detection framework                                      adaptive seam detection framework is proposed that enables welding robots to interpret the actual welding
+Workpiece pose estimation
+                                                              environment through an estimation of the target workpiece pose. An enhanced pose estimation algorithm is
+Structured light sensor
+Deep learning
+                                                              developed to generate a reliable workpiece pose estimation based on solely one RGB image. Based on this real-
+Adaptability                                                  time workpiece pose, the system autonomously determined the necessary robot movements toward an optimal
+                                                              position and orientation for subsequent high-precision structured light sensor measurements. The seam extrac­
+                                                              tion and welding trajectory planning were then completed through an automated process. Experimental results
+                                                              demonstrate that the proposed framework not only enables cost-effective, fully automated weld seam detection
+                                                              in dynamic unstructured environments, but also achieves 72 % higher efficiency than conventional methods
+                                                              while eliminating human intervention.
+
+
+
+
+1. Introduction                                                                               projecting structured light or signals onto the target [11]. The capability
+                                                                                              of capturing high-quality 3D data makes active vision the prevailing
+    Welding robots have exponentially boosted productivity and signif­                        option for steel welding robots [12]. Cheng et al [13] presented a line
+icantly reduced risks to human welders in the construction industry [1].                      structured light-based sensing system to recognize weld seams and used
+The robotic system detects the weld seams of interest before it performs                      RTMDet-nano to reduce noise. Xu et al [14] used the FPLDN network to
+the welding process [2]. Effective and accurate weld seam detection is                        detect feature points in line laser images for 3D weld seam reconstruc­
+fundamental to robotic welding [3]. An autonomous robotic welding                             tion. Geng et al. [15] exploited a 3D surface scanning industrial camera
+process is largely dependent on the intelligence and automation of seam                       to acquire point clouds and designed specific rules to extract weld seams
+detection techniques.                                                                         based on geometric features.
+    In common industrial practices, weld seams are detected by the ro­                            However, current active vision-based seam detection techniques are
+botic system through visual sensing techniques [4]. Existing vision                           constrained to static and structured environments due to their limited
+sensors can be categorized into passive vision and active vision [5].                         measurement range, which is not consistent with the dynamic, un­
+Passive vision, which relies on ambient or existing light sources to                          structured environment that exists in actual steel workpiece fabrication
+capture visual data [6], is low-cost [7] and enables more comprehensive                       [16]. As shown in Fig. 1, the configuration of the steel workpiece
+information acquisition [8]. By applying passive vision techniques,                           demonstrates significant uncertainty in real production, preventing
+welding robots managed to identify the target weld seam within com­                           active vision sensors with a narrow field of view from capturing point
+plex backgrounds [9]. However, the lack of high-precision 3D data and                         cloud data from the target area. As a consequence, substantial human
+accurate depth information makes passive vision difficult to apply in                         intervention is typically needed to ensure successful seam detection.
+practical production [10].                                                                    Tavares et al. [17] proposed placing the workpiece on customized
+    In comparison, active vision techniques facilitate point cloud                            equipment to limit the uncertainty of the workpiece pose to meet the
+acquisition by actively interacting with the environment through                              requirement of active vision, but introducing additional appliances not
+
+
+
+    * Corresponding author at: College of Civil Engineering, Tongji University, Shanghai 200092, China.
+      E-mail address: x.zhao@tongji.edu.cn (X. Zhao).
+
+https://doi.org/10.1016/j.autcon.2025.106221
+Received 12 November 2024; Received in revised form 31 March 2025; Accepted 17 April 2025
+Available online 23 April 2025
+0926-5805/© 2025 Elsevier B.V. All rights are reserved, including those for text and data mining, AI training, and similar technologies.
+Y. He et al.                                                                                                           Automation in Construction 175 (2025) 106221
+
+
+
+
+                              Fig. 1. Manual assistance is required in the current active vision-based seam detection framework.
+
+
+
+only raises the cost but also limits the workpiece’s size. Loukas et al. [18]       in this research. As shown in Fig. 2, an autonomous robotic welding
+employed a QR code tag to assist in locating the workpiece, but the                 process is achieved utilizing the proposed seam detection framework
+process of affixing the QR code tag to the workpiece itself is labor-               through the following steps: (i) workpiece pose estimation, (ii) auto­
+intensive.                                                                          matic robot navigation and structured light sensor scanning (point cloud
+    To achieve automatic, adaptive, and economic seam detection in real             acquisition), (iii) seam extraction and welding trajectory planning
+production, a self-adaptive seam detection framework leveraging pose                (point cloud processing), and (iv) robotic welding execution.
+estimation of the target workpiece has been proposed in this paper. Pose                The proposed framework utilizes a workpiece pose estimation-based
+estimation driven by deep neural networks allows the calculation of                 strategy to enhance both the adaptability and automation of weld seam
+rotation and translation parameters in 3D Euclidean space using a                   detection. Through an enhanced workpiece pose estimation algorithm,
+standard RGB camera [19–22]. This non-contact measurement method                    the framework generates a reliable pose estimation of the target work­
+not only inherits the cost advantages of visual sensing but also possesses          piece from an overall workspace image captured by the passive vision
+the capability to adapt to dynamic, unconstructed welding environ­                  sensor. The estimated workpiece pose contains sufficient 3D information
+ments. Intelligent and cost-effective seam detection is achieved by                 and enables the robotic welding system to accurately interpret the actual
+directly establishing the pose of the target 3D workpiece from an overall           configuration of the target workpiece. As shown in Fig. 3, based on this
+workspace 2D image, which enables automatic recognition of un­                      real-time configuration, the system can autonomously determine the
+certainties in workpiece configurations and variances in working envi­              necessary robot movements to achieve an optimal pose for subsequent
+ronments. A fully autonomous seam detection process is realized by                  active vision sensor measurements. The introduction of pose estimation
+strategically utilizing the estimated workpiece pose as guidance for the            allows the robot to autonomously optimize the structured light sensor
+subsequent robot navigation and active vision measurement. It is                    scanning pose in a cost-efficient manner, eliminating the need for
+pointed out that the robotic welding system makes decisions indepen­                human intervention while dramatically improving seam detection effi­
+dently throughout the seam detection process, which means no human                  ciency. This study strategically combines the wide field of view offered
+assistance is needed in the robotic welding process, including the                  by the passive vision sensor and the high precision of the active vision
+workpiece pose estimation, robot navigation, structured light sensor                sensor, optimizing both coverage and accuracy of the seam detection
+measurement, seam extraction, and welding trajectory planning.                      framework.
+    The rest of the paper is organized as follows. Section 2 outlines the
+overall seam detection framework. In Section 3, the enhanced algorithm              3. Workpiece pose estimation
+for workpiece pose estimation is described, along with a rendering-
+based strategy for synthetic training dataset generation. Techniques                   This section develops an enhanced pose estimation algorithm that
+related to automatic robot alignment using the estimated workpiece                  enables the prediction of reliable estimation of the target workpiece
+pose, point cloud processing, target seam extraction, and welding tra­              pose from a broad workspace image. The following subsections detail
+jectory generation are presented in Section 4. Section 5 provides                   the architecture of the enhanced pose estimation algorithm, the
+experimental results. Major conclusions, shortcomings, and potential                rendering-based synthetic data generation strategy, and the creation of a
+future work are highlighted in Section 6.                                           diverse test dataset.
+
+2. Seam detection framework                                                         3.1. An enhanced two-stage pose estimation algorithm
+
+    A self-adaptive seam detection framework that leverages a reliable                 A two-stage strategy is constructed to predict a reliable pose of the
+estimation of the workpiece pose from the overall workspace is proposed             target workpiece. In the first stage, the algorithm establishes the 2D–3D
+
+
+
+
+                                                                                2
+Y. He et al.                                                                                                     Automation in Construction 175 (2025) 106221
+
+
+
+
+                                   Fig. 2. Proposed seam detection framework leveraging workpiece pose estimation.
+
+
+
+correspondence by mapping each pixel in the image captured by the             2D–3D mapping, thereby avoiding the need for direct estimation of the
+RGB camera (i.e., 2D space) to a UVW coordinate system [23] on the            highly non-linear mapping from the 2D-pixel space to 3D geometrical
+target workpiece model (i.e., 3D space). In the second stage, the algo­       quantities [24]. Serving as a dense correspondence framework, UVW
+rithm generates a reliable pose of the target workpiece using an EPnP-        mapping provides higher robustness against mismatched points. The
+RANSAC flow. The architecture of the pose estimation algorithm is             pose is further calculated using the EPnP-RANSAC algorithm according
+shown in Fig. 4.                                                              to the 2D–3D mapping relationship. The algorithm employs a sto­
+    Compared with the end-to-end method, this study constructs dense          chastic, iterative strategy for pose estimation, which not only expedites
+features in the form of UVW as an intermediate state to establish a           the computational process but also mitigates cumulative error
+
+
+
+
+                                                                          3
+Y. He et al.                                                                                                        Automation in Construction 175 (2025) 106221
+
+
+                                                                                   propagation typically observed in purely iterative methods. This
+                                                                                   comprehensive method enhances both the reliability and efficiency of
+                                                                                   pose estimation. The methodology is outlined by the pseudo-code Al­
+                                                                                   gorithm 1.
+
+
+
+
+                                                                                   3.1.1. Establishment of 2D–3D correspondence (1st stage)
+                                                                                      An encoder-decoder architecture was constructed to predict 2D–3D
+                                                                                   correspondence using a single RGB image as input. As shown in Fig. 4,
+                                                                                   the encoder uses the ResNet-18 model, while the decoder comprises
+          Fig. 3. Efficiency of the proposed seam detection framework.             three branches, each corresponding to the U, V, and W channels,
+                                                                                   respectively. The network was trained to generate a dense UVW map
+                                                                                   corresponding to the input image. The composite loss function L for
+                                                                                   network parameters optimization is defined as:
+
+
+
+
+                                                     Fig. 4. Enhanced two-stage pose estimation algorithm.
+
+
+
+
+                                                                Fig. 5. EPnP-RANSAC workflow.
+
+                                                                               4
+Y. He et al.                                                                                                             Automation in Construction 175 (2025) 106221
+
+
+
+
+                                                                Fig. 6. Training dataset creation.
+
+
+L = LU + LV + LW                                                          (1)        3.2. Dataset for pose estimation algorithm
+
+where LU, LV, and LW are the losses corresponding to the U, V, and W                    High-quality datasets are essential for robust pose estimation. This
+channels, respectively. Each of these losses is modeled using a multi-               study proposes a Blender-based synthetic data generation method to
+class cross-entropy function.                                                        ensure the diversity and scalability of the training set while constructing
+                                                                                     a real-world test set to provide a reliable benchmark for performance
+3.1.2. Workpiece pose estimation (2nd stage)                                         evaluation.
+     In the 2nd stage of the algorithm, an efficient workflow is established
+to generate an accurate transformation (i.e., pose) for the alignment of             3.2.1. Synthetic training dataset
+the 3D workpiece model with the observed 2D object in the image. The                     Creating real-world training data for steel workpieces is challenging
+workflow highlights a stochastic, iterative approach which filters out               as their highly reflective surfaces always capture unwanted environ­
+incorrectly predicted 2D–3D correspondence and an enhancement to                     mental reflections. Variations in lighting conditions and surface textures
+the computational efficiency which effectively handles large-scale point             could also drastically alter the appearance of the workpieces. These
+sets.                                                                                factors make real-world data creation costly and complex [27], high­
+     As shown in the workflow in Fig. 5, four random 2D–3D corre­                    lighting the need for alternative methods like synthetic data generation
+spondences were selected in each iteration for the EPnP algorithm [25]               [28].
+to generate a trial pose. An evaluation of the trial pose is subsequently                Conventional pose estimation algorithms commonly dealt with
+conducted by calculating the overlap ratio (r) between the projection of             texture-rich and low-reflective objects with the associated training data
+the trial pose and the projection of the corresponding UVW map.                      generated using illumination-based approaches [23]. However, a trial
+RANSAC (Random Sample Consensus) [26] is employed in the iteration                   study revealed that the traditional illumination-based approaches [29]
+process to ensure an accurate estimation of the workpiece pose. In this              performed inadequately in generating training data for pose estimation
+study, RANSAC works by repeatedly comparing different trial poses                    algorithms involving steel workpieces, primarily due to the reflective
+generated by the EPnP algorithm and keeping track of the trial pose that             nature of steel surfaces. Thus, this study developed a rendering-based
+fits the best (i.e., the trial pose with the highest overlap ratio). The EPnP-       synthetic data generation strategy to simulate realistic surface textures
+RANSAC workflow is terminated either when an acceptance threshold of                 of steel workpieces for comprehensive training purposes (see Fig. 6(a)).
+r > 0.99 is achieved or when the maximum number of iterations (up to                     In general, each synthetic item in the training dataset consists of a
+1000 in this study) is reached. The best-fit pose determined by the EPnP-            realistic image paired with its corresponding UVW map. The image
+RANSAC workflow is taken as the output workpiece pose for the entire                 creation process starts with a detailed 3D model of the target workpiece.
+pose estimation algorithm.                                                           Scenes are set up by placing the 3D model in various configurations,
+                                                                                     applying textures for steel workpieces, and incorporating different
+                                                                                     backgrounds and lighting conditions utilizing available High Dynamic
+
+                                                                                 5
+Y. He et al.                                                                                                              Automation in Construction 175 (2025) 106221
+
+
+                                                                                      3.2.2. Test dataset
+                                                                                          This section creates a high-quality test dataset to evaluate the per­
+                                                                                      formance of the enhanced two-stage pose estimation algorithm. Each
+                                                                                      entry in the test dataset consists of an image of the target workpiece
+                                                                                      captured from real-world scenes, paired with the ground truth pose of
+                                                                                      the workpiece. To create diverse images, variances in backgrounds (such
+                                                                                      as asphalt pavement, concrete slab, and epoxy floor), workpiece con­
+                                                                                      figurations, lighting conditions (natural light and artificial light), and
+                                                                                      camera viewpoints and angles, are explicitly considered. In total, 1226
+                                                                                      real-world images were captured for this comprehensive test dataset.
+                                                                                          To accurately determine the ground truth pose of the observed
+                                                                                      workpiece in the test images, a calibration board was developed with 32
+                                                                                      ArUco markers [33] uniformly distributed along its perimeter (see
+                                                                                      Fig. 7). The markers are arranged in such a manner to ensure a
+                                                                                      considerable number of markers are always visible regardless of camera
+               Fig. 7. Ground truth pose determination in test data.                  viewpoints or angles. Provided that a total of N markers (i = 1 to N) are
+                                                                                      identified in an image, the calculated pose of the workpiece relative to
+Range (HDR) images [30] sourced from a public image library [31]. A                   the camera based on the ith identified ArUco marker (iTw_truth) is estab­
+virtual camera is then positioned within the scene to capture images                  lished by:
+from diverse viewpoints and angles. The camera positions are strategi­
+cally distributed on a Fibonacci lattice across a hemisphere above the
+                                                                                      i
+                                                                                          Tw truth = i TAr C i Tw Ar                                              (2)
+workpiece to simulate various camera poses. A Blender-based pipeline                         where iTCAr is the pose of the ith ArUco marker within the camera
+[32] is exploited in this study for realistic rendering. The UVW map is               coordinate system, determined using available built-in functions from
+generated utilizing the same 3D model employed in the image creation                  the OpenCV library [34] and taking into account the camera intrinsics
+process. It could be noticed that the color channels of the background in             and the physical size of the marker. Whereas, iTArw represents the work­
+the UVW map were set to zero (i.e., displayed as black) to implicitly                 piece pose in the coordinate system of the ith identified marker.
+identified the background. Leveraging Blender’s advanced rendering                        Significantly deviated values are detected and removed from the
+capabilities, this strategy faithfully replicates the textural properties and         calculated pose collection using the Isolation Forest algorithm [35]. The
+high-reflectivity characteristics inherent to steel structures. Taking into           ground truth pose is then taken as an average of the rest calculated
+account the accessibility of models within the steel structure field, the             workpiece poses using Eq.(3). The Singular Value Decomposition (SVD)
+proposed synthetic data generation strategy facilitates the efficient and             method is applied to the covariance matrix formed by quaternions,
+scalable creation of training datasets tailored to various workpiece                  providing a robust way to compute the mean rotation from a set of ro­
+types. By significantly reducing the costs associated with data collection,           tations [36].
+this framework offers a robust and actionable data foundation to support                             (          )
+the pose estimation-based seam detection algorithm proposed in this                   Tw truth = Avg i Tw truth                                              (3)
+research.
+    Overall, the generated training dataset comprises of a diverse set of             4. Weld seam detection
+examples with various geometries, textures, backgrounds, camera poses,
+and light conditions explicitly considered. The dataset is sufficiently                  The proposed seam detection framework leverages the reliable esti­
+large enough to ensure comprehensive coverage and enhance the                         mation of the target workpiece pose as guidance and enables automatic
+learning capacity of the developed pose estimation algorithm, with a                  robot navigation for subsequent structured light sensor (SLS) measure­
+total of 93,657 items included in the dataset. A group of representative              ments, and ultimately achieves a fully autonomous seam detection for
+diverse training data is shown in Fig. 6(b).                                          robotic welding. The following subsections describe the methodologies
+                                                                                      and specific details corresponding to robot navigation, SLS scanning
+
+
+
+
+                                                                Fig. 8. Structured light sensor setup.
+
+                                                                                  6
+Y. He et al.                                                                                                          Automation in Construction 175 (2025) 106221
+
+
+
+
+                                                                 Fig. 9. Seam extraction.
+
+
+(point cloud acquisition), weld seam extraction (point cloud process­                 It is mentioned that the robot control system is designed to manage
+ing), and welding trajectory planning.                                            the position and orientation of the tool control point (i.e., the torch tip)
+                                                                                  to execute the welding. The motion planning algorithm RRT* [38] is
+4.1. Automatic robot navigation and SLS scanning                                  utilized to generate optimal motions for the welding robot under
+                                                                                  consideration.
+    This section presents the preparations for the robotic system under
+consideration prior to the real-world application of the proposed pose-           4.2. Point cloud processing and weld seam extraction
+estimation framework. The following subsections detail the SLS setup
+configuration and robot navigation strategy.                                          Noisy points in the point cloud acquired by the structured light
+                                                                                  sensor were removed prior to seam extraction. Points located below the
+4.1.1. SLS setup                                                                  welding platform and above the torch tip were eliminated to effectively
+    This study uses an SLS to generate a high-precision point cloud of the        reduce the dataset size. The point cloud was further filtered using a
+target workpiece and the intended weld seams. In order to ensure a                distance-based clustering method, where points with a specified dis­
+complete and accurate data capture, an optimal scanning pose was pre-             tance from one another were grouped into clusters. The largest cluster
+defined for the SLS within the workpiece coordinate system. This                  was taken as the point cloud representing the target workpiece.
+scanning pose allows the SLS to fully cover the weld seam within its field            RANSAC algorithm was utilized to detect multiple planes from the
+of view while working from an ideal distance away from the weld seam              filtered workpiece point cloud through an iterative process (see Fig. 9
+of interest. The actual dimensions of other objects in the environments,          (b)). Weld seams were extracted as the intersection lines between the
+including the robot, welding torch, camera, and the target workpiece,             detected planes. It is mentioned that several candidate weld seams might
+were considered to avoid occlusions. A schematic of the SLS scanning              be extracted using the approach described above (see Fig. 9(c)). To
+pose is illustrated in Fig. 8(a). The calibration of the SLS using a              identify the intended seam for subsequent welding, all extracted seams
+checkerboard [37] to establish the transformation between the SLS and             were compared with the corresponding 3D workpiece model in which
+the robot is shown in Fig. 8(b).                                                  the target seam had been pre-labeled. As illustrated in Fig. 9(d), the
+                                                                                  extracted seam that exhibited the least variance from the labeled seam in
+4.1.2. Robot motion for subsequent SLS scanning                                   the model was taken as the target seam in the point cloud. It is noted that
+     The transformation of the robot from the home position to an optimal         all the seams considered in this research were unwelded.
+working pose is automatically established by the system via consider­
+ation of the predicted workpiece pose (TRw) using Eq. (4). In the equation,       4.3. Welding trajectory planning
+TCw is the transformation corresponding to the estimated workpiece pose.
+Whereas, TRC is a transform matrix which converts the workpiece pose                  This section establishes the welding trajectory, including the orien­
+from the camera view to the robot view, which is derived from the RGB             tation and path of the torch, according to the extracted weld seam fea­
+camera calibration process.                                                       tures. Considering that this study focuses on straight weld seams, the
+Tw R = TC R .Tw C                                                      (4)        torch path is consistently aligned with the target seam, and a satisfactory
+                                                                                  welding trajectory is strategically generated by (i) determining the
+
+
+
+
+                                                           Fig. 10. Welding trajectory planning.
+
+                                                                              7
+Y. He et al.                                                                                                          Automation in Construction 175 (2025) 106221
+
+
+
+
+                                                             Fig. 11. Robotic welding system.
+
+
+
+
+                                     Fig. 12. Geometric details and the surface textures of the experimental workpieces.
+
+
+orientation of the welding torch at the start and end points of the               explicitly shown in the figure, the welding torch orientation at the
+intended seam (see Fig. 10(a)), and then (ii) interpolating the position          endpoint of the intended seam is determined using the same approach.
+and orientation of the torch at waypoints along the seam, ensuring a              The tip of the welding torch is maintained at an appropriate distance
+consistent linear motion along the weld path (see Fig. 10(b)).                    (15 mm in this study) from the weld seam to prevent collisions between
+    Fig. 10(a) illustrates the determination of the welding torch orien­          the welding torch and the workpiece.
+tation at the start point of an intended seam. A x0-y0-z0 coordinate sys­
+tem is established at the start point with the y0-axis aligned along the          5. Experiments and discussion
+intended seam and the z0-axis directed vertically upwards. A reference
+plane is then defined using the z0-axis and the angular bisector between             A series of experiments was conducted to validate the proposed
+the x0 and y0 axes. The x0-y0-z0 coordinate system is rotated so that the         framework. The subsequent subsections detail the experimental imple­
+new y0’ and z0’ axes lie on this reference plane, forming a new x0’-y0’-z0’       mentation, the evaluation of the enhanced pose estimation algorithm,
+coordinate system. The orientation of the welding torch is set by aligning        and the performance assessment of the seam detection framework, along
+the torch coordinate system (xtorch-ytorch-ztorch) with the x0’-y0’-z0’ co­       with analysis and discussion of the underlying causes of the results.
+ordinate system, as shown in Fig. 10(a). In this study, the angle between
+the y0’-axis and the z0-axis is set to 60◦ , such that the welding torch
+forms an idealized work angle relative to the intended seam. Though not
+
+
+                                                                              8
+Y. He et al.                                                                                                           Automation in Construction 175 (2025) 106221
+
+
+                                                                                   5.1.1. Welding robot system
+                                                                                      As illustrated in Fig. 11, the self-adaptive robotic welding system
+                                                                                   primarily consisted of a welding robot, an RGB camera (a passive vision
+                                                                                   sensor), a structural light sensor (an active vision sensor), and an in­
+                                                                                   dustrial computer. Both the RGB camera and the SLS were mounted on
+                                                                                   the robot. The key statistics of these sensors are also shown in Fig. 11.
+
+                                                                                   5.1.2. Experimental workpieces
+                                                                                       This study evaluated the performance of the proposed seam detec­
+                                                                                   tion framework using three types of experimental workpieces with
+                                                                                   different geometric dimensions (see Fig. 12). Specifically, there are three
+                                                                                   specimens of Workpiece-A, each featuring a distinct surface texture.
+                                                                                   Workpiece-A1 was mostly free of rust, while Workpiece-A2 had a thin
+                                                                                   uniform layer of rust. In contrast, Workpiece-A3 exhibited both general
+                                                                                   rust and prominent localized rust patches and spots. These workpieces
+                                                                                   under consideration were satisfactory representations of the steel
+                                                                                   members and connections commonly used in the construction industry,
+                          Fig. 13. Training losses.                                particularly in terms of welding.
+
+5.1. Experimental implementation                                                   5.1.3. Training of the enhanced workpiece pose estimation algorithm
+                                                                                      The enhanced workpiece pose estimation algorithm was trained on a
+   This study conducted experiments on actual robotic system and real              personal computer with an AMD EPYC 7452 processor (32 total cores)
+workpieces, with detailed specifics described in the following                     and an NVIDIA GeForce RTX 3090 GPU (24GB of memory), utilizing the
+subsections.                                                                       PyTorch framework on a Linux system. The Adam optimizer was
+
+
+
+
+   Fig. 14. Accuracy evaluation of the enhanced two-stage pose estimation algorithm for workpieces with distinct surface textures under various backgrounds.
+
+                                                                               9
+Y. He et al.                                                                                                               Automation in Construction 175 (2025) 106221
+
+
+
+
+                  Fig. 15. Accuracy evaluation of the enhanced two-stage pose estimation algorithm for workpieces with diverse geometries.
+
+
+employed with a learning rate of 0.0003 and a weight decay of 0.00004.
+The training process consisted of 1000 epochs, with each epoch con­
+sisting of 80 batches of size 14. The training losses associated with the U        Table 1
+                                                                                   Performance evaluation of the enhanced pose estimation algorithm.
+channel, V channel, and W channel are shown in Fig. 13. It can be
+observed that the training loss converged way before the training pro­              Experimental     Background      Total             Observed              *
+cess was completed.                                                                 object                           number of         workpiece pose        ADD10
+                                                                                                                     test images       correctly estimated
+
+5.2. Performance evaluation of enhanced pose estimation algorithm                   Workpiece-A1     Asphalt         131               113                   86.26
+                                                                                                     pavement                                                %
+                                                                                                                                                             89.29
+   This section evaluates the performance of the enhanced two-stage                                  Concrete slab   112               100
+                                                                                                                                                             %
+pose estimation algorithm, the key component of the overall seam                                                                                             84.00
+                                                                                                     Epoxy floor     100               84
+detection framework. A comprehensive test dataset consisting of 1226                                                                                         %
+real-world images of the experimental workpieces was used to validate                                                                                        86.59
+                                                                                                                     343               297
+                                                                                                                                                             %
+the enhanced algorithm. The ground truth pose for each workpiece in                                  Asphalt                                                 85.29
+the images was determined using the method outlined in Section 3.2.2,               Workpiece-A2                     102               87
+                                                                                                     pavement                                                %
+while the estimated pose of the corresponding workpiece was predicted                                                                                        85.42
+                                                                                                     Concrete slab   96                82
+by the enhanced algorithm. In order to reflect the characteristics of                                                                                        %
+                                                                                                                                                             85.71
+variable textures and unstructured environment in steel workpiece                                    Epoxy floor     98                84
+                                                                                                                                                             %
+welding operations, a dataset was constructed featuring workpieces                                                                                           85.47
+                                                                                                                     296               253
+with various geometric dimensions, distinct surface textures placed in                                                                                       %
+varied illumination conditions and against different backgrounds (i.e.,             Workpiece-A3
+                                                                                                     Asphalt
+                                                                                                                     130               115
+                                                                                                                                                             88.46
+asphalt pavement, concrete slab, and epoxy floor). In each scene, images                             pavement                                                %
+                                                                                                                                                             80.00
+were taken from different angles. Fig. 14 and Fig. 15 show a selection of                            Concrete slab   110               88
+                                                                                                                                                             %
+representative images from the test dataset. In each image, both the                                                                                         84.62
+                                                                                                     Epoxy floor     130               110
+ground truth pose (highlighted by green boxes) and the estimated pose                                                                                        %
+(highlighted by blue boxes) are clearly identified. It can be observed that                                                                                  84.59
+                                                                                                                     370               313
+                                                                                                                                                             %
+the enhanced pose estimation algorithm provided accurate predictions
+                                                                                                                                                             84.68
+with only minor differences between the ground truth and the estimated              Workpiece-B      Concrete slab   111               94
+                                                                                                                                                             %
+pose.                                                                                                                                                        85.85
+                                                                                    Workpiece-C      Concrete slab   106               91
+   Furthermore, the performance of the proposed pose estimation al­                                                                                          %
+gorithm is evaluated using the Average Distance (ADD) metric as pro­                Total                            1226              1048
+                                                                                                                                                             85.42
+posed in [39]. The effectiveness of such evaluation metrics in assessing            Mean
+                                                                                                                                                             %
+pose estimation accuracy has been well acknowledged by researchers
+                                                                                    *
+(see [19–22], and others). By converting the ground truth pose and the                Percentage of the correctly estimated poses by the enhanced algorithm,
+                                                                                   where the ADD distance falls within the threshold ADD<0.1d.
+corresponding estimated pose of a particular workpiece into point sets M
+and M’, the average 3D distance (ADD) between all model points x in the
+ground truth pose and the estimated pose is established as:
+
+
+
+                                                                              10
+Y. He et al.                                                                                                          Automation in Construction 175 (2025) 106221
+
+
+
+
+                             Fig. 16. Consistency of the enhanced pose estimation algorithm for diverse workpiece geometries.
+
+
+
+
+                                Fig. 17. Consistency of the enhanced pose estimation algorithm for various surface textures.
+
+
+
+
+                                  Fig. 18. Consistency of the enhanced pose estimation algorithm for various backgrounds.
+
+
+ADD = avg‖(Rx + t) − ( Rx
+                       ̂ + ̂t ) ‖                                       (5)        are clearly outlined in the table.
+           x∈M                                                                         As could be observed in the last column of Table 1, the enhanced
+                                                                                   algorithm provided a consistent prediction to the poses of target work­
+where R and t represent the rotation and translation matrices of the               pieces across all sub-test datasets, with a lowest ADD10 of 80.00 % and a
+ground truth pose, whereas, R ̂ and ̂t denote the rotation and translation
+                                                                                   highest ADD10 of 89.29 %. Totally, the ADD10 across the entire test
+matrices of the estimated pose.                                                    dataset reached 85.42 %, with only minor variation among individual
+    It is a widely accepted standard that if the ADD distance calculated           subsets. The consistent performance across diverse scenarios highlights
+using Eq. (5) is less than 10 % of the 3D model diameter (d), the esti­            the robustness and adaptability of the proposed pose estimation algo­
+mated pose is considered correct and satisfactory. A complete analysis of          rithm in effectively capturing and learning the intrinsic features of
+the test datasets is provided in Table 1. Key statistics for 11 subsets,           various steel workpieces.
+including the experimental workpiece under consideration, background,                  Further evaluation of the algorithm’s performance is conducted from
+total number of images in each subset, number of images in which the               three dimensions: geometry, surface texture, and background. Fig. 16
+observed workpiece pose were correctly estimated, and the percentage               illustrates the performance of the enhanced pose estimation algorithm in
+of correctly estimated workpiece poses by the enhanced algorithm                   terms of the ADD distance for diverse workpiece geometries. In all cases,
+(ADD10, where the ADD distance falls within the threshold ADD < 0.1d),             a substantial number of target workpieces were accurately predicted,
+
+                                                                              11
+Y. He et al.                                                                                                         Automation in Construction 175 (2025) 106221
+
+
+
+
+                                       Fig. 19. Performance of the pose estimation algorithm in actual production.
+
+
+meeting a threshold of ADD < 0.1d. Fig. 17 demonstrates the algorithm’s         ground truth location of each target seam (highlighted in green) was
+performance across various surface textures. Fig. 18 shows the algorithm        established utilizing a teaching-playback method, while the predicted
+performance across different backgrounds. The results clearly indicate          seam location (highlighted in blue) was generated through the proposed
+that the enhanced pose estimation algorithm exhibited consistent and            seam detection framework. It is clear from Fig. 20 that the predicted
+reliable performance, providing accurate predictions for various objects        seam locations were consistent with their corresponding ground truth
+in distinct backgrounds.                                                        locations.
+    It is pointed out that the calibration board was used exclusively               To further quantify the variance between the predicted seam and the
+during the preparation of the test dataset. Neither the calibration pro­        ground truth seam, both seams were divided into 100 uniformly spaced
+cess nor the calibration board is required for deploying the pose esti­         points. The maximum error (ME, the largest distance between corre­
+mation algorithm in real-world applications. The performance of the             sponding points) and the root mean square error (RMSE, the quadratic
+pose estimation algorithm in practical and industrial scenarios is              mean of the differences between the two point sets) were computed for
+depicted in Fig. 19. It is evident that the proposed pose estimation al­        each target seam. Consideration of all representative seams shown in
+gorithm achieves reliable and accurate predictions for diverse work­            Fig. 20, a minimum maximum error (ME) of 0.68 mm (Seam 2) and a
+piece types and configurations in operational environments.                     minimum root mean square error (RMSE) of 0.15 mm (Seam 2) were
+                                                                                observed. Whereas, the largest maximum error (ME) was only 1.56 mm
+                                                                                (Seam 6) and the largest root mean square error (RMSE) was 0.48 mm
+5.3. Performance evaluation of the proposed seam detection framework
+                                                                                (Seam 4). These results suggest that the variance between the predicted
+                                                                                and ground truth seams was minimal.
+    This section provides a comprehensive assessment of the proposed
+seam detection framework, conducting a multidimensional analysis to
+                                                                                5.3.2. Adaptability of the proposed seam detection framework
+rigorously evaluate its performance across accuracy, adaptability, and
+                                                                                    This section evaluates the adaptability of the proposed seam detec­
+efficiency.
+                                                                                tion framework by conducting a series of comparative experiments on
+                                                                                various workpieces in different environments. Fig. 21 showcases the
+5.3.1. Accuracy of the proposed seam detection framework
+                                                                                process and the results of the comparative tests performed on two
+   Fig. 20 presents six representative seam detection results, including
+                                                                                representative real-world working scenarios. Each test started with a
+three vertically orientated seams (Seam-1, Seam-2, and Seam-3) and
+                                                                                consistent initial setup, where operators deliberately created random
+three horizontally orientated seams (Seam-4, Seam-5, and Seam-6). The
+
+                                                                           12
+Y. He et al.                                                                                                          Automation in Construction 175 (2025) 106221
+
+
+
+
+                                             Fig. 20. Performance of the proposed seam detection framework.
+
+
+workpiece poses to simulate the uncertainty in workpiece configuration,           although actual welding operations were not performed during the
+aiming to replicate real-world scenarios and establish a realistic testbed        experimental tests, the welding path of the end-effector (torch), as
+for evaluating the proposed seam detection framework (see item ① in               demonstrated in the attached video, closely aligned with the target
+Fig. 21). These arrangements simulated common scenarios encountered               seam, indicating satisfactory accuracy of the proposed framework.
+in robotic welding industrial practices, in which the actual position and             Test A(2) and Test B(2) simulated the workflow typically adopted in
+orientation of the target workpiece often deviate from the idealized              industrial practices, where a semi-automated robotic welding process
+configuration. The initial photographing pose of the robot is pre-set and         was performed. Assistance from an experienced operator was required
+fixed. By adopting this pose, the RGB camera can achieve satisfactory             to manually navigate the robot such that the target seam appeared in the
+images. Meanwhile, a proper distance can be maintained between the                field of view of the SLS (see item ⑤). In such a manual-assistance-
+end-effector (welding torch) and the workpiece, thus ensuring an                  required robotic welding process, however, the target seam was often
+adequate safety margin. A sampling frequency of 1.5 Hz was utilized for           not perfectly centered in the field of view of the SLS, as evident from the
+the SLS in the tests.                                                             acquired point cloud data (see item ⑥). Such misalignment could
+    As shown in Fig. 21, in Test A(1) and Test B(1), a fully autonomous           potentially affect the accuracy of the seam detection and, consequently,
+robotic welding process was achieved utilizing the proposed seam                  the overall quality and efficiency of the welding process.
+detection framework. The proposed framework enabled the robot to
+autonomously adjust for subsequent SLS scanning by leveraging the                 5.3.3. Efficiency of the proposed seam detection framework
+workpiece pose estimation strategy (see items ② and ③). The point                    Total 12 experiments were conducted on various types of work­
+cloud acquired by the SLS (see item ④) clearly shows that the proposed            pieces. The time required for welding robots based on the proposed seam
+framework ensured the target seam was perfectly centered within the               detection framework and previous seam detection framework [15] are
+field of view of the SLS. This allowed the robot enhance both the quality         summarized in Table 2. In traditional weld seam detection frameworks,
+and efficiency of the welding process that followed. It is noted that,            the workpiece’s pose cannot be pre-perceived. Consequently, manual
+
+                                                                             13
+Y. He et al.                                  Automation in Construction 175 (2025) 106221
+
+
+
+
+               Fig. 21. Experimental tests.
+
+
+
+
+                           14
+Y. He et al.                                                                                                            Automation in Construction 175 (2025) 106221
+
+
+Table 2
+Efficiency evaluation of the robotic welding tasks: Proposed seam detection framework vs. Manual-assistance-required framework.
+  Experimental        Time consumed (s)
+  number
+
+                      SLS scanning & seam detection                Welding execution (simulation)                 Total time duration
+
+                      Proposed seam detection    Manual asst.      Proposed seam detection     Manual asst.       Proposed seam detection     Manual asst.
+                      framework                  Required [15]     framework                   Required [15]      framework                   Required [15]
+
+  (1)                 (2)                        (3)               (4)                         (5)                (6)                         (7)
+
+  Test A-1 (Seam-1)   33 (↓80 %)                 168               70                          77                 103 (↓58 %)                 245
+  Test A-2 (Seam-2)   31 (↓82 %)                 172               71                          73                 102 (↓58 %)                 245
+  Test A-3 (Seam-3)   33 (↓59 %)                 80                65                          59                 98(↓29 %)                   139
+  Test A-4 (Seam-4)   32 (↓82 %)                 182               93                          85                 125 (↓53 %)                 267
+  Test A-5 (Seam-5)   32 (↓81 %)                 168               83                          89                 115 (↓55 %)                 257
+  Test A-6 (Seam-6)   34 (↓31 %)                 49                100                         104                134 (↓12 %)                 153
+  Test B-1            28 (↓65 %)                 79                64                          62                 92 (↓35 %)                  141
+  Test B-2            32 (↓70 %)                 105               62                          63                 94 (↓44 %)                  168
+  Test B-3            32 (↓58 %)                 76                66                          62                 98 (↓29 %)                  138
+  Test C-1            30 (↓76 %)                 126               87                          82                 117 (↓44 %)                 208
+  Test C-2            33 (↓70 %)                 109               90                          86                 123 (↓37 %)                 195
+  Test C-3            31 (↓51 %)                 63                89                          83                 120 (↓18 %)                 146
+  Average             32 (↓72 %)                 115               78                          77                 110 (↓43 %)                 192
+
+
+
+pre-adjustment of the robotic arm is usually required to enable the                pose of the workpiece is detected from an overall workspace image,
+structured light sensor (SLS) to accurately capture the point cloud of the         automatically guides the robot to an optimal working position and
+target area. In contrast, the proposed framework enhances automation               orientation for subsequent structured light sensor measurements based
+and efficiency by eliminating the need for manual intervention. For each           on the detected workpiece pose, and therefore achieves a fully autono­
+test, the time spent on SLS scanning and seam detection, as well as the            mous seam detection process without requiring pre-defined workpiece
+time taken for the robotic welding execution simulation, are explicitly            configurations or human intervention. Experimental results demon­
+provided.                                                                          strate that the framework significantly improves the efficiency of seam
+    Comparison between Columns (2) and (3) of Table 2 shows that, on               detection while exhibiting consistent performance across various target
+average, the proposed seam detection framework reduced the SLS                     workpieces and diverse backgrounds.
+scanning and seam detection time by 72 %. Overall, the implementation                  An enhanced two-stage workpiece pose estimation algorithm is
+of the proposed seam detection framework led to an average reduction               developed to generate reliable estimations of target workpiece poses
+of 43 % in the total duration of the entire robotic welding process, as            from broad workspace images, employing a ResNet-18 convolutional
+shown in Table 2 Columns (6) and (7). These results suggest that the               neural network in the first stage to establish 2D–3D correspondences
+proposed seam detection framework significantly enhances the effi­                 and produce a UVW map of the observed workpiece from the input
+ciency of the robotic welding process.                                             image, while the second stage utilizes an EPnP-RANSAC workflow for
+    It can also be noticed from Table 2 Column (2) that, for each target           accurate pose estimation. Additionally, a rendering-based synthetic data
+seam under consideration, the time spent on SLS scanning and seam                  generation strategy is introduced to create realistic simulations of sur­
+detection was consistent when utilizing the proposed seam detection                face textures for steel workpieces, including their visual interactions
+framework. The consistency stems from the well-defined scanning pose               with light and environmental elements, thereby ensuring high-quality
+of the robotic arm determined based on the estimated pose of the                   training datasets that enhance the effectiveness and reliability of the
+workpiece. As a result, the robotic arm follows a more straightforward             proposed pose estimation algorithm.
+trajectory between the initial pose and the working pose and therefore                 By integrating pose estimation, the proposed seam detection
+ensures stable and predictable time consumption. On the other hand,                framework effectively mitigates the uncertainties associated with
+Column (3) of Table 2 highlights considerable variability in the time              workpiece configuration, thereby facilitating efficient and accurate
+required for SLS scanning and seam detection when manual assistance                welding operations in unstructured environments for structural steel
+was involved. This variability can be attributed to the operators’                 welding. No manual assistance is needed in the robotic welding process,
+inability to intuitively perceive the scanning field of view of the SLS. An        including the workpiece pose estimation, robot navigation, structured
+iterative process with repeated adjustments to the robotic arm is always           light sensor measurement, seam extraction, and welding trajectory
+required to achieve an acceptable scanning pose such that the SLS                  planning. The proposed seam detection framework will significantly
+scanning range fully covers the target weld seam region.                           reduce the operational costs of welding robots and enhance production
+    The proposed seam detection framework strategically leverages the              efficiency.
+wide field of view of the passive vision sensor and the high precision of              The main contributions of this paper include: (i) proposing a self-
+the active vision sensor, thereby improving coverage, accuracy, and                adaptive seam detection framework that strategically utilizes the esti­
+efficiency in robotic welding seam detection. Comparative experiments              mated pose of the target workpiece to enhance the adaptability and
+demonstrate that the proposed framework consistently detects target                automation of the seam detection process. It is pointed out that the ro­
+seams with high accuracy and guides the robot to optimal working po­               botic welding system makes decisions independently throughout the
+sitions and orientations with high efficiency, without the need for a pre-         seam detection process. Compared to the traditional framework, no
+defined workpiece setup or human supervision. A demonstration video                manual assistance is needed in the proposed framework; (ii) developing
+of the comparative welding simulations can be viewed in the appendix.              an enhanced workpiece pose estimation algorithm to robustly generate a
+                                                                                   reliable estimation of the target workpiece pose from overall workspace
+6. Conclusions and future work                                                     images, and a rendering based strategy for synthetic dataset generation
+                                                                                   was constructed to simulate realistic surface textures of steel workpieces
+   Both the adaptability and automation of the robotic welding system              for comprehensive training purposes.
+are improved by leveraging workpiece pose estimation. The real-time                    Although the proposed framework realized automatic seam
+
+
+                                                                              15
+Y. He et al.                                                                                                                              Automation in Construction 175 (2025) 106221
+
+
+detection for normal-size steel workpieces in unstructured environ­                            [5] B. Wang, S.J. Hu, L. Sun, T. Freiheit, Intelligent welding system technologies: state-
+                                                                                                   of-the-art review and perspectives, J. Manuf. Syst. 56 (2020) 373–391, https://doi.
+ments, its performance on large and long steel workpieces may require
+                                                                                                   org/10.1016/j.jmsy.2020.06.020.
+further improvement. Such workpieces often exceed the field of view of                         [6] T. Lei, Y. Rong, H. Wang, Y. Huang, M. Li, A review of vision-aided robotic
+the common RGB cameras and lead to incomplete image information.                                   welding, Comput. Ind. 123 (2020) 103326, https://doi.org/10.1016/j.
+This can result in erroneous or partial feature extraction, making com­                            compind.2020.103326.
+                                                                                               [7] Y. Xu, G. Fang, N. Lv, S. Chen, J. Jia Zou, Computer vision technology for seam
+plicates feature matching and fusion processes. To address these limi­                             tracking in robotic GTAW and GMAW, Robotics and Computer-Integrated
+tations and expand the application of the proposed framework, future                               Manufacturing 32 (2015) 25–36, https://doi.org/10.1016/j.rcim.2014.09.002.
+research would focus on leveraging more comprehensive datasets and                             [8] Y. Liu, A.H.B. Alias, N.A. Haron, N.A. Bakar, H. Wang, Exploring three pillars of
+                                                                                                   construction robotics via dual-track quantitative analysis, Automation in
+developing feature extraction models capable of capturing localized                                Construction 162 (2024) 105391, https://doi.org/10.1016/j.autcon.2024.105391.
+information.                                                                                   [9] J. Liu, T. Jiao, S. Li, Z. Wu, Y.F. Chen, Automatic seam detection of welding robots
+    It is also noted that the proposed framework could currently be less                           using deep learning, Automation in Construction 143 (2022) 104582, https://doi.
+                                                                                                   org/10.1016/j.autcon.2022.104582.
+effective for curved or irregular weld seams. The weld seam extraction                        [10] R. Xiao, Y. Xu, Z. Hou, F. Xu, H. Zhang, S. Chen, A novel visual guidance
+method proposed in this paper utilizes the underlying assumption that                              framework for robotic welding based on binocular cooperation, Robotics and
+the weld seam forms at the junction of two idealized planes. In real-                              Computer-Integrated Manufacturing 78 (2022) 102393, https://doi.org/10.1016/
+                                                                                                   j.rcim.2022.102393.
+world steel production, however, the intended weld seams may                                  [11] L. Yang, Y. Liu, J. Peng, Z. Liang, A novel system for off-line 3D seam extraction
+exhibit distortions or irregularities. Conventional rule-based algorithms                          and path planning based on point cloud segmentation for arc welding robot,
+may struggle to detect such complex seam geometries. On the other                                  Robotics and Computer-Integrated Manufacturing 64 (2020) 101929, https://doi.
+                                                                                                   org/10.1016/j.rcim.2019.101929.
+hand, point cloud deep learning models are capable of extracting more
+                                                                                              [12] Q. Guo, Z. Yang, J. Xu, Y. Jiang, W. Wang, Z. Liu, W. Zhao, Y. Sun, Progress,
+sophisticated and nuanced features and offer greater adaptability in a                             challenges and trends on vision sensing technologies in automatic/intelligent
+wide range of real-world scenarios. Consideration of specialized deep                              robotic welding: state-of-the-art review, Robot. Comput. Integr. Manuf. 89 (2024)
+learning networks could further enhance the ability of the proposed                                102767, https://doi.org/10.1016/j.rcim.2024.102767.
+                                                                                              [13] J. Cheng, H. Jin, X. Qian, Real-time weld seam feature extraction in construction
+seam detection framework to handle complex weld seams.                                             sites, Automation in Construction 160 (2024) 105330, https://doi.org/10.1016/j.
+    Supplementary video of experiments conducted in real production                                autcon.2024.105330.
+environments to this article can be found online at https://doi.org/10                        [14] F. Xu, Z. Hou, R. Xiao, Y. Xu, Q. Wang, H. Zhang, A novel welding path generation
+                                                                                                   method for robotic multi-layer multi-pass welding based on weld seam feature
+.1016/j.autcon.2025.106221.                                                                        point, Measurement 216 (2023) 112910, https://doi.org/10.1016/j.
+                                                                                                   measurement.2023.112910.
+                                                                                              [15] Y. Geng, M. Lai, X. Tian, X. Xu, Y. Jiang, Y. Zhang, A novel seam extraction and
+CRediT authorship contribution statement                                                           path planning method for robotic welding of medium-thickness plate structural
+                                                                                                   parts based on 3D vision, Robotics and Computer-Integrated Manufacturing 79
+    Yuzhen He: Writing – review & editing, Writing – original draft,                               (2023) 102433, https://doi.org/10.1016/j.rcim.2022.102433.
+                                                                                              [16] D. Lee, K. Han, Vision-based construction robot for real-time automated welding
+Visualization, Validation, Software, Methodology, Investigation, Formal                            with human-robot interaction, Automation in Construction 168 (2024) 105782,
+analysis, Conceptualization. Zhaoqi Huang: Writing – review & editing,                             https://doi.org/10.1016/j.autcon.2024.105782.
+Visualization, Conceptualization. Haotian Liu: Visualization, Valida­                         [17] P. Tavares, C.M. Costa, L. Rocha, P. Malaca, P. Costa, A.P. Moreira, A. Sousa,
+                                                                                                   G. Veiga, Collaborative welding system using BIM for robotic reprogramming and
+tion. Jingang Ye: Visualization, Validation. Yujie Lu: Writing – review
+                                                                                                   spatial augmented reality, Autom. Constr. 106 (2019) 102825, https://doi.org/
+& editing, Resources, Funding acquisition. Xianzhong Zhao: Writing –                               10.1016/j.autcon.2019.04.020.
+review & editing, Supervision, Project administration, Funding acqui­                         [18] N. Charalampos Loukas, V. Warner, R. Jones, C.N. MacLeod, M. Vasilev,
+                                                                                                   E. Mohseni, G. Dobie, J. Sibson, S.G. Pierce, A. Gachagan, A sensor enabled robotic
+sition, Conceptualization.
+                                                                                                   strategy for automated defect-free multi-pass high-integrity welding, Mater. Des.
+                                                                                                   224 (2022) 111424, https://doi.org/10.1016/j.matdes.2022.111424.
+                                                                                              [19] Z. Li, G. Wang, X. Ji, CDPN: coordinates-based disentangled pose network for real-
+                                                                                                   time RGB-based 6-DoF object pose estimation, IEEE/CVF International Conference
+Declaration of competing interest                                                                  on Computer Vision (ICCV) 2019 (2019) 7677–7686, https://doi.org/10.1109/
+                                                                                                   ICCV.2019.00777.
+    The authors declare that they have no known competing financial                           [20] S. Iwase, X. Liu, R. Khirodkar, R. Yokota, K.M. Kitani, RePOSE: fast 6D object pose
+                                                                                                   refinement via deep texture rendering, in: 2021 IEEE/CVF International
+interests or personal relationships that could have appeared to influence
+                                                                                                   Conference on Computer Vision (ICCV), 2021, pp. 3283–3292, https://doi.org/
+the work reported in this paper.                                                                   10.1109/ICCV48922.2021.00329.
+                                                                                              [21] C. Wang, D. Xu, Y. Zhu, R. Martín-Martín, C. Lu, L. Fei-Fei, S. Savarese,
+                                                                                                   DenseFusion: 6D object pose estimation by iterative dense fusion, in: 2019 IEEE/
+Acknowledgements                                                                                   CVF Conference on Computer Vision and Pattern Recognition (CVPR), 2019,
+                                                                                                   pp. 3338–3347, https://doi.org/10.1109/CVPR.2019.00346.
+   This work is supported by Shanghai Qi Zhi Institute (Grant No.                             [22] S. Peng, X. Zhou, Y. Liu, H. Lin, Q. Huang, H. Bao, PVNet: pixel-wise voting
+                                                                                                   network for 6DoF object pose estimation, IEEE Trans. Pattern Anal. Mach. Intell. 44
+SQZ202309) and National Key Research and Development Program of                                    (6) (2022) 3212–3223, https://doi.org/10.1109/TPAMI.2020.3047388.
+China (Grant No. 2022YFC3801700).                                                             [23] S. Zakharov, I. Shugurov, S. Ilic, DPOD: 6D pose object detector and refiner, in:
+                                                                                                   2019 IEEE/CVF International Conference on Computer Vision (ICCV), 2019,
+                                                                                                   pp. 1941–1950, https://doi.org/10.1109/ICCV.2019.00203.
+Data availability                                                                             [24] S. Li, Z. Yan, H. Li, K.T. Cheng, Exploring intermediate representation for
+                                                                                                   monocular vehicle pose estimation, in: 2021 IEEE/CVF Conference on Computer
+    Data will be made available on request.                                                        Vision and Pattern Recognition (CVPR), 2021, pp. 1873–1883, https://doi.org/
+                                                                                                   10.1109/CVPR46437.2021.00191.
+                                                                                              [25] V. Lepetit, F. Moreno-Noguer, P. Fua, EPnP: an accurate O(n) solution to the PnP
+References                                                                                         problem, Int. J. Comput. Vis. 81 (2) (2009) 155–166, https://doi.org/10.1007/
+                                                                                                   s11263-008-0152-6.
+                                                                                              [26] M.A. Fischler, R.C. Bolles, Random sample consensus: a paradigm for model fitting
+ [1] D. Lee, G.-Y. Nie, K. Han, Automatic and real-time joint tracking and three-
+                                                                                                   with applications to image analysis and automated cartography, Commun. ACM 24
+     dimensional scanning for a construction welding robot, J. Constr. Eng. Manag. 150
+                                                                                                   (6) (1981) 381–395, https://doi.org/10.1145/358669.358692.
+     (3) (2024) 04023165, https://doi.org/10.1061/JCEMD4.COENG-14135.
+                                                                                              [27] H. Lee, J. Jeon, D. Lee, C. Park, J. Kim, D. Lee, Game engine-driven synthetic data
+ [2] M. Dinham, G. Fang, Weld seam detection using computer vision for robotic arc
+                                                                                                   generation for computer vision-based safety monitoring of construction workers,
+     welding, IEEE International Conference on Automation Science and Engineering
+                                                                                                   Automation in Construction 155 (2023) 105060, https://doi.org/10.1016/j.
+     (CASE) 2012 (2012) 771–776, https://doi.org/10.1109/CoASE.2012.6386339.
+                                                                                                   autcon.2023.105060.
+ [3] Z. Wu, P. Gao, J. Han, L. Bai, J. Lu, Z. Zhao, Real-time segmentation network for
+                                                                                              [28] J. Tremblay, T. To, B. Sundaralingam, Y. Xiang, D. Fox, S. Birchfield, Deep object
+     accurate weld detection in large weldments, Eng. Appl. Artif. Intel. 117 (2023)
+                                                                                                   pose estimation for semantic robotic grasping of household objects, in: B. Aude,
+     105008, https://doi.org/10.1016/j.engappai.2022.105008.
+                                                                                                   D. Anca, P. Jan, M. Jun (Eds.), Proceedings of The 2nd Conference on Robot
+ [4] Y. Ma, J. Fan, Z. Zhou, S. Zhao, F. Jing, M. Tan, WeldNet: a deep learning based
+                                                                                                   Learning, Vol. 87, PMLR, Proceedings of Machine Learning Research, 2018,
+     method for weld seam type identification and initial point guidance, Expert Syst.
+                                                                                                   pp. 306–316, https://doi.org/10.48550/arXiv.1809.10790.
+     Appl. 238 (2024) 121700, https://doi.org/10.1016/j.eswa.2023.121700.
+
+
+                                                                                         16
+Y. He et al.                                                                                                                            Automation in Construction 175 (2025) 106221
+
+[29] B.T. Phong, Illumination for computer generated pictures, Commun. ACM 18 (6)            [35] F.T. Liu, K.M. Ting, Z.H. Zhou, Isolation Forest, 2008 Eighth IEEE International
+     (1975) 311–317, https://doi.org/10.1145/360825.360839.                                       Conference on Data Mining, 2008, pp. 413–422, https://doi.org/10.1109/
+[30] P.E. Debevec, J. Malik, Recovering high dynamic range radiance maps from                     ICDM.2008.17.
+     photographs, in: Proceedings of the 24th annual conference on Computer graphics         [36] F.L. Markley, Y. Cheng, J.L. Crassidis, Y. Oshman, Averaging quaternions, J. Guid.
+     and interactive techniques, ACM Press/Addison-Wesley Publishing Co., 1997,                   Control Dynam. 30 (4) (2007) 1193–1197, https://doi.org/10.2514/1.28949.
+     pp. 369–378, https://doi.org/10.1145/258734.258884.                                     [37] Z. Zhang, A flexible new technique for camera calibration, IEEE Trans. Pattern
+[31] A. PolyHaven, Poly Haven: The Public 3D Asset Library. https://polyhaven.com/h               Anal. Mach. Intell. 22 (11) (2000) 1330–1334, https://doi.org/10.1109/
+     dris, 2023.                                                                                  34.888718.
+[32] M. Denninger, M. Sundermeyer, D. Winkelbauer, Y. Zidan, D. Olefir, M. Elbadrawy,        [38] S. Karaman, M.R. Walter, A. Perez, E. Frazzoli, S. Teller, Anytime motion planning
+     A. Lodhi, H. Katam, Blenderproc, arXiv preprint (2019), https://doi.org/                     using the RRT*, in: 2011 IEEE International Conference on Robotics and
+     10.48550/arXiv.1911.01911 arXiv:1911.01911.                                                  Automation, 2011, pp. 1478–1483, https://doi.org/10.1109/ICRA.2011.5980479.
+[33] S. Garrido-Jurado, R. Muñoz-Salinas, F.J. Madrid-Cuevas, M.J. Marín-Jiménez,          [39] S. Hinterstoisser, V. Lepetit, S. Ilic, S. Holzer, G. Bradski, K. Konolige, N. Navab,
+     Automatic generation and detection of highly reliable fiducial markers under                 Model based training, detection and pose estimation of texture-less 3D objects in
+     occlusion, Pattern Recogn. 47 (6) (2014) 2280–2292, https://doi.org/10.1016/j.               heavily cluttered scenes, in: K.M. Lee, Y. Matsushita, J.M. Rehg, Z. Hu (Eds.),
+     patcog.2014.01.005.                                                                          Computer Vision – ACCV 2012, Springer, Berlin Heidelberg, Berlin, Heidelberg,
+[34] A. Kaehler, G. Bradski, Learning OpenCV 3: computer vision in C++ with the                   2013, pp. 548–562, https://doi.org/10.1007/978-3-642-37331-2_42.
+     OpenCV library, O’Reilly Media, Inc., 2016, pp. 652–665, 9781491937990,
+     Chapter 18.
+
+
+
+
+                                                                                        17
+
