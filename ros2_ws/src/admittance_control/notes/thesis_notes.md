@@ -12,6 +12,86 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-12-21: The generator's fix list: a limit that was ours, a regeneration in parts, and what it moved
+
+**What happened.** The edge joint's `t <= 2 mm` cap was written as a standard's limit and was the
+generator's own. That started a list of seven fixes to `weld_generator` (todo, 2026-12-16). All
+seven are done in the code and in the scenes; the renders of tier 2 are not finished (todo).
+
+**Evidence: the limits.** Every draw range was traced to its source
+(`weld_generator/docs/LIMITS.md`). Nine more citations did not hold as written. Decided and fixed:
+
+- the edge joint draws 1 to 12 mm and carries no ISO 9692-1 row;
+- the straight T draws 70 to 100 degrees, the range of the fillet rows (it was 60 to 120);
+- the row label is recomputed for T, corner, lap and butt;
+- a butt's quality level has no gap term (ISO 6520-1 no. 617 is a fillet's);
+- the arc butt took the band's in-plane width (50 to 123 mm) as its thickness: fixed;
+- the grooved sampler drew the groove for the thinner plate and built both at the other's thickness: fixed;
+- the hollow sections follow EN 10219-2 (corner radius) and EN 1993-1-8 section 7 (saddle ranges);
+- the tilted pipe draws 10 to 30 degrees: above 30.6 the torch rule let nothing through.
+
+**Evidence: the regeneration, in parts.** Five strata were drawn again under new ids (T line, edge,
+grooved butt, tilted pipe, box on a plate), two are new (a mitred rectangular tube on a plate, a
+box profile coped onto a pipe), and seven kept their scenes and took corrected labels and an
+ISO 2553 symbol per seam.
+
+| corpus | scenes | rebuilt | new | relabelled |
+|---|---|---|---|---|
+| tier 1 `bench_phase4` | 840 | 300 | 120 | 420 |
+| its fixture twins | 761 | 405 rebuilt or new | | the rest |
+| tier 2 `train_v1` | 4200 | 1500 | 600 | 2100 |
+
+Every scene verifies; tier 1 passes its two gates (D28 at 0.34, D34). The seven-method table was
+recomputed for the changed strata (315,840 rows, no failed chunk) and notebook 15 re-run.
+
+**Evidence: what moved in the comparison** (median F1, oracle stage, full view):
+
+- the seven kept strata: nothing. The grooved butt and the tilted pipe, drawn again: at most 0.07;
+- the edge joint on 1 to 12 mm plate: registration 0.36 to 0.63, slicer 0.37 to 0.50, crease
+  detector 0.63 to 0.52, region grower 0.72 to 0.58;
+- `lit-ppf` on angle joints: 0.62 to 0.03 in September, 0.63 to 0.50 now. The collapse was its
+  15 degree gate meeting the 60 to 70 degree band; inside 70 to 100 it loses only below 75;
+- new, read per stratum: the crease detector returns nothing across a root gap above 1 mm
+  (204 of the 360 straight scenes);
+- the box profiles are where `lit-quadric` stops leading (0.51 to 0.71).
+
+**Evidence: the rest of the list.**
+
+- Clutter is an option of the tier-2 render (26 CC0 models, offcuts and magnets made in code).
+- The "24 missing frames" are 23 views in six scenes whose cameras the main draw could not place;
+  a retry rule draws them at the next render.
+- `fuse_views.py --check` on three rendered scenes: fused points lie 0.30 to 0.37 mm (median) and
+  0.63 to 0.76 mm (95 %) from the stored surface.
+
+**Evidence: the background.** The tier-2 render laid a photo on a plane; from any camera but the
+photo's own it is stretched, and the professor saw it. The table is now reconstructed from a video
+walk-around with two ChArUco boards (camera poses by COLMAP, scale from the boards, heights by our
+own stereo on the GPU) into a textured height-map mesh. Two tables are kept (the cell table, the
+workshop bench); a plain plywood bench gave no heights and desks with loose metal were dropped.
+Objects above 40 mm are removed and the table top is flattened: the reconstruction of a flat
+table rose by up to 8 mm across it. The lab's two sweep panoramas were wrapped around the whole
+sphere at 2048 px; they are now placed at their own angles from the 11,900 px originals.
+
+**What we learned.**
+
+1. *A limit needs its source beside it.* One wrong citation hid nine others. The table of ranges
+   with a source line each, and a test that samples every family against it, is what catches the next.
+2. *Ids from the resolved config made a partial regeneration possible.* A stratum whose preset did
+   not change kept its scenes, its renders and its rows; only what changed was paid for.
+3. *A redraw is a measurement.* Two strata drawn again with almost the same rule moved by at most
+   0.07: that is the noise a difference between two versions must exceed.
+4. *Pooled covariate plots mislead.* The sampling-density "effect" of September was the root gap;
+   it showed only per stratum.
+5. *A wall-clock column is only comparable within one run.* The December rows were timed on a
+   loaded machine, about ten times slower: one scene stored at 2.0 s took 0.16 s alone.
+6. *Long jobs must survive a power cut and a pause.* Two mains cuts and one pause interrupted the
+   run; indexes written at the end only, and frozen jobs killed by their shell, cost hours until
+   the scripts reused finished seeds and wrote atomically.
+7. *A background sphere has no distance.* Sharp panoramas show what a metre from the phone looked
+   like at that size behind the table; shoot them from open floor.
+
+---
+
 ## 2026-12-17: Pipes standing on their cut end: a hidden spin, a sunk branch, and a seam extractor that lost its acute side
 
 **What happened.** The user saw 3 tacks and no seam line on two saddle records (S42 and S76 on

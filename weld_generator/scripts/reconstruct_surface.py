@@ -16,7 +16,11 @@ Stages (each cached in `out/surfaces/<name>/`; `--redo` runs a stage again):
   mesh     plane fit of the table top (z = 0), height-map mesh + ortho texture -> surface.obj/.png, surface.json
 
 Run with the reconstruction venv (`.venv_recon`: opencv-contrib, pycolmap, open3d):
-    ../.venv_recon/bin/python scripts/reconstruct_surface.py VIDEO --name cell_table
+    ../.venv_recon/bin/python scripts/reconstruct_surface.py VIDEO [VIDEO2 ...] --name cell_table
+
+Several videos are takes of the same table, with nothing on it moved between them: their frames
+go into one reconstruction (2026-12-21, the welding table: a long take and a short one from
+other angles).
 """
 from __future__ import annotations
 
@@ -37,25 +41,41 @@ from weldgen.surface.align import table_frame  # noqa: E402
 from weldgen.surface.boards import load_boards  # noqa: E402
 
 ISAAC_PYTHON = "/isaac-sim/python.sh"
+LOOK_REACH_MM = 600.0       # how far past what the cameras looked at a table may reach (stage_export)
 
 
-def stage_frames(video: pathlib.Path, d: pathlib.Path, step: int, max_frames: int) -> int:
+def clip_of(name: str) -> int:
+    """Which take a frame is from: `f00012.png` is the only take, `b_f00012.png` the second of several."""
+    return ord(name[0]) - ord("a") if name[1:2] == "_" else 0
+
+
+def stage_frames(videos: list[pathlib.Path], d: pathlib.Path, step: int, max_frames: int) -> int:
+    """The sharpest frame of every `step`, from every take. Several takes of ONE table (the same
+    objects, not moved) share the frame budget in proportion to their length; their frames are
+    named `a_f…`, `b_f…` so that they sort take by take, and the dense step never pairs a frame
+    with a neighbour from another take."""
     (d / "images").mkdir(parents=True, exist_ok=True)
-    cap = cv2.VideoCapture(str(video)); win, i, n = [], 0, 0
-    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    if total <= 0:
-        raise RuntimeError(f"{video} cannot be read (an unfinished upload has no index)")
-    step = max(step, -(-total // max_frames))                      # no more than max_frames images
-    while True:
-        ok, im = cap.read()
-        if ok:
-            win.append(im)
-        if (not ok and win) or len(win) == step:
-            sharp = [cv2.Laplacian(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var() for f in win]
-            j = int(np.argmax(sharp)); cv2.imwrite(str(d / "images" / f"f{i + j:05d}.png"), win[j])
-            i += len(win); n += 1; win = []
-        if not ok:
-            break
+    totals = []
+    for video in videos:
+        total = int(cv2.VideoCapture(str(video)).get(cv2.CAP_PROP_FRAME_COUNT))
+        if total <= 0:
+            raise RuntimeError(f"{video} cannot be read (an unfinished upload has no index)")
+        totals.append(total)
+    step = max(step, -(-sum(totals) // max_frames))                # no more than max_frames images in all
+    n = 0
+    for c, video in enumerate(videos):
+        prefix = f"{chr(ord('a') + c)}_" if len(videos) > 1 else ""
+        cap = cv2.VideoCapture(str(video)); win, i = [], 0
+        while True:
+            ok, im = cap.read()
+            if ok:
+                win.append(im)
+            if (not ok and win) or len(win) == step:
+                sharp = [cv2.Laplacian(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var() for f in win]
+                j = int(np.argmax(sharp)); cv2.imwrite(str(d / "images" / f"{prefix}f{i + j:05d}.png"), win[j])
+                i += len(win); n += 1; win = []
+            if not ok:
+                break
     return n
 
 
@@ -102,13 +122,23 @@ def stage_export(d: pathlib.Path, rec, al: dict, margin_mm: float, max_side_mm: 
     pts = np.array([p.xyz for p in rec.points3D.values() if p.track.length() >= 4])
     P = s * (R @ pts.T).T + t
     C = np.array([-(Rt.T @ tt) for Rt, tt in zip(Rs, ts)])
-    # the table: sparse points near the board plane, inside the area the cameras circled
+    # the table: sparse points near the board plane
     near = P[np.abs(P[:, 2]) < 150.0]
     lo, hi = np.percentile(near[:, :2], 2, axis=0) - margin_mm, np.percentile(near[:, :2], 98, axis=0) + margin_mm
+    if np.any(hi - lo > max_side_mm):
+        # the room is in the box (benches and machines at table height, 2026-12-21: a box clipped to
+        # its centre then missed the table). Keep to what the cameras looked at: where their optical
+        # axes meet the board plane, and `LOOK_REACH_MM` around the middle 90 % of those points.
+        ax = np.array([Rt[2] for Rt in Rs]); down = ax[:, 2] < -0.2
+        look = C[down] + (-C[down, 2] / ax[down, 2])[:, None] * ax[down]
+        clo, chi = np.percentile(look[:, :2], 5, axis=0) - LOOK_REACH_MM, np.percentile(look[:, :2], 95, axis=0) + LOOK_REACH_MM
+        near = near[np.all((near[:, :2] > clo) & (near[:, :2] < chi), axis=1)]
+        lo, hi = np.percentile(near[:, :2], 2, axis=0) - margin_mm, np.percentile(near[:, :2], 98, axis=0) + margin_mm
     c = 0.5 * (lo + hi); half = np.minimum(0.5 * (hi - lo), max_side_mm / 2)
     bounds = np.array([c[0] - half[0], c[0] + half[0], c[1] - half[1], c[1] + half[1]])
     np.savez(d / "dense_in.npz", images=np.asarray(imgs, np.uint8), K=Kn, R=np.asarray(Rs), t=np.asarray(ts),
-             bounds_mm=bounds, names=np.array(names), sparse_mm=P.astype(np.float32))
+             bounds_mm=bounds, names=np.array(names), sparse_mm=P.astype(np.float32),
+             clip=np.array([clip_of(n) for n in names], np.int16))
     return {"frames": len(names), "image_size": [W, H], "bounds_mm": [float(v) for v in bounds],
             "camera_height_mm": [float(np.percentile(C[:, 2], q)) for q in (5, 50, 95)],
             "focal_px": float(Kn[0, 0])}
@@ -116,7 +146,7 @@ def stage_export(d: pathlib.Path, rec, al: dict, margin_mm: float, max_side_mm: 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("video")
+    ap.add_argument("video", nargs="+", help="a walk-around of the table; several takes of the SAME table (nothing moved) are used together")
     ap.add_argument("--name", required=True)
     ap.add_argument("--out", default=str(ROOT / "out" / "surfaces"))
     ap.add_argument("--step", type=int, default=4, help="one frame kept per this many (more, if --max-frames asks)")
@@ -140,7 +170,7 @@ def main():
 
     t0 = time.time()
     if due("frames", "images"):
-        n = stage_frames(pathlib.Path(args.video), d, args.step, args.max_frames); print(f"frames: {n}", flush=True)
+        n = stage_frames([pathlib.Path(v) for v in args.video], d, args.step, args.max_frames); print(f"frames: {n}", flush=True)
     if args.until == "frames":
         return
     if due("sfm", "sparse"):
@@ -156,7 +186,8 @@ def main():
     rep = {k: v for k, v in al.items() if k not in ("R", "t", "K", "dist", "poses")}
     rep.update(R=al["R"].tolist(), t=al["t"].tolist(), K=al["K"].tolist(), dist=al["dist"].tolist(),
                registered=rec.num_reg_images(), frames=n_img, points=rec.num_points3D(),
-               reprojection_px=float(rec.compute_mean_reprojection_error()), video=pathlib.Path(args.video).name)
+               reprojection_px=float(rec.compute_mean_reprojection_error()),
+               video=" + ".join(pathlib.Path(v).name for v in args.video))
     (d / "align.json").write_text(json.dumps(rep, indent=1))
     print(f"align: board {al['primary']} ({al['primary_corners']} corners, rms {al['primary_rms_mm']:.2f} mm, "
           f"max {al['primary_max_mm']:.2f} mm), scale {al['scale_mm_per_unit']:.2f} mm/unit, frames read {al['frames_read']}", flush=True)

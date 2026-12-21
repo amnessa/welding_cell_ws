@@ -34,6 +34,9 @@ import numpy as np
 
 from .flatten import drop_specks
 
+#: a patch where the views disagree is cut at the table's border only if it is smaller than this share of the table
+MAX_BORDER_CUT_SHARE = 0.2
+
 
 
 RULE = "surface-recon-0.3"
@@ -141,7 +144,13 @@ def build_surface(d: str | Path, name: str, min_views: int = 6, prune_above_mm: 
         bad = cv2.morphologyEx(bad, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8)) & valid.astype(np.uint8)
         nb, labb = cv2.connectedComponents(bad)
         edge = cv2.dilate((~valid).astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
-        cut = np.isin(labb, np.unique(labb[edge & (labb > 0)]))
+        touching = np.unique(labb[edge & (labb > 0)])
+        # ... unless the patch is a large part of the table: that is no strip of floor but a glossy
+        # table top, whose colour changes with the view everywhere (the galvanised welding table,
+        # 2026-12-21: the cut took 60 % of it and left holes)
+        area = np.bincount(labb.ravel(), minlength=nb)
+        touching = touching[area[touching] < MAX_BORDER_CUT_SHARE * valid.sum()]
+        cut = np.isin(labb, touching)
         cut_cells = int(cut.sum()); valid = valid & ~cut
     h = np.where(valid, np.maximum(h, 0.0), 0.0)
     # raised cells must be SUPPORTED: measured on the cell table, an object's cells have a vote

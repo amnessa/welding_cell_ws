@@ -105,6 +105,7 @@ def main():
     R = torch.from_numpy(z["R"]).float().to(dev); t = torch.from_numpy(z["t"]).float().to(dev)
     x0, x1, y0, y1 = [float(v) for v in z["bounds_mm"]]
     N, _, H, W = imgs.shape
+    clip = z["clip"].tolist() if "clip" in z.files else [0] * N                       # the take each frame is from (several videos of one table)
     C = -torch.einsum("nji,nj->ni", R, t)                                             # camera centres (N, 3)
     grey = torch.cat([(0.299 * c[:, 0].float() + 0.587 * c[:, 1].float() + 0.114 * c[:, 2].float()).unsqueeze(1) / 255.0
                       for c in imgs.split(16)])
@@ -133,7 +134,8 @@ def main():
         # 1. per reference frame: height per pixel by multi-baseline ZNCC
         refs = list(range(0, N, args.ref_step))
         for ri in refs:
-            nb = [ri + s * o for o in args.offsets for s in (-1, 1) if 0 <= ri + s * o < N]
+            nb = [ri + s * o for o in args.offsets for s in (-1, 1)
+                  if 0 <= ri + s * o < N and clip[ri + s * o] == clip[ri]]       # never a frame of another take
             if len(nb) < 3:
                 continue
             nb = torch.tensor(nb, device=dev); M = len(nb)
