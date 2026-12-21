@@ -22,7 +22,10 @@ materials:
   dissimilar_probability: 0.0
 environment:
   backgrounds_manifest: out/backgrounds/manifest.json   # path: excluded from render_id; its set_hash is included
-  panoramas_dir: out/background_panorama                # path: excluded from render_id
+  # The lab's sweep panoramas as full-sphere dome textures (scripts/make_dome_panoramas.py, from the
+  # originals in out/background_panorama). Until 2026-12-20 the strips themselves were the dome. The
+  # file NAMES are in the render_id and are unchanged (panorama1.jpeg, panorama2.jpeg): id b1cec5a0.
+  panoramas_dir: out/background_panorama_dome           # path: excluded from render_id
   render_assets_manifest: out/render_assets/manifest.json   # path: excluded; its set_hash is included
   use_lab_panoramas: true                               # lab panoramas join the CC0 HDRIs in the dome draw
   plane_half_m: 3.0

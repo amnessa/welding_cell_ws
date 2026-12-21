@@ -7,10 +7,14 @@ the same camera on the reconstructed surface in the middle, and the surface with
 clutter on the right - seam mask in green in the right column.
 
 Run with the reconstruction venv (it has OpenCV):
-    ../.venv_recon/bin/python scripts/surface_examples_sheet.py
+    ../.venv_recon/bin/python scripts/surface_examples_sheet.py [folder]
+
+`folder` is another examples folder with the same layout (`surface/`, `surface_clutter/`);
+without it the sheets of `out/surface_examples/` are built.
 """
 import json
 import pathlib
+import sys
 
 import cv2
 import numpy as np
@@ -33,6 +37,9 @@ def _img(p: pathlib.Path, label: str, seam: pathlib.Path | None = None) -> np.nd
 
 
 def main():
+    global EX
+    if len(sys.argv) > 1:
+        EX = pathlib.Path(sys.argv[1]).resolve()
     for sd in sorted((EX / "surface").glob("*/*")):
         if not (sd / "render.json").exists():
             continue
