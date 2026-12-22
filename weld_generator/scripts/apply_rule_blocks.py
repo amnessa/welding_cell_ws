@@ -44,11 +44,15 @@ def apply_root(root: Path, force: bool) -> dict:
             if not row.get("emitted"):
                 continue
             d = class_dir / row["scene_id"]
-            scene, arrays = load_scene(d)
             stats["scenes"] += 1
-            if scene.get("mps") and scene.get("tacks") and not force:
-                stats["skipped"] += 1
-                continue
+            if not force:                 # looked at before the arrays are read: most of a corpus is usually done
+                have = json.loads((d / "scene.json").read_text())
+                if have.get("mps") and have.get("tacks"):
+                    stats["skipped"] += 1
+                    if "content_hash" not in row:      # labelled by a run that was stopped before it wrote the index
+                        row["content_hash"] = (d / "scene.sha256").read_text().strip(); changed = True
+                    continue
+            scene, arrays = load_scene(d)
             scene["mps"] = mps_rule(scene)
             scene["tacks"] = tack_rule(scene, arrays)
             (d / "scene.json").write_text(

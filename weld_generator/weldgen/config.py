@@ -190,6 +190,18 @@ OPTIONAL_KEYS = {
     # close below 60 deg and the torch cone no longer clears, so the old upper third was
     # all rejected seeds and 15 stored scenes sat at 59.4-60 deg. docs/LIMITS.md section 4.
     "pipe_tilt_max_deg": None,
+    # 2026-12-22, for the fixture twins the first draw could not complete (plate scenes only,
+    # scripts/make_fixture_twins.py --complete). Neither touches the workpiece geometry, so
+    # `twin_key` is that of the scene's fixture-off twin.
+    # The camera is drawn again, up to this many times and from a stream of its own, while no
+    # primary seam is visible from it. 0: a scene whose one camera sees no seam is rejected.
+    "view_retries": 0,
+    # With a fixture: an assembly whose only weld of its class lies ON the table (a butt of two
+    # thicknesses, flush at the bottom) is turned over on it, instead of being rejected.
+    "turn_over_on_fixture": False,
+    # ... and if neither side up leaves one (the torch cone just clears or just does not, depending on how
+    # it is sampled about the tilted axis), the pose on the table is drawn again, up to this many times.
+    "pose_retries": 0,
 }
 
 

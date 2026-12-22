@@ -511,7 +511,7 @@ reproducing the released hash (§6.2) after rendering, and it is why a tier-1-on
 ignore tier 2 completely. The full design is `notes/dataset_plan.md` Phase 8.
 
 **Clutter (render schema 1.1.0, 2026-12-17).** A render config with a `clutter:` block
-(`configs/render/lab_v1_clutter.yaml`, rule `clutter-0.1`, `weldgen/render/clutter.py`) adds
+(`configs/render/lab_v1_clutter.yaml`, rule `clutter-0.1`, and since 2026-12-22 `lab_v2_surface_clutter.yaml`, rule `clutter-0.2`; `weldgen/render/clutter.py`) adds
 objects that lie on a welding bench around the assembly: CC0 workshop models, plate, pipe and
 box-section offcuts in the dataset's materials, and welding magnets. They exist only in the
 render; tier 1 is unchanged. `render.json` then carries `base_render_id`, the render_id of the

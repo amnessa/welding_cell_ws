@@ -144,3 +144,21 @@ def test_a_removed_object_is_painted_over_with_table_and_nothing_else_changes():
     far = ~cv2.dilate(hole.astype(np.uint8), np.ones((31, 31), np.uint8)).astype(bool)
     assert np.array_equal(out[far], rgb[far])
     assert np.array_equal(fill_texture(rgb, hole, ~hole), out)                            # the same fill every time
+
+
+def test_two_takes_of_one_table_share_the_frame_budget_and_stay_apart(tmp_path):
+    """`reconstruct_surface.py VIDEO VIDEO2`: frames of both, in proportion, sorted take by take."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from reconstruct_surface import clip_of, stage_frames
+    vids = []
+    for k, n in enumerate((60, 20)):
+        v = tmp_path / f"v{k}.avi"; w = cv2.VideoWriter(str(v), cv2.VideoWriter_fourcc(*"MJPG"), 30, (64, 48))
+        for i in range(n):
+            w.write(np.random.default_rng(100 * k + i).integers(0, 255, (48, 64, 3)).astype(np.uint8))
+        w.release(); vids.append(v)
+    assert stage_frames(vids, tmp_path / "two", 4, 20) == 20
+    names = sorted(p.name for p in (tmp_path / "two" / "images").iterdir()); clips = [clip_of(n) for n in names]
+    assert clips == sorted(clips) and clips.count(0) == 15 and clips.count(1) == 5
+    stage_frames(vids[:1], tmp_path / "one", 4, 20)
+    assert {clip_of(p.name) for p in (tmp_path / "one" / "images").iterdir()} == {0}
+    assert all(p.name.startswith("f") for p in (tmp_path / "one" / "images").iterdir()), "one take keeps the plain names"

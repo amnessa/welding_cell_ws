@@ -33,10 +33,14 @@ def stamp(mask: np.ndarray, uv: np.ndarray, z: np.ndarray, fx: float, width_mm: 
     ok = (i >= 0) & (i < H) & (j >= 0) & (j < W)
     for r in np.unique(r_px[ok]):
         sel = ok & (r_px == r)
-        base = np.zeros((H, W), bool); base[i[sel], j[sel]] = True
+        # on the part of the image the discs can reach, not on all of it (2026-12-22; the same pixels)
+        i0, i1 = max(int(i[sel].min()) - r, 0), min(int(i[sel].max()) + r + 1, H)
+        j0, j1 = max(int(j[sel].min()) - r, 0), min(int(j[sel].max()) + r + 1, W)
+        base = np.zeros((i1 - i0, j1 - j0), bool); base[i[sel] - i0, j[sel] - j0] = True
         yy, xx = np.ogrid[-r:r + 1, -r:r + 1]
         disk = (xx ** 2 + yy ** 2) <= r ** 2
-        mask[ndimage.binary_dilation(base, disk) & (mask == 0)] = value
+        part = mask[i0:i1, j0:j1]
+        part[ndimage.binary_dilation(base, disk) & (part == 0)] = value
 
 
 def seam_and_tack_masks(scene: dict, seams_npz, parts, K, T_world_cam, width: int, height: int,

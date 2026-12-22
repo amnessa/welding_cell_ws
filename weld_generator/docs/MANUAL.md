@@ -85,7 +85,8 @@ what is a gate.
   reflectances and CC0 assets — a render layer beside the untouched tier-1 files, paired
   by seed, and gated so the rendered depth lands on the exact surfaces within 0,25 mm.
   `train_v1`: 3600 scenes × 10 views at that date; 4200 scenes since the regeneration of
-  2026-12-17/19, whose new renders are on hold (§7). The "structured-light failure modes" of the plan
+  2026-12-17/19, rendered again from the start on reconstructed tables with clutter since
+  2026-12-22 (§7). The "structured-light failure modes" of the plan
   were deliberately not tuned by eye; they wait for real-camera measurements (Phase 9).
 - **Real subset** (Phase 9): the lab's metal parts (1–3 mm sheet, pipe, RHS) scanned at
   ICP-registered poses, truth constructed from those poses — the reality check, test-only.
@@ -308,8 +309,9 @@ scene validates against it.
 | `out/bench6a` | | Phase 6a plate corpus with outlines + yaw (the D28 fix), used by Phase 5 annotation |
 | `out/bench6b` | 300 | Phase 6b family-balanced corpus (60 per class, families balanced within class) |
 | **`out/bench_phase4`** | **840** | **the Phase 4 run corpus: 60 per family, 14 families**, D28 PASS 0,34, D34 PASS (rerun 2026-12-19), mps + tacks applied |
-| `out/bench_phase4_fx` | 761 | its fixture twins, all 14 strata: 281 plate twins + 480 curved (saddle `contact_mode: "line"`) |
-| `out/train_v1` | 4200 | tier 2: 300 per family, 14 families, renders inside the scene folders (3170 scenes rendered, see below) |
+| `out/bench_phase4_fx` | 840 | its fixture twins, one per scene: 761 from the first draw + 79 plate twins completed on 2026-12-22 (`make_fixture_twins.py --complete`: same geometry; the camera drawn again in 66, the assembly turned over in 12, its pose on the table drawn again in 1; index rows carry `completed`). Saddle `contact_mode: "line"` |
+| `out/train_v1` | 4200 | tier 2: 300 per family, 14 families, renders inside the scene folders (the full render of 2026-12-22, see below) |
+| `out/train_v1_lab_v1_renders` | 3170 | render files only: the photo-on-a-plane renders (id `b1cec5a0`) of 2026-09 and 2026-12-17/18, which the submitted ICRA paper describes |
 | `out/*_pre_limits` | | the scenes the regeneration of 2026-12-17/19 retired, kept beside the three corpora |
 | `out/annotation` | 20 | the Phase 5 export + scores |
 
@@ -325,11 +327,15 @@ retired scenes are in `out/phase4_batch/retired_rows_retired_*_2026-12-17_scene_
 Notebook 15 was re-run and its readings rewritten against the new table on 2026-12-19 (the
 September version is commit `38e8c21`); the paper's figures (`paper/icra2027/make_figures.py`)
 still show the table of 2026-09.
-Renders of `train_v1`: the 2100 scenes that kept their ids keep their lab_v1 renders; of the
-2100 rebuilt or new scenes 1070 are rendered (T line, edge and butt grooved complete, T
-tilted pipe 170 of 300, the three box-profile strata none). Rendering has been on hold
-since 2026-12-18, until the table surfaces of `weldgen/surface/` replace the photo
-background. Drivers and logs: `out/limits_regen_2026-12-17/`.
+Drivers and logs: `out/limits_regen_2026-12-17/`.
+
+**The full tier-2 render of 2026-12-22.** All 4200 scenes of `train_v1`, 10 views each, with
+`configs/render/lab_v2_surface_clutter.yaml`: the assembly stands on one of four lab tables
+reconstructed from video (`out/surfaces/`), with 4 to 8 added clutter objects (`clutter-0.2`),
+under a CC0 HDRI or a lab panorama. Before it, `scripts/tier2_preflight.py` ran every scene's
+draws without the renderer, and `scripts/tier2_audit.py` says afterwards which scene is missing,
+short of a view, or damaged. Driver, logs and `start.sh` / `stop.sh` / `status.sh`:
+`out/tier2_surface_clutter_2026-12-22/`.
 
 Builders: `scripts/make_bench6b.py [--per-family N]`, `scripts/make_fixture_twins.py`,
 `scripts/rebuild_stratum.py` (regenerate one stratum in place, retiring the old ids),

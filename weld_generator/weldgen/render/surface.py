@@ -34,7 +34,10 @@ import numpy as np
 from ..visibility import visible_mask
 from .clutter import _rays, _rot_z, hull2d
 
-RULE = "surface-0.1"
+#: 0.2 (2026-12-22, before the full tier-2 render): only raised cells block a ray - the bottom seam line of a
+#: bent butt lies 1-2 mm under the table top and bare table "hid" it everywhere, so about 1 % of the scenes
+#: found no place - and a camera may come nearer to bare table (`camera_table_margin_mm`) than to an object.
+RULE = "surface-0.2"
 PATH_KEYS = ("surfaces_manifest",)
 OCCLUDER_CELL_MM = 8.0
 FIT_CELL_MM = 8.0            # the grid the footprint is fitted on (block-wise: a coarse cell is free if all of it is)
@@ -164,7 +167,8 @@ def heightfield_hits(h: np.ndarray, step: float, x0: float, y0: float, T_world_s
         ix = np.floor((P[:, 0] - x0) / step).astype(int); iy = np.floor((P[:, 1] - y0) / step).astype(int)
         ok = (ix >= 0) & (ix < Wc) & (iy >= 0) & (iy < Hc)
         hit = np.zeros(len(live), bool)
-        hit[ok] = P[ok, 2] < h[iy[ok], ix[ok]]
+        hc = h[iy[ok], ix[ok]]
+        hit[ok] = (hc > 0.0) & (P[ok, 2] < hc)        # only what is RAISED blocks: a point just under the table top is not under an object
         out[live[hit]] = True
     return out
 
@@ -206,6 +210,7 @@ def place_surface(rng, scfg: dict, scene: dict, parts, meshes, views: list, clou
     rec = {"rule": RULE, "placed": False, "tried": []}
     clearance = float(scfg["clearance_mm"]); margin = float(scfg["camera_margin_mm"])
     max_hidden = float(scfg["max_seam_occluded_fraction"]); snap = float(scfg.get("flat_mm", 5.0))
+    table_margin = float(scfg.get("camera_table_margin_mm", margin))         # over bare table
     z0 = float(min(m.vertices[:, 2].min() for m in meshes))
     assembly = hull2d(np.concatenate([np.asarray(m.vertices)[:, :2] for m in meshes]))
     centre = assembly.mean(0)
@@ -252,7 +257,7 @@ def place_surface(rng, scfg: dict, scene: dict, parts, meshes, views: list, clou
             if len(cams):
                 Ti = np.linalg.inv(T); cs = cams @ Ti[:3, :3].T + Ti[:3, 3]
                 h, inside = s.height_at(cs[:, :2])
-                if (inside & (cs[:, 2] < h + margin)).any():
+                if (inside & (cs[:, 2] < h + np.where(h > snap, margin, table_margin))).any():
                     why = "camera"
             hidden = {}
             if why is None:

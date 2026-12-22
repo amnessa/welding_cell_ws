@@ -1,4 +1,4 @@
-"""Clutter on the bench - `clutter-0.1`, the tier-2 clutter option.
+"""Clutter on the bench - `clutter-0.1` and `clutter-0.2`, the tier-2 clutter option.
 
 Objects that lie on a welding bench, placed around the assembly in a tier-2 render: CC0
 workshop models (`scripts/fetch_clutter_assets.py`: hand tools, torches, cans and tins,
@@ -32,8 +32,22 @@ hull passes holds for the object; the masks then use the object's exact triangle
 Labels: clutter is `mask_object` 254 (environment), so the twin gate and every reader of
 `mask_object` treat it as not-a-workpiece; per-instance ids (1..n) go into `mask_clutter.png`.
 
+`clutter-0.2` (2026-12-22) keeps every rule above and changes how a spot is looked for. On the
+reconstructed tables `clutter-0.1` placed 68 % of the objects it drew: it threw positions into a
+box around the assembly, most of them off the ring or off the free table, and dropped the object
+after `max_attempts`. Now
+
+* a position is drawn from the spots that can work: a 10 mm grid of the ring, on free table with
+  room for the object's inscribed circle;
+* an object that still finds no place is replaced by a newly drawn one, up to `replacements`
+  times, so the drawn count is kept wherever the table has room (what was given up is recorded);
+* the whole footprint is checked against the table's own objects, every `PROBE_MM`; 0.1 checked
+  its corners, edge middles and centre, and a large plate could lie across a pen.
+
+The `rule` of the config chooses; a `clutter-0.1` config draws exactly what it drew.
+
 Draw order (append-only): presence, count; then per object: kind, the kind's own draws, its
-appearance draws, and per placement attempt: yaw, x, y.
+appearance draws, and per placement attempt: yaw, x, y (0.2: yaw, spot, x and y within its cell).
 """
 
 from __future__ import annotations
@@ -48,6 +62,9 @@ from ..visibility import SURFACE_EPS_MM, visible_mask
 from .materials import ALLOYS, recipe
 
 RULE = "clutter-0.1"
+RULES = ("clutter-0.1", "clutter-0.2")
+SPOT_MM = 10.0        # clutter-0.2: the grid positions are drawn from
+PROBE_MM = 6.0        # clutter-0.2: a footprint is checked against the table's own objects this densely
 KINDS = ("model", "offcut_plate", "offcut_pipe", "offcut_box", "magnet")
 
 #: arrow welding magnets come painted red, blue or yellow (linear RGB)
@@ -316,6 +333,28 @@ def _posed(obj: ClutterObject, T_world_model: np.ndarray) -> list:
 
 # --------------------------------------------------------------------------- placement
 
+def footprint_probe(fp: np.ndarray, step: float = PROBE_MM) -> np.ndarray:
+    """Points over a convex counter-clockwise footprint, edges included, at most `step` apart."""
+    lo, hi = fp.min(0), fp.max(0)
+    gx, gy = np.meshgrid(*[np.linspace(lo[k], hi[k], int(np.ceil((hi[k] - lo[k]) / step)) + 1) for k in (0, 1)])
+    g = np.column_stack([gx.ravel(), gy.ravel()]); nxt = np.roll(fp, -1, axis=0); e = nxt - fp
+    inside = ((g[:, None, 0] - fp[None, :, 0]) * e[None, :, 1] - (g[:, None, 1] - fp[None, :, 1]) * e[None, :, 0] <= 1e-9).all(1)
+    rim = [a + np.linspace(0.0, 1.0, int(np.ceil(np.linalg.norm(b - a) / step)) + 1)[:-1, None] * (b - a) for a, b in zip(fp, nxt)]
+    return np.vstack([g[inside], *rim])
+
+
+def _spots(assembly: np.ndarray, near: float, far: float) -> tuple[np.ndarray, np.ndarray]:
+    """A `SPOT_MM` grid around the assembly's footprint and each point's distance from it."""
+    lo, hi = assembly.min(0) - far, assembly.max(0) + far
+    gx, gy = np.meshgrid(np.arange(lo[0], hi[0] + SPOT_MM, SPOT_MM), np.arange(lo[1], hi[1] + SPOT_MM, SPOT_MM))
+    g = np.column_stack([gx.ravel(), gy.ravel()]); nxt = np.roll(assembly, -1, axis=0); e = nxt - assembly
+    inside = ((g[:, None, 0] - assembly[None, :, 0]) * e[None, :, 1]
+              - (g[:, None, 1] - assembly[None, :, 1]) * e[None, :, 0] <= 0.0).all(1)
+    dist = np.where(inside, 0.0, _point_segment_distance(g, assembly, nxt).min(1))
+    keep = dist >= near
+    return g[keep], dist[keep]
+
+
 def _rays(points, lift, cam):
     o = np.asarray(points, float) + np.asarray(lift, float) * SURFACE_EPS_MM
     v = np.asarray(cam, float)[None, :] - o
@@ -333,7 +372,14 @@ def place_clutter(rng, ccfg: dict, scene: dict, parts, meshes, views: list, clou
     footprints to the free table of a reconstructed surface: an object may not stand in one of
     the surface's own. Without it nothing changes.
     """
-    rec = {"rule": RULE, "present": False, "n_drawn": 0, "placed": [], "skipped": []}
+    rule = str(ccfg.get("rule", RULE))
+    if rule not in RULES:
+        raise ValueError(f"unknown clutter rule {rule!r}: one of {RULES}")
+    unknown = [k for k in ccfg["kinds"] if k not in KINDS]
+    if unknown:                       # was ignored: a misspelled kind silently left its objects out
+        raise ValueError(f"unknown clutter kind(s) {unknown}: one of {KINDS}")
+    v2 = rule == "clutter-0.2"
+    rec = {"rule": rule, "present": False, "n_drawn": 0, "placed": [], "skipped": []}
     present = float(rng.uniform()) < float(ccfg.get("probability", 1.0))
     rec["present"] = bool(present)
     if not present:
@@ -377,7 +423,10 @@ def place_clutter(rng, ccfg: dict, scene: dict, parts, meshes, views: list, clou
 
     items: list[ClutterItem] = []
     used: set = set()
-    for _ in range(n):
+    spots, spot_dist = _spots(assembly, clearance, clearance + ring + 250.0) if v2 else (None, None)
+    tries_left, slot = (int(ccfg.get("replacements", 4)) if v2 else 0), 0
+    replacements = tries_left
+    while slot < n:
         kind = kinds[int(rng.choice(len(kinds), p=w))]
         obj = draw_object(rng, kind, ccfg, clutter_assets, render_assets, mats, used)
         if kind == "model":
@@ -386,8 +435,19 @@ def place_clutter(rng, ccfg: dict, scene: dict, parts, meshes, views: list, clou
         reach = clearance + ring + radius
         lo, hi = assembly.min(0) - reach, assembly.max(0) + reach
         why = "no free spot"
-        for attempt in range(1, int(ccfg["max_attempts"]) + 1):
-            yaw = _u(rng, (0.0, 360.0)); x = _u(rng, (lo[0], hi[0])); y = _u(rng, (lo[1], hi[1]))
+        if v2:                        # where its centre can be at all: in reach of the ring, room for its inscribed circle
+            rest = hull2d(obj.hull_rest[:, :2])
+            r_in = float(_point_segment_distance(np.zeros((1, 2)), rest, np.roll(rest, -1, axis=0)).min())
+            can = (spot_dist >= clearance + r_in) & (spot_dist <= clearance + ring + radius)
+            if free_at is not None:
+                idx = np.flatnonzero(can); can[idx] = free_at(spots[idx], r_in + gap - 0.71 * SPOT_MM)
+            can = np.flatnonzero(can)
+        for attempt in range(1, (int(ccfg["max_attempts"]) if not v2 or len(can) else 0) + 1):
+            if v2:
+                yaw = _u(rng, (0.0, 360.0)); at = spots[can[int(rng.integers(len(can)))]]
+                x, y = at + rng.uniform(-0.5, 0.5, 2) * SPOT_MM
+            else:
+                yaw = _u(rng, (0.0, 360.0)); x = _u(rng, (lo[0], hi[0])); y = _u(rng, (lo[1], hi[1]))
             Tp = np.eye(4); Tp[:3, :3] = _rot_z(yaw); Tp[:3, 3] = [x, y, z0]
             hull_w = obj.hull_rest @ Tp[:3, :3].T + Tp[:3, 3]
             fp = hull2d(hull_w[:, :2])
@@ -397,8 +457,8 @@ def place_clutter(rng, ccfg: dict, scene: dict, parts, meshes, views: list, clou
             if any(polygon_distance(fp, it.footprint) < gap for it in items):
                 why = "overlaps clutter"; continue
             if free_at is not None:
-                probe = np.concatenate([fp, 0.5 * (fp + np.roll(fp, 1, axis=0)), fp.mean(0)[None],
-                                        0.5 * (fp + fp.mean(0))])
+                probe = footprint_probe(fp) if v2 else np.concatenate(
+                    [fp, 0.5 * (fp + np.roll(fp, 1, axis=0)), fp.mean(0)[None], 0.5 * (fp + fp.mean(0))])
                 if not free_at(probe, gap).all():
                     why = "on the surface's own objects"; continue
             eq = ConvexHull(hull_w).equations
@@ -422,9 +482,14 @@ def place_clutter(rng, ccfg: dict, scene: dict, parts, meshes, views: list, clou
                            "z_mm": z0, "T_world_model": T_wm.tolist(), "footprint_distance_mm": dist,
                            "attempts": attempt, "n_triangles": int(len(item.occluder_mesh.faces))}
             items.append(item)
+            slot += 1; tries_left = replacements
             break
         else:
             rec["skipped"].append({"kind": kind, **obj.record, "reason": why})
+            if tries_left > 0:        # clutter-0.2: another object for the same slot
+                tries_left -= 1
+            else:
+                slot += 1; tries_left = replacements
     rec["placed"] = [it.record for it in items]
     rec["seam_hidden_fraction_hull"] = {str(pv["view"]): float(pv["hidden"].mean()) if len(pv["hidden"]) else 0.0
                                         for pv in per_view}

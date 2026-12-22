@@ -101,7 +101,40 @@ def _part_mesh(part):
     return cached[1]
 
 
-def ray_hits_mesh(origins, directions, t_max, mesh, max_pairs: int = 3_000_000,
+def _ray_blocks(cand, oc, d, e1, e2, nrm, e2xv0, e1xv0, slack, entering_only, outward, chunk, size: int = 64):
+    """Yields (rays, faces or None = all) for `ray_hits_mesh`. Rays in a row are often neighbours (the
+    points of a seam, all towards one camera): a block of `size` of them is tested by its mean ray,
+    with the spread of the block as the allowance, and only the faces it can meet are kept. Where
+    that keeps most faces (rays in random order) the plain chunks are used. It only leaves out
+    faces no ray of the block can meet, so the answers do not depend on it."""
+    plain = [(cand[c0:c0 + chunk], None) for c0 in range(0, len(cand), chunk)]
+    if len(cand) < size or len(e1) < 200:
+        yield from plain
+        return
+    n1, n2, nn = np.linalg.norm(e1, axis=1), np.linalg.norm(e2, axis=1), np.linalg.norm(nrm, axis=1)
+    k2, k1 = np.linalg.norm(e2xv0, axis=1), np.linalg.norm(e1xv0, axis=1)
+    blocks = [cand[c0:c0 + size] for c0 in range(0, len(cand), size)]
+
+    def faces(idx):
+        dd = d[idx]; m = np.cross(oc[idx], dd); d0, m0 = dd.mean(0), m.mean(0)
+        rd = float(np.linalg.norm(dd - d0, axis=1).max()) + 1e-12; rm = float(np.linalg.norm(m - m0, axis=1).max()) + 1e-9
+        D = -(nrm @ d0); U = e2 @ m0 - e2xv0 @ d0; V = e1xv0 @ d0 - e1 @ m0
+        ru, rv, rD = rm * n2 + rd * k2 + slack, rm * n1 + rd * k1 + slack, rd * nn + slack
+        def can(s):
+            return (s * U >= -ru) & (s * V >= -rv) & (s * (U + V - D) <= ru + rv + rD)
+        return np.flatnonzero(can(1.0 if outward else -1.0) if entering_only else can(1.0) | can(-1.0))
+
+    probe = blocks[::max(1, len(blocks) // 8)][:8]
+    if np.mean([len(faces(b)) for b in probe]) > 0.4 * len(e1):
+        yield from plain
+        return
+    for b in blocks:
+        sel = faces(b)
+        if len(sel):
+            yield b, sel
+
+
+def ray_hits_mesh(origins, directions, t_max, mesh, max_pairs: int = 400_000,
                   t_min_mm: float = 0.25, entering_only: bool = True) -> np.ndarray:
     """Exact ray-vs-triangle-mesh test (Moller-Trumbore), pure numpy, no rtree (D9).
 
@@ -147,18 +180,50 @@ def ray_hits_mesh(origins, directions, t_max, mesh, max_pairs: int = 3_000_000,
     v0, e1, e2 = tri[:, 0], tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]
     outward = float(mesh.volume) > 0.0 if entering_only else True   # D21 meshes are winding-consistent
     F = len(tri); chunk = max(1, max_pairs // F)
-    for c0 in range(0, len(cand), chunk):
-        idx = cand[c0:c0 + chunk]
+    # Pre-test (2026-12-22, the answers unchanged): u, v and det of every (ray, triangle) pair, times
+    # det, are matrix products of the ray's (d, o x d) with fixed vectors of the triangle
+    # (Pluecker form), so a BLAS call in single precision rules out the pairs that miss, and only
+    # the few left pay for the formula below. `slack` bounds the products' rounding error (16 ulp
+    # of the largest terms that can be summed), so a pair that hits is never ruled out.
+    mid = 0.5 * (lo3 + hi3); v0c = v0 - mid; oc = o - mid
+    nrm = np.cross(e1, e2); e2xv0 = np.cross(e2, v0c); e1xv0 = np.cross(e1, v0c)
+    big = lambda a: float(np.abs(a).max())                            # noqa: E731
+    slack = np.float32(16.0 * np.finfo(np.float32).eps
+                       * (3.0 * big(np.linalg.norm(oc[cand], axis=1)) * max(big(e1), big(e2))
+                          + big(e2xv0) + big(e1xv0) + big(nrm)) + 1e-9)
+    f32 = lambda a: np.asarray(a, np.float32)                         # noqa: E731
+    tables = f32(nrm.T), f32(e1.T), f32(e2.T), f32(e2xv0.T), f32(e1xv0.T)
+    for idx, sel in _ray_blocks(cand, oc, d, e1, e2, nrm, e2xv0, e1xv0, float(slack), entering_only, outward, chunk):
         oo, dd, tt = o[idx], d[idx], t_max[idx]
-        pv = np.cross(dd[:, None, :], e2[None, :, :])                 # (n, F, 3)
-        det = np.einsum("nfk,fk->nf", pv, e1)
+        m = f32(np.cross(oc[idx], dd)); df = f32(dd)
+        nT, e1T, e2T, e2v, e1v = (tables if sel is None else [a[:, sel] for a in tables])
+        D = -(df @ nT)                                                # det
+        U = m @ e2T; U -= df @ e2v                                    # u * det
+        V = df @ e1v; V -= m @ e1T                                    # v * det
+        if entering_only:
+            if not outward:
+                D, U, V = -D, -U, -V
+        else:
+            sg = np.where(D < 0.0, np.float32(-1.0), np.float32(1.0))
+            D *= sg; U *= sg; V *= sg
+        near = (U >= -slack) & (V >= -slack)
+        U += V; U -= D
+        near &= U <= slack                                            # with the two above: D > -3 slack
+        r, f = np.nonzero(near)
+        if len(r) == 0:
+            continue
+        if sel is not None:
+            f = sel[f]
+        dr, e1f, e2f = dd[r], e1[f], e2[f]
+        pv = np.cross(dr, e2f)
+        det = np.einsum("nk,nk->n", pv, e1f)
         ok = np.abs(det) > 1e-12
         inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
-        sv = oo[:, None, :] - v0[None, :, :]
-        u = np.einsum("nfk,nfk->nf", sv, pv) * inv
-        qv = np.cross(sv, e1[None, :, :])
-        v = np.einsum("nfk,nk->nf", qv, dd) * inv
-        t = np.einsum("nfk,fk->nf", qv, e2) * inv
+        sv = oo[r] - v0[f]
+        u = np.einsum("nk,nk->n", sv, pv) * inv
+        qv = np.cross(sv, e1f)
+        v = np.einsum("nk,nk->n", qv, dr) * inv
+        t = np.einsum("nk,nk->n", qv, e2f) * inv
         # ENTRY crossings only: a ray meets a front-facing triangle (ray . outward normal < 0)
         # when it enters material. A ray that starts on the true surface can sit up to the
         # chord error INSIDE the tessellated wall and would otherwise 'hit' its own wall on
@@ -169,8 +234,8 @@ def ray_hits_mesh(origins, directions, t_max, mesh, max_pairs: int = 3_000_000,
         # containment-marching reference in test_constructors: a ray ending inside the solid
         # has an entry and no exit, and the inverted sign missed it).
         entering = (det > 0.0 if outward else det < 0.0) if entering_only else True
-        hit = ok & entering & (u >= 0.0) & (v >= 0.0) & (u + v <= 1.0) & (t > float(t_min_mm)) & (t < tt[:, None] - 1e-9)
-        out[idx] = hit.any(axis=1)
+        hit = ok & entering & (u >= 0.0) & (v >= 0.0) & (u + v <= 1.0) & (t > float(t_min_mm)) & (t < tt[r] - 1e-9)
+        out[idx[r[hit]]] = True
     return out
 
 

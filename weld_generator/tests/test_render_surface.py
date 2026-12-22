@@ -1,4 +1,4 @@
-"""Tier-2 surface option (`surface-0.1`) - pure, no renderer, synthetic surfaces.
+"""Tier-2 surface option (`surface-0.2`) - pure, no renderer, synthetic surfaces.
 
 Claims: the height-field ray march hits what a ray passes under and nothing else; a footprint
 is only offered spots where all of it, grown by the clearance, lies on free table - and the
@@ -29,7 +29,7 @@ from weldgen.render import surface as surface_mod  # noqa: E402
 
 from test_render_clutter import CLUTTER, MATS, K, W, H, _scene  # noqa: E402
 
-SCFG = {"rule": "surface-0.1", "clearance_mm": 15.0, "flat_mm": 5.0, "camera_margin_mm": 50.0, "max_attempts": 80,
+SCFG = {"rule": "surface-0.2", "clearance_mm": 15.0, "flat_mm": 5.0, "camera_margin_mm": 50.0, "max_attempts": 80,
         "max_seam_occluded_fraction": 0.5, "view0_points": 4000, "roughness": [0.6, 0.9]}
 
 
@@ -75,6 +75,31 @@ def test_the_ray_march_hits_what_a_ray_passes_under_and_nothing_else():
 
 
 # ------------------------------------------------------------------ where a footprint fits
+
+def test_bare_table_hides_nothing_even_from_a_point_just_under_its_top():
+    """The bottom seam line of a bent butt lies 1-2 mm under the lowest plate edge (surface-0.2: until
+    2026-12-22 the bare table "hid" it everywhere and about 1 % of train_v1 found no place)."""
+    s = _surface([(100.0, 200.0, -50.0, 50.0, 80.0)]); hc, step = _coarse(s, 5.0); x0, _, y0, _ = s.bounds
+    o = np.array([[0.0, 0.0, -1.5], [0.0, 0.0, -1.5]]); d = np.array([[0.1, 0.0, 1.0], [1.0, 0.0, 0.2]])
+    d /= np.linalg.norm(d, axis=1)[:, None]
+    assert heightfield_hits(hc, step, x0, y0, np.eye(4), o, d, np.full(2, 700.0)).tolist() == [False, True]
+
+
+def test_a_camera_may_come_nearer_to_bare_table_than_to_an_object():
+    scene, seams, prim, parts, cloud = _scene(); meshes = [p.mesh() for p in parts]
+    z0 = min(m.vertices[:, 2].min() for m in meshes)
+    T = np.eye(4); T[:3, 3] = [0.0, -260.0, z0 + 25.0]                     # 25 mm over the table, beside the part
+    views = [{"view": 0, "view_kind": "tier1", "K": K, "T_world_cam": scene["camera"]["T_world_cam"], "width": W, "height": H},
+             {"view": 1, "view_kind": "drawn", "K": K, "T_world_cam": T.tolist(), "width": W, "height": H}]
+    def over_table(seed, **kw):
+        it = place_surface(render_rng("s", seed), {**SCFG, **kw}, scene, parts, meshes, views, cloud, prim, _manifest([_surface([])]))[0]
+        c = np.linalg.inv(it.T_world_surface) @ np.asarray(T)[:, 3]
+        return bool(it.surface.height_at(c[None, :2])[1][0])
+    seeds = [f"s{k}" for k in range(8)]
+    assert not any(over_table(k) for k in seeds), "one margin for everything: only past the table's edge"
+    assert all(over_table(k, camera_table_margin_mm=10.0) for k in seeds[:3]) or \
+        sum(over_table(k, camera_table_margin_mm=10.0) for k in seeds) >= 4
+
 
 def _covers_only_free(s: Surface, fp: np.ndarray, spot: np.ndarray, clearance: float) -> bool:
     """Every cell centre inside the footprint grown by the clearance is free (direct test)."""

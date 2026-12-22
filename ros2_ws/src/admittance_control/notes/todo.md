@@ -885,29 +885,24 @@ desktop). What was done and with which numbers: `thesis_notes.md` (entry of 2026
 | # | Item | State |
 |---|---|---|
 | 1 | Edge joints, 1 to 12 mm, reference null | done; stratum rebuilt in tier 1 and tier 2 |
-| 2 | Two box-profile strata with a cut end | done in the generator; no renders yet (below) |
+| 2 | Two box-profile strata with a cut end | done in the generator; rendered with the full tier-2 render (below) |
 | 3 | ISO 2553 symbol per seam | done; every scene relabelled |
 | 4 | Clutter in tier 2, as an option | done; examples in `out/clutter_examples`, `out/surface_examples` |
-| 5 | The frame count | cause found and fixed in the code; the views are not rendered yet (below) |
+| 5 | The frame count | cause found and fixed in the code; the views come with the full render (below) |
 | 6 | Where every limit comes from | done; `docs/LIMITS.md`, `weldgen/limits.py`, `tests/test_limits.py` |
 | 7 | `fuse_views.py --check` on rendered scenes | done: 0.30 to 0.37 mm median, 0.63 to 0.76 mm at 95 % on three scenes |
 
 What is still open from them:
 
-- [ ] **Render tier 2.** On hold since 2026-12-18 (the photo on a plane looked distorted).
-  - Rendered with lab_v1: 3170 of the 4200 scenes. Missing: the tilted pipe 130 of 300, and all 900
-    scenes of the three box-profile strata (the box on a plate was rebuilt, two are new).
-  - Decided 2026-12-18/19: the whole set is rendered again on reconstructed table surfaces
-    (`configs/render/lab_v2_surface.yaml`, with clutter), with the lab panoramas as the dome. The set
-    is `cell_table` and `workshop_bench`; the office desks and the plywood bench are discarded.
-  - Waiting for: one or two more table videos from the user (boards at the table's edge, nothing
-    taller than about 4 cm, no loose metal, about 0.5 m of clear table). Then
-    `scripts/reconstruct_surface.py`, and remove `out/limits_regen_2026-12-17/marks/render.hold`.
-- [ ] **Item 5, the last step.** 23 views are missing (not 24), in six scenes: `butt/80c0b152-0003000176`,
-  `-0003000436`, `-0003001588`, `-0003002036`, `-0003002060` and `lap/539cd8ca-0003000420`. The main
-  draw could not place those cameras; the rule `view-retry-1` now draws them. They come with the
-  re-render above. The set is then 4200 scenes x 10 views = 42,000 frames: correct "36,000"
-  wherever it is stated.
+- [ ] **Render tier 2.** Running since 2026-12-22, all 4200 scenes from the start, on the four reconstructed
+  lab tables with clutter (`configs/render/lab_v2_surface_clutter.yaml`; the professor agreed to the background
+  and the clutter).
+  - `bash weld_generator/out/tier2_surface_clutter_2026-12-22/status.sh` (progress), `stop.sh`, `start.sh` (resume).
+  - Done when `render.done` is there: every scene has 10 of 10 views, passes the twin gate, and reads back whole
+    (`scripts/tier2_audit.py`). That includes the 23 views missing until now.
+  - The earlier photo-background renders (3170 scenes) are kept in `out/train_v1_lab_v1_renders/`.
+  - Then: the set is 4200 scenes x 10 views = 42,000 frames: correct "36,000" wherever it is stated.
+- [x] **Fixture twins for every tier-1 scene** (2026-12-22): 840 of 840; 79 plate scenes had none.
 - [ ] **The paper's figures** (`paper/icra2027/make_figures.py`) still show the table of September.
   The edge row and `lit-ppf` on the straight T changed; notebook 15's addendum lists what moved.
 - [ ] **The report:** name `fuse_views.py` and show one or two clutter examples.

@@ -56,42 +56,96 @@ def point_triangle_distance(p: np.ndarray, a: np.ndarray, b: np.ndarray, c: np.n
     return np.linalg.norm(p - q, axis=1)
 
 
-def distance_to_mesh(xyz: np.ndarray, mesh, k: int = 32, exact_above_mm: float = 0.05,
-                     brute_chunk: int = 1000) -> np.ndarray:
-    """Distance to a mesh WITHOUT rtree (D9).
+class _Near:
+    """A mesh prepared for exact nearest distances without rtree (D9). To FIND the nearest face its long
+    faces are cut into pieces of about `PIECE_MM` (a pipe's faces run its whole length, and a long
+    face's centroid says little about where it is); distances are always to the whole face.
+    A face is never nearer to a point than its nearest piece's centroid less a piece's reach."""
 
-    Pass 1: exact distance to the `k` faces whose centroids are nearest each point. That can
-    only OVER-estimate (a long thin triangle's centroid is far from its ends), so pass 2
-    recomputes, brute force over every face, any point whose pass-1 distance exceeds
-    `exact_above_mm`. In a passing render that is a handful of points; in a failing one it
-    is the honest number.
+    PIECE_MM = 4.0
+
+    def __init__(self, mesh):
+        self.tri = np.asarray(mesh.triangles, dtype=float)                 # (F, 3, 3)
+        self.tree = cKDTree(self.tri.mean(1))
+        size = max(self.PIECE_MM, float(np.sqrt(mesh.area / 40000.0)))     # no more than some tens of thousands of pieces
+        P, parent, small, owner = self.tri, np.arange(len(self.tri)), [], []
+        while len(P):
+            reach = np.linalg.norm(P - P.mean(1)[:, None], axis=2).max(1); ok = reach <= size
+            small.append(P[ok]); owner.append(parent[ok]); P, parent = P[~ok], parent[~ok]
+            if len(P):                                                     # halve at the middle of the longest side
+                k = np.linalg.norm(P - np.roll(P, -1, axis=1), axis=2).argmax(1); r = np.arange(len(P))
+                a, b, c = P[r, k], P[r, (k + 1) % 3], P[r, (k + 2) % 3]; m = 0.5 * (a + b)
+                P = np.concatenate([np.stack([a, m, c], 1), np.stack([m, b, c], 1)]); parent = np.concatenate([parent, parent])
+        small = np.concatenate(small); self.owner = np.concatenate(owner); mid = small.mean(1)
+        self.reach = float(np.linalg.norm(small - mid[:, None], axis=2).max()) + 1e-3
+        self.pieces = cKDTree(mid)
+
+    def _to(self, xyz: np.ndarray, faces: np.ndarray) -> np.ndarray:
+        """Smallest distance from each point to its row of faces."""
+        P = np.repeat(xyz, faces.shape[1], axis=0); T = self.tri[faces.ravel()]
+        return point_triangle_distance(P, T[:, 0], T[:, 1], T[:, 2]).reshape(faces.shape).min(axis=1)
+
+    def first(self, xyz: np.ndarray, k: int = 32) -> np.ndarray:
+        """Exact distance to the `k` faces whose centroids are nearest: never too small."""
+        k = min(k, len(self.tri))
+        return self._to(xyz, self.tree.query(xyz, k=k, workers=-1)[1].reshape(len(xyz), k))
+
+    def bound(self, xyz: np.ndarray) -> np.ndarray:
+        """No face is nearer than this."""
+        return self.pieces.query(xyz, workers=-1)[0] - self.reach
+
+    def exact(self, xyz: np.ndarray, d: np.ndarray, rows: int = 2_000_000) -> np.ndarray:
+        """The distance over all faces, given an upper bound per point: the nearest pieces' faces, more and
+        more of them, until the next piece cannot be nearer than what was found."""
+        out = d.copy(); todo = np.arange(len(xyz)); k = 16; n = len(self.owner)
+        while len(todo):
+            k = min(k, n); left = []
+            for c0 in range(0, len(todo), max(1, rows // k)):
+                t = todo[c0:c0 + max(1, rows // k)]
+                r, near = self.pieces.query(xyz[t], k=k, workers=-1)
+                r, near = r.reshape(len(t), k), near.reshape(len(t), k)
+                out[t] = np.minimum(out[t], self._to(xyz[t], self.owner[near]))
+                left.append(t[r[:, -1] - self.reach <= out[t]] if k < n else t[:0])
+            todo = np.concatenate(left); k *= 4
+        return out
+
+
+def distances_to_meshes(xyz: np.ndarray, meshes, exact_above_mm: float = 0.05) -> np.ndarray:
+    """(n, parts): distance from each point to each mesh, exact wherever it can matter to which mesh
+    is nearest and how near.
+
+    Pass 1 is exact against the 32 faces with the nearest centroids. That can only OVER-estimate
+    (a long thin triangle's centroid is far from its ends), so a point further than
+    `exact_above_mm` is measured again over every face - but only where this mesh could still
+    be the nearest one: a point ON part A was measured against every face of part B although it
+    lies 50 mm from it, which was most of the gate's time and, on dense curved parts, of the
+    whole render (2026-12-22). An entry left at pass 1 is too large and not the smallest of its row,
+    so the smallest value and its column are those of the measurement over all faces.
     """
-    xyz = np.asarray(xyz, float)
-    tri = np.asarray(mesh.triangles, dtype=float)                 # (F, 3, 3)
-    F = len(tri); k = min(k, F)
-    _, idx = cKDTree(tri.mean(1)).query(xyz, k=k, workers=-1)
-    idx = idx.reshape(len(xyz), k)
-    P = np.repeat(xyz, k, axis=0); T = tri[idx.ravel()]
-    d = point_triangle_distance(P, T[:, 0], T[:, 1], T[:, 2]).reshape(len(xyz), k).min(axis=1)
-    redo = np.flatnonzero(d > exact_above_mm)
-    for c0 in range(0, len(redo), brute_chunk):
-        sel = redo[c0:c0 + brute_chunk]
-        P = np.repeat(xyz[sel], F, axis=0); T = np.tile(tri, (len(sel), 1, 1))
-        d[sel] = point_triangle_distance(P, T[:, 0], T[:, 1], T[:, 2]).reshape(len(sel), F).min(axis=1)
+    xyz = np.asarray(xyz, float); near = [_Near(m) for m in meshes]
+    if not len(xyz):
+        return np.zeros((0, len(near)))
+    d = np.stack([q.first(xyz) for q in near], 1); best = d.min(1)
+    for k, q in enumerate(near):
+        redo = np.flatnonzero(d[:, k] > exact_above_mm)
+        if len(near) > 1 and len(redo):
+            redo = redo[q.bound(xyz[redo]) <= best[redo]]
+        if len(redo):
+            d[redo, k] = q.exact(xyz[redo], d[redo, k])
     return d
 
 
-def residual_mm(xyz: np.ndarray, meshes, max_points: int = 60000, seed: int = 0,
-                chunk: int = 20000) -> np.ndarray:
-    """Distance from each point to the nearest surface among `meshes` (subsampled, chunked)."""
+def distance_to_mesh(xyz: np.ndarray, mesh) -> np.ndarray:
+    """Distance from each point to one mesh."""
+    return distances_to_meshes(xyz, [mesh])[:, 0]
+
+
+def residual_mm(xyz: np.ndarray, meshes, max_points: int = 60000, seed: int = 0) -> np.ndarray:
+    """Distance from each point to the nearest surface among `meshes` (subsampled)."""
     xyz = np.asarray(xyz, dtype=float)
     if len(xyz) > max_points:
         xyz = xyz[np.random.default_rng(seed).choice(len(xyz), max_points, replace=False)]
-    best = np.full(len(xyz), np.inf)
-    for m in meshes:
-        for c0 in range(0, len(xyz), chunk):
-            best[c0:c0 + chunk] = np.minimum(best[c0:c0 + chunk], distance_to_mesh(xyz[c0:c0 + chunk], m))
-    return best
+    return distances_to_meshes(xyz, meshes).min(1) if len(xyz) else np.zeros(0)
 
 
 def coverage(depth_mm: np.ndarray, valid: np.ndarray, cloud: dict, K, T_world_cam,
@@ -167,7 +221,7 @@ def object_agreement(mask_object: np.ndarray, depth_mm: np.ndarray, valid: np.nd
         keep = d > seam_band_mm
     P = xyz[keep]
     if meshes is not None and labels is not None and len(P):
-        dist = np.stack([distance_to_mesh(P, m) for m in meshes], 1)          # (n, parts)
+        dist = distances_to_meshes(P, meshes)                                 # (n, parts)
         want = np.asarray(labels)[np.argmin(dist, axis=1)]
     elif len(P):
         _, nn = cKDTree(np.asarray(cloud["xyz"], dtype=float)).query(P, workers=-1)

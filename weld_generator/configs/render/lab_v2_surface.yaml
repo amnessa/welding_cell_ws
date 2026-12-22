@@ -1,16 +1,17 @@
 # Tier-2 render configuration ON A RECONSTRUCTED SURFACE - the surface option (render/surface.py,
-# rule surface-0.1). lab_v1 plus a `surface:` block: the assembly stands on a table reconstructed
+# rule surface-0.2). lab_v1 plus a `surface:` block: the assembly stands on a table reconstructed
 # from a video walk-around (scripts/reconstruct_surface.py, out/surfaces/) instead of on a plane
 # carrying a photograph. Cameras, lights and materials come from lab_v1's own render_id
 # (config.base_config strips this block), so a scene has the views of its lab_v1 render and only
 # what it stands on is new. The surface placement is drawn from this config's render_id.
 extends: lab_v1.yaml
 surface:
-  rule: surface-0.1
+  rule: surface-0.2
   surfaces_manifest: out/surfaces/manifest.json   # path: excluded from render_id; its set_hash is included
   clearance_mm: 15.0           # the assembly's footprint plus this must be free table
   flat_mm: 5.0                 # a cell this close to the table top hides nothing
-  camera_margin_mm: 50.0       # no camera inside or this close to the surface
+  camera_margin_mm: 50.0       # no camera inside or this close to an object of the surface ...
+  camera_table_margin_mm: 10.0 # ... or this close to bare table
   max_attempts: 80             # spots tried per surface
   max_seam_occluded_fraction: 0.5   # per drawn view, of the primary-seam points the parts leave visible
   view0_points: 4000           # tier-1-visible points that the surface may not hide in view 0

@@ -1,9 +1,11 @@
 # lab_v2_surface plus the clutter option (render/clutter.py): added objects stand on the FREE table
 # of the reconstructed surface, never in its own objects. Same cameras, lights, materials and
 # surface placement as the lab_v2_surface render of the scene.
+# clutter-0.2 since 2026-12-22: positions drawn from the free table, an object that finds no place is
+# replaced (render/clutter.py). This is the configuration of the full tier-2 render of that date.
 extends: lab_v2_surface.yaml
 clutter:
-  rule: clutter-0.1
+  rule: clutter-0.2
   assets_manifest: out/clutter_assets/manifest.json   # path: excluded from render_id; its set_hash is included
   probability: 1.0
   count: [4, 8]
@@ -13,6 +15,7 @@ clutter:
   gap_mm: 5.0
   camera_margin_mm: 50.0
   max_attempts: 60
+  replacements: 4            # other objects tried for a slot before it stays empty
   max_seam_occluded_fraction: 0.5
   view0_points: 4000
   offcut_plate: {length_mm: [40.0, 250.0], width_mm: [25.0, 150.0], t_mm: [2.0, 12.0]}

@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Is a corpus's tier-2 render complete and whole? One answer per EMITTED scene of its index.
+
+    python scripts/tier2_audit.py out/train_v1 --config configs/render/lab_v2_surface_clutter.yaml [--quick] [--todo FILE]
+
+A scene is done when its `render.json` carries the config's render id, `views` holds every view of
+the config with every file named there present, `render.sha256` is the digest of what is stored
+(`writer.verify_render`: each view's hashed layers are read back and compared) and the twin gate
+passed. Everything else is listed by what is wrong with it. `--quick` leaves out reading the images
+back (seconds instead of minutes). `--todo FILE` writes the scene folders still to render, one per
+line, strata interleaved, so that a part of the set is always a balanced one.
+Exit code 0 only when every scene is done.
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import itertools
+import json
+import pathlib
+import sys
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "scripts"))
+
+import numpy as np  # noqa: E402
+from PIL import Image  # noqa: E402
+
+from weldgen.render.writer import _sha, verify_render  # noqa: E402
+
+
+def check(rid: str, n_views: int, quick: bool, sd: str) -> tuple[str, str]:
+    """(scene folder, "done" or what is wrong)."""
+    d = pathlib.Path(sd)
+    try:
+        if not (d / "render.json").exists() or not (d / "render.sha256").exists():
+            return sd, "not rendered"
+        r = json.loads((d / "render.json").read_text())
+        if r.get("render_id") != rid:
+            return sd, "another render id"
+        if len((d / "render.sha256").read_text().strip()) != 64:
+            return sd, "render.sha256 damaged"
+        views = [v for v in r["views"] if v.get("view_kind") != "undrawable"]
+        if len(views) != n_views:
+            return sd, f"{len(views)} of {n_views} views"
+        for v in views:
+            vd = d / "views" / str(v["view"])
+            for f in ("rgb.png", "depth.png", "depth_valid.png", "mask_seam.png", "mask_tack.png", "mask_object.png", "mask_clutter.png",
+                      "view.json"):
+                if not (vd / f).exists() or (vd / f).stat().st_size == 0:
+                    return sd, f"file missing or empty: {f}"
+        if not (r.get("twin_gate") or {}).get("pass"):
+            return sd, "twin gate failed"
+        if not quick:
+            ok, why = verify_render(d)
+            if not ok:
+                return sd, f"hash: {why}"[:80]
+            for v in views:                                  # the colour is not in the digest: compared with its own hash
+                rgb = np.asarray(Image.open(d / "views" / str(v["view"]) / "rgb.png"))
+                if _sha(rgb) != v["rgb_sha256"]:
+                    return sd, "rgb damaged"
+    except Exception as e:                                   # noqa: BLE001 - a file cut short by a power failure
+        return sd, f"unreadable: {type(e).__name__}"
+    return sd, "done"
+
+
+def main() -> int:
+    from tier2_preflight import context, emitted
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("corpus"); ap.add_argument("--config", required=True)
+    ap.add_argument("--quick", action="store_true"); ap.add_argument("--todo", default=None)
+    ap.add_argument("--workers", type=int, default=8)
+    args = ap.parse_args()
+    c = context(args.config); dirs = [str(d.resolve()) for d in emitted(pathlib.Path(args.corpus))]
+    with ProcessPoolExecutor(args.workers) as ex:
+        res = dict(ex.map(partial(check, c["rid"], int(c["cfg"]["views"]), args.quick), dirs, chunksize=16))
+    n = collections.Counter(res.values()); done = n.pop("done", 0)
+    print(f"render id {c['rid']}: {done} of {len(dirs)} scenes done" + ("" if args.quick else ", images read back and hashes compared"))
+    for why, k in n.most_common():
+        print(f"  {why}: {k}  e.g. {next('/'.join(s.split('/')[-2:]) for s, w in res.items() if w == why)}")
+    if args.todo:
+        by = collections.defaultdict(list)
+        for d in dirs:
+            if res[d] != "done":
+                by[d.rsplit("-", 1)[0]].append(d)
+        mixed = [d for group in itertools.zip_longest(*by.values()) for d in group if d is not None]
+        pathlib.Path(args.todo).write_text("".join(d + "\n" for d in mixed))
+    return 0 if done == len(dirs) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

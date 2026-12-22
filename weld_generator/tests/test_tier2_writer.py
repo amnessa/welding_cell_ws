@@ -345,3 +345,26 @@ def test_the_stored_undrawable_views_are_drawn_and_the_others_kept():
             assert r["view_kind"] == "drawn" and r["draw_stream"] == "retry"
         else:
             assert p["T_world_cam"] == s["T_world_cam"] == r["T_world_cam"]
+
+
+def test_stamping_on_a_crop_draws_the_same_pixels():
+    from scipy import ndimage
+
+    from weldgen.render.masks import stamp
+
+    def whole(mask, uv, z, fx, width_mm, value):                       # as until 2026-12-22: over the full image
+        Hh, Ww = mask.shape; r_px = np.clip(np.round(0.5 * width_mm * fx / np.maximum(z, 1e-6)).astype(int), 1, 25)
+        j = np.round(uv[:, 0] - 0.5).astype(int); i = np.round(uv[:, 1] - 0.5).astype(int)
+        ok = (i >= 0) & (i < Hh) & (j >= 0) & (j < Ww)
+        for r in np.unique(r_px[ok]):
+            sel = ok & (r_px == r); base = np.zeros((Hh, Ww), bool); base[i[sel], j[sel]] = True
+            yy, xx = np.ogrid[-r:r + 1, -r:r + 1]
+            mask[ndimage.binary_dilation(base, (xx ** 2 + yy ** 2) <= r ** 2) & (mask == 0)] = value
+    g = np.random.default_rng(3)
+    for _ in range(40):
+        a = np.zeros((90, 160), np.uint8); b = a.copy()
+        for value in (1, 2):
+            t = np.linspace(0, 1, 200)[:, None]; p, q = g.uniform([-20, -20], [180, 110], (2, 2))
+            uv = p + t * (q - p); z = g.uniform(20, 400) + 300 * t[:, 0]
+            stamp(a, uv, z, 240.0, 6.0, value); whole(b, uv, z, 240.0, 6.0, value)
+        assert np.array_equal(a, b)

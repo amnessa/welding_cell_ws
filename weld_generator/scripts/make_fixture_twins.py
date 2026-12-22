@@ -6,7 +6,12 @@ same config with `fixture_present: true`. `twin_key` is computed over the geomet
 only, so each twin has bit-identical workpiece geometry and seam truth and differs in
 placement, camera and the fixture; `run_phase4_batch.py`'s fixture chunks pair the arms on
 it. Seeds the fixture arm rejects (a fixture contact can close a seam, or occlude the last
-visible one) are recorded as rejected, never backfilled - the pair count is a result.
+visible one) are recorded as rejected, not backfilled with other seeds - the pair count is a
+result. Since 2026-12-22 `--complete` gives each of those its twin after all (user request: one
+fixtured scene per fixtureless scene): the same seed and the same geometry, with the camera,
+the side up, or the pose on the table drawn again (`config.OPTIONAL_KEYS`: `view_retries`,
+`turn_over_on_fixture`, `pose_retries`). Those twins carry a config id of their own and their
+index rows say what the first draw failed on (`completed`), so the yield stays readable.
 
 All twelve strata since 2026-10-19 (user request). Until then only the six PLATE strata had
 twins and the curved families kept the fixture off (patch_phase6b); `scene_curved` now
@@ -22,6 +27,9 @@ Usage:
         --sources T/line,edge/line --archive out/bench_phase4_fx_pre_limits
         # after rebuild_stratum.py: retire those sources' twins (rows out of the index,
         # folders to the archive) and replay them from the rebuilt base (2026-12-17)
+
+    python scripts/make_fixture_twins.py out/bench_phase4 --complete
+        # twins for the rejected seeds of an existing `_fx` corpus; every other row untouched
 
 `--reuse` (2026-12-18) resumes a run that was stopped. Index rows and manifest are written
 only at the end, so a stopped run leaves twin folders no index lists - and, with
@@ -60,6 +68,62 @@ def _write_atomic(path: Path, text: str) -> None:
     tmp = path.with_name(path.name + ".part")
     tmp.write_text(text)
     os.replace(tmp, path)
+
+
+#: what `--complete` allows on top of the source's config
+COMPLETION = {"view_retries": 200, "turn_over_on_fixture": True, "pose_retries": 50}
+
+
+def _complete(jt: str, row: dict, loader: list, class_dir: str) -> dict:
+    """The index row of a rejected seed's twin, drawn with `COMPLETION`; the row as it was if even
+    that finds none."""
+    if loader[0] != "plate":
+        return row                            # the curved builder has no such keys (and rejects none of its seeds)
+    cfg, gen = _plate(loader[1])
+    cfg.update(fixture_present=True, **COMPLETION)
+    keep = next(k for n, ld, *_r, k in STRATA[jt] if n == row["source"])
+    try:
+        scene, arrays = gen(cfg, row["seed"])
+    except SceneRejected:
+        return row
+    if keep is not None and not keep(scene):
+        return row
+    write_scene(Path(class_dir), scene, arrays)
+    how = {k: scene["provenance"][k] for k in ("camera_redraws", "turned_over", "pose_redraws") if k in scene["provenance"]}
+    return {"seed": row["seed"], "source": row["source"], "emitted": True, "scene_id": scene["scene_id"],
+            "twin_key": scene["twin_key"], "completed": {"first_draw": row["reason"], **how}}
+
+
+def complete(base: Path, out: Path, workers: int) -> int:
+    """`--complete`: a twin for every rejected row of `out`. Returns how many are still without one."""
+    loaders = {(jt, n): list(ld) for jt, srcs in STRATA.items() for n, ld, *_ in srcs}
+    index = {jt: [json.loads(ln) for ln in (out / jt / "index.jsonl").read_text().splitlines()] for jt in STRATA}
+    jobs = [(jt, i, r) for jt, rows in index.items() for i, r in enumerate(rows) if not r.get("emitted")]
+    print(f"{len(jobs)} seeds without a twin, {workers} workers", flush=True)
+    with ProcessPoolExecutor(max_workers=workers) as ex:
+        futs = [ex.submit(_complete, jt, r, loaders[(jt, r["source"])], str(out / jt)) for jt, _, r in jobs]
+        for (jt, i, _), f in zip(jobs, futs):
+            index[jt][i] = f.result()
+    man_path = out / "manifest.json"; manifest = json.loads(man_path.read_text())
+    for jt, rows in index.items():
+        base_key = {(r["source"], r["seed"]): json.loads((base / jt / r["scene_id"] / "scene.json").read_text())["twin_key"]
+                    for r in map(json.loads, (base / jt / "index.jsonl").read_text().splitlines())
+                    if r.get("emitted") and any("completed" in q and q["seed"] == r["seed"] for q in rows)}
+        for r in rows:
+            if "completed" in r and base_key.get((r["source"], r["seed"])) != r["twin_key"]:
+                sys.exit(f"{jt} {r['scene_id']}: twin_key is not that of its fixture-off scene")
+        _write_atomic(out / jt / "index.jsonl", "".join(json.dumps(r) + "\n" for r in rows))
+        for name, src in manifest["classes"].get(jt, {}).get("sources", {}).items():
+            mine = [r for r in rows if r["source"] == name]
+            src["emitted"] = sum(bool(r.get("emitted")) for r in mine)
+            if any("completed" in r for r in mine):
+                src["completed"] = sum("completed" in r for r in mine)
+    left = sum(not r.get("emitted") for rows in index.values() for r in rows)
+    manifest.setdefault("history", []).append({"utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "complete": True,
+                                               "keys": COMPLETION, "completed": len(jobs) - left, "left": left})
+    _write_atomic(man_path, json.dumps(manifest, indent=2))
+    print(f"completed {len(jobs) - left} of {len(jobs)}; {left} still without a twin")
+    return left
 
 
 def _replay(jt: str, name: str, loader: list, seeds: list[int], class_dir: str,
@@ -112,9 +176,13 @@ def main():
     ap.add_argument("--reuse", action="store_true",
                     help="resume a stopped run: take the complete twin folders it left instead of "
                          "replaying their seeds (same rows)")
+    ap.add_argument("--complete", action="store_true",
+                    help="give the rejected seeds of an existing _fx corpus their twins (camera, side or pose drawn again)")
     args = ap.parse_args()
     base = Path(args.base)
     out = Path(args.out) if args.out else base.parent / (base.name + "_fx")
+    if args.complete:
+        sys.exit(1 if complete(base, out, args.workers) else 0)
     if out.exists() and any(out.iterdir()) and not args.append:
         sys.exit(f"{out} exists and is not empty - refusing to mix corpora (use --append)")
     wanted = None if args.sources is None else {tuple(s.split("/")) for s in args.sources.split(",")}

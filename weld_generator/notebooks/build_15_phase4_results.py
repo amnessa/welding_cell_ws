@@ -821,8 +821,8 @@ print("\nmedian ΔF1 by joint type:"); print(d.pivot_table(index="joint_type", c
 yl = []
 for jt in ORDER_JT:
     for ln in pathlib.Path(f"../out/bench_phase4_fx/{jt}/index.jsonl").read_text().splitlines():
-        r = json.loads(ln); yl.append(dict(stratum=f"{jt}/{r.get('source')}", outcome="twin" if r.get("emitted") else str(r.get("reason"))))
-print("\ntwin yield per stratum:"); print(pd.crosstab(pd.DataFrame(yl).stratum, pd.DataFrame(yl).outcome).to_string())
+        r = json.loads(ln); yl.append(dict(stratum=f"{jt}/{r.get('source')}", outcome="twin" if r.get("emitted") and "completed" not in r else str(r.get("reason") or r["completed"]["first_draw"])))
+print("\ntwin yield per stratum, first draw (the others were completed on 2026-12-22, camera, side or pose drawn again):"); print(pd.crosstab(pd.DataFrame(yl).stratum, pd.DataFrame(yl).outcome).to_string())
 """)
 
 md(r"""
@@ -840,7 +840,10 @@ band drag the slice centres; over all pairs −0,05). `lit-modelreg` is unmoved.
 fixture-face pair with a contact band becomes a "seam" along the table — the paper's
 two-part world has no fixture, and the mechanism has no notion that a seam lies between
 *workpieces* (D13, the rule the generator applies to its own candidates). The twin yield
-is itself a D12 result: 281 of the 360 plate seeds keep a twin (all 480 curved ones do);
+is itself a D12 result: on the first draw 281 of the 360 plate seeds keep a twin (all 480
+curved ones do; the other 79 were completed on 2026-12-22 by drawing the camera, the side up or
+the pose again, so the twin corpus now has all 840, and the 40 pairs scored here are the ones
+chosen before that);
 the fixture arm loses seeds by occluding the last visible seam (corner worst at 36 of 60,
 lap and square butt 40 of 60) and
 the butts lose 13 to a contact under the root closing the joint.

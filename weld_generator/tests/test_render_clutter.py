@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT))
 from weldgen.camera import look_at  # noqa: E402
 from weldgen.geom import Slab  # noqa: E402
 from weldgen.render.clutter import (ClutterItem, circle_outline, convex_overlap, hull2d, place_clutter,  # noqa: E402
-                                    polygon_distance, prism_mesh, ray_hits_hull, ring_mesh, rounded_rect_outline)
+                                    footprint_probe, polygon_distance, prism_mesh, ray_hits_hull, ring_mesh, rounded_rect_outline)
 from weldgen.render.config import base_config, hashable_config, load_render_config, render_id  # noqa: E402
 from weldgen.render.draws import draw_views, render_rng  # noqa: E402
 from weldgen.render.gltf import node_matrix, read_gltf  # noqa: E402
@@ -224,22 +224,38 @@ def _scene():
     return scene, seams, prim, [slab], cloud
 
 
-def _place(seed="r1"):
+PINNED_01 = [
+    ('offcut_plate', 351.899, [-475.461, -5.572], 3),
+    ('offcut_plate', 50.6, [-354.198, 150.695], 1),
+    ('offcut_plate', 177.176, [347.999, -184.798], 1),
+    ('offcut_box', 180.171, [253.081, 122.717], 1),
+    ('offcut_plate', 227.329, [-389.485, -313.362], 6),
+    ('offcut_plate', 116.484, [428.413, 37.307], 1),
+]
+CLUTTER2 = {**CLUTTER, "rule": "clutter-0.2", "replacements": 4}
+
+
+def _place(seed="r1", clutter=CLUTTER, free_at=None):
     cfg = load_render_config(ROOT / "configs" / "render" / "lab_v1.yaml")
     scene, seams, prim, parts, cloud = _scene()
     meshes = [p.mesh() for p in parts]
     views = draw_views(render_rng(scene["scene_id"], "base"), cfg, scene, prim, parts, n_views=4)
-    items, rec = place_clutter(render_rng(scene["scene_id"], seed), CLUTTER, scene, parts, meshes, views, cloud, prim,
-                               None, None, MATS)
+    items, rec = place_clutter(render_rng(scene["scene_id"], seed), clutter, scene, parts, meshes, views, cloud, prim,
+                               None, None, MATS, free_at=free_at)
     return items, rec, scene, seams, prim, parts, meshes, views, cloud
 
 
-def test_placement_obeys_every_rule_and_is_reproducible():
-    items, rec, scene, seams, prim, parts, meshes, views, cloud = _place()
-    items2, rec2, *_ = _place()
+@pytest.mark.parametrize("clutter", [CLUTTER, CLUTTER2], ids=["0.1", "0.2"])
+def test_placement_obeys_every_rule_and_is_reproducible(clutter):
+    items, rec, scene, seams, prim, parts, meshes, views, cloud = _place(clutter=clutter)
+    items2, rec2, *_ = _place(clutter=clutter)
     assert json.dumps(rec, sort_keys=True) == json.dumps(rec2, sort_keys=True)
-    assert json.dumps(rec, sort_keys=True) != json.dumps(_place("r2")[1], sort_keys=True)
-    assert rec["present"] and len(items) >= 4 and len(items) + len(rec["skipped"]) == rec["n_drawn"] == 6
+    assert json.dumps(rec, sort_keys=True) != json.dumps(_place("r2", clutter)[1], sort_keys=True)
+    assert rec["rule"] == clutter["rule"] and rec["present"] and rec["n_drawn"] == 6
+    if clutter is CLUTTER:
+        assert len(items) >= 4 and len(items) + len(rec["skipped"]) == 6
+    else:
+        assert len(items) == 6, "an open bench has room for every drawn object"
     assembly = hull2d(np.concatenate([m.vertices[:, :2] for m in meshes]))
     z_table = min(m.vertices[:, 2].min() for m in meshes)                 # the plate is centred: -5 mm
     for it in items:
@@ -260,6 +276,36 @@ def test_placement_obeys_every_rule_and_is_reproducible():
         if st["seam_points_visible_without_clutter"]:
             assert st["seam_points_hidden_by_clutter"] / st["seam_points_visible_without_clutter"] <= 0.5 + 1e-9
     json.dumps(rec)
+
+
+def test_the_first_rule_still_draws_what_it_drew():
+    """`clutter-0.1` renders exist: its draws are pinned (recorded before clutter-0.2 was added)."""
+    _, rec, *_ = _place()
+    got = [(p["kind"], round(p["yaw_deg"], 3), [round(v, 3) for v in p["xy_mm"]], p["attempts"]) for p in rec["placed"]]
+    assert got == PINNED_01
+
+
+def test_an_object_never_stands_on_what_lies_on_the_table():
+    """The table of a reconstructed surface: free only in a strip, with a 12 mm pen lying across it.
+    clutter-0.2 checks the whole footprint, and fills the drawn count from what is free."""
+    def free_at(xy, margin=0.0):
+        xy = np.asarray(xy, float)
+        strip = (np.abs(xy[:, 0]) < 400.0 - margin) & (np.abs(xy[:, 1]) < 420.0 - margin)
+        return strip & (np.abs(xy[:, 0] - 230.0) > 6.0 + margin)
+    n1 = n2 = 0
+    for seed in ("a", "b", "c", "d"):
+        n1 += len(_place(seed, CLUTTER, free_at)[0])
+        items = _place(seed, CLUTTER2, free_at)[0]; n2 += len(items)
+        for it in items:
+            assert free_at(footprint_probe(it.footprint, 2.0), 3.0).all(), "stands on the pen or off the table"
+    assert n2 > n1 and n2 >= 20
+
+
+def test_a_misspelled_kind_or_rule_is_an_error():
+    with pytest.raises(ValueError, match="offcut_pip"):
+        _place(clutter={**CLUTTER2, "kinds": {"offcut_pip": 1.0, "magnet": 1.0}})
+    with pytest.raises(ValueError, match="clutter-9"):
+        _place(clutter={**CLUTTER2, "rule": "clutter-9"})
 
 
 def test_clutter_hides_seam_points_in_the_masks():

@@ -24,6 +24,10 @@ from .sampling import (sample_polyline, sample_scene_camera_raster,
 from .visibility import seam_masks, visible_mask
 
 
+#: samples per mm along a stored seam polyline
+SEAM_DENSITY_PER_MM = 10.0
+
+
 class SceneRejected(ValueError):
     """A scene was built but carries no usable ground truth, so it is not emitted.
 
@@ -95,6 +99,17 @@ def _aim_point(cands, slabs, jitter: np.ndarray, jitter_frac: float) -> np.ndarr
     span = max((float(np.max(s.dims_mm)) for s in slabs if s.role == "workpiece"),
                default=100.0)
     return centre + np.asarray(jitter, dtype=float) * (jitter_frac * span)
+
+
+def _view_retry_rng(seed: int, attempt: int) -> np.random.Generator:
+    """The generator of the `attempt`-th camera redraw (`view_retries`): apart from the eight
+    substreams, so what they draw does not depend on whether a camera was drawn again."""
+    return np.random.default_rng(np.random.SeedSequence([int(seed), 0x71E3, int(attempt)]))
+
+
+def _has_primary(cands) -> bool:
+    """Is there a weld of the joint's own class a torch can reach?"""
+    return any(c.weldable and c.matches_joint_type and c.p0 is not None and c.length_mm > 1e-6 for c in cands)
 
 
 def _git_commit() -> str:
@@ -333,6 +348,36 @@ def generate_scene(cfg: dict[str, Any], seed: int) -> tuple[dict[str, Any], dict
             1.1 * (spec.root_gap_mm + mouth) + 0.5)
     cands = enumerate_candidates(slabs, access, joint_type=joint_type,
                                  class_disjoint=class_disjoint)
+    up_sign, turned_over, pose_attempt = 1.0, False, 0
+    if fixture_on and cfg.get("turn_over_on_fixture", False):
+        def on_table(T, side):
+            """The assembly at pose T on the table `side` (-1: under the joint frame, +1: over it, i.e. turned over)."""
+            parts_ = build_layout(spec, joint_type, T)
+            z = np.concatenate([(s_.mesh().vertices - T[:3, 3]) @ T[:3, 2] for s_ in parts_])
+            lie = float(z.min()) - ft / 2.0 if side < 0 else float(z.max()) + ft / 2.0
+            parts_.append(Slab("F", "fixture", 255, (fw, fl, ft), T @ translate(0.0, 0.0, lie)))
+            return parts_, enumerate_candidates(parts_, access, joint_type=joint_type, class_disjoint=class_disjoint)
+
+        T_up = T_world_joint
+        while not _has_primary(cands):
+            # the joint's own weld faces the table: the same assembly, other side up, on the same table
+            T_turned = T_up @ rot_x(180.0)
+            slabs_, cands_ = on_table(T_turned, +1)
+            if _has_primary(cands_):
+                slabs, cands, T_world_joint = slabs_, cands_, T_turned
+                up_sign, turned_over = -1.0, True      # the joint frame's z now points into the table
+                break
+            if pose_attempt >= int(cfg.get("pose_retries", 0)):
+                break
+            pose_attempt += 1
+            gp = _view_retry_rng(seed, 1_000_000 + pose_attempt)
+            T_up = (translate(*(gp.uniform(-span, span, size=3) * np.array([1.0, 1.0, 0.0])))
+                    @ translate(0.0, 0.0, float(gp.uniform(*cfg["fixture_height_mm"]))) @ rot_z(float(gp.uniform(0.0, 360.0)))
+                    @ rot_x(float(gp.uniform(-tilt, tilt))) @ rot_y(float(gp.uniform(-tilt, tilt))))
+            slabs_, cands_ = on_table(T_up, -1)
+            if _has_primary(cands_):
+                slabs, cands, T_world_joint = slabs_, cands_, T_up
+        _assert_watertight(slabs)
 
     # --- camera, substream 5 -----------------------------------------------------
     # Sampled BEFORE the cloud, because `camera_raster` needs the pose to know its own
@@ -408,6 +453,33 @@ def generate_scene(cfg: dict[str, Any], seed: int) -> tuple[dict[str, Any], dict
             cam_extra.update(target_face_pair=None, target_visible_fraction=None,
                              approach_attempts=0, approach_cleared=False)
 
+    view_attempt = 0
+    if int(cfg.get("view_retries", 0)) and regime is None:
+        # the test of the omission policy below, made before the cloud is sampled
+        primaries = [c for c in cands if c.weldable and c.matches_joint_type and c.p0 is not None and c.length_mm > 1e-6]
+
+        def _sees(T) -> bool:
+            for c in primaries:
+                pts = sample_polyline(c.p0, c.p1, SEAM_DENSITY_PER_MM)
+                appr = c.approach if c.approach is not None else approach_dir(c.n_a, c.n_b)
+                if seam_masks(pts, np.tile(appr, (len(pts), 1)), slabs, T, K, width, height,
+                              prof["min_z_mm"])["visible"].mean() >= float(cfg["min_visible_fraction"]):
+                    return True
+            return False
+
+        while primaries and not _sees(T_cam) and view_attempt < int(cfg["view_retries"]):
+            view_attempt += 1
+            gr = _view_retry_rng(seed, view_attempt)
+            standoff = float(gr.uniform(max(prof["min_z_mm"], cfg["standoff_mm"][0]), cfg["standoff_mm"][1]))
+            elevation = float(gr.uniform(*cfg["elevation_deg"])); azimuth = float(gr.uniform(0.0, 360.0))
+            roll = float(gr.uniform(*cfg["camera_roll_deg"])); aim_jitter = gr.uniform(-1.0, 1.0, size=3)
+            framing = float(gr.uniform(*cfg["framing_frac"]))
+            if cfg.get("frame_by_extent", True):
+                standoff = float(np.clip(standoff_for_framing(extent, framing, prof["focal_px"], width, height),
+                                         max(prof["min_z_mm"], cfg["standoff_mm"][0]), cfg["standoff_mm"][1]))
+            T_cam = sample_pose(_aim_point(cands, slabs, aim_jitter, float(cfg["aim_jitter_frac"])),
+                                standoff, elevation, azimuth, roll)
+
     def _visible(pts, nrm):
         return visible_mask(pts, nrm, slabs, T_cam, K, width, height, prof["min_z_mm"])
 
@@ -433,7 +505,7 @@ def generate_scene(cfg: dict[str, Any], seed: int) -> tuple[dict[str, Any], dict
     cloud["exterior"] = exterior_scan_subsampled(cloud["xyz"], cloud["normals"], slabs)
 
     # --- seams ------------------------------------------------------------------
-    density_per_mm = 10.0
+    density_per_mm = SEAM_DENSITY_PER_MM
     arrays: dict[str, np.ndarray] = {}
     seam_blocks = []
     by_id = {s_.id: s_ for s_ in slabs}
@@ -502,7 +574,7 @@ def generate_scene(cfg: dict[str, Any], seed: int) -> tuple[dict[str, Any], dict
             # a positioner (stays weldable), invisible from any viewpoint above the
             # table - the single-view arm scores these separately. Null for non-toe
             # seams, where the notion has no meaning.
-            "underside": (bool(appr @ T_world_joint[:3, 2] < 0.0)
+            "underside": (bool(up_sign * (appr @ T_world_joint[:3, 2]) < 0.0)
                           if c.seam_class == "lap_toe" else None),
             "sampled": {"array": f"seam_{i}", "density_per_mm": density_per_mm, "n": n},
             # Per seam, not per scene: one seam of a joint can be fully visible while the
@@ -663,6 +735,10 @@ def generate_scene(cfg: dict[str, Any], seed: int) -> tuple[dict[str, Any], dict
             "git_commit": _git_commit(),
             "python": platform.python_version(),
             "numpy": np.__version__,
+            # how a twin was completed (`view_retries`, `turn_over_on_fixture`, `pose_retries`); the config says it was allowed
+            **({"camera_redraws": view_attempt} if view_attempt else {}),
+            **({"turned_over": True} if turned_over else {}),
+            **({"pose_redraws": pose_attempt} if pose_attempt else {}),
         },
     }
     # ISO 2553 welding symbol per weld seam: derived from the blocks above, no draw
