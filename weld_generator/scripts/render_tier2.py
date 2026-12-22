@@ -39,13 +39,14 @@ import numpy as np  # noqa: E402
 
 from weldgen.geom import from_object  # noqa: E402
 from weldgen.render.clutter import place_clutter  # noqa: E402
-from weldgen.render.config import (base_config, hashable_config, load_backgrounds, load_clutter_assets,  # noqa: E402
+from weldgen.render.config import (SURFACE_SEED_DROP, base_config, hashable_config, load_backgrounds, load_clutter_assets,  # noqa: E402
                                    load_render_assets, load_render_config, render_id)
 from weldgen.render.draws import draw_appearance, draw_views, primary_seams, render_rng, retry_rng  # noqa: E402
 from weldgen.render.gate import format_report, twin_gate  # noqa: E402
 from weldgen.render.surface import load_surfaces, place_surface  # noqa: E402
 from weldgen.render.masks import seam_and_tack_masks  # noqa: E402
 from weldgen.render.hdr import dome_intensity_for  # noqa: E402
+from weldgen.render.look import auto_expose, draw_targets, key_light_rotation, load_metal_sets, restock  # noqa: E402
 from weldgen.render.materials import recipe  # noqa: E402
 from weldgen.render.sensor import sensor_validity, tier_comparison  # noqa: E402
 from weldgen.render.writer import existing_render_id, write_render, write_view  # noqa: E402
@@ -76,10 +77,14 @@ def main() -> int:
     bgs = load_backgrounds(cfg, ROOT); assets = load_render_assets(cfg, ROOT)
     ccfg = cfg.get("clutter"); clutter_assets = load_clutter_assets(cfg, ROOT)
     scfg = cfg.get("surface"); surfaces = load_surfaces(cfg, ROOT)
-    rid = render_id(cfg, bgs, assets, clutter_assets, surfaces); hcfg = hashable_config(cfg, bgs, assets, clutter_assets, surfaces)
-    bcfg = base_config(cfg); base_rid = render_id(bcfg, bgs, assets) if (ccfg or scfg) else rid
+    look = cfg.get("look"); metal_sets = load_metal_sets(cfg, ROOT)
+    rid = render_id(cfg, bgs, assets, clutter_assets, surfaces, metal_sets)
+    hcfg = hashable_config(cfg, bgs, assets, clutter_assets, surfaces, metal_sets)
+    layered = bool(ccfg or scfg or look); bcfg = base_config(cfg); base_rid = render_id(bcfg, bgs, assets) if layered else rid
+    # the metals of the clutter's offcuts come from the same library as the parts'
+    metal_assets, metal_cfg = (metal_sets, {**cfg["materials"], "look": look}) if look else (assets, cfg["materials"])
     # the surface is placed from the id of the config with the surface and without the clutter
-    surf_rid = render_id(base_config(cfg, ("clutter",)), bgs, assets, None, surfaces) if scfg else None
+    surf_rid = render_id(base_config(cfg, SURFACE_SEED_DROP), bgs, assets, None, surfaces) if scfg else None
     asset_note = "none" if assets is None else f"{len(assets['hdris'])} HDRIs / {len(assets['textures'])} surface sets ({assets['set_hash']})"
     print(f"render_id {rid} ({cfg['_source']}), backgrounds {len(bgs['photos'])} photos / {len(bgs['_panoramas'])} panoramas, "
           f"assets: {asset_note}", flush=True)
@@ -89,6 +94,9 @@ def main() -> int:
     if scfg:
         print(f"surface {scfg['rule']}: {len(surfaces['surfaces'])} reconstructed surfaces ({surfaces['set_hash']}): "
               f"{', '.join(s['name'] for s in surfaces['surfaces'])}", flush=True)
+    if look:
+        print(f"look {look['rule']}: {len(metal_sets['textures'])} metal sets ({metal_sets['set_hash']}), mean level "
+              f"{look['exposure']['mean_level']} +- {look['exposure']['std_level']}", flush=True)
     tex_by_id = {t["asset_id"]: t for t in (assets or {}).get("textures", [])}
     hdri_by_name = {h["name"]: h for h in (assets or {}).get("hdris", [])}
 
@@ -96,6 +104,9 @@ def main() -> int:
     app = SimulationApp({"headless": True})
     import omni.kit.app
     kit_ver = omni.kit.app.get_app().get_build_version()
+    if look:      # above this roughness the renderer replaces traced reflections by an approximation: a visible edge on the metal
+        import carb
+        carb.settings.get_settings().set("/rtx/reflections/maxRoughness", float(look["reflection_max_roughness"]))
     from weldgen.render.replicator import Renderer
     from weldgen.render.usd_stage import CAMERA_PATH, build_stage, clear_stage
 
@@ -117,6 +128,8 @@ def main() -> int:
         seams = primary_seams(scene, seams_npz)
         views = draw_views(rng, bcfg, scene, seams, parts, args.views,
                            retry=lambda k, sid=scene["scene_id"]: retry_rng(sid, base_rid, k))
+        finish = restock(render_rng(scene["scene_id"], base_rid + "|look"), look, metal_sets, draws) if look else None
+        targets = draw_targets(render_rng(scene["scene_id"], base_rid + "|exposure"), look, len(views)) if look else None
         surf = None
         if scfg:      # the reconstructed table the assembly stands on, instead of the photo plane
             surf, draws["surface"] = place_surface(render_rng(scene["scene_id"], surf_rid + "|surface"), scfg, scene,
@@ -128,7 +141,7 @@ def main() -> int:
         clutter = []
         if ccfg:
             clutter, draws["clutter"] = place_clutter(render_rng(scene["scene_id"], rid), ccfg, scene, parts, meshes, views,
-                                                      cloud, seams, clutter_assets, assets, cfg["materials"],
+                                                      cloud, seams, clutter_assets, metal_assets, metal_cfg,
                                                       free_at=surf.free_at if surf is not None else None)
         sub = draws["substrate"]; dome = draws["dome"]; key = draws["key_light"]
         clear_stage()
@@ -141,17 +154,21 @@ def main() -> int:
                               "intensity": dome_intensity_for(dome, cfg["lighting"], hdri_by_name),
                               "rotation_deg": dome.get("rotation_deg", 0.0)},
                         key_light={"intensity": key["intensity"],
-                                   "rotation_xyz_deg": (-key["elevation_deg"], key["azimuth_deg"], 0.0)},
-                        material_for=lambda p: material_spec(p, draws, tex_by_id, assets), clutter=clutter)
+                                   "rotation_xyz_deg": (key_light_rotation(key["elevation_deg"], key["azimuth_deg"]) if look
+                                                        else (-key["elevation_deg"], key["azimuth_deg"], 0.0))},
+                        material_for=(lambda p: finish.get(p.id)) if look else (lambda p: material_spec(p, draws, tex_by_id, assets)),
+                        clutter=clutter)
         cam = scene["camera"]; W, H = cam["width"], cam["height"]
         if renderer is None or (renderer.width, renderer.height) != (W, H):
-            renderer = Renderer(CAMERA_PATH, W, H, int(cfg["rt_subframes"]))
+            renderer = Renderer(CAMERA_PATH, W, H, int(cfg["rt_subframes"]), linear=bool(look))
         entries, gate = [], None
         for v in views:
             if v["view_kind"] == "undrawable":
                 entries.append(v); continue
             h.set_camera(v["K"], v["T_world_cam"], W, H)
             out = renderer.render(h.label_by_path, extra_labels=h.clutter_by_path if ccfg else None)
+            if look:      # the camera's auto-exposure, on the linear image
+                out["rgb"], v["exposure"] = auto_expose(out["linear"], targets[v["view"]])
             ms, mt, mstats = seam_and_tack_masks(scene, seams_npz, parts, v["K"], v["T_world_cam"], W, H,
                                                  cfg["masks"]["seam_width_mm"], cfg["masks"]["tack_width_mm"],
                                                  occluders=clutter or None, surface=surf)
@@ -167,7 +184,7 @@ def main() -> int:
                                                             "sensor": {"profile": scene["noise_model"].get("profile"), "rule": "D16 deterministic validity; realisation via render.sensor.realise",
                                                                        "realisation_seed": int(scene["noise_model"]["seed"]) + int(v["view"])}},
                                       sensor_valid=sv, mask_clutter=out.get("mask_clutter")))
-        meta = {"render_id": rid, **({"base_render_id": base_rid} if (ccfg or scfg) else {}),
+        meta = {"render_id": rid, **({"base_render_id": base_rid} if layered else {}),
                 "scene_id": scene["scene_id"], "backend": {"name": "isaac_replicator", "kit": kit_ver},
                 "draws": draws, "twin_gate": gate,
                 "provenance": {"created_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "config_source": cfg["_source"]}}

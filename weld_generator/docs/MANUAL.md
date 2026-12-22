@@ -330,9 +330,15 @@ still show the table of 2026-09.
 Drivers and logs: `out/limits_regen_2026-12-17/`.
 
 **The full tier-2 render of 2026-12-22.** All 4200 scenes of `train_v1`, 10 views each, with
-`configs/render/lab_v2_surface_clutter.yaml`: the assembly stands on one of four lab tables
+`configs/render/lab_v3.yaml`: the assembly stands on one of four lab tables
 reconstructed from video (`out/surfaces/`), with 4 to 12 added clutter objects, at most two of the same (`clutter-0.2`),
-under a CC0 HDRI or a lab panorama. Before it, `scripts/tier2_preflight.py` ran every scene's
+under a CC0 HDRI or a lab panorama. Its `look:` block (`weldgen/render/look.py`, rule
+`look-0.1`) sets every view's exposure as the cell's D435 does (mean grey level 117.5 +- 3.9,
+measured on 355 of its frames), draws the metals from 65 CC0 surface sets
+(`scripts/fetch_metal_sets.py`, `out/metal_sets/`) with primer colours on primed parts, turns the
+key light so that it always comes from above, and traces reflections at every roughness. It changes
+colour only: cameras, tables and part depth are those of `lab_v2_surface_clutter.yaml`. Before and
+after, and every set on one part: `out/look_examples/`. Before the render, `scripts/tier2_preflight.py` ran every scene's
 draws without the renderer, and `scripts/tier2_audit.py` says afterwards which scene is missing,
 short of a view, or damaged. Driver, logs and `start.sh` / `stop.sh` / `status.sh`:
 `out/tier2_surface_clutter_2026-12-22/`.

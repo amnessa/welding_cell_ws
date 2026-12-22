@@ -523,6 +523,14 @@ Placement keeps view 0 a twin: no clutter hides, from the tier-1 camera, a point
 in a drawn view clutter may hide at most half of the visible primary seam, and the masks drop
 the hidden part (`masks.seam_points_hidden_by_clutter` per view in `view.json`).
 
+**The look option (render schema 1.3.0, 2026-12-22).** A config with a `look:` block
+(`configs/render/lab_v3.yaml`, rule `look-0.1`) changes colour only. `draws.look` names the rule and
+the metal library's hash; `draws.textures` then holds that library's set per part with `tile_mm`,
+`lightness`, on bare metal the drawn `roughness` and on a primed part its `primer`; every view
+carries `exposure`: the gain `ev` applied to the linear image before the tone curve, the mean grey
+level it aimed for and the one it reached, and the share of saturated pixels. The key light's
+`azimuth_deg` turns about the vertical in these renders (about the world's y axis in the earlier ones).
+
 **Drawn views and the retry stream (`view-retry-1`, 2026-12-17).** Views 1..N-1 are drawn
 in order from one stream, each until a primary seam is visible enough (`drawn_views` in the
 render config), at most `max_attempts` times. A view still not drawn then is drawn the same

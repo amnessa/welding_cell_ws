@@ -27,7 +27,7 @@ def labels_from_ids(ids: np.ndarray, id_to_label: dict, label_by_path: dict) -> 
 
 
 class Renderer:
-    def __init__(self, camera_path: str, width: int, height: int, rt_subframes: int = 16):
+    def __init__(self, camera_path: str, width: int, height: int, rt_subframes: int = 16, linear: bool = False):
         import omni.replicator.core as rep
         self.rep = rep
         self.width, self.height, self.rt_subframes = int(width), int(height), int(rt_subframes)
@@ -36,6 +36,8 @@ class Renderer:
         for n in ANNOTATORS:
             a = rep.AnnotatorRegistry.get_annotator(n, init_params={"colorize": False} if "segmentation" in n else None)
             a.attach(self.rp); self.ann[n] = a
+        if linear:                         # the image before the tone curve, for render/look.py
+            self.ann["HdrColor"] = rep.AnnotatorRegistry.get_annotator("HdrColor"); self.ann["HdrColor"].attach(self.rp)
 
     def render(self, label_by_path: dict, warmup_steps: int = 1, extra_labels: dict | None = None) -> dict:
         """Step until the frame is settled; return rgb, depth_mm, valid, mask_object, normals,
@@ -51,6 +53,8 @@ class Renderer:
         mask_object = labels_from_ids(np.asarray(seg["data"]), seg["info"]["idToLabels"], label_by_path)
         normals = np.asarray(self.ann["normals"].get_data(), dtype=np.float32)[..., :3]
         out = {"rgb": rgb, "depth_mm": d, "valid": valid, "mask_object": mask_object, "normals": normals}
+        if "HdrColor" in self.ann:
+            out["linear"] = np.asarray(self.ann["HdrColor"].get_data())[..., :3].astype(np.float32)
         if extra_labels is not None:
             out["mask_clutter"] = labels_from_ids(np.asarray(seg["data"]), seg["info"]["idToLabels"], extra_labels)
         return out

@@ -63,6 +63,7 @@ import numpy as np
 from scipy.spatial import ConvexHull
 
 from ..visibility import SURFACE_EPS_MM, visible_mask
+from .look import draw_finish
 from .materials import ALLOYS, recipe
 
 RULE = "clutter-0.1"
@@ -266,6 +267,11 @@ def _metal_shader(rng, mats: dict, render_assets: dict | None) -> tuple[dict, di
     pool = by_cond or render_assets["textures"]
     tex = pool[int(rng.integers(len(pool)))]
     jitter = _u(rng, mats.get("roughness_jitter", (1.0, 1.0)))
+    if mats.get("look"):              # the look option: the scene's metal library also serves the offcuts
+        spec, drawn = draw_finish(rng, mats["look"], render_assets, alloy, condition, jitter)
+        uv_rot = _u(rng, mats.get("uv_rotation_deg", (0.0, 0.0))); uv_off = [float(rng.uniform()), float(rng.uniform())]
+        rec.update(texture=drawn.pop("asset_id"), **drawn, uv_rotation_deg=uv_rot, uv_offset=uv_off)
+        return {"type": "recipe", "spec": spec, "uv_rotation_deg": uv_rot, "uv_offset": tuple(uv_off)}, rec
     uv_rot = _u(rng, mats.get("uv_rotation_deg", (0.0, 0.0)))
     uv_off = [float(rng.uniform()), float(rng.uniform())]
     spec = {**recipe(alloy, condition, tex, jitter), "assets_dir": render_assets["_dir"]}

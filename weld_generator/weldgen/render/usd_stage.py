@@ -85,9 +85,13 @@ def _textured_pbr(stage, path: str, rec: dict, assets_dir: str, uv_rotation_deg:
         t.CreateInput("scale", Sdf.ValueTypeNames.Float4).Set(Gf.Vec4f(*scale4)); t.CreateInput("bias", Sdf.ValueTypeNames.Float4).Set(Gf.Vec4f(*bias4))
         t.CreateOutput("rgb", Sdf.ValueTypeNames.Float3); t.CreateOutput("r", Sdf.ValueTypeNames.Float)
         return t
-    f0 = rec["f0"]; b = float(rec["albedo_blend"])
+    g = float(rec.get("lightness", 1.0)); f0 = [c * g for c in rec["f0"]]; b = float(rec["albedo_blend"])
     files = rec["files"]
-    if "color" in files:   # colour = f0 * ((1 - b) + b * map)   ->  scale = f0*b, bias = f0*(1-b)
+    if "color" in files and rec.get("tint"):   # a coat of its own colour: tint * ((1 - b) + b * map / its mean)
+        tint, mean = rec["tint"], rec["color_mean_linear"]
+        tc = tex("color", files["color"], "sRGB", [c * b / max(m, 1e-4) for c, m in zip(tint, mean)] + [1.0], [c * (1 - b) for c in tint] + [0.0])
+        sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).ConnectToSource(tc.ConnectableAPI(), "rgb")
+    elif "color" in files:   # colour = f0 * ((1 - b) + b * map)   ->  scale = f0*b, bias = f0*(1-b)
         tc = tex("color", files["color"], "sRGB", [c * b for c in f0] + [1.0], [c * (1 - b) for c in f0] + [0.0])
         sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).ConnectToSource(tc.ConnectableAPI(), "rgb")
     else:

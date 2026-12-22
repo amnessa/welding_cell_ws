@@ -35,6 +35,8 @@ RENDER_SCHEMA_VERSION = "1.0.0"
 RENDER_SCHEMA_VERSION_CLUTTER = "1.1.0"
 #: 1.2.0 (2026-12-18): `draws.surface` - the assembly stands on a reconstructed surface (render/surface.py)
 RENDER_SCHEMA_VERSION_SURFACE = "1.2.0"
+#: 1.3.0 (2026-12-22): `draws.look` and per view `exposure` - the look option (render/look.py)
+RENDER_SCHEMA_VERSION_LOOK = "1.3.0"
 VIEW_FILES = ("rgb.png", "depth.png", "depth_valid.png", "mask_seam.png", "mask_tack.png",
               "mask_object.png", "view.json")
 #: hashed per view, in this order; the optional ones only when the view has them
@@ -99,7 +101,8 @@ def write_render(scene_dir: Path, render_meta: dict, view_entries: list[dict], h
     """Write render.json + render.sha256; return the digest. Tier-1 files are not opened."""
     scene_dir = Path(scene_dir)
     digest = render_hash(view_entries, hashable_config)
-    version = (RENDER_SCHEMA_VERSION_SURFACE if "surface" in render_meta.get("draws", {})
+    version = (RENDER_SCHEMA_VERSION_LOOK if "look" in render_meta.get("draws", {})
+               else RENDER_SCHEMA_VERSION_SURFACE if "surface" in render_meta.get("draws", {})
                else RENDER_SCHEMA_VERSION_CLUTTER if "base_render_id" in render_meta else RENDER_SCHEMA_VERSION)
     doc = {"render_schema_version": version, **render_meta,
            "config": hashable_config, "views": view_entries}

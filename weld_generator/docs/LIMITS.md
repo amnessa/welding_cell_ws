@@ -213,6 +213,21 @@ right for the depth noise formula; it is not the K of a real frame.
 | The assembly on a reconstructed table (`surface-0.2`) | 15 mm of free table around it; no camera within 50 mm of an object of the table or 10 mm of bare table; objects of the table at most 40 mm high | ours |
 | What clutter may hide | nothing tier 1 sees in view 0; at most half of a drawn view's visible primary seam | ours (the twin gate needs the first) |
 
+### 3.9 The look of a render (`configs/render/lab_v3.yaml`, `render/look.py`, added 2026-12-22)
+
+| limit | value | source |
+|---|---|---|
+| mean grey level of a view | 117.5, sd 3.9, cut at 2 sd | measured: 355 colour frames of the cell's D435 with auto-exposure, 36 registration runs of 2026-12, all of one table; whole-frame mean |
+| tone curve | ACES fit (Narkowicz 2015) + sRGB | reproduces the renderer's own output to 1-2 levels |
+| metal surface sets | 65 (28 bare, 17 mill scale, 12 light rust, 8 coats) | ambientCG, CC0; heavy rust and peeling paint left out (user, 2026-09-11); ten more after rendering each on one part |
+| length of one repeat of the pattern | 400-1000 mm | ours |
+| lightness of the metal or coat | 0.85-1.15 | ours |
+| mean roughness, bare / oily | 0.25-0.55 / 0.15-0.35 | ours, by eye against the cell's real parts (satin, not mirror) |
+| primer colours and their shares | 6 colours | ours, after common shop primers; no source for the shares |
+| key light elevation | 30-70 deg, from above | the range is lab_v1's; until this rule its azimuth turned about the wrong axis and 52 % of the scenes were lit from below the table |
+
+White balance, sensor noise at high gain and lens effects of the real camera are not modelled.
+
 ## 4. Decisions of 2026-12-17, and what the code does now
 
 The user's decisions on §1. The code and the presets were changed first, with no stored scene

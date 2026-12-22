@@ -895,7 +895,7 @@ desktop). What was done and with which numbers: `thesis_notes.md` (entry of 2026
 What is still open from them:
 
 - [ ] **Render tier 2.** Running since 2026-12-22, all 4200 scenes from the start, on the four reconstructed
-  lab tables with clutter, 4 to 12 objects, at most two of the same (`configs/render/lab_v2_surface_clutter.yaml`; the professor agreed to the background
+  lab tables with clutter, 4 to 12 objects, at most two of the same, exposed as the D435 does and with 65 metal textures (`configs/render/lab_v3.yaml`; the professor agreed to the background
   and the clutter).
   - `bash weld_generator/out/tier2_surface_clutter_2026-12-22/status.sh` (progress), `stop.sh`, `start.sh` (resume).
   - Done when `render.done` is there: every scene has 10 of 10 views, passes the twin gate, and reads back whole

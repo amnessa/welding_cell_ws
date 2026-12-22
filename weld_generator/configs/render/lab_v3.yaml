@@ -1,0 +1,24 @@
+# The full tier-2 render: lab_v2_surface_clutter (reconstructed tables, 4-12 clutter objects) plus the
+# look option (render/look.py, rule look-0.1): the camera's auto-exposure, a larger metal library, the
+# key light from above. Cameras, tables, alloys and surface conditions are those of lab_v2_surface.
+extends: lab_v2_surface_clutter.yaml
+look:
+  rule: look-0.1
+  metal_sets_manifest: out/metal_sets/manifest.json   # path: excluded from render_id; its set_hash is included
+  exposure:                    # the cell's D435, measured: 355 colour frames of 36 registration runs (2026-12)
+    mean_level: 117.5          # mean 8-bit grey of the whole frame
+    std_level: 3.9             # its scatter from frame to frame
+  reflection_max_roughness: 1.0   # trace reflections at every roughness; the renderer's 0.3 left hard-edged white patches on satin metal
+  tile_mm: [400.0, 1000.0]     # length on the part of one repeat of the pattern
+  lightness: [0.85, 1.15]
+  roughness:                   # mean roughness of a bare surface (ours: satin to matt, as the cell's real parts look)
+    ground: [0.25, 0.55]
+    oily:   [0.15, 0.35]       # a film on it: glossier
+  pattern_contrast: {bare: 0.8, primed: 0.5}   # how much of a set's own light and dark shows around the metal's or primer's colour
+  primers:                     # ours, after common shop primers; no source gives their shares
+    light_grey: {srgb: [172, 175, 173], weight: 0.22}
+    grey:       {srgb: [128, 135, 138], weight: 0.22}
+    red_oxide:  {srgb: [112, 55, 45],   weight: 0.22}
+    beige:      {srgb: [200, 178, 138], weight: 0.12}
+    green_grey: {srgb: [124, 138, 124], weight: 0.12}
+    black:      {srgb: [38, 38, 42],    weight: 0.10}

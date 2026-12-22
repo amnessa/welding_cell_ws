@@ -32,9 +32,10 @@ import numpy as np  # noqa: E402
 
 from weldgen.geom import from_object  # noqa: E402
 from weldgen.render.clutter import place_clutter  # noqa: E402
-from weldgen.render.config import (base_config, load_backgrounds, load_clutter_assets, load_render_assets,  # noqa: E402
+from weldgen.render.config import (SURFACE_SEED_DROP, base_config, load_backgrounds, load_clutter_assets, load_render_assets,  # noqa: E402
                                    load_render_config, render_id)
 from weldgen.render.draws import draw_appearance, draw_views, primary_seams, render_rng, retry_rng  # noqa: E402
+from weldgen.render.look import load_metal_sets  # noqa: E402
 from weldgen.render.surface import load_surfaces, place_surface  # noqa: E402
 
 _G: dict = {}
@@ -45,11 +46,13 @@ def context(config: str) -> dict:
     cfg = load_render_config(config)
     bgs = load_backgrounds(cfg, ROOT); assets = load_render_assets(cfg, ROOT)
     ca = load_clutter_assets(cfg, ROOT); surfaces = load_surfaces(cfg, ROOT)
-    rid = render_id(cfg, bgs, assets, ca, surfaces); bcfg = base_config(cfg)
-    layered = bool(cfg.get("clutter") or cfg.get("surface"))
-    return {"cfg": cfg, "bgs": bgs, "assets": assets, "clutter_assets": ca, "surfaces": surfaces, "rid": rid, "bcfg": bcfg,
+    look = cfg.get("look"); sets = load_metal_sets(cfg, ROOT)
+    rid = render_id(cfg, bgs, assets, ca, surfaces, sets); bcfg = base_config(cfg)
+    layered = bool(cfg.get("clutter") or cfg.get("surface") or look)
+    return {"cfg": cfg, "bgs": bgs, "assets": assets, "clutter_assets": ca, "surfaces": surfaces, "metal_assets": sets if look else assets,
+            "metal_cfg": {**cfg["materials"], "look": look} if look else cfg["materials"], "rid": rid, "bcfg": bcfg,
             "base_rid": render_id(bcfg, bgs, assets) if layered else rid,
-            "surf_rid": render_id(base_config(cfg, ("clutter",)), bgs, assets, None, surfaces) if cfg.get("surface") else None}
+            "surf_rid": render_id(base_config(cfg, SURFACE_SEED_DROP), bgs, assets, None, surfaces) if cfg.get("surface") else None}
 
 
 def _init(config: str, clutter: bool):
@@ -75,7 +78,7 @@ def preflight(sd: str) -> dict:
             row["tried"] = rec["tried"]
     if cfg.get("clutter") and g["clutter"] and (surf is not None or not cfg.get("surface")):
         _, c = place_clutter(render_rng(sid, g["rid"]), cfg["clutter"], scene, parts, meshes, views, cloud, seams, g["clutter_assets"],
-                             g["assets"], cfg["materials"], free_at=surf.free_at if surf is not None else None)
+                             g["metal_assets"], g["metal_cfg"], free_at=surf.free_at if surf is not None else None)
         row["clutter"] = {"drawn": c["n_drawn"], "placed": len(c["placed"]), "kinds": [p["kind"] for p in c["placed"]],
                           "nearest_part_mm": min((p["footprint_distance_mm"] for p in c["placed"]), default=None),
                           "most_of_one": max(collections.Counter(p.get("asset_id", p["kind"]) for p in c["placed"]).values(), default=0),

@@ -32,6 +32,14 @@ from PIL import Image  # noqa: E402
 from weldgen.render.writer import _sha, verify_render  # noqa: E402
 
 
+def exposure_wrong(rgb: np.ndarray, view: dict, look: dict) -> str | None:
+    """A view whose stored image is not at the level its exposure aimed for, or aimed for one the rule cannot draw."""
+    e = look["exposure"]; t = view["exposure"]["target_level"]; m = float((rgb[..., :3] @ np.array([0.299, 0.587, 0.114])).mean())
+    if abs(t - e["mean_level"]) > 2.0 * e["std_level"] + 0.01:
+        return "exposure target outside the rule"
+    return "image not at its exposure target" if abs(m - t) > 1.5 else None
+
+
 def clutter_wrong(r: dict) -> str | None:
     """What the placed clutter breaks of its own config's rules: how many, how many of the same, how near a part."""
     c = r["config"].get("clutter"); placed = r["draws"].get("clutter", {}).get("placed", [])
@@ -79,6 +87,8 @@ def check(rid: str, n_views: int, quick: bool, sd: str) -> tuple[str, str]:
                 rgb = np.asarray(Image.open(d / "views" / str(v["view"]) / "rgb.png"))
                 if _sha(rgb) != v["rgb_sha256"]:
                     return sd, "rgb damaged"
+                if "look" in r["config"] and exposure_wrong(rgb, v, r["config"]["look"]):
+                    return sd, exposure_wrong(rgb, v, r["config"]["look"])
     except Exception as e:                                   # noqa: BLE001 - a file cut short by a power failure
         return sd, f"unreadable: {type(e).__name__}"
     return sd, "done"
