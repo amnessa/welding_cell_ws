@@ -331,7 +331,7 @@ Drivers and logs: `out/limits_regen_2026-12-17/`.
 
 **The full tier-2 render of 2026-12-22.** All 4200 scenes of `train_v1`, 10 views each, with
 `configs/render/lab_v2_surface_clutter.yaml`: the assembly stands on one of four lab tables
-reconstructed from video (`out/surfaces/`), with 4 to 8 added clutter objects (`clutter-0.2`),
+reconstructed from video (`out/surfaces/`), with 4 to 12 added clutter objects, at most two of the same (`clutter-0.2`),
 under a CC0 HDRI or a lab panorama. Before it, `scripts/tier2_preflight.py` ran every scene's
 draws without the renderer, and `scripts/tier2_audit.py` says afterwards which scene is missing,
 short of a view, or damaged. Driver, logs and `start.sh` / `stop.sh` / `status.sh`:

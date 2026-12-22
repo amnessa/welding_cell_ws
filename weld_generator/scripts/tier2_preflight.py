@@ -77,6 +77,8 @@ def preflight(sd: str) -> dict:
         _, c = place_clutter(render_rng(sid, g["rid"]), cfg["clutter"], scene, parts, meshes, views, cloud, seams, g["clutter_assets"],
                              g["assets"], cfg["materials"], free_at=surf.free_at if surf is not None else None)
         row["clutter"] = {"drawn": c["n_drawn"], "placed": len(c["placed"]), "kinds": [p["kind"] for p in c["placed"]],
+                          "nearest_part_mm": min((p["footprint_distance_mm"] for p in c["placed"]), default=None),
+                          "most_of_one": max(collections.Counter(p.get("asset_id", p["kind"]) for p in c["placed"]).values(), default=0),
                           "skipped": [[s["kind"], s["reason"]] for s in c["skipped"]]}
     row["seconds"] = round(time.time() - t0, 1)
     return row
@@ -94,10 +96,13 @@ def main() -> int:
     ap.add_argument("corpus"); ap.add_argument("--config", required=True); ap.add_argument("--out", required=True)
     ap.add_argument("--workers", type=int, default=12)
     ap.add_argument("--no-clutter", action="store_true", help="views and surface only")
+    ap.add_argument("--sample", type=int, default=0, help="only this many scenes, drawn at random (always the same ones)")
     ap.add_argument("--scenes", nargs="*", default=None, help="<joint type>/<scene id> (default: every emitted scene)")
     args = ap.parse_args()
     corpus = pathlib.Path(args.corpus); out = pathlib.Path(args.out); rid = context(args.config)["rid"]
     dirs = [corpus / s for s in args.scenes] if args.scenes else emitted(corpus)
+    if args.sample:
+        dirs = random.Random(1).sample(dirs, min(args.sample, len(dirs)))
     rows = {}
     if out.exists():
         rows = {r["scene"]: r for r in map(json.loads, out.read_text().splitlines()) if r["render_id"] == rid and "error" not in r}

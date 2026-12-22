@@ -42,7 +42,11 @@ after `max_attempts`. Now
 * an object that still finds no place is replaced by a newly drawn one, up to `replacements`
   times, so the drawn count is kept wherever the table has room (what was given up is recorded);
 * the whole footprint is checked against the table's own objects, every `PROBE_MM`; 0.1 checked
-  its corners, edge middles and centre, and a large plate could lie across a pen.
+  its corners, edge middles and centre, and a large plate could lie across a pen;
+* with `max_same`, at most that many of the same object lie in a scene: of one model, and of each
+  procedural kind (plate, pipe, box, magnet - their sizes differ, but they are the same thing to
+  look at) - and at least `count[0]` do: on a small table more objects are tried until they fit.
+  Without the key a model is not repeated and the procedural kinds are not counted.
 
 The `rule` of the config chooses; a `clutter-0.1` config draws exactly what it drew.
 
@@ -426,11 +430,25 @@ def place_clutter(rng, ccfg: dict, scene: dict, parts, meshes, views: list, clou
     spots, spot_dist = _spots(assembly, clearance, clearance + ring + 250.0) if v2 else (None, None)
     tries_left, slot = (int(ccfg.get("replacements", 4)) if v2 else 0), 0
     replacements = tries_left
-    while slot < n:
-        kind = kinds[int(rng.choice(len(kinds), p=w))]
-        obj = draw_object(rng, kind, ccfg, clutter_assets, render_assets, mats, used)
-        if kind == "model":
-            used.add(obj.record["asset_id"])
+    max_same = int(ccfg.get("max_same", 0)) if v2 else 0
+    same: dict = {}                   # max_same: how many of each object lie there already ...
+    gave_up: set = set()              # ... and the models that found no place in this scene
+    extra = 60 if max_same else 0     # objects tried beyond the drawn slots while fewer than count[0] lie there
+    while slot < n or (len(items) < int(ccfg["count"][0]) and extra > 0):
+        extra -= slot >= n
+        if max_same:
+            used = {a for a, c in same.items() if c >= max_same} | gave_up
+            models_left = any(a["asset_id"] not in used for a in (clutter_assets or {}).get("assets", []))
+            wk = np.array([wi if (models_left if k == "model" else same.get(k, 0) < max_same) else 0.0 for k, wi in zip(kinds, w)])
+            if wk.sum() <= 0.0:       # nothing left that may be added
+                break
+            kind = kinds[int(rng.choice(len(kinds), p=wk / wk.sum()))]
+            obj = draw_object(rng, kind, ccfg, clutter_assets, render_assets, mats, used)
+        else:
+            kind = kinds[int(rng.choice(len(kinds), p=w))]
+            obj = draw_object(rng, kind, ccfg, clutter_assets, render_assets, mats, used)
+            if kind == "model":
+                used.add(obj.record["asset_id"])
         radius = float(np.linalg.norm(obj.hull_rest[:, :2], axis=1).max())
         reach = clearance + ring + radius
         lo, hi = assembly.min(0) - reach, assembly.max(0) + reach
@@ -483,9 +501,13 @@ def place_clutter(rng, ccfg: dict, scene: dict, parts, meshes, views: list, clou
                            "attempts": attempt, "n_triangles": int(len(item.occluder_mesh.faces))}
             items.append(item)
             slot += 1; tries_left = replacements
+            what = obj.record["asset_id"] if kind == "model" else kind
+            same[what] = same.get(what, 0) + 1
             break
         else:
             rec["skipped"].append({"kind": kind, **obj.record, "reason": why})
+            if kind == "model":
+                gave_up.add(obj.record["asset_id"])
             if tries_left > 0:        # clutter-0.2: another object for the same slot
                 tries_left -= 1
             else:

@@ -209,7 +209,7 @@ right for the depth noise formula; it is not the K of a real frame.
 | Box offcut | side 30 to 120 mm, aspect 1 to 2, wall 2 to 6.3 mm and at most 1/8 of the short side, 40 to 220 mm long | ours; corner radius from EN 10219-2 Table 3 (1.6 to 2.4 T up to 6 mm, 2.0 to 3.0 T above) |
 | Welding magnet | 110 × 75 mm arrow outline (45, 90, 135° faces) scaled 0.7 to 1.3, 15 to 25 mm thick, red, blue or yellow | ours (shape of the common arrow magnet) |
 | Placement | 25 to 275 mm from the assembly's footprint, 5 mm apart, no camera within 50 mm | ours |
-| Placement on a reconstructed table (`clutter-0.2`, 2026-12-22) | on free table only, the whole footprint checked every 6 mm; an object that finds no place in 60 tries is replaced by another, up to 4 times | ours |
+| Placement on a reconstructed table (`clutter-0.2`, 2026-12-22) | on free table only, the whole footprint checked every 6 mm; an object that finds no place in 60 tries is replaced by another, up to 4 times; 4 to 12 objects, at most two of one model and of each metal kind | ours (the count and the limit: the user, 2026-12-22) |
 | The assembly on a reconstructed table (`surface-0.2`) | 15 mm of free table around it; no camera within 50 mm of an object of the table or 10 mm of bare table; objects of the table at most 40 mm high | ours |
 | What clutter may hide | nothing tier 1 sees in view 0; at most half of a drawn view's visible primary seam | ours (the twin gate needs the first) |
 

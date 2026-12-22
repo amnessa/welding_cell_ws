@@ -8,9 +8,10 @@ clutter:
   rule: clutter-0.2
   assets_manifest: out/clutter_assets/manifest.json   # path: excluded from render_id; its set_hash is included
   probability: 1.0
-  count: [4, 8]
+  count: [4, 12]             # objects per scene (the user, 2026-12-22)
+  max_same: 2                # at most two of the same: of one model, and of plates, pipes, boxes and magnets each
   kinds: {model: 0.6, offcut_plate: 0.14, offcut_pipe: 0.1, offcut_box: 0.08, magnet: 0.08}
-  clearance_mm: 25.0
+  clearance_mm: 25.0         # never touching a part: seen from above, at least this far from the whole assembly
   ring_mm: 250.0
   gap_mm: 5.0
   camera_margin_mm: 50.0

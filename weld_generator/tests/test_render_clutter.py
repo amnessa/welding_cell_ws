@@ -301,6 +301,37 @@ def test_an_object_never_stands_on_what_lies_on_the_table():
     assert n2 > n1 and n2 >= 20
 
 
+def _models(n=3):
+    """A small CC0 stand-in set: `n` boxes with one resting pose each."""
+    return {"assets": [{"asset_id": f"m{k}", "category": "tool", "license": "CC0", "dims_mm": [60, 30, 20],
+                        "poses": [{"probability": 1.0, "T": np.eye(4).tolist()}]} for k in range(n)]}
+
+
+def test_at_most_two_of_the_same_and_never_a_touch(monkeypatch):
+    """4 to 12 objects, at most two of one model and of each procedural kind, none nearer to the
+    assembly than the clearance - measured on the meshes that are rendered, not on the record."""
+    import collections
+
+    from weldgen.render import clutter as C
+    V, F = prism_mesh([[-30, -15], [30, -15], [30, 15], [-30, 15]], 20.0)
+    monkeypatch.setattr(C, "_model_groups", lambda ca, a: [{"vertices": V, "faces": F, "normals": None, "uv": None, "shader": {}}])
+    cfg = load_render_config(ROOT / "configs" / "render" / "lab_v1.yaml"); scene, _, prim, parts, cloud = _scene()
+    meshes = [p.mesh() for p in parts]; views = draw_views(render_rng(scene["scene_id"], "base"), cfg, scene, prim, parts, n_views=3)
+    assembly = hull2d(np.concatenate([m.vertices[:, :2] for m in meshes])); counts = []
+    cc = {**CLUTTER2, "count": [4, 12], "max_same": 2, "kinds": {"model": 0.6, "offcut_plate": 0.14, "offcut_pipe": 0.1, "offcut_box": 0.08, "magnet": 0.08}}
+    for k in range(12):
+        items, rec = place_clutter(render_rng("s", f"k{k}"), cc, scene, parts, meshes, views, cloud, prim, _models(), None, MATS)
+        c = collections.Counter(p.get("asset_id", p["kind"]) for p in rec["placed"]); counts.append(len(items))
+        assert max(c.values()) <= 2 and 4 <= len(items) <= 12
+        assert min(polygon_distance(hull2d(it.occluder_mesh.vertices[:, :2]), assembly) for it in items) >= 25.0 - 1e-6
+    assert max(counts) > 8 and len(set(counts)) > 3
+    # a table with little room still gets its four
+    small = lambda xy, margin=0.0: (np.abs(np.asarray(xy)[:, 0]) < 330.0 - margin) & (np.abs(np.asarray(xy)[:, 1]) < 230.0 - margin)   # noqa: E731
+    for k in range(4):
+        items, _ = place_clutter(render_rng("s", f"t{k}"), cc, scene, parts, meshes, views, cloud, prim, _models(), None, MATS, free_at=small)
+        assert len(items) >= 4
+
+
 def test_a_misspelled_kind_or_rule_is_an_error():
     with pytest.raises(ValueError, match="offcut_pip"):
         _place(clutter={**CLUTTER2, "kinds": {"offcut_pip": 1.0, "magnet": 1.0}})

@@ -6,7 +6,8 @@
 A scene is done when its `render.json` carries the config's render id, `views` holds every view of
 the config with every file named there present, `render.sha256` is the digest of what is stored
 (`writer.verify_render`: each view's hashed layers are read back and compared) and the twin gate
-passed. Everything else is listed by what is wrong with it. `--quick` leaves out reading the images
+passed; its clutter keeps the config's rules (how many, how many of the same, how far from the parts).
+Everything else is listed by what is wrong with it. `--quick` leaves out reading the images
 back (seconds instead of minutes). `--todo FILE` writes the scene folders still to render, one per
 line, strata interleaved, so that a part of the set is always a balanced one.
 Exit code 0 only when every scene is done.
@@ -31,6 +32,21 @@ from PIL import Image  # noqa: E402
 from weldgen.render.writer import _sha, verify_render  # noqa: E402
 
 
+def clutter_wrong(r: dict) -> str | None:
+    """What the placed clutter breaks of its own config's rules: how many, how many of the same, how near a part."""
+    c = r["config"].get("clutter"); placed = r["draws"].get("clutter", {}).get("placed", [])
+    if not c or not r["draws"]["clutter"].get("present"):
+        return None
+    if c.get("max_same"):
+        if not int(c["count"][0]) <= len(placed) <= int(c["count"][1]):
+            return f"clutter: {len(placed)} objects"
+        if max(collections.Counter(p.get("asset_id", p["kind"]) for p in placed).values()) > int(c["max_same"]):
+            return "clutter: too many of the same"
+    if any(p["footprint_distance_mm"] < float(c["clearance_mm"]) - 1e-6 for p in placed):
+        return "clutter: nearer to a part than the clearance"
+    return None
+
+
 def check(rid: str, n_views: int, quick: bool, sd: str) -> tuple[str, str]:
     """(scene folder, "done" or what is wrong)."""
     d = pathlib.Path(sd)
@@ -53,6 +69,8 @@ def check(rid: str, n_views: int, quick: bool, sd: str) -> tuple[str, str]:
                     return sd, f"file missing or empty: {f}"
         if not (r.get("twin_gate") or {}).get("pass"):
             return sd, "twin gate failed"
+        if clutter_wrong(r):
+            return sd, clutter_wrong(r)
         if not quick:
             ok, why = verify_render(d)
             if not ok:
