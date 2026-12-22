@@ -1,0 +1,27 @@
+test problems 150 of 655 kinds [ 7 93 50]
+flow.pt      passes  1 cand  32 | success 0.753 | single-candidate valid 0.227 | net ms med 5.1 | net+check ms med 40.2 p95 136.1 max 154.9 | length / APS 3 s: med 1.17 p90 1.43 | median candidates checked 10
+flow.pt      passes  2 cand  32 | success 0.900 | single-candidate valid 0.395 | net ms med 9.0 | net+check ms med 27.6 p95 119.8 max 131.8 | length / APS 3 s: med 1.00 p90 1.02 | median candidates checked 7
+flow.pt      passes  5 cand  32 | success 0.953 | single-candidate valid 0.378 | net ms med 18.9 | net+check ms med 36.9 p95 127.4 max 137.4 | length / APS 3 s: med 1.00 p90 1.02 | median candidates checked 6
+flow.pt      passes 10 cand  32 | success 0.993 | single-candidate valid 0.352 | net ms med 36.0 | net+check ms med 56.4 p95 119.1 max 163.8 | length / APS 3 s: med 1.00 p90 1.03 | median candidates checked 8
+flow.pt      passes  5 cand   1 | success 0.400 | single-candidate valid 0.400 | net ms med 17.5 | net+check ms med 20.7 p95 22.0 max 24.3 | length / APS 3 s: med 1.01 p90 1.09 | median candidates checked 1
+flow.pt      passes  5 cand 128 | success 0.987 | single-candidate valid nan | net ms med 25.2 | net+check ms med 63.3 p95 341.7 max 473.0 | length / APS 3 s: med 0.99 p90 1.01 | median candidates checked 13
+test problems 150 of 655 kinds [ 7 93 50]
+diff.pt      passes  5 cand  32 | success 0.993 | single-candidate valid 0.446 | net ms med 19.0 | net+check ms med 27.1 p95 70.3 max 137.6 | length / APS 3 s: med 1.01 p90 1.05 | median candidates checked 3
+diff.pt      passes 15 cand  32 | success 0.987 | single-candidate valid 0.371 | net ms med 54.9 | net+check ms med 70.9 p95 125.5 max 172.8 | length / APS 3 s: med 1.00 p90 1.03 | median candidates checked 6
+test problems 150 of 655 kinds [ 7 93 50]
+reg.pt       passes  1 cand   1 | success 0.260 | single-candidate valid 0.260 | net ms med 4.2 | net+check ms med 7.7 p95 9.0 max 10.8 | length / APS 3 s: med 1.06 p90 1.30 | median candidates checked 1
+test problems 150 of 655 kinds [ 7 93 50]
+flowsmall.pt passes  1 cand  32 | success 0.460 | single-candidate valid 0.181 | net ms med 4.5 | net+check ms med 115.4 p95 160.2 max 207.8 | length / APS 3 s: med 1.38 p90 1.98 | median candidates checked 32
+flowsmall.pt passes  2 cand  32 | success 0.487 | single-candidate valid 0.304 | net ms med 8.1 | net+check ms med 81.6 p95 129.7 max 137.1 | length / APS 3 s: med 1.01 p90 1.05 | median candidates checked 32
+flowsmall.pt passes  5 cand  32 | success 0.473 | single-candidate valid 0.305 | net ms med 18.2 | net+check ms med 87.4 p95 141.7 max 150.0 | length / APS 3 s: med 1.00 p90 1.07 | median candidates checked 32
+flowsmall.pt passes 10 cand  32 | success 0.453 | single-candidate valid 0.300 | net ms med 34.4 | net+check ms med 107.0 p95 154.9 max 165.4 | length / APS 3 s: med 1.00 p90 1.04 | median candidates checked 32
+flowsmall.pt passes  5 cand   1 | success 0.293 | single-candidate valid 0.293 | net ms med 18.2 | net+check ms med 21.4 p95 23.1 max 24.6 | length / APS 3 s: med 1.01 p90 1.04 | median candidates checked 1
+flowsmall.pt passes  5 cand 128 | success 0.507 | single-candidate valid nan | net ms med 26.5 | net+check ms med 301.5 p95 513.1 max 544.8 | length / APS 3 s: med 1.00 p90 1.05 | median candidates checked 128
+test problems 150 of 655 kinds [ 7 93 50]
+flow_oldlabels.pt passes  1 cand  32 | success 0.987 | single-candidate valid 0.531 | net ms med 4.8 | net+check ms med 13.2 p95 108.4 max 274.1 | length / APS 3 s: med 2.83 p90 4.25 | median candidates checked 1
+flow_oldlabels.pt passes  2 cand  32 | success 0.993 | single-candidate valid 0.837 | net ms med 8.1 | net+check ms med 12.3 p95 35.4 max 159.4 | length / APS 3 s: med 1.31 p90 1.55 | median candidates checked 1
+flow_oldlabels.pt passes  5 cand  32 | success 0.993 | single-candidate valid 0.779 | net ms med 18.0 | net+check ms med 22.9 p95 42.7 max 174.2 | length / APS 3 s: med 1.15 p90 1.39 | median candidates checked 1
+flow_oldlabels.pt passes 10 cand  32 | success 0.993 | single-candidate valid 0.738 | net ms med 34.8 | net+check ms med 39.9 p95 58.3 max 275.6 | length / APS 3 s: med 1.12 p90 1.27 | median candidates checked 1
+flow_oldlabels.pt passes  5 cand   1 | success 0.727 | single-candidate valid 0.727 | net ms med 17.6 | net+check ms med 21.8 p95 24.6 max 32.3 | length / APS 3 s: med 1.79 p90 2.99 | median candidates checked 1
+flow_oldlabels.pt passes  5 cand 128 | success 0.993 | single-candidate valid nan | net ms med 24.8 | net+check ms med 30.2 p95 49.9 max 686.0 | length / APS 3 s: med 1.09 p90 1.23 | median candidates checked 2
+problems 100 {'flow best of 32': 0.83, 'flow best of 256': 0.91} APS 0.5-3 s 1.0
