@@ -18,7 +18,7 @@ synthetic distribution — that is what makes the real set a test of the benchma
   550 frames, strictly held out, so the tier-1 → tier-2 → real ablation stays clean.
 - **Truth is constructed, never detected — from measured poses.** Each part is a weldgen
   primitive with its *measured* dimensions (calipers, not nominal); the lab pipeline
-  (`admittance_control`: D435i → SAM2 → FoundationPose → ICP-to-CAD) registers each part →
+  (`admittance_control`: D435 → SAM2 → FoundationPose → ICP-to-CAD) registers each part →
   `T_A`, `T_B`; a `scene.json` is built from those poses and the seam is the analytic
   intersection under the same D4 rule as every synthetic scene. The scan is then the
   **tier-3 twin** of a scene that also exists analytically (tier 1) and rendered in any
@@ -31,7 +31,7 @@ synthetic distribution — that is what makes the real set a test of the benchma
   steel texture is irrelevant to every method in the comparison. What DOES differ is the
   **sensor on metal** (active stereo drops out on specular steel, not on matte paint) —
   so the real set is metal, from the lab's inventory, and a flat-target session measures
-  the `d435i` constants at the same time (`d435i_measured` profile; never edit `d435i`).
+  the `d435` constants at the same time (`d435_measured` profile; never edit `d435`).
 - **Bare joints.** Masks are proposals on an unwelded joint. Parts are fixed by a single
   tack on the far side / underside, out of every planned view, by magnets, or by
   wedges + clamps. The fixture tack is recorded (`fixture: {tack: true, where}`) and is
@@ -126,7 +126,7 @@ kinematics + the calibrated extrinsic) is the view's twin camera. 110 × 5 = 550
 2. `scripts/plan_real_views.py`: per configuration, the 5 camera poses from the tier-1
    sampler → robot joint targets (through the existing IK / drawing pipeline).
 3. Fiducial board + pose-error measurement script (repeat scans, board offset).
-4. The `d435i_measured` flat-target session (three ranges) → new profile name.
+4. The `d435_measured` flat-target session (three ranges) → new profile name.
 5. **Pilot first:** 3 configurations end to end (one plate joint, one pipe on plate, one arc butt)
    through registration, scene construction, the twin gate against a tier-2 render of
    the same scene, and the seven methods — before the full order is cut.

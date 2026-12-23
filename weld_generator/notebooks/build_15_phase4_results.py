@@ -629,7 +629,7 @@ md(r"""
 
 `noise_scale` multiplies the derived stereo σ_z (0 = clean, 1 = the stored profile,
 2 = twice it), realised on the single view — noise on a cloud no sensor returns would be
-a condition without an interpretation. Small multiples per sensor profile (`d435i`,
+a condition without an interpretation. Small multiples per sensor profile (`d435`,
 `stereo_good`, `stereo_poor` differ in baseline/focal/subpixel), one line per method,
 the crease detector in colour.
 """)
@@ -639,7 +639,7 @@ n0 = cov[cov.condition == "single"].assign(ns=0.0)
 nn = DF[DF.chunk.str.startswith("noise")].assign(ns=lambda d: d.noise_scale)
 N = pd.concat([n0, nn]); N = N[N.method != "lit-modelreg"]
 fig, axes = plt.subplots(1, 3, figsize=(12, 3.2), sharey=True)
-for ax, prof in zip(axes, ["d435i", "stereo_good", "stereo_poor"]):
+for ax, prof in zip(axes, ["d435", "stereo_good", "stereo_poor"]):
     sub = N[N.sensor_profile == prof]
     g = sub.groupby(["method", "ns", "scene_id"]).f1.median().groupby(["method", "ns"]).median().unstack("ns")
     for m in METHODS:
@@ -654,14 +654,14 @@ fig.suptitle("F1 against sensor noise — the crease detector holds, the plane m
 plt.tight_layout(); plt.show()
 g = N.groupby(["method", "ns", "scene_id"]).f1.median().groupby(["method", "ns"]).median().unstack("ns")
 print("all profiles pooled:"); print(g.round(2).to_string())
-for prof in ["d435i", "stereo_good", "stereo_poor"]:
+for prof in ["d435", "stereo_good", "stereo_poor"]:
     gp = N[N.sensor_profile == prof].groupby(["method", "ns", "scene_id"]).f1.median().groupby(["method", "ns"]).median().unstack("ns")
     print(f"\n{prof}:"); print(gp.round(2).to_string())
 """)
 
 md(r"""
 **Reading it.** `lit-quadric` loses a quarter at the stored profile and nothing more at
-twice it (0,60 → 0,44 → 0,49 pooled; `stereo_good` 0,64 → 0,48 → 0,56, `d435i`
+twice it (0,60 → 0,44 → 0,49 pooled; `stereo_good` 0,64 → 0,48 → 0,56, `d435`
 0,59 → 0,42 → 0,49): a
 least-squares surface fit over thousands of points averages the sensor noise out, and the
 intersection inherits the averaged surfaces. Of the six detectors it is still the best at
@@ -670,7 +670,7 @@ not degrade at all (`lit-lobb` 0,24 → 0,27 → 0,31, `lit-regiongrow` 0,09 →
 pooled): the model's grazing-incidence dropout removes the rim points that feed their
 phantom creases, so the noise arm is, for them, a mild cleaning step — a sensor-model
 property worth stating, not a robustness claim. The plane
-methods go to zero at the stored profile on `d435i` and `stereo_poor` (pooled: RANSAC
+methods go to zero at the stored profile on `d435` and `stereo_poor` (pooled: RANSAC
 0,24 → 0,02 → 0,00, PPF 0,32 → 0,04 → 0,00) and keep about half on `stereo_good`
 (0,28 → 0,17, 0,34 → 0,14): RANSAC's inlier threshold and PPF's normal estimation are both tuned for
 CAD-clean clouds, and the derived σ_z of a real stereo sensor at these standoffs is

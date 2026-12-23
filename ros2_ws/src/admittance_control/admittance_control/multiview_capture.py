@@ -50,7 +50,7 @@ class PreprocessConfig:
     crop_margin_m: float = 0.03
     ground_offset_m: float = 0.002        # drop points less than this above the table plane
     voxel_m: float = 0.003
-    min_depth_m: float = 0.15             # D435i: nothing valid closer anyway
+    min_depth_m: float = 0.15             # D435: nothing valid closer anyway
     max_depth_m: float = 1.0
 
 

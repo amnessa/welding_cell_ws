@@ -186,7 +186,7 @@ zero spread — state that as a finding, since **method reproducibility is a pro
 generator can measure and the field does not report**.
 
 **Noise sweep as a table axis.** *"Zero noise'da her birinin başarısı, %5 noise'da, %10
-noise'da."* Report two ways: sensor profiles (`d435i` / `stereo_good` / `stereo_poor`) for
+noise'da."* Report two ways: sensor profiles (`d435` / `stereo_good` / `stereo_poor`) for
 physical realism, and a scalar multiplier on σ for a comparability axis readers can map onto
 other papers. Define the percentage explicitly — as a multiple of the derived σ_z, not as a
 fraction of range.

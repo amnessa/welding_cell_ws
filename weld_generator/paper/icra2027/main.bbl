@@ -116,6 +116,15 @@ A.~Geiger, P.~Lenz, and R.~Urtasun, ``Are we ready for autonomous driving? {The
   titanium and their alloys (beam welding excluded) -- quality levels for
   imperfections.'' International Organization for Standardization, 2023.
 
+\bibitem{en10219}
+{CEN}, ``{EN 10219-2:2019} cold formed welded steel structural hollow sections
+  -- part 2: Tolerances, dimensions and sectional properties.'' European
+  Committee for Standardization, 2019.
+
+\bibitem{en1993}
+{CEN}, ``{EN 1993-1-8:2005} eurocode 3: Design of steel structures -- part 1-8:
+  Design of joints.'' European Committee for Standardization, 2005.
+
 \bibitem{iso17659}
 {ISO}, ``{ISO 17659:2004} welding -- multilingual terms for welded joints with
   illustrations.'' International Organization for Standardization, 2004.

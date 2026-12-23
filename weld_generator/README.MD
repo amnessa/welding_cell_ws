@@ -9,11 +9,11 @@ Status (2026-09-21): **Phases 1–8 complete; the ICRA 2027 paper is submitted; 
 (real subset + release) is next.** Five plate joint types with the D4 accessibility rule,
 fixture, camera + visibility + analytic sensor noise (Phases 1–3); seven literature
 methods reimplemented from their papers, audited against them, and **run over the
-720-scene per-family corpus** — the plane-intersection mechanism scores zero on every
+840-scene per-family corpus** — the plane-intersection mechanism scores zero on every
 curved family, every method's headline is mostly its unpublished segmentation stage (the
 oracle ladder), the quadric-intersection method leads wherever its welding surfaces are
 given, and grooved butts defeat almost everyone (Phase 4, `notebooks/15_phase4_results.ipynb`,
-268 320 rows); the annotation study measured — **the label-noise floor of the literature's
+315 840 rows); the annotation study measured — **the label-noise floor of the literature's
 own protocol is 1,4 mm median lateral RMSE, 2,4× the ~0,6 mm those papers report** (Phase 5);
 Phase 6 in three parts (6a broke the axis-alignment shortcut, 6b added the curved families,
 non-planar primitives and ISO 9692-1 grooves, 6c the MPS rule and camera regimes); Phase 7
@@ -799,9 +799,11 @@ as occluders — each fixed with an exact Möller–Trumbore cast and the benchm
 before the paper's numbers were computed. Two independent exact implementations of one
 truth disagree only where one is wrong.
 
-**`train_v1`**: 12 strata × 300 scenes under base seed 3 000 000 (no seed shared with the
-benchmark), 10 views each = 36 000 frames, rendered twice (materials-1.0, then 1.1) at
-~0,1–1 s per frame; `verify-render` 3600/3600. The benchmark corpus stays held out.
+**`train_v1`**: 14 strata × 300 scenes under base seed 3 000 000 (no seed shared with the
+benchmark), 10 views each = 42 000 frames, rendered on four reconstructed lab tables with 4 to
+12 added objects per scene (2026-12-23, `docs/MANUAL.md` §7; the set of September was 12 strata,
+36 000 frames on bench photos). `scripts/fuse_views.py` fuses a scene's views into one labelled
+cloud. The benchmark corpus stays held out.
 Not done yet: the tier-1 vs tier-2 analysis notebook (`16_tier2.ipynb`), and any learned
 detector trained on the renders.
 
@@ -810,12 +812,12 @@ detector trained on the renders.
 ## Phase 9 and what remains
 
 Phase 9 is the real subset and the release (`notes/phase9_plan.md`): the lab's metal
-workpieces (1–3 mm sheet, pipe, RHS; 12 strata × 10 configurations × 5 views) scanned at registered poses through the lab's `admittance_control` pipeline (D435i → SAM2 →
+workpieces (1–3 mm sheet, pipe, RHS; 12 strata × 10 configurations × 5 views) scanned at registered poses through the lab's `admittance_control` pipeline (D435 → SAM2 →
 FoundationPose → ICP-to-CAD), with the seam truth *constructed* from the registered part
 poses under the same rule as everything else and the pose uncertainty stated rather than
 hidden; held-out geometry splits (D11); the generator on GitHub with all seeds and a
 frozen Zenodo release. Also open (`notes/dataset_plan.md` §10): determinism across numpy
-versions (pin for the release), the `d435i` profile constants against the real camera and
+versions (pin for the release), the `d435` profile constants against the real camera and
 the 10× sim-noise discrepancy in the ROS twin, the annotator's intra-rater repeat, the
 advisor's written no-welding scope, lap-overlap and tack-rule citations in hand, and the
 reply from the lit-quadric authors (asked 2026-09-09).

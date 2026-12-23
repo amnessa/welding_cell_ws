@@ -63,7 +63,7 @@ scene={
  "camera":{"model":"pinhole","K":[[674.0,0,640.0],[0,674.0,360.0],[0,0,1.0]],
            "width":1280,"height":720,"T_world_cam":I4,
            "standoff_mm":750.0,"elevation_deg":55.0},
- "noise_model":{"kind":"stereo_z2","profile":"d435i","subpixel_px":0.08,
+ "noise_model":{"kind":"stereo_z2","profile":"d435","subpixel_px":0.08,
                 "baseline_mm":50.0,"focal_px":674.0,"min_z_mm":280.0,
                 "lateral_sigma_px":0.8,"grazing_dropout_deg":75.0,"seed":8412337},
  "cloud":{"file":"cloud.npz","frame":"world","sampling_mode":"area_uniform",
@@ -80,7 +80,7 @@ def report(name, s, want_valid):
     return good
 
 print("\npositive cases (must VALIDATE):")
-allgood=[report("fixture-present scene, plain slabs, d435i", scene, True)]
+allgood=[report("fixture-present scene, plain slabs, d435", scene, True)]
 
 # Phase 1 style: no fixture, contact_mode free
 p1=json.loads(json.dumps(scene))
@@ -112,7 +112,7 @@ allgood += [
      lambda s: s["joint"].__setitem__("contact_mode","free")),
  neg("two fixtures in one scene",
      lambda s: s["objects"].append(obj("G","fixture",254,600.0,400.0,10.0))),
- neg("d435i below its 280 mm min-Z (D16)",
+ neg("d435 below its 280 mm min-Z (D16)",
      lambda s: s["camera"].__setitem__("standoff_mm",250.0)),
  neg("missing noise_model.profile (D16)",
      lambda s: s["noise_model"].pop("profile")),

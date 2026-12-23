@@ -69,7 +69,7 @@ class ExtrinsicCheck(Node):
         self.declare_parameter('radius_m', 0.0)         # 0 = anywhere; > 0 = only near the touched patch
         self.declare_parameter('search_m', 0.25)        # look for the table within +-this of the pen plane
         self.declare_parameter('band_m', 0.008)         # points kept around the table found
-        # D435i minimum depth: ~0.28 m at 1280x720 (the camera node's default), ~0.20 m
+        # D435 minimum depth: ~0.28 m at 1280x720 (the camera node's default), ~0.20 m
         # at 848x480. Closer, the depth is sparse and scattered (seen 2026-09-28).
         self.declare_parameter('min_range_m', 0.28)
         self.declare_parameter('out', str(PKG / 'notebooks' / 'extrinsic_check.json'))
@@ -124,7 +124,7 @@ class ExtrinsicCheck(Node):
         rng = float(np.linalg.norm(np.asarray(out['surface_centre_m']) - tv))
         if rng < float(self.get_parameter('min_range_m').value):
             response.success = False
-            response.message = (f'camera is {rng * 1000:.0f} mm from the table: below the D435i minimum depth '
+            response.message = (f'camera is {rng * 1000:.0f} mm from the table: below the D435 minimum depth '
                                 f"({float(self.get_parameter('min_range_m').value) * 1000:.0f} mm at 1280x720), "
                                 f'the depth there is scattered - move back to 300-500 mm and capture again')
             return response

@@ -144,8 +144,8 @@ def test_a_seam_is_not_subject_to_the_facing_test():
 
 @pytest.mark.parametrize("z,expect", [(300, 0.21), (500, 0.59), (1000, 2.37), (2000, 9.50)])
 def test_sigma_z_matches_the_published_table(z, expect):
-    """PARAMETERS.md §4.2, the `d435i` column. Derived, not tuned."""
-    prof = SENSOR_PROFILES["d435i"]
+    """PARAMETERS.md §4.2, the `d435` column. Derived, not tuned."""
+    prof = SENSOR_PROFILES["d435"]
     nm = {"subpixel_px": prof["subpixel_px"], "focal_px": prof["focal_px"],
           "baseline_mm": prof["baseline_mm"]}
     assert float(sigma_z_mm(z, nm)) == pytest.approx(expect, abs=0.01)
@@ -167,7 +167,7 @@ def test_noise_is_deterministic_in_its_seed_and_not_stored():
 
 
 def test_grazing_incidence_drops_out_and_head_on_does_not():
-    prof = SENSOR_PROFILES["d435i"]
+    prof = SENSOR_PROFILES["d435"]
     nm = {**prof, "lateral_sigma_px": 0.8, "grazing_dropout_deg": 75.0, "seed": 1}
     T = look_at(np.array([0.0, 0.0, 600.0]), np.zeros(3))
     p = np.zeros((2, 3))
@@ -178,7 +178,7 @@ def test_grazing_incidence_drops_out_and_head_on_does_not():
 
 
 def test_noise_grows_with_range_as_z_squared():
-    prof = SENSOR_PROFILES["d435i"]
+    prof = SENSOR_PROFILES["d435"]
     nm = {**prof, "lateral_sigma_px": 0.8, "grazing_dropout_deg": 75.0, "seed": 7}
     n = np.tile([0.0, 0.0, 1.0], (4000, 1))
     spread = []

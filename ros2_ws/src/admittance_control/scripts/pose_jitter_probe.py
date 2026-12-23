@@ -9,7 +9,7 @@ Listens to the refined pose (`/perception/icp/refined_pose`, camera frame) for
 orientation (deg), plus a line for the base-plate reading of it: at the seam this
 jitter enters the tack points directly. If it is millimetres, `save_object` should
 average N tracked poses instead of taking the last one (an easy fix in the ICP node),
-and the D435i's depth noise at the working distance is the cause to look at.
+and the D435's depth noise at the working distance is the cause to look at.
 """
 
 from __future__ import annotations

@@ -5,7 +5,7 @@
     # the camera looking straight down at the bare table, over the pen-touched patch
 
 Tare (realsense-viewer -> More -> Calibration -> Tare) asks for the true distance from the
-camera to a flat target. A tape measure gives it from the front glass, but the D435/D435i
+camera to a flat target. A tape measure gives it from the front glass, but the D435
 depth origin sits 4.2 mm behind the glass: a few mm wrong at 0.3-0.6 m is a 1 % depth-scale
 error (2026-10-02: after a Tare, the camera read the table +1.7 / +3.3 / +5.2 mm high at
 0.29 / 0.42 / 0.60 m - linear, 11 mm per metre).
@@ -20,7 +20,7 @@ the optical axis lands from the touched patch (the plane is exact there, extrapo
 elsewhere).
 
 The depth is to the colour optical frame's origin, which is what the extrinsic and so the
-whole pipeline use; the D435i's depth origin (the left imager) lies in the same plane,
+whole pipeline use; the D435's depth origin (the left imager) lies in the same plane,
 15 mm to the side, so the distance along the axis is the same to well under 0.5 mm.
 """
 

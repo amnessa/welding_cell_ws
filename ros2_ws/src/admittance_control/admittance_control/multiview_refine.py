@@ -56,7 +56,7 @@ from .multiview import _points_box_distance
 
 @dataclass
 class RefineConfig:
-    noise_m: float = 0.0015               # point-to-plane noise of one scene point (D435i, ~0.4 m)
+    noise_m: float = 0.0015               # point-to-plane noise of one scene point (D435, ~0.4 m)
     max_corr_m: float = 0.010
     min_corr_m: float = 0.003             # floor for the parallel-face rule
     # cap max_corr at half the smallest parallel-face gap between parts (D5 layer 1). OFF:

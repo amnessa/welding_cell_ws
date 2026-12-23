@@ -7,7 +7,7 @@ md(r"""
 # `self-footprint` — footprint projection and rolling ball, on the analytic benchmark
 
 The extractor in `Self_ideas/test1_ismail_hoca/weld_seam.py`, run through the Phase 4
-harness on the **tier-1 analytic corpus** (`out/bench_phase4`, 720 scenes, 12 strata). No
+harness on the **tier-1 analytic corpus** (`out/bench_phase4`, 840 scenes, 14 strata). No
 rendered data is read anywhere in this notebook. It is **not** one of the seven literature
 reimplementations (the paper's comparison is closed). It is a candidate for the project's
 own extractor, scored with the same metrics on the same strata, so its numbers can sit
@@ -66,7 +66,7 @@ def _fam(r):
     if isinstance(r.seam_family, str): return r.seam_family
     return "line_grooved" if (isinstance(r.prep, str) and r.prep != "square") else "line"
 FACTS["family"] = FACTS.apply(_fam, axis=1); FACTS["stratum"] = FACTS.joint_type + "/" + FACTS.family
-ORDER_STRATA = ["T/line", "T/circle", "T/ellipse", "T/saddle", "T/rounded_rect", "T/swept_path",
+ORDER_STRATA = ["T/line", "T/circle", "T/ellipse", "T/saddle", "T/rounded_rect", "T/rounded_rect_cut", "T/box_saddle", "T/swept_path",
                 "corner/line", "butt/line", "butt/line_grooved", "butt/arc_butt", "lap/line", "edge/line"]
 ONE = {s: f"../out/bench_phase4/{g.iloc[0].joint_type}/{g.iloc[0].scene_id}" for s, g in FACTS.groupby("stratum")}
 
@@ -147,7 +147,7 @@ plt.tight_layout(); plt.show()
 md(r"""
 ## Round 1 — one scene per stratum, run live
 
-The first scene of each of the 12 strata, both conditions, the headline `gap="wps"` arm,
+The first scene of each of the 14 strata, both conditions, the headline `gap="wps"` arm,
 two seeds each. The method draws no random number, so the two seeds must agree exactly;
 that is checked, not assumed.
 """)
@@ -171,9 +171,11 @@ print(t.round(2).to_string())
 md(r"""
 ## Round 2 — every scene of every stratum
 
-`scripts/run_self_footprint.py --workers 8` over all 720 scenes (resumable, one CSV per
+`scripts/run_self_footprint.py` over all 840 scenes (resumable, one CSV per
 scene under `out/self_footprint/scenes/`), both conditions, both gap arms, one seed (the
-method is deterministic, shown above). Scene-level medians per stratum.
+method is deterministic, shown above). Scene-level medians per stratum. The 420 scenes of the
+seven strata the generator kept in December carry their October rows (14 of them re-run on
+2026-12-23: identical); the 420 of the five rebuilt and two new strata were run on 2026-12-23.
 """)
 
 code(r"""
@@ -289,49 +291,62 @@ print(pl.assign(thin=pl.t_over_v < 3).groupby(["condition", "stratum", "thin"]).
 md(r"""
 ## Reading it
 
+**What changed since October.** The benchmark has 14 strata now: five were drawn again (T line, edge,
+grooved butt, tilted pipe, box on a plate) and two are new (a box profile cut at an angle on a plate,
+a box profile coped onto a pipe). The other seven score exactly as before. The large change is the
+**edge joint: 0.44 to 0.72 in full view and 0 to 0.34 in the single view.** October's edge plates were
+1 to 2 mm; they are now 1 to 12 mm, and the failure below was the thin plate's. The straight T and the
+tilted pipe fell in the single view (0.60 to 0.47, 0.53 to 0.46), the box on a plate rose there (0.42 to
+0.49), and all three barely moved in full view. The cause of the single-view changes was not examined.
+
 **Coverage.** Under the perfect multi-view condition, `self-footprint` reaches a median F1 of
-0.75–1.00 on 10 of the 12 strata (saddle 1.00, swept path 0.93, butt line 0.88), with precision
-at or above 0.85 everywhere except the arc butt (0.50) and the grooved butt. One camera roughly
-halves recall (precision stays at 1.00), as it does for every method: half of a ring and the
-far side of a plate are out of view.
+0.72 to 1.00 on 12 of the 14 strata (saddle 1.00, swept path 0.93, box on a pipe 0.90, square butt
+0.88); the arc butt stands at 0.67 and the grooved butt at 0. Precision is 0.78 or better except on
+those two. One camera roughly halves recall on most strata while precision stays at 1.00: half of a
+ring and the far side of a plate are out of view.
 
-**Path accuracy is its strength.** On matched seams it has the lowest median RMSE of all eight
-entries on 9 of the 12 strata in full view (all six T strata, butt line, arc butt, edge; 0.38–1.15
-mm); `lit-lobb` is lower on corner (0.45 vs 0.64) and lap (0.88 vs 0.90), `lit-modelreg` on the
-grooved butt.
-The mechanism explains it: step 6 slides footprint points until their distance to the other part
-equals the fit-up gap, so a root candidate is a measured point on the root edge itself, not an
-intersection of two fitted surfaces extrapolated to it.
+**The two new box strata suit it.** 0.83 on the cut profile and 0.90 on the box coped onto a pipe, where
+every method that detects a seam without the part's model stays at or below 0.76 and 0.71. The method
+asks only how far each part is from the other, so flat walls, rounded corners and a curved base are the
+same case to it.
 
-**Against the seven.** Its F1 is below the best of the seven on most strata (by 0.06–0.45, and by
-0.97 on the grooved butt) and ties
-or exceeds it on the saddle, the rounded rectangle (0.78 vs 0.75, full view) and the arc butt
-(0.94 vs 0.93, single view). The seven are scored at L0 with a truth-derived coarse stage each;
-this method gets a scan of part A alone and the WPS gap, nothing derived from the truth.
+**Path accuracy is its strength.** On matched seams it has the lowest median RMSE of the eight entries
+on 9 of the 14 strata in full view (the seven curved T strata 0.38 to 0.56 mm, square butt 0.91, arc
+butt 0.53). On the straight T it is level with three others (0.71 against 0.63 to 0.70); `lit-lobb` is
+lower on corner (0.45 vs 0.64), lap (0.88 vs 0.90) and edge (0.87 vs 1.70), `lit-modelreg` on the
+grooved butt. The mechanism explains it: step 6 slides footprint points until their distance to the
+other part equals the fit-up gap, so a root candidate is a measured point on the root edge itself, not
+an intersection of two fitted surfaces extrapolated to it.
+
+**Against the seven.** In full view its F1 is below the best of the seven on 12 strata, by 0.06 to 0.28
+and by 0.98 on the grooved butt; it is level on the saddle and just above on the box on a plate (0.78 vs
+0.77). On eight strata the best of the seven is `lit-modelreg`, which is given the model of the
+parts. Against the other six it leads on four: box on a plate, cut box, box on a pipe and
+saddle. In the single view it matches or just passes the best on the saddle, the box on a pipe and the
+arc butt (by at most 0.02) and is below on the rest. The seven are scored at L0 with a truth-derived coarse stage
+each; this method gets a scan of part A alone and the WPS gap.
 
 **Where it fails, and why.**
 * *Grooved butt: 0 in both views.* The stored seam is the centreline between the two top faces,
   which an ISO 9692-1 groove holds up to ~25 mm apart: no top-face point is within `g` of the
   other part, so there is no footprint there. What candidates exist come from the groove's root
-  faces, a groove depth below the truth (matched RMSE 4.7 mm).
+  faces, a groove depth below the truth (matched RMSE 4.5 mm).
 * *Arc butt, full view: precision 0.50.* The truth lists one centreline; the method also returns
-  the line on the opposite face of the strips (median 4.5 paths for 1 truth seam). In the single
-  view that face is out of sight and F1 is 0.94.
-* *Edge joints, single view: 0.* 55 of the 60 edge scenes have plates of 1–2 mm, under `3v`;
-  their edge faces are a few samples tall and the single view yields almost no root candidates.
-* *Lap joints on thin sheet.* The thickness split confirms the mechanism for laps only: F1 0.85
-  → 0.42 (full) and 0.57 → 0.11 (single) when `t_min < 3v`. Thin T and corner joints are not
-  hurt (0.84 and 0.89 for thin against 0.75 and 0.64 for thick, full view): their B surface
-  next to the root is a broad face, not an edge.
+  the line on the opposite face of the strips. In the single view that face is out of sight and F1 is
+  0.94.
+* *Thin plates next to the root.* On laps F1 falls from 0.85 to 0.42 (full) and 0.57 to 0.11
+  (single) when `t_min < 3v`; on edge joints from 0.80 to 0.52 and 0.40 to 0.17. In both, the B
+  surface next to the root is a plate's edge face, only a few samples tall. Thin T and corner joints are
+  not hurt (0.82 and 0.89 for thin against 0.75 and 0.64 for thick, full view): there it is a broad face.
 
 **The gap input is worth most where gaps are large.** With `gap = 0` (the CLI default), corner
-joints fall from 0.75 to 0.00 and square butts from 0.88 to 0.45 (single view: 0.51 to 0.00):
-the projection looks for a distance of zero that a gapped joint never reaches. The curved T
-strata, whose gaps stay at or below 1.2 mm, lose 0.01–0.16.
+joints fall from 0.75 to 0.00 and square butts from 0.88 to 0.45 (single view: 0.79 and 0.51, both to
+0.00): the projection looks for a distance of zero that a gapped joint never reaches. The curved T
+strata, whose gaps stay at or below 1.2 mm, lose 0.06 to 0.18.
 
 **Deterministic.** Zero seed spread on every scene-condition cell of the live round; one seed
-per cell in the full run. 16 of 2 880 rows are failures, scenes where the segmentation leaves
-part B empty or a cloud is near-empty in one condition; they score 0 and are counted.
+per cell in the full run. 10 of 3 360 rows are failures, all in the single view, where the
+segmentation leaves part B empty or a cloud is near-empty; they score 0 and are counted.
 """)
 
 nb["cells"] = C

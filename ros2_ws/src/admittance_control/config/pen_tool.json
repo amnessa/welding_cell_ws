@@ -24,7 +24,7 @@
     "  deg T it cleared the plates by only 1.1 mm, so square tees were unreachable.",
     "pen capsule: its end caps are round, so p1 sits one radius short of the tip and the cap",
     "  ends AT the tip; keep p1 = pen_tip_m - radius when either changes.",
-    "camera_body: the D435i as a box in tool0 from the bench (2026-09-22): centre ~9 cm along",
+    "camera_body: the D435 as a box in tool0 from the bench (2026-09-22): centre ~9 cm along",
     "  +y, 0 along x, body centre ~4.5 cm along z with the lens face at ~6 cm; 90 x 25 x 25 mm",
     "  plus margin, long axis along tool0 x. Correct it against the RViz markers.",
     "  2026-11-03: the camera with its L-shaped USB-C plug is 110 mm wide, the plug on the",

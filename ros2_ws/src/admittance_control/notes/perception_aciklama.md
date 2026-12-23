@@ -19,7 +19,7 @@ PPF ayrıntıları için: [docs/PPF.md](docs/PPF.md).
 ## İçindekiler
 
 1. [Genel bakış](#1-genel-bakış)
-2. [Kamera: Intel RealSense D435i](#2-kamera-intel-realsense-d435i)
+2. [Kamera: Intel RealSense D435](#2-kamera-intel-realsense-d435)
 3. [Laptop: kareyi yakalayıp göndermek](#3-laptop-kareyi-yakalayıp-göndermek)
 4. [CAD dosyaları](#4-cad-dosyaları)
 5. [Sunucu: veriyi almak](#5-sunucu-veriyi-almak)
@@ -41,7 +41,7 @@ PPF ayrıntıları için: [docs/PPF.md](docs/PPF.md).
 ```
 ┌──────────────────────── LAPTOP (robot tarafı, ROS 2) ────────────────────────┐
 │                                                                              │
-│  D435i ──▶ /camera/color/image_raw   (RGB)                                   │
+│  D435 ───▶ /camera/color/image_raw   (RGB)                                   │
 │        ──▶ /camera/depth/...         (depth)                                 │
 │                    │                                                         │
 │                    ▼                                                         │
@@ -95,9 +95,9 @@ adlarla içeriyor (bkz. [Bölüm 4](#4-cad-dosyaları)).
 
 ---
 
-## 2. Kamera: Intel RealSense D435i
+## 2. Kamera: Intel RealSense D435
 
-D435i bir **stereo derinlik kamerası**. İki kızılötesi kamera ve sahneye desen
+D435 bir **stereo derinlik kamerası**. İki kızılötesi kamera ve sahneye desen
 düşüren bir projektör ile derinlik ölçüyor. Ayrıca ayrı bir RGB kamerası var.
 "i" harfi dahili IMU anlamına geliyor. Bu hatta IMU kullanılmıyor.
 
@@ -234,7 +234,7 @@ Bu tablodan çıkan sonuçlar:
 2. `camera.json` → `K` (3×3) ve `depth_scale`.
 3. `rgb.png` → 720×1280×3 dizi. OpenCV BGR okur, RGB'ye çevrilir.
 4. `depth.png` → **metre**: `Z = ham × depth_scale / 1000`.
-5. Geçersiz derinlikler 0 yapılır: < 1 mm (sensör ölçememiş, D435i'de bu değer 0
+5. Geçersiz derinlikler 0 yapılır: < 1 mm (sensör ölçememiş, D435'te bu değer 0
    gelir) veya ≥ 3 m (`ZFAR`).
 6. RGB ve depth boyutları farklıysa istek reddedilir.
 
@@ -1046,7 +1046,7 @@ parametreler: [readme_perception.md](readme_perception.md).
       `/perception/fp/pose` ve `/perception/icp/refined_pose` üzerinde
       `pose_jitter_probe.py` çalıştır.
 - [ ] Süreleri adım adım ölç: SAM2, model başına PPF, FoundationPose.
-- [ ] D435i'nin en doğru ölçtüğü mesafeyi bul. Minimum mesafe ~28 cm, ama doğruluk
+- [ ] D435'in en doğru ölçtüğü mesafeyi bul. Minimum mesafe ~28 cm, ama doğruluk
       nerede en iyi? `PPF_TAU` (8 mm) buna göre ayarlanmalı.
 - [ ] İki aşamalı bakış: uzaktan tanı, en iyi mesafeye yaklaşıp pozu yeniden hesapla.
 - [ ] Parça yerine konduktan sonra pozu bir kez daha hesapla. Takipte biriken hata

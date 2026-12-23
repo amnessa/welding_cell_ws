@@ -9,7 +9,7 @@ Inside the devcontainer this folder is `/workspaces/welding_cell_ws/camera_calib
 
 | | |
 |---|---|
-| Model | **RealSense D435** (USB PID `0B07`). It is not a D435i (`0B3A`): no IMU. Comments in the workspace that say "D435i" are harmless, but do not enable gyro/accel streams. |
+| Model | **RealSense D435** (USB PID `0B07`). It is not a D435i (`0B3A`): no IMU, so do not enable gyro/accel streams. The workspace said "D435i" until 2026-12-23; the texts and the generator's sensor profile now say D435. |
 | Serial / ASIC serial | 022422070965 / 022523020453 |
 | Firmware | 5.17.3.10 |
 | Link | USB 3.2, 5 Gbit/s. Colour + depth + both IR at 1280x720 @ 30 ran with 0 dropped frames. |

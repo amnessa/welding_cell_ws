@@ -17,7 +17,7 @@ digraph pipeline {
   }
 
   // ---------------------------------------------------------------- kamera
-  CAM [fillcolor="#e8f1fb", color="#4a78a8", label=<<b>Kamera (D435i, robot bileğinde)</b><br/>RGB + derinlik, aynı pikseller<br/>K: kamera iç parametreleri>];
+  CAM [fillcolor="#e8f1fb", color="#4a78a8", label=<<b>Kamera (D435, robot bileğinde)</b><br/>RGB + derinlik, aynı pikseller<br/>K: kamera iç parametreleri>];
   OP  [shape=ellipse, fillcolor="#ffffff", style="filled,dashed", label="Operatör\n(parçanın üstüne tık)"];
 
   // ---------------------------------------------------------------- sunucu

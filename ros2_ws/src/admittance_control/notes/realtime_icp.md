@@ -8,7 +8,7 @@ Your goal is to create a continuous loop where the output of frame $N-1$ acts as
 
 This phase runs exactly *once* per object, essentially what you are doing now.
 
-1. **Sensor Input:** Capture RGB and Depth from the RealSense D435i.
+1. **Sensor Input:** Capture RGB and Depth from the RealSense D435.
 2. **Detection:** Run SAM-6D.
 3. **Extraction:** Use the static mask to crop the initial object points from the depth cloud.
 4. **Initial Pose:** Get the 6D pose estimate $T_0$ from SAM-6D.

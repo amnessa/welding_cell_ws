@@ -226,7 +226,7 @@ Cite A01, A05, A43, A02 (with A04) and A41 beside it. For the tack and accessibi
 - On the six curved strata, the median per-scene maximum residual is exactly 0.050 mm. That equals the mesh chord error (`max_chord_error_mm` 0.05). So "within 0.05 mm" mostly measures the tessellation, which deserves one sentence.
 
 **Sensor name:**
-- The form says the real camera is a D435i. `todo.md` says the camera is a D435 (`camera_calibration/README.md`), and the noise profile is named `d435i`.
+- The form says the real camera is a D435i. `todo.md` says the camera is a D435 (`camera_calibration/README.md`), and the noise profile is named `d435i` (renamed `d435` on 2026-12-23).
 
 ### Changed since the audits (from `todo.md`, desktop progress 17 to 21 December; not from the audits)
 

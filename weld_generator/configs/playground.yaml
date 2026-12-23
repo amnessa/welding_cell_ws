@@ -33,6 +33,6 @@ included_angle_deg: [60.0, 120.0]
 root_gap_mm: [0.0, 2.0]
 quality_mix: {C: 1.0}
 density_per_mm2: [0.14, 0.14]
-sensor_profiles: [d435i]
+sensor_profiles: [d435]
 linear_misalignment_mm: [0.0, 0.0]
 angular_misalignment_deg: [0.0, 0.0]

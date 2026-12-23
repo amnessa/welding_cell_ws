@@ -2,7 +2,7 @@
 
 Matching-based seeding plus sphere-tracing refinement (`../seam_finder.md`), implemented as
 a package with one module per stage and run on the **tier-1 analytic corpus**
-(`out/bench_phase4`, 720 scenes, 12 strata) through the Phase 4 harness
+(`out/bench_phase4`, 840 scenes, 14 strata) through the Phase 4 harness
 (`scripts/baselines/self_seamfind.py`, `scripts/run_self_seamfind.py`). No rendered data is
 used. Stage 0 of the plan (the synthetic scene generator) **is** the benchmark generator, so
 it is not re-implemented here; Stage 6 (rolling-ball spine) is not implemented yet.
@@ -74,13 +74,15 @@ radius; one deterministic harness run on the corpus.
 | no crease-free refit | 0.64 | 0.50 |
 | the plan as written (mutual NN, θ_r test, τ_vis 0.3) | 0.09 | 0.33 |
 
-## Full run (720 scenes, mean of the 12 stratum-median F1 @ 3 mm)
+## Full run (840 scenes, mean of the 14 stratum-median F1 @ 3 mm; 2026-12-23)
 
 | arm | full_exterior | single |
 |---|---|---|
-| default | **0.78** | **0.60** |
-| nocrease | 0.59 | 0.59 |
-| plan | 0.03 | 0.25 |
+| default | **0.81** | **0.62** |
+| nocrease | 0.62 | 0.61 |
+| plan | 0.03 | 0.27 |
+
+On the October benchmark (720 scenes, 12 strata, edge plates of 1 to 2 mm): 0.78 / 0.60, 0.59 / 0.59, 0.03 / 0.25.
 
 Per-stratum tables, the comparison with the seven literature methods and `self-footprint`, path
 RMSE, gap and angle errors: `notebooks/17_self_seamfind.ipynb`.

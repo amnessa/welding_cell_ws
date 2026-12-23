@@ -148,10 +148,10 @@ drawn within that level's limits, and the realised level is the worst of the thr
 \toprule
 Parameter & Range \\
 \midrule
-Thickness $t$ & U(1, 12) mm, the second part equal with $p=0.7$ (edge joints: U(1, 2) mm, ISO 9692-1) \\
+Thickness $t$ & U(1, 12) mm, the second part equal with $p=0.7$ (grooved butts: U(4, 20) mm, both parts equal) \\
 Length along the seam & U(80, 400) mm per part, offset up to $\pm0.4\min L$ \\
 Width across the seam & U(50, 250) mm (edge joints: equal widths with $p=0.35$, both long edges flush) \\
-Included angle $\alpha$ & U(60, 120)$^\circ$ for T and corner; 180$^\circ$ butt; 0 lap and edge \\
+Included angle $\alpha$ & U(70, 100)$^\circ$ for T (ISO 9692-1 row 3.1.1) and U(60, 120)$^\circ$ for corner (row 3.1.3); 180$^\circ$ butt; 0 lap and edge \\
 Lap overlap & U(0.15, 0.60) of the upper plate's width \\
 Root gap $g$ & U(0, min(ISO 5817 no.~617 limit, 2 mm)) for levels B--D; below D up to $\approx5.3$ mm \\
 Misalignments & $h$ by ISO 5817 no.~5071; $\beta$ by level; $\beta\le0.4^\circ$ on lap and edge \\
@@ -161,14 +161,22 @@ Quality target & B, C, D, below D with 25\,\% each \\
 \end{table}
 \TODO{Correct or state (weldset\_code\_review, P1--P2): parts interpenetrate on acute T
 (28\,\% of specs, median 1 mm) and on edge/lap with $\beta>0$; $h$ and $\beta$ are stored but
-not built on lap, edge and grooved butt; the quality level applies no.~617 to every type.}
+not built on lap, edge and grooved butt.}
+
+The quality level judges the root gap only where the standard gives a clause for it: no.~617 on T,
+corner and lap joints. On edge joints the same limit is used by analogy, and a butt joint's level has
+no gap term. A row of ISO 9692-1 is named on a scene only when the scene has that row's joint type,
+thickness, angle and gap. Every range that no standard gives, the plate thickness first among them, is
+a choice of this work; the source of each limit is listed with the generator, and a test holds the
+generator to that list.
+\SRC{weld\_generator/docs/LIMITS.md; weldgen/limits.py; tests/test\_limits.py.}
 
 \paragraph{Grooved butts.} Butt joints of thicker plates may carry an ISO 9692-1 groove,
-chosen from the rows that the thickness admits: single-bevel (row 1.9.1), single-V (rows 1.3
-and 1.5) and single-U (rows 1.6/2.6), with their bevel angle, root face, root gap and radius
-drawn within the row.
-\TODO{The row table (thickness windows, angles, root faces); the selection-thickness defect
-(P1 \#5).}
+chosen from the rows that the thickness admits: single-bevel (row 1.9.1) and single-V (rows 1.3
+and 1.5), with their bevel angle, root face and root gap drawn within the row, and a single-U
+whose dimensions follow no single row and are a choice of this work.
+\TODO{The row table (thickness windows, angles, root faces). The selection-thickness defect (P1 \#5)
+is fixed and the stratum regenerated (2026-12-17, LIMITS.md A11).}
 
 \paragraph{Anti-shortcut construction.} A method can score well on synthetic plates for the
 wrong reason. If every assembly were aligned with the world axes, a detector could find the seam
@@ -201,8 +209,9 @@ never seams: a face pair that involves the fixture is rejected.
 For curved joints the order is reversed once more. A seam family is a curve family with a
 condition under which two parts can realise it: the curve is drawn first and the parts are
 derived from it, so the seam is exact by construction and no surface intersection enters the
-label. Seven families are generated: a line, a circle, an ellipse, a saddle, a
-rounded rectangle, a swept path and an arc butt (Table~\ref{tab:ws_families}).
+label. Nine families are generated: a line, a circle, an ellipse, a saddle, a
+rounded rectangle, a rounded rectangle cut at an angle, a box saddle, a swept path and an arc butt
+(Table~\ref{tab:ws_families}).
 \begin{table}[htbp]
 \caption{Curved seam families (as coded).}
 \label{tab:ws_families}
@@ -212,9 +221,11 @@ rounded rectangle, a swept path and an arc butt (Table~\ref{tab:ws_families}).
 Family & Curve & Parts and draws \\
 \midrule
 circle & $\vect{c}_0+r(\cos\theta\,\hat{\vect{x}}+\sin\theta\,\hat{\vect{y}})$ & pipe of outer radius $r\sim$U(30, 80) on a plate \\
-ellipse & $\vect{c}_0+a\cos t\,\hat{\vect{u}}+b\sin t\,\hat{\vect{v}}$, $a=b/\cos\tau$ & pipe of radius $b\sim$U(30, 70) tilted by $\tau$, mitred by the plate \\
+ellipse & $\vect{c}_0+a\cos t\,\hat{\vect{u}}+b\sin t\,\hat{\vect{v}}$, $a=b/\cos\tau$ & pipe of radius $b\sim$U(30, 70) tilted by $\tau\sim$U(10, 30)$^\circ$, mitred by the plate \\
 saddle & intersection of two cylinders (Eq.~\ref{eq:ws_saddle}) & branch $r\sim$U(max(15, 0.3$R$), 0.7$R$) on a main pipe $R\sim$U(40, 80), tilt U(0, 30$^\circ$), offset $\pm0.4(R-r)$ \\
-rounded rectangle & four straight runs and four quarter arcs of radius $r_c$ & box section $w,h\sim$U(60, 160) mm, $r_c\sim$U(8, $0.25\min(w,h)$) \\
+rounded rectangle & four straight runs and four quarter arcs of radius $r_c$ & box section $w,h\sim$U(60, 160) mm, wall U(3, 8) mm, $r_c$ within EN~10219-2 Table~3 (1.6 to 3.0 times the wall) \\
+cut rounded rectangle & the same profile cut by a tilted plane & box section with sides of 40 to 160 mm, mitred by the plate at 10 to 30$^\circ$ \\
+box saddle & the profile's four sides and four corners carried onto a cylinder & box section coped onto a pipe $R\sim$U(40, 80), 0.4 to 0.7 of the pipe's diameter wide, at 60 to 90$^\circ$ to it \\
 swept path & a circular arc or a clamped cubic B-spline & curved stiffener of thickness U(4, 10), height U(50, 160) mm; the welds are the offsets at $\pm t/2$ \\
 arc butt & an arc of radius $R\sim$U(100, 400) & two flat plates whose edges are the offset arcs at $R\mp g/2$ \\
 \bottomrule
@@ -222,7 +233,7 @@ arc butt & an arc of radius $R\sim$U(100, 400) & two flat plates whose edges are
 \end{table}
 
 \figplaceholder{fig:ws_families}{One rendered scene per seam family (line, circle, ellipse, saddle,
-rounded rectangle, swept path, arc butt) with the analytic seam drawn on it}{The seam families of
+rounded rectangle, its cut form, box saddle, swept path, arc butt) with the analytic seam drawn on it}{The seam families of
 WeldSet.}
 
 The saddle is the curve where a branch of radius $r$, axis $\hat{\vect{a}}$, meets a main pipe
@@ -259,9 +270,9 @@ surfaces, under the same gate.
 clear a 50 mm bore locally, but the torch body cannot enter it, so bores narrower than
 80 mm are rejected as \emph{confined}; wider bores are inner fillets, weldable if the torch cone
 clears at 95\,\% of their points.
-\TODO{Corpus coverage differs from the draw (P2 \#9): the ellipse tilt is drawn
-U(10$^\circ$, 40$^\circ$) but the corpus holds 10.2--30.6$^\circ$, because a dihedral under
-about 59$^\circ$ fails the torch cone.}
+The tilted pipe and the cut box section stop at $30^\circ$ because there the acute side's fusion
+faces reach $60^\circ$, the least at which EN~1993-1-8 (4.3.2.1) gives a fillet weld, and about the
+least the torch cone clears.
 \SRC{weldgen/curves.py, d29.py, constructors.py, verify\_curved.py, scene\_curved.py;
 notes/patch\_phase6b.md (D33, D34).}
 
@@ -444,7 +455,7 @@ fraction $\varphi\sim$U(0.35, 1.45).
 \toprule
 Profile & baseline $b$ (mm) & focal length $f$ (px) & disparity noise $\sigma_d$ (px) & min.\ depth (mm) \\
 \midrule
-d435i & 50 & 674 & 0.08 & 280 \\
+d435 & 50 & 674 & 0.08 & 280 \\
 stereo\_good & 120 & 1100 & 0.05 & 200 \\
 stereo\_poor & 35 & 450 & 0.15 & 400 \\
 \bottomrule
@@ -478,7 +489,7 @@ depth from disparity, $z=fb/d_{\mathrm{px}}$, so a disparity error $\sigma_d$ gi
 \end{equation}
 with the depth term along the viewing ray $\hat{\vect{r}}$, a lateral term of 0.8 pixel along
 the image axes, $\epsilon_i\sim\mathcal{N}(0,1)$, and points dropped beyond $75^\circ$ of
-incidence or inside the minimum depth. For the d435i profile this gives 0.59 mm at 0.5 m and
+incidence or inside the minimum depth. For the d435 profile this gives 0.59 mm at 0.5 m and
 2.37 mm at 1 m. The benchmark scales $(\sigma_d,\sigma_\ell)$ by $k\in\{0,1,2\}$; at $k=0$ no noise is applied,
 and so no points are dropped either.
 
@@ -487,24 +498,30 @@ and so no points are dropped either.
 the exterior points, and the noisy cloud at $k=1$}{The sensor model.}
 
 \paragraph{Rendered tier.} The second tier renders scenes of the same generator in Isaac Sim
-(RGB, depth and seam, tack and object masks) with published material reflectances, real
-backgrounds and lighting. A twin gate ties the two tiers together: the rendered clean depth
+(RGB, depth and seam, tack, object and clutter masks) with published material reflectances. The
+parts stand on one of four laboratory tables, reconstructed to scale from video, under lighting from
+panoramas of workshops and of the laboratory, among 4 to 12 other objects, at most two of a kind,
+which never touch the parts. The training set has 4200 scenes, 300 per stratum, with ten views each,
+42\,000 frames. A released script (\texttt{fuse\_views.py}) fuses a scene's views into one labelled
+cloud from the stored camera poses. A twin gate ties the two tiers together: the rendered clean depth
 of the first view, back-projected, must land on the parts' surface meshes (99th-percentile
 residual under 0.25~mm) and agree with the analytic visibility (coverage $\ge0.90$, object identity
 $\ge0.98$). The gate also served as an independent check of the first tier: it found three
 ray-test defects in the analytic visibility (sampled containment stepping through thin tube
 walls, a mesh cache keyed before re-posing, and exit crossings counted as occluders), which
 were fixed and the benchmark regenerated before its results were computed.
-\TODO{State precisely (C\_weldset \S2.7): the rendered corpus is train\_v1 (3600 scenes $\times$
-10 views, its own seeds), not the benchmark corpus; one material reflectance (bronze) is
-interpolated; mask widths are nominal. Gate statistics per stratum: DESKTOP.}
+\TODO{State precisely (C\_weldset \S2.7): the rendered corpus is train\_v1 (its own seeds), not the
+benchmark corpus; one material reflectance (bronze) is
+interpolated; mask widths are nominal. In the scenes with the stereo\_poor profile (1026 of 4200) the
+rendered views stand closer than its 400~mm minimum depth in about 80\,\% of the cases, so the validity
+mask is empty on the parts there: say so, or redraw them. Gate statistics per stratum: DESKTOP.}
 \SRC{weldgen/camera.py, sampling.py, visibility.py, noise.py, weldgen/render/;
 PARAMETERS.md \S4; phase8\_plan.md.}
 
 % -------------------------------------------------------------------------------------
 \section{The Corpus and Its Strata}
 \label{sec:ws_corpus}
-The benchmark corpus has twelve strata of 60 scenes each: six T strata (a line and the five
+The benchmark corpus has fourteen strata of 60 scenes each: eight T strata (a line and the seven
 curved T families), three butt strata (square, grooved and arc), and the corner, lap and
 edge lines. Each stratum is built from one configuration over a fixed seed range, and the
 strata are reported separately. Table~\ref{tab:ws_strata} gives the ranges.
@@ -516,23 +533,27 @@ strata are reported separately. Table~\ref{tab:ws_strata} gives the ranges.
 \toprule
 Stratum & Geometry \\
 \midrule
-T/line & plates $t$ 1--12 mm, $\alpha$ 60--120$^\circ$, gap 0--5.3 mm; the stem turned in plane over its feasible range, outline on the stem \\
-corner/line & as T without the in-plane turn; outlines on both parts \\
+T/line & plates $t$ 1--12 mm, $\alpha$ 70--100$^\circ$, gap up to about 5 mm; the stem turned in plane over its feasible range, outline on the stem \\
+corner/line & as T without the in-plane turn, $\alpha$ 60--120$^\circ$; outlines on both parts \\
 butt/line (square) & $t$ 1--12 mm, $\alpha=180^\circ$, flush on one side when thicknesses differ \\
-butt/line (grooved) & $t$ 4--20 mm; single-bevel, single-V or single-U by ISO 9692-1 row \\
+butt/line (grooved) & $t$ 4--20 mm; single-bevel or single-V by ISO 9692-1 row, or a single-U \\
 butt/arc & arc radius 100--400 mm, gap 0.3--2.0 mm, plates $t$ 3--10 mm \\
 lap/line & $t$ 1--12 mm, overlap 15--60\,\% of the upper plate, $\beta\le0.4^\circ$ \\
-edge/line & $t$ 1--2 mm \\
+edge/line & $t$ 1--12 mm \\
 T/circle & pipe radius 30--80 mm, wall 3--8 mm, base plate 4--12 mm \\
-T/ellipse & pipe radius 30--70 mm, tilt drawn 10--40$^\circ$ (emitted 10--31$^\circ$) \\
+T/ellipse & pipe radius 30--70 mm, tilt 10--30$^\circ$ \\
 T/saddle & main pipe 40--80 mm, branch 0.3--0.7 of it (at least 15 mm), tilt 0--30$^\circ$ \\
-T/rounded rect & box section 60--160 mm, corner radius 8 mm up to a quarter of the short side \\
+T/rounded rect & box section 60--160 mm, wall 3--8 mm, corner radius by EN 10219-2 \\
+T/rounded rect cut & box section 40--160 mm, wall 3--8 mm, cut at 10--30$^\circ$ \\
+T/box saddle & main pipe radius 40--80 mm, box section 0.4--0.7 of its diameter wide, at 60--90$^\circ$ to it \\
 T/swept path & stiffener 4--10 mm thick, 50--160 mm high, span 120--300 mm \\
 \bottomrule
 \end{tabular}
 \end{table}
-\TODO{Corpus sizes and yields per stratum, the fixture twins (634: 274 plate + 360 curved) and
-train\_v1: DESKTOP; the final corpus is the visibility-fixed rebuild of 2026-09-12.}
+Each of the 840 scenes has a fixture twin with the same workpiece geometry, and the training set
+holds 4200 further scenes, 300 per stratum, from other seeds.
+\TODO{Yields per stratum: DESKTOP. Five strata were rebuilt and two added on 2026-12-17/19 after the
+audit of the limits; the other seven are the rebuild of 2026-09-12 with corrected labels.}
 \SRC{scripts/make\_bench6b.py; configs/; review C2 (ranges as coded).}
 
 % -------------------------------------------------------------------------------------

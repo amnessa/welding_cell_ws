@@ -162,7 +162,7 @@ Decisions already taken (dataset_plan.md Phase 8; discussion 2026-09-02):
    reserves both, D10: RGB stored, never benchmarked).
 3. **The sensor axis is shared across tiers by construction**: Replicator gives CLEAN
    depth; apply the existing D16 analytic stereo-noise model (`weldgen/noise.py`, the
-   named profiles d435i / stereo_good / stereo_poor) to the rendered depth. The
+   named profiles d435 / stereo_good / stereo_poor) to the rendered depth. The
    dot-pattern stereo simulation (render an IR pair, run a block matcher) is the optional
    high-fidelity upgrade, not the plan. Specular dropout and shadow holes: post-processing
    informed by rendered normals/materials.

@@ -61,9 +61,10 @@
         "2.3.0",
         "2.4.0",
         "2.4.1",
-        "2.5.0"
+        "2.5.0",
+        "2.6.0"
       ],
-      "description": "2.5.0 adds the seams[].parametric.kind members ellipse_arc and section_trace and the optional base_cut of a swept_slab (the box profile with a cut end; a minor bump, older scenes stay valid). 2.4.1 adds the optional seams[].iso_2553 (the ISO 2553 welding symbol of a weld seam; a patch bump, older scenes stay valid). 2.4.0 adds contact_mode \"line\" (a pipe resting on the fixture table); 2.3.0 scenes stay valid - a new enum member is a minor, backward-compatible bump."
+      "description": "2.6.0 names the lab camera's sensor profile d435 (it was d435i, now retired; the parameters are the same). 2.5.0 adds the seams[].parametric.kind members ellipse_arc and section_trace and the optional base_cut of a swept_slab (the box profile with a cut end; a minor bump, older scenes stay valid). 2.4.1 adds the optional seams[].iso_2553 (the ISO 2553 welding symbol of a weld seam; a patch bump, older scenes stay valid). 2.4.0 adds contact_mode \"line\" (a pipe resting on the fixture table); 2.3.0 scenes stay valid - a new enum member is a minor, backward-compatible bump."
     },
     "generator_version": {
       "type": "string",
@@ -1081,11 +1082,12 @@
         },
         "profile": {
           "enum": [
-            "d435i",
+            "d435",
             "stereo_good",
-            "stereo_poor"
+            "stereo_poor",
+            "d435i"
           ],
-          "description": "D16 \u2014 named sensor profile; the physical params below must agree with PARAMETERS.md 4.0."
+          "description": "D16 \u2014 named sensor profile; the physical params below must agree with PARAMETERS.md 4.0. `d435` was spelled `d435i` before 2.6.0 (same parameters); the old name is retired - valid, and written by nothing."
         },
         "subpixel_px": {
           "type": "number",
@@ -1381,7 +1383,10 @@
           "noise_model": {
             "properties": {
               "profile": {
-                "const": "d435i"
+                "enum": [
+                  "d435",
+                  "d435i"
+                ]
               }
             },
             "required": [

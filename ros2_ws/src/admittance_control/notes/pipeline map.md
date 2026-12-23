@@ -11,7 +11,7 @@ Her balon bir işlem, her ok o işlemin bir sonrakine taşıdığı veri.
 |---|---|---|---|
 | **CAD kütüphanesi** | Her parçanın üçgen ağı. Bir kez hazırlanıyor: yüzeyden örneklenen model bulutu (PPF için) ve parçanın kaynak ilkeli (plaka, dikiş hesabı için). | PLY mesh (mm) | model bulutları ~600×6 (CAD çerçevesi), CAD mesh, kaynak ilkeli |
 | **Kalibrasyon zinciri** | Kameranın gördüğü noktayı robotun anlayacağı yere taşıyan dönüşümleri ölçüyor. Sırasıyla: robot kinematiği, kalem ucu, masa düzlemi, kamera derinliği (Tare), el-göz dönmesi. Referans robotun kendisi, yani kalem ucunun dokunuşları. | kalem dokunuşları, robot eklem açıları | kinematik, el-göz dönüşümü, masa düzlemi, kalem ucu |
-| **Kamera** | Robotun bileğindeki D435i. Derinlik, renk görüntüsünün piksellerine hizalı. | sahne | RGB 720×1280×3, derinlik 720×1280 (mm), K 3×3 |
+| **Kamera** | Robotun bileğindeki D435. Derinlik, renk görüntüsünün piksellerine hizalı. | sahne | RGB 720×1280×3, derinlik 720×1280 (mm), K 3×3 |
 | **Operatör** | Parçanın üstüne tıklayarak hangi nesnenin kastedildiğini söylüyor. | – | tık (u, v) |
 | **SAM2: hangi pikseller?** | Tıkı içeren sürekli bölgenin maskesini çıkarıyor. Yalnızca RGB kullanıyor; negatif tık taşan yeri oyuyor. | RGB + tık | maske 720×1280 (0/1) |
 | **Maske → nokta bulutu** | Maske ⊙ derinlik; her pikseli K ile 3B'ye geri izdüşürüyor (`X = (u−cx)·Z/fx`, `Y = (v−cy)·Z/fy`). Kenarı aşındırıyor, normalleri hesaplıyor, seyreltiyor. | maske, derinlik, K | sahne bulutu N×6, N ≤ 2000: konum + normal, m, kamera çerçevesi |

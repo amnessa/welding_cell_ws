@@ -6,7 +6,7 @@ fixture, the 250 x 99 x 8 ear standing on it diagonally), the real tool model an
 real marking config. Claims: the camera frame looks where it should; the visibility test
 honours depth range, incidence and occlusion; the seam region is the strip either side
 of the joint, not the touching faces; and the plan for the T has 4 feasible views at
-0.40 m (never under the D435i's 0.28 m), sees BOTH faces of the ear, keeps every joint
+0.40 m (never under the D435's 0.28 m), sees BOTH faces of the ear, keeps every joint
 inside its limits and away from the wrist and elbow singularities, and connects the
 views and the way home with collision-free transits that end exactly at home.
 """
@@ -126,7 +126,7 @@ def test_plan_for_the_bench_t(plan, scene):
     for k, v in enumerate(plan.views):
         assert np.linalg.norm(v.T_cam[:3, 3] - plan.target_m) == pytest.approx(vcfg.distance_m)
         depth = (pts[v.seen] - v.T_cam[:3, 3]) @ v.T_cam[:3, 2]
-        assert depth.min() > vcfg.min_depth_m                 # never under the D435i minimum
+        assert depth.min() > vcfg.min_depth_m                 # never under the D435 minimum
         assert all(lo <= qk <= hi for qk, (lo, hi) in zip(v.q, JOINT_LIMITS))
         assert abs(np.sin(v.q[4])) >= sing and abs(np.sin(v.q[2])) >= sing
         assert v.clearance_m >= cfg.transit_clearance_m

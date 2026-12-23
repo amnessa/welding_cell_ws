@@ -46,7 +46,7 @@ Recorded so they are not re-litigated. Each was argued through; if one is reopen
 | D13 | D4 requires **both faces on `role: "workpiece"` objects**; part–fixture contact is rejected as `fixture_contact` | A plate standing on the fixture has two exterior faces, a 90° dihedral and an escaping bisector — it passes D4 on pure geometry and is *not* weldable. The rejection is not derivable from geometry, which makes it the most interesting class in the weldable-vs-interior metric (§8) |
 | D14 | Cloud stores the **noiseless** sample + noise params; the realization comes from a released `apply_noise()` | Same epistemic move as D8: the exact thing is truth, the corruption is a versioned convention. Frozen Zenodo release additionally materialises `xyz_noisy` for bit-comparability |
 | D15 | Determinism gate is a **content hash**, not byte-identical files | `np.savez` embeds zip timestamps, so byte-identity is unachievable; hashing canonical JSON + raw array bytes is the stronger property anyway |
-| D16 | The depth model is a **stereo-depth model with named sensor profiles**, not a D435i model | Parameterised by `(baseline, focal, subpixel)`, which the schema already does. `d435i` is one profile alongside `stereo_good` / `stereo_poor`. Makes sensor quality a benchmark axis and demotes the datasheet-verification item off the critical path |
+| D16 | The depth model is a **stereo-depth model with named sensor profiles**, not a D435 model | Parameterised by `(baseline, focal, subpixel)`, which the schema already does. `d435` is one profile alongside `stereo_good` / `stereo_poor`. Makes sensor quality a benchmark axis and demotes the datasheet-verification item off the critical path |
 | ~~D17~~ | ~~Procedural features (chamfers, holes, slots, notches, stiffeners)~~ — **WITHDRAWN 2026-08-15**. Parts are plain slabs through Phase 5; real geometric diversity arrives in **Phase 6** (curved parts, pipe-on-plate) and **Phase 9** (scanned workpieces) | Procedural features were decoration dressed as diversity — they would have let the D11 split *claim* held-out geometry while really holding out dimensions with cosmetic variation. Phase 6 and 9 are where varied geometry is the actual point. Recorded rather than erased so it is not re-proposed. **Consequence, stated honestly: through Phase 5 the D11 split is a held-out _dimensions_ split, and the docs say so** |
 | D18 | `joint.included_angle_deg` is a **sampled design parameter**, independent of `fit.angular_misalignment_deg` | A 70° T-joint is not a 90° T-joint with a 20° defect. β is a deviation from nominal with ISO 5817 tolerance limits; the included angle is the nominal itself, and ISO 9692-1 Tables 3–4 give it a citable range |
 | D19 | With `root_gap > 0` the seam is stored as the **nominal zero-gap intersection** of the extended faces; the root line is a derived field | At `g = 1,1 mm` the faces do not intersect, so "the seam" is a *choice* among root line / gap midline / nominal intersection. The ambiguity (~1 mm) is larger than the ~0,6 mm RMSE the literature reports. Nominal is chosen because it is continuous as `g → 0` and independent of which part is called A. **Publish the conversion between the three** — a systematic offset that may explain part of the disagreement across papers |
@@ -992,7 +992,7 @@ only the prose was bound to one product.
 
 | Profile | `b` | `f_px` | subpixel | min-Z | Role |
 |---|---|---|---|---|---|
-| `d435i` | 50 mm | 674 | 0,08 px | 280 mm | matches lab hardware; ties tier 1 to the Phase 9 real subset |
+| `d435` | 50 mm | 674 | 0,08 px | 280 mm | matches lab hardware; ties tier 1 to the Phase 9 real subset |
 | `stereo_good` | 120 mm | 1100 | 0,05 px | ~200 mm | a better sensor than yours |
 | `stereo_poor` | 35 mm | 450 | 0,15 px | ~400 mm | a worse one |
 
@@ -1001,7 +1001,7 @@ validity-window prediction sharpens: `spacing` and `σ_z` now move together as a
 sensor rather than being swept independently, so "radius-PCA has no valid radius on 1–2 mm sheet"
 becomes "…for any sensor in this class" — a stronger claim from the same experiment.
 
-And the datasheet-confirmation item stops gating the release. It now gates only the `d435i`
+And the datasheet-confirmation item stops gating the release. It now gates only the `d435`
 profile's claim to match your camera.
 
 **Deliberately include parameter combinations that break the baselines.** The `gap + spacing < R <
@@ -1441,7 +1441,7 @@ methods show zero spread — **state that as a finding**, because method reprodu
 property this generator can measure and the field does not report.
 
 **Noise sweep as a table axis.** *"Zero noise'da her birinin başarısı, %5 noise'da, %10
-noise'da."* Report two ways: sensor profiles (`d435i` / `stereo_good` / `stereo_poor`) for
+noise'da."* Report two ways: sensor profiles (`d435` / `stereo_good` / `stereo_poor`) for
 physical realism, and a scalar multiplier on σ as a comparability axis readers can map onto
 other papers. **Define the percentage explicitly** — a multiple of the derived σ_z, not a
 fraction of range.
@@ -1501,7 +1501,7 @@ number, not silently corrected for.
    `fixture_contact` false-positive rate separately — expect `lit-ransac` and `lit-ppf` (plane pairing) to emit a phantom candidate
    along every part–fixture contact, since the fixture is a large clean plane and plane pairing has
    no notion of `role`
-8. **Error vs. sensor profile (D16)** — `d435i` / `stereo_good` / `stereo_poor`, same seeds
+8. **Error vs. sensor profile (D16)** — `d435` / `stereo_good` / `stereo_poor`, same seeds
 9. **The D19 conversion table** — seam error under the root-line, gap-midline and nominal
    definitions, as a function of `g`. Small, cheap, and it sits in a definitional crack nobody has
    looked into
@@ -2401,11 +2401,11 @@ Materials must not move the ray cast: the clean-depth gate is re-run under every
 geometry) differ **only** in sensor realism. That pairing is what makes the tier-1 →
 tier-2 → real ablation clean, and it is why the schema is shared.
 
-**Not gating this phase:** the two D16 open items in §10 (measuring the `d435i` constants
+**Not gating this phase:** the two D16 open items in §10 (measuring the `d435` constants
 against the real camera; the 10× sim-noise discrepancy in the ROS twin's camera node).
 Tier 2 applies each scene's *stored* noise model as is; those items matter for the Phase 9
-claim that `d435i` matches the hardware. If measured constants differ, add a new profile
-name rather than editing `d435i`, because profile constants sit in the hashed config.
+claim that `d435` matches the hardware. If measured constants differ, add a new profile
+name rather than editing `d435`, because profile constants sit in the hashed config.
 
 #### The environment layer — no void, ever (decided 2026-09-11)
 
@@ -2507,7 +2507,7 @@ comparison stays exact. Parts are fixed by a hidden fixture tack, magnets or cla
 the joint stays bare.
 
 - [ ] Scan the metal workpieces at registered poses via the existing ICP pipeline
-      (`admittance_control`: D435i → SAM2 → FoundationPose → ICP-to-CAD) → the reality-check
+      (`admittance_control`: D435 → SAM2 → FoundationPose → ICP-to-CAD) → the reality-check
       subset. **Truth is constructed from the registered poses** (`scripts/label_real_scan.py`:
       measured dims + `T_A`, `T_B` → `scene.json` / `seams.npz` under the schema, the scan as a
       tier-3 `cloud.npz`), never annotated. Scanned parts carry saw kerf, edge break, warp and
@@ -2515,8 +2515,8 @@ the joint stays bare.
 - [ ] Document the pose-uncertainty of the real subset honestly — it is *not* exact truth, and
       saying so protects the synthetic claim: per scene the ICP residual, a repeatability re-scan,
       and on a subset a fiducial-board / jig bound, stored as `provenance.real.pose_uncertainty_mm`
-- [ ] Measure the `d435i` constants on a flat target at three ranges in the same sessions →
-      a `d435i_measured` profile (never edit `d435i`: profile constants sit in the hashed config)
+- [ ] Measure the `d435` constants on a flat target at three ranges in the same sessions →
+      a `d435_measured` profile (never edit `d435`: profile constants sit in the hashed config)
 - [ ] Views: 5 per configuration from the tier-1 camera sampler, executed as robot targets, the
       eye-in-hand kinematics giving each view's `T_world_cam`; the set is TEST-ONLY (never trained on)
 - [ ] Splits by held-out part geometry and joint configuration (D11). **State the scope**: a genuine
@@ -2590,8 +2590,8 @@ Opened by Phase 0, all deferred (details in `PARAMETERS.md` §7):
       (`b ≈ t`, one side) and Table 2 ref 2.1 (`b ≈ t/2`, both sides) for square preparation; edge
       joints are ref 1.1 "raised edges" at `t ≤ 2 mm`. Gap **scales with thickness** — update the
       sampler, it is not a flat range
-- [ ] Confirm the `d435i` profile's baseline / subpixel / min-Z against the real camera. Under D16
-      this no longer gates the release — only the claim that `d435i` matches your hardware. One
+- [ ] Confirm the `d435` profile's baseline / subpixel / min-Z against the real camera. Under D16
+      this no longer gates the release — only the claim that `d435` matches your hardware. One
       afternoon with a flat target at three ranges
 - [ ] **Resolve the 10× sim-noise discrepancy**: the twin's `realsense_sim_camera_node.py` defaults
       give σ(1 m) ≈ 25 mm; the derived model gives ≈ 2,4 mm. Deliberate pessimism for ICP threshold

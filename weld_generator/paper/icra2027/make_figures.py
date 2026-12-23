@@ -6,6 +6,9 @@ Reads out/phase4_batch/phase4_batch.csv.gz, out/bench_phase4/facts.csv, the corp
 out/annotation/annotation_scores.csv; writes paper/icra2027/figures/*.pdf, tables/*.tex and
 tables/numbers.tex (\\newcommand macros used in the text). Computations are the ones of
 notebooks/build_15_phase4_results.py: per-scene medians over seeds first, then medians.
+
+Since 2026-12-23 it draws the corpus regenerated in December (840 scenes, 14 strata). The
+version submitted to ICRA 2027 (September, 720 scenes, 12 strata) is frozen in submission/.
 """
 from __future__ import annotations
 import json, pathlib, sys
@@ -32,10 +35,11 @@ SHORT = {"lit-ransac": "ransac", "lit-regiongrow": "regiongrow", "lit-lobb": "lo
          "lit-pcaslice": "pcaslice", "lit-modelreg": "modelreg", "lit-quadric": "quadric"}
 PAPERTAG = {"lit-ransac": "M1", "lit-regiongrow": "M2", "lit-lobb": "M3", "lit-ppf": "M4", "lit-pcaslice": "M5", "lit-modelreg": "M6", "lit-quadric": "M7"}
 ORDER_JT = ["T", "corner", "butt", "lap", "edge"]
-ORDER_STRATA = ["T/line", "T/circle", "T/ellipse", "T/saddle", "T/rounded_rect", "T/swept_path",
-                "corner/line", "butt/line", "butt/line_grooved", "butt/arc_butt", "lap/line", "edge/line"]
+ORDER_STRATA = ["T/line", "T/circle", "T/ellipse", "T/saddle", "T/rounded_rect", "T/rounded_rect_cut",
+                "T/box_saddle", "T/swept_path", "corner/line", "butt/line", "butt/line_grooved", "butt/arc_butt", "lap/line", "edge/line"]
 STRATA_LABEL = {"T/line": "T line", "T/circle": "T pipe (circle)", "T/ellipse": "T pipe (cut)", "T/saddle": "T saddle",
-                "T/rounded_rect": "T rect. tube", "T/swept_path": "T swept stiffener", "corner/line": "corner",
+                "T/rounded_rect": "T rect. tube", "T/rounded_rect_cut": "T rect. tube (cut)",
+                "T/box_saddle": "T box on pipe", "T/swept_path": "T swept stiffener", "corner/line": "corner",
                 "butt/line": "butt square", "butt/line_grooved": "butt grooved", "butt/arc_butt": "butt arc",
                 "lap/line": "lap", "edge/line": "edge"}
 COLOR = dict(zip(METHODS, ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#4a3aa7"]))
@@ -77,21 +81,24 @@ def cov_table(view, col="f1"):
     s = scene_level(cov[cov.condition == view], col)
     return s.pivot_table(index="stratum", columns="method", values=col, aggfunc="median").reindex(ORDER_STRATA)[METHODS]
 T_full, T_single = cov_table("full_exterior"), cov_table("single")
-fig, axes = plt.subplots(1, 2, figsize=(FULLW, 2.3), gridspec_kw={"wspace": 0.55})
+fig, axes = plt.subplots(1, 2, figsize=(FULLW, 2.55), gridspec_kw={"wspace": 0.55})
 heat(T_full, axes[0], cbar=False); axes[0].set_title("(a) Task 1: full exterior scan", loc="left")
-heat(T_single, axes[1], ylabels=[""] * 12, cbar_label="median F1 @ 3 mm"); axes[1].set_title("(b) single view", loc="left")
+heat(T_single, axes[1], ylabels=[""] * len(ORDER_STRATA), cbar_label="median F1 @ 3 mm"); axes[1].set_title("(b) single view", loc="left")
 plt.savefig(FIG / "fig_coverage.pdf", bbox_inches="tight"); plt.close()
 num("ransacTline", T_full.loc["T/line", "lit-ransac"]); num("quadricTline", T_full.loc["T/line", "lit-quadric"])
 curved = [s for s in ORDER_STRATA if s.startswith("T/") and s != "T/line"]
 num("ransacCurvedMax", T_full.loc[curved, "lit-ransac"].max()); num("ppfCurvedMin", T_full.loc[curved, "lit-ppf"].min()); num("ppfCurvedMax", T_full.loc[curved, "lit-ppf"].max())
 num("quadricCurvedMean", T_full.loc[curved, "lit-quadric"].mean()); num("lobbCurvedMean", T_full.loc[curved, "lit-lobb"].mean())
 num("pcasliceCurvedMean", T_full.loc[curved, "lit-pcaslice"].mean()); num("regiongrowCurvedMean", T_full.loc[curved, "lit-regiongrow"].mean())
+num("ransacBoxSaddle", T_full.loc["T/box_saddle", "lit-ransac"])
+for k, st in (("Rect", "T/rounded_rect"), ("RectCut", "T/rounded_rect_cut")):
+    num(f"quadric{k}", T_full.loc[st, "lit-quadric"]); num(f"regiongrow{k}", T_full.loc[st, "lit-regiongrow"])
 num("groovedMax", T_full.loc["butt/line_grooved"].drop("lit-modelreg").max())
 num("nStrataNonzeroLobb", int((T_full["lit-lobb"] > 0.05).sum()), "{:d}")
 (TAB / "coverage_full.tex").write_text(T_full.rename(columns=PAPERTAG).rename(index=STRATA_LABEL).to_latex(float_format="%.2f", na_rep="--"))
 # --- mechanism reading (Sec. V.A): recall/precision splits, closed vs open curves, single-view gains, ISO 17659 split
 R_full, P_full = cov_table("full_exterior", "recall"), cov_table("full_exterior", "precision")
-closed = ["T/circle", "T/ellipse", "T/rounded_rect"]
+closed = ["T/circle", "T/ellipse", "T/rounded_rect", "T/rounded_rect_cut"]
 num("quadricCurvedRecallMin", R_full.loc[curved + ["butt/arc_butt"], "lit-quadric"].min())
 num("quadricRingFoneMin", T_full.loc[["T/circle", "T/ellipse", "T/saddle"], "lit-quadric"].min())
 num("quadricRectPrec", P_full.loc["T/rounded_rect", "lit-quadric"]); num("quadricArcPrec", P_full.loc["butt/arc_butt", "lit-quadric"])
@@ -114,7 +121,7 @@ def rung_table(chunk, col="f1"):
     d = DF[DF.chunk == chunk]
     if not len(d): return None
     return d.groupby(["stratum", "scene_id"])[col].median().groupby("stratum").median().reindex(ORDER_STRATA)
-closed = ["T/circle", "T/ellipse", "T/rounded_rect"]
+closed = ["T/circle", "T/ellipse", "T/rounded_rect", "T/rounded_rect_cut"]
 r = rung_table("pcaslice_whole_ring_full_exterior")
 if r is not None:
     num("pcasliceWholeClosedMax", r.loc[closed].max()); num("pcasliceClosedMin", T_full.loc[closed, "lit-pcaslice"].min())
@@ -161,7 +168,7 @@ num("modelregArc", T_full.loc["butt/arc_butt", "lit-modelreg"])
 
 # ------------------------------------------------------------------ 2. straight vs curved, per method (table)
 straight = T_full.loc["T/line"]; curv = T_full.loc[curved].mean()
-sc = pd.DataFrame({"T line": straight, "curved T (mean of 5)": curv}).T
+sc = pd.DataFrame({"T line": straight, f"curved T (mean of {len(curved)})": curv}).T
 sc.index.name = None; sc.columns.name = None
 (TAB / "straight_curved.tex").write_text(sc.rename(columns=PAPERTAG).to_latex(float_format="%.2f", na_rep="--"))
 
@@ -169,14 +176,14 @@ sc.index.name = None; sc.columns.name = None
 l0 = scene_level(cov[cov.condition == "full_exterior"], "f1").rename(columns={"f1": "L0"})
 l1 = scene_level(DF[DF.chunk.str.startswith("l1_")], "f1").rename(columns={"f1": "L1"})
 lad = l0.merge(l1, on=["method", "stratum", "joint_type", "scene_id"])
-# T is six families and pooling them hides the straight/curved split (user, 2026-09-15): split the row
+# T is eight families and pooling them hides the straight/curved split (user, 2026-09-15): split the row
 lad["row"] = np.where(lad.stratum == "T/line", "T straight", np.where(lad.joint_type == "T", "T curved", lad.joint_type))
 ORDER_ROWS = ["T straight", "T curved", "corner", "butt", "lap", "edge"]
 tbl = lad.groupby(["method", "row"])[["L0", "L1"]].median().unstack("row")
 LM = [m for m in METHODS if m != "lit-modelreg"]
 L0t, L1t = tbl["L0"][ORDER_ROWS].reindex(LM), tbl["L1"][ORDER_ROWS].reindex(LM)
 fig, axes = plt.subplots(1, 2, figsize=(FULLW, 1.7), gridspec_kw={"wspace": 0.35, "width_ratios": [1, 1]})
-heat(L0t.T, axes[0], xlabels=[PAPERTAG[m] for m in LM], ylabels=ORDER_ROWS, cbar=False); axes[0].set_title("(a) L0: with the paper's own coarse stage (oracle)", loc="left")
+heat(L0t.T, axes[0], xlabels=[PAPERTAG[m] for m in LM], ylabels=ORDER_ROWS, cbar=False); axes[0].set_title("(a) L0: own coarse stage supplied (oracle)", loc="left")
 heat(L1t.T, axes[1], xlabels=[PAPERTAG[m] for m in LM], ylabels=ORDER_ROWS, cbar_label="median F1"); axes[1].set_title("(b) L1: coarse stage withheld", loc="left")
 plt.savefig(FIG / "fig_ladder.pdf", bbox_inches="tight"); plt.close()
 pooled0 = lad.groupby("method").L0.median(); pooled1 = lad.groupby("method").L1.median()
@@ -192,20 +199,24 @@ n0 = cov[cov.condition == "single"].assign(ns=0.0)
 nn = DF[DF.chunk.str.startswith("noise")].assign(ns=lambda d: d.noise_scale)
 N = pd.concat([n0, nn]); N = N[N.method != "lit-modelreg"]
 fig, axes = plt.subplots(1, 3, figsize=(FULLW, 1.3), sharey=True, gridspec_kw={"wspace": 0.12})
-for ax, prof in zip(axes, ["d435i", "stereo_good", "stereo_poor"]):
+for ax, prof in zip(axes, ["d435", "stereo_good", "stereo_poor"]):
     sub = N[N.sensor_profile == prof]
     g = sub.groupby(["method", "ns", "scene_id"]).f1.median().groupby(["method", "ns"]).median().unstack("ns")
     for m in METHODS:
         if m not in g.index: continue
         emph = m in ("lit-quadric", "lit-lobb")
         ax.plot(g.columns, g.loc[m], marker="o", markersize=3, linewidth=1.6 if emph else 1.0, color=COLOR[m] if emph else GRAY, zorder=3 if emph else 2)
-        ax.text(g.columns[-1] + 0.06, g.loc[m].iloc[-1], PAPERTAG[m], fontsize=6.5, va="center", color=COLOR[m] if emph else INK2)
+    if not len(g): raise SystemExit(f"fig_noise: no rows for sensor profile {prof!r} (facts.csv: {sorted(FACTS.sensor_profile.unique())})")
+    ends = sorted((g.loc[m].iloc[-1], m) for m in METHODS if m in g.index); y = -1.0     # end labels, pushed apart where lines meet
+    for v, m in ends:
+        y = max(v, y + 0.085)
+        ax.text(g.columns[-1] + 0.06, y, PAPERTAG[m], fontsize=6.5, va="center", color=COLOR[m] if m in ("lit-quadric", "lit-lobb") else INK2)
     ax.set_title(prof.replace("_", " "), loc="left"); ax.set_xticks([0, 1, 2]); ax.set_xticklabels(["clean", "1$\\sigma$", "2$\\sigma$"]); ax.set_xlim(-0.15, 2.7); ax.set_ylim(-0.02, 1.02)
 axes[0].set_ylabel("median F1, single view")
 plt.savefig(FIG / "fig_noise.pdf", bbox_inches="tight"); plt.close()
 gN = N.groupby(["method", "ns", "scene_id"]).f1.median().groupby(["method", "ns"]).median().unstack("ns")
 for m in ("lit-quadric", "lit-lobb", "lit-ransac"):
-    if m in gN.index: num(f"noise{SHORT[m].capitalize()}Clean", gN.loc[m, 0.0]); num(f"noise{SHORT[m].capitalize()}Two", gN.loc[m, 2.0])
+    if m in gN.index: num(f"noise{SHORT[m].capitalize()}Clean", gN.loc[m, 0.0]); num(f"noise{SHORT[m].capitalize()}One", gN.loc[m, 1.0]); num(f"noise{SHORT[m].capitalize()}Two", gN.loc[m, 2.0])
 
 # ------------------------------------------------------------------ 5. Task 2 table
 t2 = DF[DF.chunk.str.startswith("task2")].copy()
@@ -235,8 +246,11 @@ if len(fx):
     num("fixtureQuadricDFone", fxt.loc["M7", "$\\Delta$F1"]); num("fixtureLobbExtra", fxt.loc["M3", "extra seams"], "{:.0f}")
 
 # ------------------------------------------------------------------ 7. cost table
+# `sec` of the strata rebuilt or added in December was measured on a loaded machine (notebook 15, sec. 10)
+DECEMBER = ["T/line", "T/ellipse", "T/rounded_rect", "T/rounded_rect_cut", "T/box_saddle", "butt/line_grooved", "edge/line"]
 cost = pd.concat([cov.assign(arm="L0"), DF[DF.chunk.str.startswith("l1_")].assign(arm="L1", condition="full_exterior")])
 cost = cost.assign(condition=cost.condition.str.replace("_", " "))
+cost = cost[~cost.stratum.isin(DECEMBER)]
 ct = cost.groupby(["method", "arm", "condition"]).sec.median().unstack(["arm", "condition"]).reindex(METHODS).rename(index=PAPERTAG)
 ct.columns.names = [None, None]; ct.index.name = None
 (TAB / "cost.tex").write_text(ct.to_latex(float_format="%.2f", na_rep="--", multicolumn_format="c"))
@@ -262,6 +276,11 @@ num("annTNominal", br[br.joint_type == "T"].rmse_nominal.median(), "{:.1f}"); nu
 
 # ------------------------------------------------------------------ 9. corpus numbers
 num("nScenes", int(FACTS.scene_id.nunique()), "{:d}"); num("nRows", int(len(DF)), "{:,d}"); num("nStrata", len(ORDER_STRATA), "{:d}")
+# a root gap above 1 mm is where the crease detector stops (notebook 15, sec. 9)
+STR = ["T/line", "corner/line", "butt/line", "butt/line_grooved", "lap/line", "edge/line"]
+lg = cov[(cov.condition == "full_exterior") & (cov.method == "lit-lobb") & cov.stratum.isin(STR)].groupby("scene_id").f1.median()
+gap = FACTS.set_index("scene_id").root_gap_mm.reindex(lg.index)
+num("nStraight", len(lg), "{:d}"); num("nWideGap", int((gap > 1.0).sum()), "{:d}"); num("lobbWideGap", lg[gap > 1.0].median()); num("lobbNarrowGap", lg[gap <= 1.0].median())
 num("nRansacSeeds", int(DF[DF.method == "lit-ransac"].seed.nunique()), "{:d}")
 (TAB / "numbers.tex").write_text("".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in NUMS.items()))
 print("figures:", sorted(p.name for p in FIG.glob("*.pdf"))); print("tables:", sorted(p.name for p in TAB.glob("*.tex")))

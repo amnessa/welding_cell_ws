@@ -8,7 +8,7 @@ md(r"""
 
 The method of `Self_ideas/test2_cagdas/seam_finder.md`, implemented as the package
 `Self_ideas/test2_cagdas/seamfind` (one module per stage) and run through the Phase 4 harness
-on the **tier-1 analytic corpus** (`out/bench_phase4`, 720 scenes, 12 strata). No rendered
+on the **tier-1 analytic corpus** (`out/bench_phase4`, 840 scenes, 14 strata). No rendered
 data is read. Like notebook 16 it is a candidate for the project's own extractor, not one of
 the paper's seven.
 
@@ -53,7 +53,7 @@ def _fam(r):
     if isinstance(r.seam_family, str): return r.seam_family
     return "line_grooved" if (isinstance(r.prep, str) and r.prep != "square") else "line"
 FACTS["family"] = FACTS.apply(_fam, axis=1); FACTS["stratum"] = FACTS.joint_type + "/" + FACTS.family
-ORDER_STRATA = ["T/line", "T/circle", "T/ellipse", "T/saddle", "T/rounded_rect", "T/swept_path",
+ORDER_STRATA = ["T/line", "T/circle", "T/ellipse", "T/saddle", "T/rounded_rect", "T/rounded_rect_cut", "T/box_saddle", "T/swept_path",
                 "corner/line", "butt/line", "butt/line_grooved", "butt/arc_butt", "lap/line", "edge/line"]
 ONE = {s: f"../out/bench_phase4/{g.iloc[0].joint_type}/{g.iloc[0].scene_id}" for s, g in FACTS.groupby("stratum")}
 
@@ -152,7 +152,8 @@ print(t.round(2).to_string())
 md(r"""
 ## Round 2 — every scene of every stratum, three arms
 
-`scripts/run_self_seamfind.py --workers 8` over all 720 scenes, both conditions, one seed:
+`scripts/run_self_seamfind.py` over all 840 scenes (the 420 kept scenes with their October rows,
+14 of them re-run on 2026-12-23: identical), both conditions, one seed:
 `default` (this package), `nocrease` (supporting planes from the walker's MLS fit only) and `plan`
 (the plan's settings where they differ: mutual NN, θ_r agreement test, τ_vis = 0.3, no refit).
 Scene-level medians per stratum.
@@ -229,7 +230,7 @@ def truth_dihedral(r):
 FACTS["dihedral_truth"] = [truth_dihedral(r) for r in FACTS.itertuples()]
 q = head[head.condition == "full_exterior"].merge(FACTS[["scene_id", "dihedral_truth"]], on="scene_id")
 q["gap_err"] = q.gap_est_med - q.root_gap_mm
-fil = q[q.stratum.isin(["T/line", "T/circle", "T/ellipse", "T/saddle", "T/rounded_rect", "T/swept_path", "corner/line"])].copy()
+fil = q[q.stratum.isin(["T/line", "T/circle", "T/ellipse", "T/saddle", "T/rounded_rect", "T/rounded_rect_cut", "T/box_saddle", "T/swept_path", "corner/line"])].copy()
 fil["ang_err"] = fil.dihedral_med - fil.dihedral_truth
 print("gap error (mm), per stratum:"); print(q.groupby("stratum").gap_err.describe(percentiles=[.5, .95])[["count", "mean", "50%", "95%"]].reindex(ORDER_STRATA).round(2).to_string())
 print("\nestimated - truth dihedral (deg), fillet strata:"); print(fil.groupby("stratum").ang_err.describe(percentiles=[.5, .95])[["count", "mean", "50%", "95%"]].round(1).to_string())
@@ -246,49 +247,64 @@ plt.tight_layout(); plt.show()
 md(r"""
 ## Reading it
 
-**The corpus-fitted pipeline is what works; the plan as written does not.** Over 720 scenes the
-`default` arm averages a stratum-median F1 of 0.78 (full view) and 0.60 (single view); the
-`plan` arm, the plan's own settings where they differ, scores 0.03 and 0.25. The gap is mostly
-seeding: mutual nearest neighbours leave one pair per 2–3 mm per side and the θ_r test drops the
-curved seams. The crease-free refit of the supporting planes is worth 0.19 in full view
-(`nocrease` 0.59) and nothing in single view, where the buried-face strips it removes are out of
-sight anyway.
+**What changed since October.** The benchmark has 14 strata now: five were drawn again (T line, edge,
+grooved butt, tilted pipe, box on a plate) and two are new (a box profile cut at an angle on a plate,
+a box profile coped onto a pipe). The other seven score exactly as before. The **edge joint** went from
+0.31 to 0.67 in full view, because its plates are now 1 to 12 mm where they were 1 to 2 mm. The box on a
+plate, drawn again with the corner radii of EN 10219-2, moved both ways: 0.80 to 0.74 in full view, 0.43
+to 0.56 in the single view. The other three moved by at most 0.01.
 
-**Coverage.** Full view: median F1 0.78–0.98 on the six T strata, 0.91 on corner, 0.88 on
-square butt. Single view: corner 0.99, arc butt 0.99, the T strata 0.43–0.69
+**The corpus-fitted pipeline is what works; the plan as written does not.** Over 840 scenes the
+`default` arm averages a stratum-median F1 of 0.81 (full view) and 0.62 (single view); the
+`plan` arm, the plan's own settings where they differ, scores 0.03 and 0.27. The difference is mostly
+seeding: mutual nearest neighbours leave one pair per 2 to 3 mm per side and the θ_r test drops the
+curved seams. The crease-free refit of the supporting planes is worth 0.19 in full view
+(`nocrease` 0.62) and 0.01 in single view, where the buried-face strips it removes are out of
+sight anyway. Four of the package's settings were tuned on a 12-scene smoke round of this benchmark;
+the two new strata were not in that round and score in line with the rest.
+
+**Coverage.** Full view: median F1 0.74 to 0.98 on the eight T strata, 0.91 on corner, 0.88 on
+square butt. Single view: corner 0.99, arc butt 0.99, the T strata 0.43 to 0.69
 (half of each ring is out of view, the same ceiling every method has).
 
-**Against the seven and `self-footprint`.** In full view within 0.02–0.15 of the best of the
-seven on 7 of the 12 strata, further behind on ellipse (0.22), arc butt (0.29), grooved butt
-(0.33) and edge (0.58); at or above it on the rounded rectangle (0.80 vs 0.75, full), and in single view
-on the saddle (0.69 vs 0.66), swept path (0.66 vs 0.63), arc butt (0.99 vs 0.93), lap (0.63 vs
-0.58) and edge (0.46 vs 0.43). It beats `self-footprint` on 11 of 12 strata in single view (ties at 0 on the grooved butt) and
-is the only one of the two that finds grooved butts at all (0.64 full view, through the
-coplanar pairing of Stage 3b). The seven are scored with a truth-derived coarse stage each;
-this method gets the part labels.
+**Against the seven: the single view is where it leads.** From one camera it is above the best of the
+seven on 8 of the 14 strata, by 0.02 to 0.05: saddle, box on a plate, cut box, box on a pipe, swept path,
+arc butt, lap and edge. On the straight T and the corner it is level (within 0.01). In full view it is
+above none: within 0.01 to 0.15 of the best on ten strata, and further behind on ellipse (0.23), edge
+(0.27), arc butt (0.29) and grooved butt (0.34). The best there is often `lit-modelreg`, which is given
+the model of the parts; against the other six it leads on cut box, box on a pipe, swept path and grooved
+butt. The seven are scored with a truth-derived coarse stage each; this method gets the part labels.
 
-**Path accuracy.** The lowest matched-path RMSE of all nine entries on 8 of the 12 strata in
-full view: all six T strata (0.25–0.42 mm), corner (0.26) and arc butt (0.43). Where it is not
-lowest: square butt (1.20 vs `self-footprint` 0.91), lap (1.20 vs `lit-lobb` 0.88), edge (2.35)
-and the grooved butt (5.1 mm - Stage 3b finds the top-face centreline but the root-face pairs
-still pull part of the path a groove depth down).
+**Against `self-footprint`.** It is ahead on 13 of the 14 strata in single view (both score 0 on the
+grooved butt) and is the only one of the two that finds grooved butts at all (0.63 full view, through
+the coplanar pairing of Stage 3b). In full view the two are closer: `self-footprint` is ahead on the
+ellipse, the saddle, the three box strata and edge, `self-seamfind` on the straight T, the pipe on a
+plate, the swept path, corner and grooved butt; the rest are level.
 
-**Joint angle: good. Gap: not yet.** The dihedral from the refitted planes is within 1.3° of the
-truth seams' (median) on five of the seven fillet strata, −7.6° on the saddle (the ring's
-dihedral varies by tens of degrees and the scene median smooths it differently) and +3.0° on
-corners. The gap estimate is biased upwards: median error +0.3 to +1.8 mm, 95th percentile up
+**Path accuracy.** The lowest matched-path RMSE of all nine entries on 10 of the 14 strata in
+full view: the eight T strata (0.20 to 0.42 mm), corner (0.26) and arc butt (0.43). Where it is not
+lowest: square butt (1.20 vs `self-footprint` 0.91), lap (1.20 vs `lit-lobb` 0.88), edge (2.37 vs
+`lit-lobb` 0.87) and the grooved butt (5.1 mm: Stage 3b finds the top-face centreline but the root-face
+pairs still pull part of the path a groove depth down).
+
+**Joint angle: good in the median, with a tail. Gap: not yet.** The dihedral from the refitted planes is
+within 2.3° of the truth seams' (median) on seven of the nine fillet strata, −7.6° on the saddle (the
+ring's dihedral varies by tens of degrees and the scene median smooths it differently) and +3.0° on
+corners. Single scenes can be far off: the 95th percentile is +26° on corner and +15° on the cut box. The
+gap estimate is biased upwards: median error +0.3 to +1.8 mm, 95th percentile up
 to 5.7 mm. The toe-to-toe distance is taken where the walkers stop, and on random samples a
 walker stalls (`d_prev − d < tol`) or meets its patch boundary before the true toe; a
 gap-specific estimate (e.g. the closest-pair distance between the refitted faces at the root)
 is the next step.
 
-**Where it fails.** Edge joints in full view (0.31): 55 of the 60 scenes have 1–2 mm plates,
-whose edge faces are one or two samples wide (the thin-sheet limit, `seamfind/README.md`).
-Grooved butts in single view (0): the single camera rarely sees both top faces of the groove.
-Lap joints keep false positives in full view (precision 0.76).
+**Where it fails.** Edge joints on thin plate: F1 0.42 up to 2 mm and 0.46 up to 4 mm against 0.80 above
+(full view), because the edge faces are a few samples wide (the thin-sheet limit, `seamfind/README.md`).
+Grooved butts in single view (0): the single camera rarely sees both top faces of the groove, and 32 of
+the 60 scenes return nothing. False positives in full view: arc butt (precision 0.50, the opposite face's
+line), box on a plate (0.69), saddle and lap (0.76).
 
-**Deterministic.** Zero seed spread on every scene-condition cell of the live round. Three
-single-view scenes see no point of part A at all; they return no seam and score 0.
+**Deterministic.** Zero seed spread on every scene-condition cell of the live round. In the single view
+51 of the 840 scenes return no seam (32 of them grooved butts) and score 0.
 """)
 
 nb["cells"] = C

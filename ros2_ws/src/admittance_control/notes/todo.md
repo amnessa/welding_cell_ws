@@ -870,7 +870,8 @@ measured gap pick the first tack.
     table first at 45° (2026-11-30, tool model; the check now skips such orientations).
 - [ ] **The remaining 3.5 mm belongs to the parts** (models, or depth on their surfaces):
   run one multi-view refinement on a metal part modelled from caliper measurements.
-- [ ] Thesis and notes say D435i; the camera is a D435 (`camera_calibration/README.md`).
+- [x] Thesis and notes said D435i; the camera is a D435 (`camera_calibration/README.md`). Corrected on
+  2026-12-23 in the thesis, the notes, the READMEs, the cell's comments and the generator.
 - [ ] Colour-to-depth mapping is 1.5 px off with the factory values; a full re-fit reaches
   0.6 px but needs our own alignment in place of `rs.align`. Not planned unless mask edges
   turn out to matter.
@@ -905,12 +906,22 @@ What is still open from them:
   - The set is 4200 scenes x 10 views = 42,000 frames; the generator's docs say so. The submitted paper's
     36,000 frames are the September set, and stay.
 - [x] **Fixture twins for every tier-1 scene** (2026-12-22): 840 of 840; 79 plate scenes had none.
-- [ ] **The paper's figures** (`paper/icra2027/make_figures.py`) still show the table of September.
-  The edge row and `lit-ppf` on the straight T changed; notebook 15's addendum lists what moved.
-- [ ] **The report:** name `fuse_views.py` and show one or two clutter examples.
-- [ ] **The two own extractors** (notebooks 16 and 17) are still scored on the old 720 scenes.
-- [ ] **Small decisions:** keep the profile name `d435i` (proposed in LIMITS.md section 7: renaming
-  changes every scene id); measure the small 4x4 board at the cell table with a caliper (it reads
+- [x] **The paper's figures** (2026-12-23): figures, tables and the sentences that quote them follow the
+  14-strata table, in the working copy `paper/icra2027/main.tex` (8 pages). `submission/` is what was sent, unchanged.
+  - [ ] Three sentences are wrong in the submitted version too: every method "under 4 s per scene" (the
+    registration takes about 5 s), "both curved butt strata" (there is one), and thickness ranges and root gaps
+    "from the standards" (most are ours, `docs/LIMITS.md`). Correct them at the camera-ready.
+- [x] **The report** (2026-12-23): `weld_generator/notes/WeldSet against public seam datasets - update 2026-12-23.html`
+  names `fuse_views.py`, shows two clutter scenes and lists the rows that changed.
+  - [ ] On the laptop: merge it into the report's HTML (`adep_cell_literature/reports/`, not in this repo).
+- [x] **The two own extractors** (2026-12-23): both scored on all 840 scenes, notebooks 16 and 17 re-run and their
+  readings rewritten. From one view the seam finder beats the best of the seven on 8 of the 14 strata.
+- [x] **The profile is named `d435`** (2026-12-23, schema 2.6.0). No scene id, render id or camera moved: the id
+  still hashes the old spelling (`weldgen/hashing.py`).
+- [ ] **`stereo_poor` renders inside its blind zone** (found 2026-12-23): its views start at 300 mm, the sensor at
+  400 mm, so 71 % of them have almost no valid depth on the parts (1026 of the 4200 scenes; `docs/MANUAL.md` section 7).
+  Decide: train without `depth_valid.png` on them, or fix the draw and render those scenes again.
+- [ ] **Small decision:** measure the small 4x4 board at the cell table with a caliper (it reads
   about 3 % short there and on the workshop bench).
 - [ ] **For the cell** (laptop): `scan_primitives.DRAW_RANGES` has no rows for the three box-profile
   strata (`weldgen/limits.py` has them); the cell must read a swept band's cut end (schema 2.5.0)
@@ -922,7 +933,7 @@ What is still open from them:
 - **Phase 9 real subset** (the metal arrived 2026-10-27; build plan
   `weld_generator/notes/phase9_real_set_plan.md`, everything cut by hand since 2026-11-05, a
   Turkish cut list beside it): `label_real_scan.py`, the view planner (`multiview.py` can
-  serve), a fiducial-board pose bound, `d435i_measured` (README §16), a 3-configuration pilot.
+  serve), a fiducial-board pose bound, `d435_measured` (README §16), a 3-configuration pilot.
   - 2026-11-09: the pipes and box profiles are cut, as 15 two-role parts ("As cut" in the
     plan). E101 is mitred at 45°, a flagged extension. The sheet parts wait for
     `export_templates.py`.

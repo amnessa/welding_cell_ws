@@ -157,11 +157,11 @@ What the two hollow-section standards say about these draws is in §5.
 | Framing fraction, aim jitter | 0.35 to 1.45, 0.15 | ours |
 | Point density | 0.25 to 4 points/mm² | ours |
 | Smallest visible fraction kept | 0.1 | ours |
-| `d435i` profile | baseline 50 mm, 674 px, 0.08 px, min-Z 280 mm | ds (Intel D435), not checked on the camera |
+| `d435` profile | baseline 50 mm, 674 px, 0.08 px, min-Z 280 mm | ds (Intel D435), not checked on the camera |
 | `stereo_good`, `stereo_poor` | 120 mm / 1100 px / 0.05 px / 200 mm; 35 / 450 / 0.15 / 400 | ours |
 | Lateral blur, grazing dropout | 0.8 px, 75° | ours |
 
-On the `d435i` row: the lab camera is a D435, and the cell's frames are depth aligned to the
+On the `d435` row: the lab camera is a D435, and the cell's frames are depth aligned to the
 colour image. Fitted from a capture of 2026-12-16, their focal length is 919.5 px (horizontal
 field 69.7°), against the profile's 674 px (the depth imager's 87°). The profile's 674 px is
 right for the depth noise formula; it is not the K of a real frame.
@@ -357,13 +357,17 @@ profile (2026-12-17) is drawn at 10 to 30° from the start, so it has neither pr
 
 ## 6. The camera: D435, not D435i
 
-The profile `d435i` holds for the D435 unchanged. Intel's datasheet (D400 series, document
+The profile was named `d435i` until 2026-12-23 and holds for the D435 unchanged. Intel's datasheet (D400 series, document
 337029-017, Table 3-49) gives the two cameras in ONE column: depth module D430, baseline 50 mm,
 depth field of view 87° × 58° at 16:9, colour field of view 69° × 42°; Table 4-12 gives the
 minimum range at 1280 × 720 as 280 mm for the D430 family. The D435i adds an inertial unit
 and nothing else. So the profile's four numbers (50 mm, 674 px, 0.08 px, 280 mm) are the
-D435's, and tier 1 and tier 2 are not affected. What is wrong is the NAME, in the profile key,
-in every `scene.json` and in the texts. Two things remain as they were
+D435's, and tier 1 and tier 2 are not affected. Only the NAME was wrong. Since 2026-12-23 it is
+`d435` in the profile key, the presets, the schema (2.6.0), every stored scene of
+`bench_phase4`, `bench_phase4_fx` and `train_v1`, and the texts. The ids did not move:
+`config_id` still hashes the old spelling (`weldgen.hashing.PROFILE_ID_NAMES`). Retired corpora
+(`out/*_pre_limits`, the September renders) keep the old name, which the schema still accepts.
+Two things remain as they were
 before the name was noticed: the sub-pixel value 0.08 is not on the datasheet (it is the
 usual figure of Intel's tuning paper) and has not been measured on the lab camera; and a real
 frame's K is the colour camera's (919.5 px), not the profile's (§3.5).
@@ -379,15 +383,13 @@ Left:
 
 1. ~~**The tilted pipe's range** (A12)~~. Decided 2026-12-17: drawn at 10 to 30°
    (`pipe_tilt_max_deg`), and the stratum is regenerated with the others.
-2. **The profile's name** (§6). Renaming `d435i` to `d435` is not free: the name is in every
-   preset's `sensor_profiles`, `config_id` hashes it, so every scene id of every corpus would
-   change (not the geometry: `twin_key` does not see it). Proposed: keep the name, and say
-   in the paper and the release notes that the profile is the D430 depth module's, which
-   the D435 and the D435i share.
+2. ~~**The profile's name**~~ (§6). Renamed to `d435` on 2026-12-23. The name is in every
+   preset's `sensor_profiles`, which `config_id` hashes, so a plain rename would have changed
+   every scene id; the id function keeps the old spelling instead, and no id changed.
 3. ~~**The regeneration itself**~~. Done 2026-12-17/19 for the scenes, the fixture twins
    and the seven-method table; `train_v1` was then rendered again as a whole on the
    reconstructed tables (done 2026-12-23, 4200 scenes, 42 000 frames). `bench_phase4` holds
-   840 scenes (300 rebuilt, 120 new, 420 relabelled), its twins 761, `train_v1` 4200 (1500
+   840 scenes (300 rebuilt, 120 new, 420 relabelled), its twins 761 (840 since 2026-12-22), `train_v1` 4200 (1500
    rebuilt, 600 new, 2100 relabelled); all verify, and `bench_phase4` passes the D28 gate
    at 0.34 and the D34 gate. The retired scenes are in `out/*_pre_limits`. What was planned:
    T line, edge, butt

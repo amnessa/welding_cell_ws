@@ -15,7 +15,7 @@ out in a joint refinement (step 3). This module decides WHERE to look from:
 2. candidate camera poses: look-at poses at `distance_m` from the target (the centre of
    the parts' combined box), every `azimuth_step_deg`, at each of `elevations_deg`, at
    each roll about the optical axis (`roll_step_deg`);
-3. visibility of the targets from each candidate - depth range (D435i minimum 0.28 m),
+3. visibility of the targets from each candidate - depth range (D435 minimum 0.28 m),
    field of view, incidence under `max_incidence_deg`, no part box in the way - first,
    because it is cheap; only candidates that see something get the IK;
 4. feasibility: IK on the locked elbow-up branch (`solve_on_branch`), wrist_2 and the
@@ -50,7 +50,7 @@ from .tack_reach import MarkingConfig, _unwrap_to, solve_on_branch
 
 @dataclass
 class ViewConfig:
-    distance_m: float = 0.40              # camera to target (D435i minimum range 0.28 m)
+    distance_m: float = 0.40              # camera to target (D435 minimum range 0.28 m)
     elevations_deg: tuple[float, ...] = (45.0, 60.0)   # above the table plane
     # optional: the picked views must span this much elevation (the extrinsic
     # self-calibration determines a vertical common shift through the elevation mix). OFF:
@@ -65,7 +65,7 @@ class ViewConfig:
     max_incidence_deg: float = 60.0       # surface normal vs the ray to the camera
     min_depth_m: float = 0.28
     max_depth_m: float = 0.60
-    hfov_deg: float = 69.0                # D435i colour at 1280x720 (depth is aligned to it)
+    hfov_deg: float = 69.0                # D435 colour at 1280x720 (depth is aligned to it)
     vfov_deg: float = 42.0
     seam_band_m: float = 0.03             # a part's points this close to another part's box
     contact_gap_m: float = 0.001          # ... but farther than this (touching faces: hidden)

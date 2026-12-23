@@ -129,7 +129,7 @@ def _first(cfg_name, start=2_000_000, want=lambda s: True):
 ])
 def test_generated_scenes_carry_the_symbol_and_validate(cfg_name, want):
     s, _ = _first(cfg_name, want=want)
-    assert s["schema_version"] == "2.5.0"
+    assert s["schema_version"] == "2.6.0"
     welds = [m for m in s["seams"] if m["weldable"] and m["matches_joint_type"]]
     assert welds
     for m in s["seams"]:
@@ -146,19 +146,23 @@ def test_generated_scenes_carry_the_symbol_and_validate(cfg_name, want):
             jsonschema.validate(bad, SCHEMA)
 
 
-def test_relabel_writes_the_symbols_on_a_scene_stored_before_them():
+@pytest.mark.parametrize("stored, name, version", [
+    ("stereo_good", "stereo_good", "2.4.1"),   # the symbols alone: the version that introduced them
+    ("d435i", "d435", "2.6.0"),                # and the profile's new name: the version that has it
+])
+def test_relabel_writes_the_symbols_on_a_scene_stored_before_them(stored, name, version):
     from relabel_derived import relabel
-    s, _ = _first("bench6a_corner.yaml")
-    now = copy.deepcopy(s)
-    old = copy.deepcopy(s)
+    now, _ = _first("bench6a_corner.yaml")
+    now["noise_model"]["profile"] = name
+    old = copy.deepcopy(now)
     old["schema_version"] = "2.4.0"
+    old["noise_model"]["profile"] = stored
     for m in old["seams"]:
         del m["iso_2553"]
     changed = relabel(old)
-    assert set(changed) == {"iso_2553"}
-    # the symbols as generated, under the version that introduced them: a relabelled
-    # scene claims 2.4.1, not the generator's 2.5.0 (whose curve kinds it does not use)
-    assert old.pop("schema_version") == "2.4.1" and now.pop("schema_version") == "2.5.0"
-    assert old == now
-    old["schema_version"] = "2.4.1"
+    assert set(changed) == ({"iso_2553"} if stored == name
+                            else {"iso_2553", "noise_model.profile", "schema_version"})
+    # a relabelled scene claims the version its labels need, not the generator's
+    assert old["schema_version"] == version and now.pop("schema_version") == "2.6.0"
+    assert {k: v for k, v in old.items() if k != "schema_version"} == now
     assert relabel(old) == {}                          # idempotent

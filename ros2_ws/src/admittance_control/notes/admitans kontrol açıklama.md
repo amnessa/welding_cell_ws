@@ -358,7 +358,7 @@ Toplantıda söylendiği gibi **parçayı tanımak ile pozunu hassas bulmak iki 
      harekete paralel.
 - Ayrıca tek görüşteki **kamera kalibrasyon hatası** her kaydedilmiş poza aynen geçiyor.
 
-Çözüm: parçalar kaydedildikten sonra robot kamerayı **0.40 m'ye** (D435i'nin minimum
+Çözüm: parçalar kaydedildikten sonra robot kamerayı **0.40 m'ye** (D435'in minimum
 mesafesi ~0.28 m) **dört farklı açıya** götürüyor. Bütün parçalar bütün görüşlere
 **birlikte** oturtuluyor.
 
@@ -854,7 +854,7 @@ derinlik → el-göz → kinematik → kayıt → dikiş → plan → kalem ucu
 | 28 Eyl | kalibrasyonlar birbirini tutmuyor | kameraya bağlı 0.36° eğim, kalibrasyonun kendi belirsizliği içinde | masaya göre eğim düzeltmesi | 3.7–4.3 mm |
 | 29 Eyl | model hatası | TF nominal kinematiği, robot kalibre kinematiği kullanıyordu | kalibre kinematik her yerde | |
 | 29 Eyl | izler 14–16 mm'ye kötüleşti | ICP ince plakanın iki yüzü arasına yaslandı | normal kapısı (Bölüm 5) | kök ±0.2 mm |
-| 1 Eki | temas 8.5–9 mm erken | D435i derinliği menzilin karesiyle uzun | robottan hesaplanan mesafeyle Tare (Bölüm 3) | 1.1 mm (0.3–0.65 m) |
+| 1 Eki | temas 8.5–9 mm erken | D435 derinliği menzilin karesiyle uzun | robottan hesaplanan mesafeyle Tare (Bölüm 3) | 1.1 mm (0.3–0.65 m) |
 | 2 Eki | izler 3–7 mm, bir taraf erken bir taraf geç | el-göz ötelemesi, tek bakışın payı, plakanın düzlem içi dönmesi | `refine_pose` (Bölüm 8) | **~2.5 mm** |
 | 6 Eki | takip FoundationPose'a geçince parçalar 6–11 mm iç içe, izler 12 mm erken | kaydedilen poz takip pozuydu, ICP pozu değil | kaydetmede 5 bulutta ICP (Bölüm 7) + APS yol planı + dönme yedeği | **2.3–2.7 mm** |
 

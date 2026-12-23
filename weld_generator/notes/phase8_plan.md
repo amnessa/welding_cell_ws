@@ -697,13 +697,13 @@ strata's macros are NaN until the Phase 4 re-run lands — re-run `make_figures.
       versioned, no external dependency — and treat vMaterials as an optional RGB-fidelity
       upgrade recorded by name + version in the render block.
       **→ DECIDED 2026-09-11 (user): **seven** alloys, uniform — mild steel, stainless steel, aluminium, cast iron, bronze, brass, titanium. **No painted MDF** material (the MDF board is the *substrate* photo, never a workpiece). Surface-condition axis kept.**
-- [x] **The two D16 open items** (`d435i` constants vs the real camera; the 10× sim-noise
+- [x] **The two D16 open items** (`d435` constants vs the real camera; the 10× sim-noise
       discrepancy in the ROS twin) do **not** gate Phase 8. M1–M3 are on clean depth; M4
       applies each scene's stored `noise_model` as is; the discrepancy lives in
       `realsense_sim_camera_node.py`, not here. They matter for Phase 9's claim that
-      `d435i` matches the hardware. If measured constants differ, add a **new profile
-      name** (`d435i_measured`) — profile constants sit in the resolved config, so editing
-      `d435i` re-ids every corpus. The flat-target afternoon can run in parallel with M5.
+      `d435` matches the hardware. If measured constants differ, add a **new profile
+      name** (`d435_measured`) — profile constants sit in the resolved config, so editing
+      `d435` re-ids every corpus. The flat-target afternoon can run in parallel with M5.
       **→ DECIDED 2026-09-11 (user): not gating Phase 8; stay in `dataset_plan.md` §10 for Phase 9.**
 - [x] **Two interpreters.** Tier-1 (`python3`, 3.12, pytest) and tier-2 (`/isaac-sim/python.sh`,
       3.11) stay separate. New pure code (`geom.from_object`, the gate maths, the depth
@@ -797,16 +797,16 @@ same depth, the point's D16 validity must equal the pixel's. One scene per strat
 | stratum | profile | agreement | valid t1 / t2 at those points | points |
 |---|---|---|---|---|
 | T/line | stereo_poor | 0,997 | 0,913 / 0,912 | 41 629 |
-| T/circle | d435i | 0,993 | 0,953 / 0,953 | 70 262 |
+| T/circle | d435 | 0,993 | 0,953 / 0,953 | 70 262 |
 | T/ellipse | stereo_poor | 0,997 | 1,000 / 0,997 | 9 491 |
-| T/saddle | d435i | 0,979 | 0,781 / 0,783 | 13 948 |
-| T/rounded_rect (old, stale corpus) | d435i | 0,991 | 0,966 / 0,969 | 17 828 |
+| T/saddle | d435 | 0,979 | 0,781 / 0,783 | 13 948 |
+| T/rounded_rect (old, stale corpus) | d435 | 0,991 | 0,966 / 0,969 | 17 828 |
 | T/swept_path | stereo_good | 1,000 | 1,000 / 1,000 | 59 037 |
 | butt/line_square | stereo_poor | 0,996 | 0,987 / 0,990 | 248 327 |
-| butt/arc | d435i | 0,998 | 0,998 / 0,996 | 15 953 |
-| butt/line_grooved | d435i | 1,000 | 1,000 / 1,000 | 40 023 |
-| corner | d435i | 0,998 | 0,995 / 0,997 | 59 343 |
-| edge | d435i | 1,000 | 1,000 / 1,000 | 43 070 |
+| butt/arc | d435 | 0,998 | 0,998 / 0,996 | 15 953 |
+| butt/line_grooved | d435 | 1,000 | 1,000 / 1,000 | 40 023 |
+| corner | d435 | 0,998 | 0,995 / 0,997 | 59 343 |
+| edge | d435 | 1,000 | 1,000 / 1,000 | 43 070 |
 | lap | stereo_poor | 0,989 | 0,057 / 0,061 | 27 918 |
 
 Disagreements are points within a degree or two of the 75° dropout limit, where the
@@ -853,7 +853,7 @@ user's rule "published or structured, never tuned by eye":
 * **Not done, on purpose:** the "specular dropout / shadow holes" sensor rule from the
   original M5 list. Without measurements from the real camera it would be a tuned guess,
   which is exactly what the user ruled out; it stays a documented opt-in for Phase 9 once the
-  `d435i` flat-target measurements exist (§10 of `dataset_plan.md`).
+  `d435` flat-target measurements exist (§10 of `dataset_plan.md`).
 - `configs/render/lab_v1.yaml`: material set {painted MDF, stainless, mild steel with mill
   scale, rust} as MDL/OmniPBR with parameter ranges; lighting {dome HDRI or distant + area,
   intensity, colour temperature, elevation/azimuth}. Draws from the `render` substream,

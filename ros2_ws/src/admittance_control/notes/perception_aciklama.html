@@ -378,7 +378,7 @@ PPF ayrıntıları için: <a href="docs/PPF.md">docs/PPF.md</a>.</p>
 <h2 id="i̇çindekiler">İçindekiler</h2>
 <ol>
 <li><a href="#1-genel-bak%C4%B1%C5%9F">Genel bakış</a></li>
-<li><a href="#2-kamera-intel-realsense-d435i">Kamera: Intel RealSense D435i</a></li>
+<li><a href="#2-kamera-intel-realsense-d435">Kamera: Intel RealSense D435</a></li>
 <li><a href="#3-laptop-kareyi-yakalay%C4%B1p-g%C3%B6ndermek">Laptop: kareyi yakalayıp göndermek</a></li>
 <li><a href="#4-cad-dosyalar%C4%B1">CAD dosyaları</a></li>
 <li><a href="#5-sunucu-veriyi-almak">Sunucu: veriyi almak</a></li>
@@ -396,7 +396,7 @@ PPF ayrıntıları için: <a href="docs/PPF.md">docs/PPF.md</a>.</p>
 <h2 id="1-genel-bakış">1. Genel bakış</h2>
 <pre class="hljs"><code><div>┌──────────────────────── LAPTOP (robot tarafı, ROS 2) ────────────────────────┐
 │                                                                              │
-│  D435i ──▶ /camera/color/image_raw   (RGB)                                   │
+│  D435 ───▶ /camera/color/image_raw   (RGB)                                   │
 │        ──▶ /camera/depth/...         (depth)                                 │
 │                    │                                                         │
 │                    ▼                                                         │
@@ -444,8 +444,8 @@ bulutu, sınıflandırma, poz) sunucuda yapılıyor.</p>
 <strong>CAD dosyasının adı.</strong> Bu yüzden iki taraftaki CAD klasörü aynı dosyaları aynı
 adlarla içeriyor (bkz. <a href="#4-cad-dosyalar%C4%B1">Bölüm 4</a>).</p>
 <hr>
-<h2 id="2-kamera-intel-realsense-d435i">2. Kamera: Intel RealSense D435i</h2>
-<p>D435i bir <strong>stereo derinlik kamerası</strong>. İki kızılötesi kamera ve sahneye desen
+<h2 id="2-kamera-intel-realsense-d435">2. Kamera: Intel RealSense D435</h2>
+<p>D435 bir <strong>stereo derinlik kamerası</strong>. İki kızılötesi kamera ve sahneye desen
 düşüren bir projektör ile derinlik ölçüyor. Ayrıca ayrı bir RGB kamerası var.
 &quot;i&quot; harfi dahili IMU anlamına geliyor. Bu hatta IMU kullanılmıyor.</p>
 <table>
@@ -707,7 +707,7 @@ isteniyor mu, kontrol edilmeli.</li>
 <li><code>camera.json</code> → <code>K</code> (3×3) ve <code>depth_scale</code>.</li>
 <li><code>rgb.png</code> → 720×1280×3 dizi. OpenCV BGR okur, RGB'ye çevrilir.</li>
 <li><code>depth.png</code> → <strong>metre</strong>: <code>Z = ham × depth_scale / 1000</code>.</li>
-<li>Geçersiz derinlikler 0 yapılır: &lt; 1 mm (sensör ölçememiş, D435i'de bu değer 0
+<li>Geçersiz derinlikler 0 yapılır: &lt; 1 mm (sensör ölçememiş, D435'te bu değer 0
 gelir) veya ≥ 3 m (<code>ZFAR</code>).</li>
 <li>RGB ve depth boyutları farklıysa istek reddedilir.</li>
 </ol>
@@ -1400,7 +1400,7 @@ yeterli.</li>
 süre). FoundationPose kullanmanın gerekçesi bu tablo olmalı.</li>
 <li><input type="checkbox" id="checkbox4"><label for="checkbox4">FoundationPose takibi (<code>track_one</code>) ile ICP takibini karşılaştır.</label></li>
 <li><input type="checkbox" id="checkbox5"><label for="checkbox5">Süreleri adım adım ölç: SAM2, model başına PPF, FoundationPose.</label></li>
-<li><input type="checkbox" id="checkbox6"><label for="checkbox6">D435i'nin en doğru ölçtüğü mesafeyi bul. Minimum mesafe ~28 cm, ama doğruluk</label>
+<li><input type="checkbox" id="checkbox6"><label for="checkbox6">D435'in en doğru ölçtüğü mesafeyi bul. Minimum mesafe ~28 cm, ama doğruluk</label>
 nerede en iyi? <code>PPF_TAU</code> (8 mm) buna göre ayarlanmalı.</li>
 <li><input type="checkbox" id="checkbox7"><label for="checkbox7">İki aşamalı bakış: uzaktan tanı, en iyi mesafeye yaklaşıp pozu yeniden hesapla.</label></li>
 <li><input type="checkbox" id="checkbox8"><label for="checkbox8">Parça yerine konduktan sonra pozu bir kez daha hesapla. Takipte biriken hata</label>

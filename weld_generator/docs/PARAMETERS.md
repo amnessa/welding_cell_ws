@@ -298,7 +298,7 @@ recomputable from `fit` + thicknesses + these tables.
 | `contact_mode` | `free` when no fixture; else `flat 0.6 / on_edge 0.3 / propped 0.1` | **[ours]** how the assembly rests on the fixture; `flat` dominates because it is what magnets on a plate actually give |
 | Fixture present | ~50%, **paired** (D12) | see §3.1 |
 | Part geometry | plain slabs (Phases 1–5); `swept_slab` / `cylinder` / `tube` from Phase 6 | see §3.2 |
-| Sensor profile | `d435i / stereo_good / stereo_poor` (D16) | see §4 |
+| Sensor profile | `d435 / stereo_good / stereo_poor` (D16) | see §4 |
 
 ### 3.1 Fixture — sampled and pose-varied (D12, revised 2026-08-13)
 
@@ -455,20 +455,20 @@ and adds `min_z_mm`, because the blind zone is a sensor property, not a schema c
 
 | Profile | `b` | `f_px` | subpixel | min-Z | Role |
 |---|---|---|---|---|---|
-| `d435i` | 50 mm | 674 | 0,08 px | 280 mm | **[ds]** matches the lab hardware (`realsense_camera_node.py` **[repo]**); ties tier 1 to the Phase 9 real subset |
+| `d435` | 50 mm | 674 | 0,08 px | 280 mm | **[ds]** matches the lab hardware (`realsense_camera_node.py` **[repo]**); ties tier 1 to the Phase 9 real subset |
 | `stereo_good` | 120 mm | 1100 | 0,05 px | 200 mm | **[ours]** a better sensor than yours |
 | `stereo_poor` | 35 mm | 450 | 0,15 px | 400 mm | **[ours]** a worse one |
 
 Two consequences. **Sensor quality becomes a benchmark axis** (Phase 4 plot 7), generated
 in exact twins via `twin_key` (`SCHEMA.md` §6.4). And the datasheet-confirmation item stops
-gating the release — it now gates only `d435i`'s claim to match the lab camera.
+gating the release — it now gates only `d435`'s claim to match the lab camera.
 
 ### 4.1 Pose sampling
 
 | Parameter | Range | Reasoning |
 |---|---|---|
 | Framing fraction | 0,35 – 1,45 of the **short** image side | **[ours]** standoff is derived from this, not drawn directly — see below |
-| Standoff | clamped to `max(min_z, 300)` – 1200 mm | lower bound **belongs to the profile** — 280/200/400 mm. Below it the sensor returns nothing. 1200 mm is roughly where `d435i` σ_z passes 3,4 mm and the seam stops being resolvable |
+| Standoff | clamped to `max(min_z, 300)` – 1200 mm | lower bound **belongs to the profile** — 280/200/400 mm. Below it the sensor returns nothing. 1200 mm is roughly where `d435` σ_z passes 3,4 mm and the seam stops being resolvable |
 | Elevation above the fixture plane | 15° – 85° | **[ours]** `dataset_plan.md` §5 — below ~20° the vertical plate of a T-joint blocks the seam entirely, **which is the point**: that is the difficulty axis |
 | Azimuth | uniform 0 – 360° | |
 | Roll about the view axis | ±15° | **[ours]** eye-in-hand mounting is not gravity-aligned |
@@ -546,12 +546,12 @@ Derived rather than tuned. Stereo depth is `z = f·b/d`, so error propagates as
 which is the `σ ∝ z²` shape the repo already uses (admittance README §11) **[repo]**, but
 with coefficients that come from the sensor's geometry instead of a guess.
 
-The `d435i` figures follow from baseline `b = 50 mm`, depth HFOV 87° and depth resolution
+The `d435` figures follow from baseline `b = 50 mm`, depth HFOV 87° and depth resolution
 1280×720 → `f_px = (1280/2)/tan(87°/2) ≈ 674 px`, subpixel RMS ≈ 0,08 px **[ds]**.
 
 `σ_z` in mm, by profile (`n/a` = inside the blind zone):
 
-| `z` | `d435i` | `stereo_good` | `stereo_poor` |
+| `z` | `d435` | `stereo_good` | `stereo_poor` |
 |---|---|---|---|
 | 300 mm | 0,21 | 0,03 | n/a |
 | 500 mm | 0,59 | 0,09 | 2,38 |
@@ -559,7 +559,7 @@ The `d435i` figures follow from baseline `b = 50 mm`, depth HFOV 87° and depth 
 | 1200 mm | 3,42 | 0,55 | 13,71 |
 | 2000 mm | 9,50 | 1,52 | 38,10 |
 
-The `d435i` 2 m figure (0,48% of range) sits comfortably inside Intel's published
+The `d435` 2 m figure (0,48% of range) sits comfortably inside Intel's published
 "< 2% at 2 m" bound, as it should — that bound is a worst-case spec, not a typical value.
 
 Also in the model: lateral blur `σ_lat = 0,8 px` **[ours]**, and dropout at incidence
@@ -571,7 +571,7 @@ seam floor on a steeply-viewed fillet.
 > `depth_noise_z2_coeff = 0.005`, i.e. **σ(1 m) ≈ 25 mm — about 10× the derived 2,4 mm**
 > **[repo]**. That may be deliberate pessimism for ICP threshold tuning, or it may be a
 > stale value. Either way the dataset uses the derived model, and the twin's numbers are
-> not evidence for it. Under D16 this confirmation gates only the `d435i` profile's claim to
+> not evidence for it. Under D16 this confirmation gates only the `d435` profile's claim to
 > match your camera, not the release; a flat target at three ranges is enough.
 >
 > Worth noting: 25 mm at 1 m is close to the `stereo_poor` profile's 9,5 mm — so if the twin's
@@ -644,8 +644,8 @@ the window condition `g + spacing < t` collapses to something much sharper. Scop
 | `ρ = 0,25` pts/mm² | 2,00 mm | `t > 4,0` | `t > 4,0` |
 | `ρ = 1` | 1,00 mm | `t > 2,0` | `t > 3,0` |
 | `ρ = 4` | 0,50 mm | `t > 1,0` | `t > 2,5` |
-| `d435i` raster @ 500 mm | 0,74 mm | `t > 1,5` | `t > 2,7` |
-| `d435i` raster @ 1000 mm | 1,48 mm | `t > 3,0` | `t > 3,5` |
+| `d435` raster @ 500 mm | 0,74 mm | `t > 1,5` | `t > 2,7` |
+| `d435` raster @ 1000 mm | 1,48 mm | `t > 3,0` | `t > 3,5` |
 | `stereo_poor` raster @ 500 mm | 1,11 mm | `t > 2,2` | `t > 3,1` |
 
 **The first row is the striking one:** for a square-preparation butt joint welded from one
@@ -676,7 +676,7 @@ g + z/(f_px · cos θ)  <  t        ⟹        z_max = f_px · (t − g) · cos 
 **The method's viability is then decided by whether `z_max` clears the sensor's own
 min-Z.** At the reference gap `g = 1,1 mm` **[repo]**, fronto-parallel best case:
 
-| `t` (mm) | `d435i` (min-Z 280) | `stereo_good` (200) | `stereo_poor` (400) |
+| `t` (mm) | `d435` (min-Z 280) | `stereo_good` (200) | `stereo_poor` (400) |
 |---|---|---|---|
 | 1 | **closed** | **closed** | **closed** |
 | 2 | 607 mm | 990 mm | **405 mm — a 5 mm-wide band, effectively closed** |
@@ -687,7 +687,7 @@ min-Z.** At the reference gap `g = 1,1 mm` **[repo]**, fronto-parallel best case
 
 This is the stronger claim D16 buys: not "radius-PCA fails at some density we chose", but
 **"radius-PCA has no valid radius on 1 mm sheet for any sensor in this class, and on 2 mm
-sheet only within a standoff band that a worse-than-D435i sensor cannot reach at all."**
+sheet only within a standoff band that a worse-than-D435 sensor cannot reach at all."**
 `spacing` and `σ_z` now move together as functions of one sensor rather than being swept
 independently, so the failure is a property of the sensor class, not of a sampling choice.
 
@@ -729,7 +729,7 @@ Shipped in `configs/`, hashed into `config_id` (`SCHEMA.md` §3.2).
 | `default.yaml` | the full sweep over §2–§4 |
 | `phase1.yaml` | T-joint only, straight seams, **fixture off** (`contact_mode: "free"`). The Phase 1 working config |
 | `thin_sheet.yaml` | `t ∈ [1,3]`, `g ∈ [0,3]`, `ρ ∈ [0.25,4]`, all three sensor profiles — dense coverage of the §5 / §5.1 closure boundary |
-| `reference_tjoint.yaml` | pins the repo's measured T-joint: `t = 8,4 mm`, `g = 1,1 mm`, seam 232 mm, spacing 2,7 mm, profile `d435i` **[repo]**. A regression fixture, and the one scene that ties the generator to a real measurement |
+| `reference_tjoint.yaml` | pins the repo's measured T-joint: `t = 8,4 mm`, `g = 1,1 mm`, seam 232 mm, spacing 2,7 mm, profile `d435` **[repo]**. A regression fixture, and the one scene that ties the generator to a real measurement |
 | `lab_fixture.yaml` | the measured steel plate, fixture forced on — the closest synthetic analogue of the Phase 9 real scans |
 | `annotation_study.yaml` | 30 scenes spread across joint types, for Phase 5 hand-labelling |
 | `smoke.yaml` | 8 scenes, fast, for CI and the determinism gate |
@@ -749,7 +749,7 @@ one axis, so every scene has an exact `twin_key` partner (`SCHEMA.md` §6.4).
 | ~~Butt/edge root-gap range has no ISO citation~~ | **RESOLVED** — ISO 9692-1:2013 Table 1 ref 1.2.1 (`b ≈ t`), Table 2 ref 2.1 (`b ≈ t/2`), edge = ref 1.1 at `t ≤ 2 mm`. All verified, §2.6. **The sampler must change**: gap scales with thickness | done 2026-08-15 |
 | **Lap overlap length** stays **[ours]** (§2.6) | neither ISO 9692-1 nor ISO 2553 gives a minimum. AWS D1.1 or a fabrication text may quote one as a multiple of `t` | one lookup before submission, not before Phase 2 |
 | Non-square preparations (single-V, backing, centering lip) | §5.0's "never satisfiable" result is scoped to square prep. Widening `joint.prep` beyond `"square"` is a real extension of the joint space, and Table 1 refs 1.2.2–1.3 give the dimensions | after Phase 6, if at all |
-| Confirm `d435i` baseline / subpixel / min-Z against hardware (§4.0, §4.2) | **[ds]**; under D16 this gates only that profile's fidelity claim, not the release | before the release is frozen |
+| Confirm `d435` baseline / subpixel / min-Z against hardware (§4.0, §4.2) | **[ds]**; under D16 this gates only that profile's fidelity claim, not the release | before the release is frozen |
 | Resolve the 10× sim-noise discrepancy (§4.2) | either a stale default in the twin or deliberate pessimism — worth knowing which. Note it lands near `stereo_poor` | Phase 3 |
 | Measure the real fixture plate (§3.1) | under D12 the exact dims matter less — presence and pose both vary — but `lab_fixture.yaml` should be real | Phase 3 |
 | ~~Ship `stereo_good` / `stereo_poor` in the release?~~ | **RESOLVED — yes, all three profiles ship.** The D16 sensor-quality axis is only reproducible by others if the scenes behind it are downloadable. Cost is bounded: profiles differ only in substreams 5–6, so the three arms share geometry and join on `twin_key` | done 2026-08-15 |

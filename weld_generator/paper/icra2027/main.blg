@@ -3,36 +3,36 @@ Capacity: max_strings=200000, hash_size=200000, hash_prime=170003
 The top-level auxiliary file: main.aux
 The style file: ieeetr.bst
 Database file #1: refs.bib
-You've used 24 entries,
+You've used 26 entries,
             1876 wiz_defined-function locations,
-            609 strings with 8519 characters,
-and the built_in function-call counts, 6866 in all, are:
-= -- 645
-> -- 351
+            617 strings with 8798 characters,
+and the built_in function-call counts, 7116 in all, are:
+= -- 667
+> -- 359
 < -- 0
-+ -- 126
-- -- 102
-* -- 468
-:= -- 978
-add.period$ -- 25
-call.type$ -- 24
-change.case$ -- 24
++ -- 130
+- -- 104
+* -- 478
+:= -- 1014
+add.period$ -- 27
+call.type$ -- 26
+change.case$ -- 26
 chr.to.int$ -- 0
-cite$ -- 24
-duplicate$ -- 375
-empty$ -- 589
-format.name$ -- 102
-if$ -- 1679
+cite$ -- 26
+duplicate$ -- 383
+empty$ -- 625
+format.name$ -- 104
+if$ -- 1743
 int.to.chr$ -- 0
-int.to.str$ -- 24
+int.to.str$ -- 26
 missing$ -- 21
-newline$ -- 76
-num.names$ -- 24
-pop$ -- 88
+newline$ -- 82
+num.names$ -- 26
+pop$ -- 100
 preamble$ -- 1
 purify$ -- 0
 quote$ -- 0
-skip$ -- 288
+skip$ -- 296
 stack$ -- 0
 substring$ -- 339
 swap$ -- 183
@@ -41,6 +41,6 @@ text.prefix$ -- 0
 top$ -- 0
 type$ -- 0
 warning$ -- 0
-while$ -- 54
-width$ -- 26
-write$ -- 230
+while$ -- 56
+width$ -- 28
+write$ -- 246

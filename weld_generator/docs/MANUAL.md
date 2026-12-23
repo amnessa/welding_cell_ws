@@ -216,7 +216,7 @@ fillets — so every table states its curve, and the two alternatives ship as ar
 
 ### 3.4 Camera, cloud, visibility (`camera.py`, `sampling.py`, `visibility.py`)
 
-The camera is a stereo model with **named profiles** (D16: `d435i`, `stereo_good`,
+The camera is a stereo model with **named profiles** (D16: `d435`, `stereo_good`,
 `stereo_poor` — baseline, focal, subpixel) so sensor quality is a benchmark axis. The
 pose is drawn around an aim point that deliberately *misses* the seam by a random
 fraction (nothing is recoverable from the pose alone). Two regimes (D26):
@@ -325,8 +325,8 @@ scene of the three corpora verifies. The seven-method table
 2026-12-18/19 (315 840 rows, 67 chunks, 840 scenes + 40 fixture pairs); the rows of the
 retired scenes are in `out/phase4_batch/retired_rows_retired_*_2026-12-17_scene_ids.csv.gz`.
 Notebook 15 was re-run and its readings rewritten against the new table on 2026-12-19 (the
-September version is commit `38e8c21`); the paper's figures (`paper/icra2027/make_figures.py`)
-still show the table of 2026-09.
+September version is commit `38e8c21`); the paper's figures, tables and text (`paper/icra2027/`)
+followed on 2026-12-23. The submitted version is `paper/icra2027/submission/`, unchanged.
 Drivers and logs: `out/limits_regen_2026-12-17/`.
 
 **The full tier-2 render (2026-12, `lab_v3`).** All 4200 scenes of `train_v1`, 10 views each, with
@@ -347,6 +347,14 @@ The parts' median level is 30 / 73 / 143 (p5 / p50 / p95; the cell's real parts 
 draws without the renderer, and `scripts/tier2_audit.py` says afterwards which scene is missing,
 short of a view, or damaged. Driver, logs and `start.sh` / `stop.sh` / `status.sh`:
 `out/tier2_surface_clutter_2026-12-22/`.
+
+**Known limit of the rendered views: `stereo_poor` inside its blind zone** (found 2026-12-23).
+`render/draws.py` clips every view's standoff to 300 to 1200 mm, whatever the profile, while tier 1 starts at
+the profile's own `min_z_mm` (400 mm for `stereo_poor`). In a sample of 43 `stereo_poor` scenes, 80 % of the views stand
+closer than 400 mm and 71 % have valid depth on under a tenth of the parts (`d435`: 15 %, `stereo_good`: 0 %;
+1026 of the 4200 scenes are `stereo_poor`). `depth.png` is the clean ray cast and is complete, so nothing is lost:
+train on it without `depth_valid.png`, or derive the validity from another profile. A fix (start the standoff at
+`min_z_mm`) changes the draws, so the render id, and needs those scenes rendered again.
 
 Builders: `scripts/make_bench6b.py [--per-family N]`, `scripts/make_fixture_twins.py`,
 `scripts/rebuild_stratum.py` (regenerate one stratum in place, retiring the old ids),

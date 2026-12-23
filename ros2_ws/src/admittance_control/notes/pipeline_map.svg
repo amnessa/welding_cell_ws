@@ -83,7 +83,7 @@
 <g id="node3" class="node">
 <title>CAM</title>
 <path fill="#e8f1fb" stroke="#4a78a8" stroke-width="1.3" d="M834.5,-1743.28C834.5,-1743.28 663.5,-1743.28 663.5,-1743.28 657.5,-1743.28 651.5,-1737.28 651.5,-1731.28 651.5,-1731.28 651.5,-1705.28 651.5,-1705.28 651.5,-1699.28 657.5,-1693.28 663.5,-1693.28 663.5,-1693.28 834.5,-1693.28 834.5,-1693.28 840.5,-1693.28 846.5,-1699.28 846.5,-1705.28 846.5,-1705.28 846.5,-1731.28 846.5,-1731.28 846.5,-1737.28 840.5,-1743.28 834.5,-1743.28"/>
-<text text-anchor="start" x="664.5" y="-1727.68" font-family="Lato" font-weight="bold" font-size="12.00">Kamera (D435i, robot bileğinde)</text>
+<text text-anchor="start" x="664.5" y="-1727.68" font-family="Lato" font-weight="bold" font-size="12.00">Kamera (D435, robot bileğinde)</text>
 <text text-anchor="start" x="673.5" y="-1715.68" font-family="Lato" font-size="12.00">RGB + derinlik, aynı pikseller</text>
 <text text-anchor="start" x="680" y="-1703.68" font-family="Lato" font-size="12.00">K: kamera iç parametreleri</text>
 </g>

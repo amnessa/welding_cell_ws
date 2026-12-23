@@ -6,4 +6,4 @@ seam_shape: line          # overridden per scene by the family's own shape
 prep: square
 fixture_present: false
 sampling_mode: area_uniform
-sensor_profiles: [d435i, stereo_good, stereo_poor]
+sensor_profiles: [d435, stereo_good, stereo_poor]

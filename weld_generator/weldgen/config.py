@@ -17,7 +17,7 @@ from .rng import Streams
 
 #: Sensor profiles — PARAMETERS.md §4.0 (D16). All three ship in the release.
 SENSOR_PROFILES: dict[str, dict[str, float]] = {
-    "d435i":       {"baseline_mm": 50.0,  "focal_px": 674.0,  "subpixel_px": 0.08, "min_z_mm": 280.0},
+    "d435":        {"baseline_mm": 50.0,  "focal_px": 674.0,  "subpixel_px": 0.08, "min_z_mm": 280.0},
     "stereo_good": {"baseline_mm": 120.0, "focal_px": 1100.0, "subpixel_px": 0.05, "min_z_mm": 200.0},
     "stereo_poor": {"baseline_mm": 35.0,  "focal_px": 450.0,  "subpixel_px": 0.15, "min_z_mm": 400.0},
 }
@@ -102,7 +102,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     # --- sampling, substream 4 ---------------------------------------------------
     "density_per_mm2": [0.25, 4.0],
     # --- camera / sensor, substreams 5-6 -----------------------------------------
-    "sensor_profiles": ["d435i", "stereo_good", "stereo_poor"],
+    "sensor_profiles": ["d435", "stereo_good", "stereo_poor"],
     "standoff_mm": [300.0, 1200.0],
     # 15 deg is not a nuisance bound - below about 20 deg the standing plate of a T-joint
     # blocks its own seam, which IS the difficulty axis (PARAMETERS.md §4.1).

@@ -8,7 +8,7 @@ sensing, vision only.*
 
 After today's fixes, the marks land 5–8 mm off the root. Pen touches (`scripts/touch_probe.py`)
 split that into terms of 1–3 mm each: pen length, base-plate height and tilt, ear faces. Every
-term is at the D435i's own level for a single scan from about 0.5 m.
+term is at the D435's own level for a single scan from about 0.5 m.
 
 Two properties of the sensor make multiple close views worth trying:
 
@@ -76,7 +76,7 @@ subscription, each in its own callback group. Its executor is already multi-thre
   - IK on the locked elbow-up branch (`solve_on_branch`, MarkingConfig `home_q`);
   - clear of the collision model (tool with the camera body, the saved parts as boxes, the
     table) at `transit_clearance_m`;
-  - target depth between 0.28 m (the D435i minimum) and 0.6 m.
+  - target depth between 0.28 m (the D435 minimum) and 0.6 m.
 - **Score:** how well the view sees the faces next to weldable seams. For the T, those are
   the base top and both ear faces:
   - count the model points on those faces that face the camera within 60° of incidence and
@@ -589,7 +589,7 @@ different parts, `mv_max_corr_m`).
 1. **Target:** one centre point, the middle of the saved parts' combined box. One target
    per seam is not planned.
 2. **Distance:** 0.40 m to start. It is a parameter (`mv_view_distance_m`) to lower later;
-   the D435i minimum is 0.28 m.
+   the D435 minimum is 0.28 m.
 3. **Several parts:** take turns (D5, layer 3). Move to one combined solve only if the turns
    keep going back and forth or depend on which part goes first; the step 3 test shows it.
 4. **Self-calibration:** yes, step 7, after the bench validation.

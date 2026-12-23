@@ -69,7 +69,7 @@ geometries and 2–3 thicknesses.
   centre; a band's spine start on the bottom edge. The registry entry (`tube`,
   `swept_slab`) is then easy to write.
 - **Colour and finish:** matte, light (white or light grey). Black, glossy or
-  translucent filament gives the D435i holes or wrong depth.
+  translucent filament gives the D435 holes or wrong depth.
 - **Strength / flatness:**
   - walls ≥ 3 mm;
   - print the bands (SP*) and plates (BA*, G*) lying flat, so the curve and the bevels

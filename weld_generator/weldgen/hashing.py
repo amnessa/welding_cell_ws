@@ -69,8 +69,18 @@ def content_hash(scene: Mapping[str, Any], arrays: Mapping[str, np.ndarray]) -> 
     return h.hexdigest()
 
 
+#: Sensor profiles renamed after ids had been issued: new name -> the name ids are hashed with.
+#: The lab camera is a D435, so the profile `d435i` became `d435` on 2026-12-23 (same four
+#: numbers; docs/LIMITS.md section 6). `config_id` seeds every scene and render id, so it keeps
+#: hashing the old spelling: a name is not a parameter, and no id may move with it.
+PROFILE_ID_NAMES = {"d435": "d435i"}
+
+
 def config_id(config: Mapping[str, Any]) -> str:
     """First 8 hex chars of the canonical config hash. Part of `scene_id`."""
+    if "sensor_profiles" in config:
+        config = {**config, "sensor_profiles": [PROFILE_ID_NAMES.get(p, p)
+                                                for p in config["sensor_profiles"]]}
     return hashlib.sha256(canonical_json(config).encode("utf-8")).hexdigest()[:8]
 
 

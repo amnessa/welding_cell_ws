@@ -12,6 +12,58 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-12-23: The rendered set is complete, the camera gets its real name, and the two own extractors on the new benchmark
+
+**What happened.** Tier 2 was rendered from the start on the reconstructed tables with clutter. Then
+everything that still described the September benchmark was brought to the new one: the paper's working
+copy, the two own extractors, the dataset report, this thesis.
+
+**Evidence: the rendered set.** 4200 scenes, 42,000 frames, every image read back. A first full render
+was rejected on sight (too bright, too shiny, painted parts). The second one took its ranges from a
+scale the user picked from, checked against 355 frames of the cell: the parts' level is 30 / 73 / 143
+(5 / 50 / 95 %) against 23 / 65 / 123 on the real parts.
+
+**Evidence: the sensor that sees nothing.** Found while making a figure: a fused cloud with a hole where
+the parts should be. The renderer starts every view at 300 mm; the `stereo_poor` profile is blind
+below 400 mm. In a sample of 43 of its scenes, 71 % of the views have valid depth on under a tenth of
+the parts. It concerns 1026 of the 4200 scenes. The clean depth is stored and complete, so only the
+validity mask is useless there. Every check had passed: they test the clean depth.
+
+**Evidence: the name.** The camera is a D435; the noise profile was called `d435i`. The scene ids hash
+that name, so a plain rename would have renamed 2129 scenes. The hash keeps the old spelling, and no id moved
+(checked on all 28 presets and all 5880 scenes).
+
+**Evidence: the two own extractors** (840 scenes, 14 strata; median F1 per stratum, 3 mm):
+
+| | full view | single view |
+|---|---|---|
+| seam finder, mean of the strata | 0.81 | 0.62 |
+| strata where it beats the best of the seven | 0 | 8 |
+| footprint method, strata where it matches or beats it | 2 | 3 |
+| edge joint, seam finder, October to now | 0.31 to 0.67 | 0.46 to 0.52 |
+| edge joint, footprint, October to now | 0.44 to 0.72 | 0.00 to 0.34 |
+
+- The seam finder has the lowest path error of all nine methods on 10 of the 14 strata (0.20 to 0.43 mm).
+- On the two new box strata both do well (0.80 to 0.90); of the methods that are not given the
+  model, the best reaches 0.76 and 0.71.
+- Seven strata are the same scenes as in October; 28 re-runs gave the same numbers.
+
+**Evidence: the paper.** Bringing it to the new table showed three sentences that were already wrong in
+the submitted version: the run time ("under 4 s", the registration takes about 5), "both curved butt
+strata" (there is one), and thickness and gap ranges "from the standards" (most are ours).
+
+**What we learned.**
+
+1. *A method can fail on the benchmark's own mistake.* The edge joint looked like both extractors' weak
+   point. Most of it was the 1 to 2 mm plate that a wrong citation had fixed.
+2. *Look at the data, not only at its checks.* 42,000 frames passed every gate; one picture of a fused
+   cloud showed the blind sensor. The gates tested the depth, nobody had tested what the mask left over.
+3. *A name inside an identifier is not a label.* Separate the two, or a spelling correction becomes a
+   regeneration.
+4. *Show a scale, then render.* The rejected render cost hours of machine time; picking values from a scale of example images took one message.
+
+---
+
 ## 2026-12-21: The generator's fix list: a limit that was ours, a regeneration in parts, and what it moved
 
 **What happened.** The edge joint's `t <= 2 mm` cap was written as a standard's limit and was the
@@ -2221,7 +2273,7 @@ That's +11.1 mm per metre, with the middle point on the line to within 0.01 mm: 
 SCALE error of about 1.1%, now reading too short.
 
 - **Hypothesis, not confirmed:** the ground truth entered for Tare was measured from the
-  wrong origin. The D435/D435i depth origin sits 4.2 mm behind the front glass. A few mm
+  wrong origin. The D435 depth origin sits 4.2 mm behind the front glass. A few mm
   wrong at a 0.3–0.6 m target is a 0.7–1.4% scale error, which is the size we saw.
 
 ### Fix, attempt 2: Tare against a distance computed from the robot

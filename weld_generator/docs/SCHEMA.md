@@ -1,6 +1,6 @@
 # Weld Seam Dataset — Scene Schema
 
-**schema_version: 2.5.0** — 1.0.0 frozen 2026-08-13; 1.1.0 D12/D16; 1.2.0 D18–D21; **2.0.0 (2026-08-15) removes `objects[].features`** — D17 withdrawn; **2.3.0 (2026-08-17)** adds `seams[].matches_joint_type`, `in_frame_fraction`, `visible_fraction` and **narrows `occluded_fraction`** to occlusion by another part.
+**schema_version: 2.6.0** — 1.0.0 frozen 2026-08-13; 1.1.0 D12/D16; 1.2.0 D18–D21; **2.0.0 (2026-08-15) removes `objects[].features`** — D17 withdrawn; **2.3.0 (2026-08-17)** adds `seams[].matches_joint_type`, `in_frame_fraction`, `visible_fraction` and **narrows `occluded_fraction`** to occlusion by another part.
 Phase 0 deliverable of [`../notes/dataset_plan.md`](../notes/dataset_plan.md) §4.
 Companion: [`PARAMETERS.md`](PARAMETERS.md).
 
@@ -30,6 +30,14 @@ D17 was withdrawn (§2.2.1). The policy above says that costs a full regeneratio
 DOI. It costs neither here, because **no scenes have been generated yet**; Phase 1 has not
 started. Recorded anyway, because the policy is only worth having if it is applied when it is
 free as well as when it hurts.
+
+**2.6.0 renames one enum member of `noise_model.profile`: `d435i` is now `d435`**
+(2026-12-23). The lab camera is a RealSense D435; the profile's four numbers are the D430 depth
+module's, which both cameras share, so nothing but the name changes (`LIMITS.md` §6). Per the
+table above the new name is a minor bump and the old one is retired: it stays valid, and nothing
+writes it. Every stored scene of that profile was renamed in place
+(`scripts/relabel_derived.py`) and takes the version string with it. `config_id` still hashes
+the old spelling (`weldgen.hashing.PROFILE_ID_NAMES`), so no `scene_id` and no render draw moved.
 
 **2.5.0 adds two enum members of `seams[].parametric.kind`: `ellipse_arc` and
 `section_trace`** (2026-12-17), with an optional `base_cut` in a `swept_slab`'s `params`.
@@ -718,7 +726,7 @@ regenerable — you can reproduce any single scene from its id alone.
 
   "noise_model": {                         // params only; the realization is NOT stored — §5.1
     "kind": "stereo_z2",
-    "profile": "d435i",                    // D16 — d435i | stereo_good | stereo_poor
+    "profile": "d435",                     // D16 — d435 | stereo_good | stereo_poor
     "subpixel_px": 0.08,
     "baseline_mm": 50.0,
     "focal_px": 674.0,
@@ -928,7 +936,7 @@ people load into pandas to make the Phase 4 plots without touching 10k scene fil
  "linear_misalignment_mm":0.4,"angular_misalignment_deg":0.8,
  "n_seams":4,"n_weldable":2,"n_fixture_contact":1,"total_seam_length_mm":432.0,
  "mean_occluded_fraction":0.34,"n_points":184203,"density_per_mm2":1.0,
- "sensor_profile":"d435i","standoff_mm":750.0,"elevation_deg":55.0,
+ "sensor_profile":"d435","standoff_mm":750.0,"elevation_deg":55.0,
  "part_geometry_ids":["slab_200.0x120.0x8.0","slab_200.0x90.0x8.0"],
  "content_hash":"9c1f…"}
 ```
@@ -1097,4 +1105,4 @@ because a twin pair split across train and test leaks geometry perfectly.
 | `surface` block for non-planar faces | schema slot reserved; fill in Phase 6 |
 | Phase 6 `bspline` parametric form (knots, degree, control points) | slot reserved, exact encoding to be pinned before Phase 6 starts |
 | ~~`tacks` block~~ | **FILLED 2026-09-01** (Phase 7, D38/D39): `tackrule-0.1` in `weldgen/tacks.py`, emitted under `emit_tacks`; the frozen shape took `tack_length_mm` + `order` as optional additions, the patch-bump it was frozen for |
-| Confirm the `d435i` profile against the real camera | `PARAMETERS.md` §4. Under D16 this gates only that profile's claim to match the lab hardware, not the release |
+| Confirm the `d435` profile against the real camera | `PARAMETERS.md` §4. Under D16 this gates only that profile's claim to match the lab hardware, not the release |

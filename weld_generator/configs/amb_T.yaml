@@ -7,7 +7,7 @@ seam_shape: line
 prep: square
 fixture_present: false
 sampling_mode: area_uniform
-sensor_profiles: [d435i, stereo_good, stereo_poor]
+sensor_profiles: [d435, stereo_good, stereo_poor]
 plate_width_mm: [100.0, 130.0]
 linear_misalignment_mm: [38.0, 62.0]
 class_disjoint: true

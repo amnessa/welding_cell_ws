@@ -89,7 +89,7 @@ def test_fixture_arm_is_deterministic_and_schema_valid():
     seed, (s1, a1) = _first_emitting_seed(7, True)
     s2, a2 = generate_curved_scene(_cfg(7, True), seed)
     assert content_hash(s1, a1) == content_hash(s2, a2)
-    assert s1["schema_version"] == "2.5.0"
+    assert s1["schema_version"] == "2.6.0"
     if jsonschema is not None:
         jsonschema.validate(s1, SCHEMA)
         s_line = dict(s1); s_line["joint"] = {**s1["joint"], "contact_mode": "line"}

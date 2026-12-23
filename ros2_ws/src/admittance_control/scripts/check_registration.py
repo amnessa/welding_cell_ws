@@ -9,7 +9,7 @@ ones turned towards the camera now, and measure how far the live cloud lies from
 face along its normal (sensor minus model, + = the real surface is in front of the
 registered one). Per face it prints the median offset and its DRIFT across the face
 (the end-to-end rise of a line through the medians of 10 mm strips, along both
-in-plane axes). A good fit stays under 3 mm on both (D435i noise + bias at ~0.5 m).
+in-plane axes). A good fit stays under 3 mm on both (D435 noise + bias at ~0.5 m).
 A plate registered straddling its own two faces (2026-09-29: the ear, 6.5 deg lean,
 root 10 mm off) ramps from ~0 at one end to ~one plate thickness at the other: that
 case read drift 6.3 mm here, the gated re-fit of the same cloud 1.2 mm.
@@ -39,7 +39,7 @@ sys.path.insert(0, str(PKG))
 from admittance_control.geometry import quat_to_rotmat  # noqa: E402
 from admittance_control.icp import NNIndex, load_ply_mesh, sample_mesh_surface  # noqa: E402
 
-GOOD_MM = 3.0          # |offset| and drift under this: D435i noise + bias at ~0.5 m;
+GOOD_MM = 3.0          # |offset| and drift under this: D435 noise + bias at ~0.5 m;
                        # a straddled plate drifts by ~its thickness (8 mm)
 
 

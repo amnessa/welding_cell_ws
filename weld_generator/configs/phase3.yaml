@@ -8,4 +8,4 @@ prep: square
 fixture_present: false
 sampling_mode: area_uniform
 # All three profiles, so sensor quality is a benchmark axis rather than a constant (D16).
-sensor_profiles: [d435i, stereo_good, stereo_poor]
+sensor_profiles: [d435, stereo_good, stereo_poor]

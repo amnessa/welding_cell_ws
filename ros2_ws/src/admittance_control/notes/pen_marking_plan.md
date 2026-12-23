@@ -113,7 +113,7 @@ replaces the pen; the sequence field in `tack_marks.json` says which one was use
 A1 (own stack + capsule/box collision model), B1 (force-gated LIN descent), C1 first
 (dot), elbow-up by branch lock with the free roll, ascending `tack_no` seam by seam.
 Facts from the bench: pen tip ≈ 0.19 m from the flange along tool0 +Z, not
-spring-loaded → **F_touch = 1.5 N**; the D435i rides on the pen holder on the side
+spring-loaded → **F_touch = 1.5 N**; the D435 rides on the pen holder on the side
 opposite the connector, its pose in tool0 is the hand-eye calibration
 (`notebooks/T_tcp_to_cam.npy`: origin (24, 91, 34) mm, optical axis along the pen);
 parts are held by magnets on holders above the table, so the table is a plane the

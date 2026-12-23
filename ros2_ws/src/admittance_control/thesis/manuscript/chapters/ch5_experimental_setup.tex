@@ -18,15 +18,13 @@ benchmark. Chapter~\ref{chp:results} reports the results.
 Table~\ref{tab:hardware} lists the hardware. The UR5e carries a six-axis force/torque sensor at
 its flange, read at 500~Hz; the cell uses only the force, never the torque, for touch detection,
 collision aborts, the table touches and the check of the tool-centre point. The camera is an Intel
-RealSense of the D435 series, mounted on the wrist beside the pen; the cell's own camera node aligns
+RealSense D435, mounted on the wrist beside the pen; the cell's own camera node aligns
 depth to colour and streams both at $1280\times720$ and 30~Hz (under the driver's name for the
 unaligned stream, which can mislead a reader of the topic list), stamped with the middle of the
 colour frame's exposure on the computer's clock (\S\ref{sec:mc_problem}). Its stereo baseline is 50~mm and its
 minimum depth at this resolution about 0.28~m, the visibility floor that the view planner enforces
 (the close views themselves are at 0.40~m).
-\TODO{ASK/VERIFY: D435 or D435i? The notes say D435i, but the only SDK output in the repository
-(notebooks/camera\_calibration\_test.ipynb) reports ``Intel RealSense D435'' with no motion module;
-the IMU is used nowhere. Run rs-enumerate-devices and use one name everywhere (ch1, ch4, ch5).}
+% Model checked on the device: USB PID 0B07 = D435, no IMU (camera_calibration/README.md).
 
 \begin{table}[htbp]
 \caption{Hardware of the cell.}
@@ -37,7 +35,7 @@ the IMU is used nowhere. Run rs-enumerate-devices and use one name everywhere (c
 Component & Model & Role \\
 \midrule
 Manipulator & Universal Robots UR5e, factory-calibrated kinematics, flange F/T sensor & motion; force sensing \\
-Camera & Intel RealSense D435 series (VERIFY D435/D435i), eye-in-hand & RGB-D, $1280\times720$, 30~Hz \\
+Camera & Intel RealSense D435, eye-in-hand & RGB-D, $1280\times720$, 30~Hz \\
 Tool & pen in a 3D-printed holder with the camera mount & marks in place of a torch \\
 Desktop & AMD Ryzen 7 5700X (8 cores, 16 threads); NVIDIA RTX 5070 Ti, 16~GB & registration (SAM2, PPF, FoundationPose); the WeldSet corpora and batch \\
 Laptop & AMD Ryzen 7 7840HS (8 cores, 16 threads), about 32~GB RAM; NVIDIA RTX 4060 Laptop GPU, 8~GB & ROS~2, tracking, refinement, planning, robot interface \\
@@ -219,13 +217,12 @@ which the advisor asked for three times (meeting of 2026-10-01) and which no cha
 % -------------------------------------------------------------------------------------
 \section{WeldSet Benchmark Setup}
 \label{sec:setup_weldset}
-The benchmark corpus has twelve strata of 60 scenes (\S\ref{sec:ws_corpus}), generated on the
+The benchmark corpus has fourteen strata of 60 scenes (\S\ref{sec:ws_corpus}), generated on the
 desktop, which holds the authoritative copy of every corpus, the rendered set and the batch results;
 the laptop's copies are stale. The batch runs the seven literature methods over every condition of
 \S\ref{sec:ws_protocol} in resumable chunks. The two proposed extractors run from their own scripts on
-the same 720 scenes, on clean clouds only, in both views, with the same 3~mm tolerance, and without
+the same 840 scenes, on clean clouds only, in both views, with the same 3~mm tolerance, and without
 the fixture twins and the L1 level.
-\TODO{DESKTOP: corpus sizes and yields per stratum; the final batch (271\,200 rows; about 10.5~h on
-the desktop); the pinned versions (NumPy, trimesh, Python), since the content hashes depend
+\TODO{DESKTOP: corpus sizes and yields per stratum; the final batch (315\,840 rows); the pinned versions (NumPy, trimesh, Python), since the content hashes depend
 on them; the rendered set train\_v1 and the Isaac Sim version.}
 \SRC{weld\_generator MANUAL.md \S7, \S8.3; scripts/run\_phase4\_batch.py; memory: project state.}

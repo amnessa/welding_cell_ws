@@ -10,7 +10,7 @@ seam_shape: line
 prep: square
 fixture_present: false
 sampling_mode: area_uniform
-sensor_profiles: [d435i, stereo_good, stereo_poor]
+sensor_profiles: [d435, stereo_good, stereo_poor]
 
 # Phase 6a (D28): both anti-shortcut mechanisms on. Yaw fires for T/lap,
 # outlines for corner/butt/edge - disjoint by joint type, so each stays a free

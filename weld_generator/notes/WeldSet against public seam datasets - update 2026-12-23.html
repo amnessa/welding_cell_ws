@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WeldSet against public seam datasets: update of 2026-12-23</title>
+<style>
+body { font: 14px/1.5 Arial, Helvetica, sans-serif; color: #111; max-width: 1080px; margin: 24px auto; padding: 0 16px; }
+h1 { font-size: 22px; } h2 { font-size: 17px; margin-top: 28px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; vertical-align: top; }
+th { background: #f5f5f5; }
+code { font-size: 12px; } figure { margin: 16px 0; } img { width: 100%; } figcaption { font-size: 13px; color: #333; }
+@media print { body { margin: 0; max-width: none; } tr, figure { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<h1>WeldSet against public seam datasets: update of 2026-12-23</h1>
+<p>This updates the report of 2026-12-14. Only WeldSet changed; the other datasets were not checked again.</p>
+<p><b>Two gaps are closed.</b> The rendered images now contain clutter, and a script fuses the views of a scene into
+one labelled cloud. The corpus also grew to 14 strata, with two for box profiles. <b>WeldSet still trails</b> on frame
+count, seam length, scene complexity and part shapes, and it is still not released, has no split file, and has no
+method scored on the rendered tier.</p>
+
+<h2>Clutter in the rendered tier</h2>
+<figure>
+<img src="figures/weldset_clutter_examples.jpg" alt="Two rendered scenes: colour image, labels, fused cloud">
+<figcaption>Two training scenes. Left: the rendered image. Middle: its labels (the two parts blue, added objects amber,
+the visible seam green, tacks red). Right: the scene's ten views fused by <code>scripts/fuse_views.py</code>, drawn from the
+same camera, with the whole seam in green. Top: a curved stiffener on the workshop bench, six added objects
+(<code>91265b5a-0003000641</code>). Bottom: a box profile on a pipe on the cell table, twelve added objects
+(<code>c52aa9d4-0053000171</code>). Grey objects in the middle column belong to the reconstructed table.</figcaption>
+</figure>
+<ul>
+<li>Every one of the 4,200 rendered scenes has 4 to 12 added objects, at most two of the same: tools, containers, offcuts of
+plate, pipe and box profile, and welding magnets. They never touch the parts.</li>
+<li>Each has its own mask, so a method can be scored with the clutter known or unknown.</li>
+<li>Clutter is in view in 99 % of the frames and covers 9 % of the image in the median frame. It hides little of the
+seam: 0.2 % of the seam points that would otherwise be visible (every sixth scene, 7,000 frames).</li>
+<li>The scenes stand on four laboratory tables reconstructed to scale from video, in place of the flat bench photographs.</li>
+</ul>
+<p>Tancilon has props, bars and boxes in 34,000 of its 58,000 frames. WeldSet now has clutter in nearly all of its 42,000,
+with a mask per object. Because the clutter rarely covers the seam, it tests whether a method is distracted, not
+whether it copes with a hidden seam.</p>
+
+<h2>Fused multi-view clouds</h2>
+<p><code>scripts/fuse_views.py</code> fuses the views of a scene from the stored depth images and camera poses. No new data is needed:</p>
+<p><code>python scripts/fuse_views.py &lt;scene folder&gt; --voxel-mm 0.5 --ply</code></p>
+<p>Each point keeps its colour, object, seam and tack label, and the view it came from. Against the scene's exact cloud, three
+scenes gave a median distance of 0.30 to 0.37 mm, and 0.63 to 0.76 mm at 95 %. The poses are exact, so the fused cloud has no
+registration error; SeamForge3D's fused views do model a pose error.</p>
+
+<h2>Rows of "Verdict per axis" that change</h2>
+<table>
+<tr><th>axis</th><th>WeldSet on 2026-12-14</th><th>WeldSet now</th><th>verdict now</th></tr>
+<tr><td>Clutter (rendered)</td><td>none</td><td>4 to 12 objects in every scene, one mask per object</td><td>was trails; now <b>ties</b> with Tancilon</td></tr>
+<tr><td>Sensor model</td><td>three profiles, one tied to the D435i; no fused clouds</td><td>three profiles, one tied to the D435 (the camera is a D435; the old name was wrong, the values were not); fused clouds by script</td><td><b>mixed</b>: still no structured-light model</td></tr>
+<tr><td>Standards in the labels</td><td>ISO 5817, ISO 9692-1, ISO 17659</td><td>the same, and an ISO 2553 symbol on every weld of the scene's joint type (1,597 of 1,683 seams)</td><td><b>leads</b> on quality and preparation; process and position are left empty, which Trieste fills</td></tr>
+<tr><td>Groove preparations</td><td>single-V, single-bevel, single-U by ISO 9692-1</td><td>single-V and single-bevel by ISO 9692-1; the single-U matches no single row and is stated as our own</td><td><b>leads</b></td></tr>
+<tr><td>Scenes and frames</td><td>720 and 634 fixture twins; 3,600 rendered, 35,976 frames</td><td>840 and 840 twins; 4,200 rendered, 42,000 frames</td><td>leads on scenes, <b>trails</b> on frames (58,000)</td></tr>
+<tr><td>Seams and seam length</td><td>1,556 (291 m) and 7,816 (1,485 m)</td><td>1,683 (331 m) and 8,391 (1,693 m)</td><td><b>trails</b> on length (7.7 km); level on count</td></tr>
+<tr><td>Share of straight seams</td><td>68 %</td><td>63 %</td><td><b>leads</b></td></tr>
+<tr><td>Fit-up varied</td><td>628 distinct gaps; misalignment on half the scenes</td><td>761 distinct gaps, 0 to 4.9 mm; misalignment on 43 % of the scenes</td><td><b>leads, alone</b></td></tr>
+<tr><td>Dihedral angle</td><td>47° to 180°; varies along 137 seams</td><td>47° to 180°; varies along 272 seams</td><td>ties on range, <b>leads</b> on variation</td></tr>
+<tr><td>Labelled negatives</td><td>1,264</td><td>1,315</td><td><b>mixed</b>, unchanged</td></tr>
+<tr><td>Materials and lighting</td><td>7 alloys × 5 surface conditions, 26 environments, 41 bench photos</td><td>328 metal surfaces made from 41 scanned textures, 26 environments, 4 reconstructed tables</td><td><b>leads</b></td></tr>
+</table>
+<p>The count of seam curve classes stays at 7 of 8: the new box-profile seams are closed curves of classes already counted.</p>
+
+<h2>Lines to remove or replace in the report</h2>
+<ul>
+<li><b>Remove from "Fix if time allows":</b> "No clutter in the renders" and "No fused multi-view clouds".</li>
+<li><b>Remove from "Fix before submission":</b> "Box profile on a pipe has no generator family". Tier 1 has 60 such scenes and tier 2 has 300.</li>
+<li><b>Replace the scope statement on ISO 2553:</b> "Weld symbols follow ISO 2553; welding process and position are not assigned."</li>
+<li><b>Update the release size:</b> tier 2 is now 68 GB, tier 1 is 3.9 GB, and its fixture twins are 12 GB. Tier 2 is still above Zenodo's default 50 GB per record.</li>
+<li><b>Update "Documents and disk disagree":</b> the documents should now say 42,000 frames and 840 twins. The submitted paper's 36,000 frames describe the September set.</li>
+</ul>
+
+<h2>The box profile on a pipe, now measured</h2>
+<p>The report judged this stratum from plans. In its 60 benchmark scenes the seam is one closed loop of 185 to 443 mm. The
+angle between the parts runs from 61° to 142° over the stratum, and changes by 58° along the median seam. A box profile cut
+at an angle and set on a plate was added with it (61° to 119°). The claim in the report stands: among the sets that could be
+obtained, no other has a rectangular hollow section on a curved surface.</p>
+
+<h2>A limit found while making the figure</h2>
+<p>One scene in four (1,026 of 4,200) uses the <code>stereo_poor</code> sensor profile, which cannot measure closer than 400 mm. The rendered
+views were placed from 300 mm on without regard to this. In a sample of 43 of these scenes, 80 % of the views stand closer than
+400 mm, and 71 % have valid depth on less than a tenth of the parts. The stored depth itself is complete and exact; only the
+validity mask is empty. Until those views are redrawn, use the depth without that mask, or leave these scenes out of tests
+that depend on it.</p>
+</body>
+</html>
