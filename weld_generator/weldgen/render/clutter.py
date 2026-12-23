@@ -63,7 +63,7 @@ import numpy as np
 from scipy.spatial import ConvexHull
 
 from ..visibility import SURFACE_EPS_MM, visible_mask
-from .look import draw_finish
+from .look import draw_condition, draw_finish
 from .materials import ALLOYS, recipe
 
 RULE = "clutter-0.1"
@@ -259,7 +259,7 @@ def _u(rng, lo_hi) -> float:
 def _metal_shader(rng, mats: dict, render_assets: dict | None) -> tuple[dict, dict]:
     """Draw an offcut's stock like a workpiece's (materials-1.1), independently of the scene's."""
     alloy = str(rng.choice(mats["alloys"]))
-    condition = str(rng.choice(mats["surface_conditions"]))
+    condition = draw_condition(rng, mats["look"]) if mats.get("look") else str(rng.choice(mats["surface_conditions"]))
     rec = {"alloy": alloy, "surface_condition": condition}
     if render_assets is None:
         return {"type": "plain", "base": tuple(ALLOYS[alloy][1]), "metallic": 1.0, "roughness": 0.45}, rec

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Is a corpus's tier-2 render complete and whole? One answer per EMITTED scene of its index.
 
-    python scripts/tier2_audit.py out/train_v1 --config configs/render/lab_v2_surface_clutter.yaml [--quick] [--todo FILE]
+    python scripts/tier2_audit.py out/train_v1 --config configs/render/lab_v3.yaml [--quick] [--todo FILE]
 
 A scene is done when its `render.json` carries the config's render id, `views` holds every view of
 the config with every file named there present, `render.sha256` is the digest of what is stored
@@ -29,13 +29,17 @@ sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "scripts"))
 import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
+from weldgen.render.look import METER_STEP  # noqa: E402
 from weldgen.render.writer import _sha, verify_render  # noqa: E402
 
 
 def exposure_wrong(rgb: np.ndarray, view: dict, look: dict) -> str | None:
-    """A view whose stored image is not at the level its exposure aimed for, or aimed for one the rule cannot draw."""
-    e = look["exposure"]; t = view["exposure"]["target_level"]; m = float((rgb[..., :3] @ np.array([0.299, 0.587, 0.114])).mean())
-    if abs(t - e["mean_level"]) > 2.0 * e["std_level"] + 0.01:
+    """A view whose stored image is not at the level its exposure aimed for, or aimed for one the rule cannot draw.
+    Read on the pixels the exposure was metered on: a fine regular pattern (the holes of the welding table) can put
+    the mean of the whole image a level or two beside theirs (T/d5d2f807-0003002278 view 6: 113.7 for 115.8)."""
+    e = look["exposure"]; t = view["exposure"]["target_level"]
+    m = float((rgb[::METER_STEP, ::METER_STEP, :3] @ np.array([0.299, 0.587, 0.114])).mean())
+    if not e["level"][0] - 0.01 <= t <= e["level"][1] + 0.05:
         return "exposure target outside the rule"
     return "image not at its exposure target" if abs(m - t) > 1.5 else None
 

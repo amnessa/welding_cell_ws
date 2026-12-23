@@ -1,24 +1,21 @@
 # The full tier-2 render: lab_v2_surface_clutter (reconstructed tables, 4-12 clutter objects) plus the
-# look option (render/look.py, rule look-0.1): the camera's auto-exposure, a larger metal library, the
-# key light from above. Cameras, tables, alloys and surface conditions are those of lab_v2_surface.
+# look option (render/look.py, rule look-0.2): exposure, metal, shine, the key light from above.
+# Cameras, alloys and domes are those of lab_v2_surface. The ranges marked (user) were picked by the
+# user on 2026-12-23 on out/look_examples/scale_*.jpg, to cover the realistic conditions.
 extends: lab_v2_surface_clutter.yaml
 look:
-  rule: look-0.1
+  rule: look-0.2
   metal_sets_manifest: out/metal_sets/manifest.json   # path: excluded from render_id; its set_hash is included
-  exposure:                    # the cell's D435, measured: 355 colour frames of 36 registration runs (2026-12)
-    mean_level: 117.5          # mean 8-bit grey of the whole frame
-    std_level: 3.9             # its scatter from frame to frame
+  exposure:
+    level: [70.0, 100.0]       # (user) mean 8-bit grey of the whole image, uniform
+    part_min_level: 30.0       # ours: where the parts' median level would stay below this the view is exposed longer, up to the top of the range
+  metal_lightness: [0.2, 0.6]  # (user) mean reflectance of the parts relative to clean steel
+  roughness:                   # (user) 0.35 to 0.8 over all; the split by surface is ours
+    ground:     [0.35, 0.80]
+    oily:       [0.35, 0.50]   # a film on it: the glossy end
+    mill_scale: [0.45, 0.80]
+    rusted:     [0.60, 0.80]
+  surface_conditions: {ground: 0.40, mill_scale: 0.37, oily: 0.15, rusted: 0.08}   # shares; no paint or primer, little rust (user)
   reflection_max_roughness: 1.0   # trace reflections at every roughness; the renderer's 0.3 left hard-edged white patches on satin metal
   tile_mm: [400.0, 1000.0]     # length on the part of one repeat of the pattern
-  lightness: [0.85, 1.15]
-  roughness:                   # mean roughness of a bare surface (ours: satin to matt, as the cell's real parts look)
-    ground: [0.25, 0.55]
-    oily:   [0.15, 0.35]       # a film on it: glossier
-  pattern_contrast: {bare: 0.8, primed: 0.5}   # how much of a set's own light and dark shows around the metal's or primer's colour
-  primers:                     # ours, after common shop primers; no source gives their shares
-    light_grey: {srgb: [172, 175, 173], weight: 0.22}
-    grey:       {srgb: [128, 135, 138], weight: 0.22}
-    red_oxide:  {srgb: [112, 55, 45],   weight: 0.22}
-    beige:      {srgb: [200, 178, 138], weight: 0.12}
-    green_grey: {srgb: [124, 138, 124], weight: 0.12}
-    black:      {srgb: [38, 38, 42],    weight: 0.10}
+  pattern_contrast: 0.8        # how much of a set's own light and dark shows around the metal's colour

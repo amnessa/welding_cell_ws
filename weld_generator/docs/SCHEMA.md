@@ -524,11 +524,13 @@ in a drawn view clutter may hide at most half of the visible primary seam, and t
 the hidden part (`masks.seam_points_hidden_by_clutter` per view in `view.json`).
 
 **The look option (render schema 1.3.0, 2026-12-22).** A config with a `look:` block
-(`configs/render/lab_v3.yaml`, rule `look-0.1`) changes colour only. `draws.look` names the rule and
-the metal library's hash; `draws.textures` then holds that library's set per part with `tile_mm`,
-`lightness`, on bare metal the drawn `roughness` and on a primed part its `primer`; every view
+(`configs/render/lab_v3.yaml`, rule `look-0.2`) changes colour only. `draws.look` names the rule and
+the metal library's hash; `draws.textures` then holds that library's stock per part with `tile_mm`,
+`lightness` (mean reflectance relative to clean steel) and `roughness`; every view
 carries `exposure`: the gain `ev` applied to the linear image before the tone curve, the mean grey
-level it aimed for and the one it reached, and the share of saturated pixels. The key light's
+level it aimed for and the one it reached, the share of saturated pixels, `part_level` (median grey
+level of the parts) and `drawn_level` (below `target_level` where the view was exposed longer because
+its parts were too dark). The key light's
 `azimuth_deg` turns about the vertical in these renders (about the world's y axis in the earlier ones).
 
 **Drawn views and the retry stream (`view-retry-1`, 2026-12-17).** Views 1..N-1 are drawn
@@ -539,7 +541,8 @@ way from its OWN stream, sha256(scene_id | render_id | view-retry | k), up to 20
 too is `view_kind: "undrawable"` (no files). The main stream is never touched, so every view
 drawn before the rule is drawn exactly as before. Before it, `train_v1` had 24 undrawable
 views of 36 000 (short seams on a large plate: one attempt in a few hundred succeeds); the
-retry draws all of them, in 2 to 380 attempts, so the corpus has its 36 000 frames.
+retry draws all of them, in 2 to 380 attempts. The full render of 2026-12-23 (4200 scenes) has
+all its 42 000 frames.
 
 Meshes are **not** written per scene. Parts are parametric primitives; `scene.json`
 carries the primitive and its dims, and the generator reconstructs the exact mesh. Only

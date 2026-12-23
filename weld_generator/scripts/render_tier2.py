@@ -96,7 +96,7 @@ def main() -> int:
               f"{', '.join(s['name'] for s in surfaces['surfaces'])}", flush=True)
     if look:
         print(f"look {look['rule']}: {len(metal_sets['textures'])} metal sets ({metal_sets['set_hash']}), mean level "
-              f"{look['exposure']['mean_level']} +- {look['exposure']['std_level']}", flush=True)
+              f"{look['exposure']['level']}", flush=True)
     tex_by_id = {t["asset_id"]: t for t in (assets or {}).get("textures", [])}
     hdri_by_name = {h["name"]: h for h in (assets or {}).get("hdris", [])}
 
@@ -168,7 +168,8 @@ def main() -> int:
             h.set_camera(v["K"], v["T_world_cam"], W, H)
             out = renderer.render(h.label_by_path, extra_labels=h.clutter_by_path if ccfg else None)
             if look:      # the camera's auto-exposure, on the linear image
-                out["rgb"], v["exposure"] = auto_expose(out["linear"], targets[v["view"]])
+                out["rgb"], v["exposure"] = auto_expose(out["linear"], targets[v["view"]], (out["mask_object"] > 0) & (out["mask_object"] < 254),
+                                                            look["exposure"]["part_min_level"], look["exposure"]["level"][1])
             ms, mt, mstats = seam_and_tack_masks(scene, seams_npz, parts, v["K"], v["T_world_cam"], W, H,
                                                  cfg["masks"]["seam_width_mm"], cfg["masks"]["tack_width_mm"],
                                                  occluders=clutter or None, surface=surf)

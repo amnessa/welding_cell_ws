@@ -217,13 +217,14 @@ right for the depth noise formula; it is not the K of a real frame.
 
 | limit | value | source |
 |---|---|---|
-| mean grey level of a view | 117.5, sd 3.9, cut at 2 sd | measured: 355 colour frames of the cell's D435 with auto-exposure, 36 registration runs of 2026-12, all of one table; whole-frame mean |
+| mean grey level of a view | 70-100, uniform | the user, 2026-12-23, on `out/look_examples/scale_A_brightness.jpg`; the cell's D435 exposes to 117.5 (355 frames, 36 runs of 2026-12), over a white table |
+| least median level of the parts in a view | 30, by exposing up to the top of the range | ours: a part lost in the dark gives a colour image nothing that depth does not have |
 | tone curve | ACES fit (Narkowicz 2015) + sRGB | reproduces the renderer's own output to 1-2 levels |
-| metal surface sets | 65 (28 bare, 17 mill scale, 12 light rust, 8 coats) | ambientCG, CC0; heavy rust and peeling paint left out (user, 2026-09-11); ten more after rendering each on one part |
+| metal surface sets | 41 (26 bare, 10 mill scale, 5 light rust), each baked into 8 stocks with marks of handling: 328 | ambientCG, CC0; no paint or primer, no strong patterns, no set with more than 10 % rust (user, 2026-09-11 and 2026-12-23) |
+| shares of the surfaces | bare 40 %, mill scale 37 %, oily 15 %, light rust 8 % | ours; "rust, but not that much" (user) |
 | length of one repeat of the pattern | 400-1000 mm | ours |
-| lightness of the metal or coat | 0.85-1.15 | ours |
-| mean roughness, bare / oily | 0.25-0.55 / 0.15-0.35 | ours, by eye against the cell's real parts (satin, not mirror) |
-| primer colours and their shares | 6 colours | ours, after common shop primers; no source for the shares |
+| mean reflectance of a part relative to clean steel | 0.2-0.6 | the user, 2026-12-23, on `scale_B_metal.jpg`. Check against 497 views of the cell's real parts (registered meshes, 26 runs): the part's median level is 65 there (5-95 %: 23-123), 68 (30-127) in a sample of 36 scenes |
+| mean roughness | 0.35-0.80 (bare the whole range, oily 0.35-0.50, mill scale 0.45-0.80, rust 0.60-0.80) | the user's range on `scale_C_shine.jpg`; the split by surface is ours |
 | key light elevation | 30-70 deg, from above | the range is lab_v1's; until this rule its azimuth turned about the wrong axis and 52 % of the scenes were lit from below the table |
 
 White balance, sensor noise at high gain and lens effects of the real camera are not modelled.
@@ -384,8 +385,8 @@ Left:
    in the paper and the release notes that the profile is the D430 depth module's, which
    the D435 and the D435i share.
 3. ~~**The regeneration itself**~~. Done 2026-12-17/19 for the scenes, the fixture twins
-   and the seven-method table; the renders of `train_v1` are on hold (1070 of the 2100 new
-   scenes rendered) until the reconstructed table surfaces are final. `bench_phase4` holds
+   and the seven-method table; `train_v1` was then rendered again as a whole on the
+   reconstructed tables (done 2026-12-23, 4200 scenes, 42 000 frames). `bench_phase4` holds
    840 scenes (300 rebuilt, 120 new, 420 relabelled), its twins 761, `train_v1` 4200 (1500
    rebuilt, 600 new, 2100 relabelled); all verify, and `bench_phase4` passes the D28 gate
    at 0.34 and the D34 gate. The retired scenes are in `out/*_pre_limits`. What was planned:

@@ -146,6 +146,20 @@ def test_a_removed_object_is_painted_over_with_table_and_nothing_else_changes():
     assert np.array_equal(fill_texture(rgb, hole, ~hole), out)                            # the same fill every time
 
 
+def test_a_cut_at_the_border_takes_the_floor_and_not_the_table():
+    from weldgen.surface.mesh import between_table
+    t = np.zeros((300, 400), bool); t[40:260, 50:350] = True
+    floor = np.zeros_like(t); floor[40:260, 330:350] = True                       # a strip along an edge
+    patch = np.zeros_like(t); patch[90:130, 50:200] = True                        # a glossy patch open to the other edge
+    back = between_table(t & ~floor & ~patch, floor | patch, 0.0)
+    assert back[patch].mean() > 0.99 and not back[floor].any()
+    import cv2
+    M = cv2.getRotationMatrix2D((200, 150), 12.0, 0.8); turn = lambda m: cv2.warpAffine(m.astype(np.uint8), M, (400, 300), flags=cv2.INTER_NEAREST) > 0
+    a, f, p = turn(t), turn(floor), turn(patch)                                   # the same table turned in the map
+    back = between_table(a & ~f & ~p, (f | p) & a, cv2.minAreaRect(cv2.findNonZero(a.astype(np.uint8)))[2])
+    assert back[p].mean() > 0.97 and back[f].mean() < 0.03
+
+
 def test_two_takes_of_one_table_share_the_frame_budget_and_stay_apart(tmp_path):
     """`reconstruct_surface.py VIDEO VIDEO2`: frames of both, in proportion, sorted take by take."""
     sys.path.insert(0, str(ROOT / "scripts"))

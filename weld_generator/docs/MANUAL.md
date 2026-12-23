@@ -310,7 +310,7 @@ scene validates against it.
 | `out/bench6b` | 300 | Phase 6b family-balanced corpus (60 per class, families balanced within class) |
 | **`out/bench_phase4`** | **840** | **the Phase 4 run corpus: 60 per family, 14 families**, D28 PASS 0,34, D34 PASS (rerun 2026-12-19), mps + tacks applied |
 | `out/bench_phase4_fx` | 840 | its fixture twins, one per scene: 761 from the first draw + 79 plate twins completed on 2026-12-22 (`make_fixture_twins.py --complete`: same geometry; the camera drawn again in 66, the assembly turned over in 12, its pose on the table drawn again in 1; index rows carry `completed`). Saddle `contact_mode: "line"` |
-| `out/train_v1` | 4200 | tier 2: 300 per family, 14 families, renders inside the scene folders (the full render of 2026-12-22, see below) |
+| `out/train_v1` | 4200 | tier 2: 300 per family, 14 families, renders inside the scene folders (the full render of 2026-12-23, id `5b8beac9`, see below) |
 | `out/train_v1_lab_v1_renders` | 3170 | render files only: the photo-on-a-plane renders (id `b1cec5a0`) of 2026-09 and 2026-12-17/18, which the submitted ICRA paper describes |
 | `out/*_pre_limits` | | the scenes the regeneration of 2026-12-17/19 retired, kept beside the three corpora |
 | `out/annotation` | 20 | the Phase 5 export + scores |
@@ -329,16 +329,21 @@ September version is commit `38e8c21`); the paper's figures (`paper/icra2027/mak
 still show the table of 2026-09.
 Drivers and logs: `out/limits_regen_2026-12-17/`.
 
-**The full tier-2 render of 2026-12-22.** All 4200 scenes of `train_v1`, 10 views each, with
+**The full tier-2 render (2026-12, `lab_v3`).** All 4200 scenes of `train_v1`, 10 views each, with
 `configs/render/lab_v3.yaml`: the assembly stands on one of four lab tables
 reconstructed from video (`out/surfaces/`), with 4 to 12 added clutter objects, at most two of the same (`clutter-0.2`),
 under a CC0 HDRI or a lab panorama. Its `look:` block (`weldgen/render/look.py`, rule
-`look-0.1`) sets every view's exposure as the cell's D435 does (mean grey level 117.5 +- 3.9,
-measured on 355 of its frames), draws the metals from 65 CC0 surface sets
-(`scripts/fetch_metal_sets.py`, `out/metal_sets/`) with primer colours on primed parts, turns the
-key light so that it always comes from above, and traces reflections at every roughness. It changes
-colour only: cameras, tables and part depth are those of `lab_v2_surface_clutter.yaml`. Before and
-after, and every set on one part: `out/look_examples/`. Before the render, `scripts/tier2_preflight.py` ran every scene's
+`look-0.2`) exposes every view to a mean grey level between 70 and 100 (longer, within that range, where
+the parts would be lost in the dark), makes the metal 0.2 to 0.6 times as light as clean steel at a roughness
+of 0.35 to 0.8 - the user's ranges, `out/look_examples/scale_*.jpg` -, draws it from 328 stocks baked from 41
+CC0 surface sets and marks of handling (`scripts/fetch_metal_sets.py`, `out/metal_sets/`; no paint, little
+rust), turns the key light so that it always comes from above, and traces reflections at every
+roughness. It changes colour only: cameras and part depth are those of `lab_v2_surface_clutter.yaml`.
+A first full render with `look-0.1` (id `b81ffa26`, 2026-12-22: brighter than the cell's real parts, shiny,
+one scene in five painted) was rejected and is overwritten. **Done 2026-12-23** (id `5b8beac9`): 4200 of 4200 scenes,
+42 000 frames, every twin gate passed, every image read back; 7 h of rendering with 3 processes and 1 h of reading.
+The parts' median level is 30 / 73 / 143 (p5 / p50 / p95; the cell's real parts 23 / 65 / 123); it is above 200 in
+0.4 % of the views (120 scenes: a flat plate that mirrors the light) and below 20 in 0.5 %. Before the render, `scripts/tier2_preflight.py` ran every scene's
 draws without the renderer, and `scripts/tier2_audit.py` says afterwards which scene is missing,
 short of a view, or damaged. Driver, logs and `start.sh` / `stop.sh` / `status.sh`:
 `out/tier2_surface_clutter_2026-12-22/`.

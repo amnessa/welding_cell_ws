@@ -894,14 +894,16 @@ desktop). What was done and with which numbers: `thesis_notes.md` (entry of 2026
 
 What is still open from them:
 
-- [ ] **Render tier 2.** Running since 2026-12-22, all 4200 scenes from the start, on the four reconstructed
-  lab tables with clutter, 4 to 12 objects, at most two of the same, exposed as the D435 does and with 65 metal textures (`configs/render/lab_v3.yaml`; the professor agreed to the background
-  and the clutter).
-  - `bash weld_generator/out/tier2_surface_clutter_2026-12-22/status.sh` (progress), `stop.sh`, `start.sh` (resume).
-  - Done when `render.done` is there: every scene has 10 of 10 views, passes the twin gate, and reads back whole
-    (`scripts/tier2_audit.py`). That includes the 23 views missing until now.
+- [x] **Render tier 2** (done 2026-12-23, render id `5b8beac9`). All 4200 scenes from the start, on the four reconstructed lab tables with clutter, 4 to 12
+  objects, at most two of the same (the professor agreed to the background and the clutter). A first full render
+  (2026-12-22) was rejected: too bright, too shiny, painted parts. The new look (`configs/render/lab_v3.yaml`, rule
+  `look-0.2`, ranges picked 2026-12-23) was approved on 2026-12-23 and rendered the same day
+  (examples: `weld_generator/out/surface_examples/`).
+  - Every scene has 10 of 10 views, passes the twin gate, and reads back whole (`scripts/tier2_audit.py`).
+    That includes the 23 views missing until now.
   - The earlier photo-background renders (3170 scenes) are kept in `out/train_v1_lab_v1_renders/`.
-  - Then: the set is 4200 scenes x 10 views = 42,000 frames: correct "36,000" wherever it is stated.
+  - The set is 4200 scenes x 10 views = 42,000 frames; the generator's docs say so. The submitted paper's
+    36,000 frames are the September set, and stay.
 - [x] **Fixture twins for every tier-1 scene** (2026-12-22): 840 of 840; 79 plate scenes had none.
 - [ ] **The paper's figures** (`paper/icra2027/make_figures.py`) still show the table of September.
   The edge row and `lit-ppf` on the straight T changed; notebook 15's addendum lists what moved.

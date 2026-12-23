@@ -14,8 +14,8 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 
 from weldgen.render.config import SURFACE_SEED_DROP, base_config, hashable_config, load_render_config, render_id  # noqa: E402
 from weldgen.render.draws import render_rng  # noqa: E402
-from weldgen.render.look import (LUMA, RULE, auto_expose, draw_finish, draw_targets, key_light_rotation,  # noqa: E402
-                                 load_metal_sets, restock, tone_curve)
+from weldgen.render.look import (LUMA, LUMA_LINEAR, RULE, STEEL, auto_expose, draw_condition, draw_finish, draw_targets,  # noqa: E402
+                                 key_light_rotation, load_metal_sets, restock, tone_curve)
 from weldgen.render.materials import ALLOYS  # noqa: E402
 
 CFG = load_render_config(ROOT / "configs/render/lab_v3.yaml"); LOOK = CFG["look"]
@@ -23,7 +23,7 @@ BG = {"set_hash": "b", "_panoramas": []}
 
 
 def _sets(n: int = 4) -> dict:
-    conds = {c: [f"{c}{i}" for i in range(n)] for c in ("ground", "mill_scale", "rusted", "primed")}
+    conds = {c: [f"{c}{i}" for i in range(n)] for c in ("ground", "mill_scale", "rusted")}
     tex = [{"asset_id": a, "dir": a, "condition": c, "files": {"color": "c.jpg", "roughness": "r.jpg", "normalgl": "n.jpg"},
             "color_mean_linear": [0.02, 0.02, 0.03], "roughness_mean": 0.1, "tile_mm": 1000.0} for c, ids in conds.items() for a in ids]
     return {"_dir": "/nowhere", "set_hash": "m1", "textures": tex, "conditions": {**conds, "oily": conds["ground"]}}
@@ -52,9 +52,21 @@ def test_tone_curve_is_monotone_and_ends_at_black_and_white():
     assert LUMA.sum() == pytest.approx(1.0)
 
 
-def test_targets_are_the_cameras_scatter():
-    t = np.array(draw_targets(np.random.default_rng(0), LOOK, 20000))
-    assert abs(t.mean() - 117.5) < 0.2 and 3.0 < t.std() < 3.9 and t.min() >= 117.5 - 7.8 - 1e-9 and t.max() <= 117.5 + 7.8 + 1e-9
+def test_targets_fill_the_chosen_range():
+    t = np.array(draw_targets(np.random.default_rng(0), LOOK, 20000)); lo, hi = LOOK["exposure"]["level"]
+    assert (lo, hi) == (70.0, 100.0) and t.min() >= lo and t.max() <= hi and abs(t.mean() - 85.0) < 0.3
+    assert (np.histogram(t, 6, (lo, hi))[0] > 3000).all(), "even over the range"
+
+
+def test_a_part_is_not_left_in_the_dark_and_the_image_stays_in_the_range():
+    h = np.random.default_rng(1).lognormal(-1.0, 0.6, (180, 320, 3)).astype(np.float32); part = np.zeros((180, 320), bool); part[60:120, 100:200] = True
+    lit = auto_expose(h, 80.0, part, 30.0, 100.0)[1]
+    assert lit["target_level"] == lit["drawn_level"] == 80.0 and lit["part_level"] > 30, "a part that shows leaves the drawn level alone"
+    dim = h.copy(); dim[part] *= 0.22; plain = auto_expose(dim, 72.0, part)[1]; up = auto_expose(dim, 72.0, part, 30.0, 100.0)[1]
+    assert plain["part_level"] < 30 <= up["part_level"] + 0.6 and 72.0 < up["target_level"] <= 100.1 and up["drawn_level"] == 72.0
+    black = h.copy(); black[part] *= 0.005; top = auto_expose(black, 72.0, part, 30.0, 100.0)[1]
+    assert top["target_level"] == pytest.approx(100.0, abs=0.1), "never brighter than the range"
+    assert auto_expose(h, 80.0, np.zeros_like(part), 30.0, 100.0)[1]["part_level"] is None
 
 
 def test_the_key_light_always_shines_down_from_its_elevation():
@@ -74,25 +86,28 @@ def test_the_key_light_always_shines_down_from_its_elevation():
 
 
 def test_finish_draws_from_the_condition_and_uses_the_whole_library():
-    sets = _sets(8); n = collections.Counter(); looks = set()
+    sets = _sets(8); n = collections.Counter(); looks = set(); conds = sorted(LOOK["surface_conditions"])
+    assert conds == ["ground", "mill_scale", "oily", "rusted"], "no painted part"
+    lum = {a: float(LUMA_LINEAR @ np.array(v[1])) for a, v in ALLOYS.items()}
     for k in range(1600):
-        cond = ("ground", "mill_scale", "rusted", "primed", "oily")[k % 5]
-        spec, rec = draw_finish(render_rng(f"s{k}", "r"), LOOK, sets, "mild_steel", cond, 1.0)
+        cond = conds[k % 4]; alloy = sorted(ALLOYS)[k % len(ALLOYS)]
+        spec, rec = draw_finish(render_rng(f"s{k}", "r"), LOOK, sets, alloy, cond, 1.0)
         assert rec["asset_id"] in sets["conditions"][cond] and spec["texture"] == rec["asset_id"]
-        assert LOOK["tile_mm"][0] <= spec["tile_mm"] <= LOOK["tile_mm"][1] and ("primer" in rec) == (cond == "primed")
+        assert LOOK["tile_mm"][0] <= spec["tile_mm"] <= LOOK["tile_mm"][1]
+        assert spec["roughness_scale"] * 0.1 + spec["roughness_bias"] == pytest.approx(rec["roughness"]), "the drawn mean roughness"
+        assert LOOK["roughness"][cond][0] <= rec["roughness"] <= LOOK["roughness"][cond][1]
+        assert 0.2 <= rec["lightness"] <= 0.6 and float(LUMA_LINEAR @ np.array(spec["tint"])) == pytest.approx(rec["lightness"] * STEEL), "as light as drawn, whatever the alloy"
         if cond in ("ground", "oily"):
-            assert spec["roughness_scale"] * 0.1 + spec["roughness_bias"] == pytest.approx(rec["roughness"]), "the drawn mean roughness"
-            assert LOOK["roughness"][cond][0] <= rec["roughness"] <= LOOK["roughness"][cond][1]
-            assert spec["tint"] == pytest.approx([c * rec["lightness"] for c in ALLOYS["mild_steel"][1]]), "the alloy's colour on average"
-        elif cond != "primed":
-            assert "tint" not in spec and "roughness" not in rec, "oxide and rust keep the colour of the set"
-        n[rec["asset_id"]] += 1; looks.add((rec["asset_id"], round(rec["tile_mm"], 3), round(rec["lightness"], 5), rec.get("primer")))
-    assert len(n) == 32 and len(looks) == 1600, "every set is used and no two scenes look the same"
-    assert max(n.values()) <= 2.2 * 1600 / 5 * 2 / 8
-    for alloy in ALLOYS:
-        for k in range(40):
-            spec, _ = draw_finish(render_rng(f"a{k}", "r"), LOOK, sets, alloy, "ground", 1.0)
-            assert max(spec["f0"]) * spec["lightness"] <= 0.97 + 1e-9, "no metal reflects more than it receives"
+            assert np.array(spec["tint"]) / (rec["lightness"] * STEEL) == pytest.approx(np.array(ALLOYS[alloy][1]) / lum[alloy]), "the alloy's hue"
+        n[rec["asset_id"]] += 1; looks.add((rec["asset_id"], round(rec["tile_mm"], 3), round(rec["lightness"], 5)))
+    assert len(n) == 24 and len(looks) == 1600, "every stock is used and no two scenes look the same"
+    assert max(n.values()) <= 2.2 * 1600 / 4 * 2 / 8
+    lo = min(v[0] for v in LOOK["roughness"].values()); hi = max(v[1] for v in LOOK["roughness"].values()); assert (lo, hi) == (0.35, 0.80), "the range the user picked"
+
+
+def test_conditions_come_in_their_shares_with_little_rust():
+    c = collections.Counter(draw_condition(render_rng(f"s{k}", "c"), LOOK) for k in range(8000)); w = LOOK["surface_conditions"]
+    assert sum(w.values()) == pytest.approx(1.0) and w["rusted"] <= 0.10 and all(abs(c[k] / 8000 - w[k]) < 0.02 for k in w)
 
 
 def test_restock_keeps_one_stock_per_scene_and_the_base_draws():
@@ -100,11 +115,11 @@ def test_restock_keeps_one_stock_per_scene_and_the_base_draws():
              "textures": {o: {"asset_id": "Metal027", "uv_rotation_deg": r, "uv_offset": [0.1, r / 400], "roughness_jitter": 1.1}
                           for o, r in (("A", 10.0), ("B", 200.0))}}
     before = json.loads(json.dumps(draws)); fin = restock(render_rng("s", "b|look"), LOOK, _sets(), draws)
-    a, b = draws["textures"]["A"], draws["textures"]["B"]
+    a, b = draws["textures"]["A"], draws["textures"]["B"]; c = draws["surface_condition"]
     assert {k: v for k, v in a.items() if not k.startswith("uv")} == {k: v for k, v in b.items() if not k.startswith("uv")}, "parts match"
-    assert a["uv_rotation_deg"] == 10.0 and b["uv_offset"] == [0.1, 0.5] and a["roughness_jitter"] == 1.1 and a["primer"] in LOOK["primers"]
-    assert draws["alloy"] == before["alloy"] and draws["surface_condition"] == before["surface_condition"] and draws["dome"] == before["dome"]
-    assert fin["A"]["tint"] == fin["B"]["tint"] and fin["B"]["uv_rotation_deg"] == 200.0 and fin["A"]["rule"] == "materials-1.2"
+    assert a["uv_rotation_deg"] == 10.0 and b["uv_offset"] == [0.1, 0.5] and a["roughness_jitter"] == 1.1
+    assert draws["alloy"] == before["alloy"] and draws["dome"] == before["dome"] and c["A"] == c["B"] and c["A"] in LOOK["surface_conditions"]
+    assert fin["A"]["tint"] == fin["B"]["tint"] and fin["B"]["uv_rotation_deg"] == 200.0 and fin["A"]["rule"] == "materials-1.3"
     json.dumps(draws)
 
 
@@ -125,17 +140,19 @@ def test_an_unknown_rule_is_refused_and_no_block_loads_nothing():
 
 def test_the_audit_reads_the_exposure_back():
     from tier2_audit import exposure_wrong
-    rgb = np.full((20, 20, 3), 118, np.uint8)
-    assert exposure_wrong(rgb, {"exposure": {"target_level": 117.6}}, LOOK) is None
-    assert "not at" in exposure_wrong(rgb, {"exposure": {"target_level": 112.0}}, LOOK)
-    assert "outside" in exposure_wrong(rgb, {"exposure": {"target_level": 60.0}}, LOOK)
+    rgb = np.full((20, 20, 3), 88, np.uint8); at = lambda t: {"exposure": {"target_level": t}}
+    assert exposure_wrong(rgb, at(87.6), LOOK) is None and "not at" in exposure_wrong(rgb, at(80.0), LOOK)
+    assert "outside" in exposure_wrong(rgb, at(60.0), LOOK) and "outside" in exposure_wrong(rgb, at(117.5), LOOK)
+    dots = np.full((20, 20, 3), 80, np.uint8); dots[::4, ::4] = 88                  # a pattern in step with the metered pixels
+    assert exposure_wrong(dots, at(87.6), LOOK) is None
 
 
 @pytest.mark.skipif(not (ROOT / "out/metal_sets/manifest.json").exists(), reason="library not fetched")
 def test_the_library_on_disk_is_complete_and_leaves_out_what_the_user_dropped():
-    m = load_metal_sets(CFG, ROOT); ids = {t["asset_id"] for t in m["textures"]}
-    assert len(ids) == len(m["textures"]) >= 60 and all(len(v) >= 8 for v in m["conditions"].values())
-    assert not ids & {"Metal041C", "Metal054C", "Metal055C", "Metal056C", "Metal064", "Metal051C", "Metal040", "Metal005", "Metal044B"} and not any(i.startswith(("Rust", "Painted")) for i in ids)
+    m = load_metal_sets(CFG, ROOT); sets = {t["set"] for t in m["textures"]}; ids = [t["asset_id"] for t in m["textures"]]
+    assert len(ids) == len(set(ids)) >= 300 and len(sets) >= 40 and set(m["conditions"]) == set(LOOK["surface_conditions"])
+    out = {f"Metal{i:03d}" for i in (13, 18, 22, 23, 25, 26, 27, 28, 29, 30, 31, 32, 33, 36, 37, 39)} | {f"Metal{x}" for x in ("041B 041C 053C 054B 054C 055C 056A 056B 056C 059C 060C 062C 064".split())}
+    assert not sets & out and not any(i.startswith(("Rust", "Painted")) for i in sets)
     for t in m["textures"]:
         for f in t["files"].values():
             assert (pathlib.Path(m["_dir"]) / f).stat().st_size > 0

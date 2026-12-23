@@ -105,6 +105,20 @@ def fill_texture(rgb, hole, source):
     return res
 
 
+def between_table(table: np.ndarray, cut: np.ndarray, angle_deg: float) -> np.ndarray:
+    """The cells of `cut` that have cells of `table` on both sides, along one of the table's own two
+    directions (`angle_deg`: of its sides). The floor beyond an edge has table on one side only; a
+    glossy patch that merely TOUCHES the edge lies between table - cutting it left a ragged hole of
+    600 cm2 in the welding table (seen in the tier-2 renders of 2026-12-22)."""
+    H, W = table.shape; n = int(np.ceil(np.hypot(H, W))) + 4
+    M = cv2.getRotationMatrix2D((W / 2, H / 2), angle_deg, 1.0); M[:, 2] += (n - W) / 2, (n - H) / 2
+    t = cv2.warpAffine(table.astype(np.uint8), M, (n, n), flags=cv2.INTER_NEAREST) > 0
+    acc = np.maximum.accumulate
+    both = ((acc(t, 0) & acc(t[::-1], 0)[::-1]) | (acc(t, 1) & acc(t[:, ::-1], 1)[:, ::-1])).astype(np.uint8)
+    back = cv2.warpAffine(both, M, (W, H), flags=cv2.INTER_NEAREST | cv2.WARP_INVERSE_MAP) > 0
+    return cv2.morphologyEx((back & cut).astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)) > 0   # not the teeth of an edge
+
+
 def build_surface(d: str | Path, name: str, min_views: int = 6, prune_above_mm: float | None = 40.0) -> dict:
     d = Path(d); z = np.load(d / "dsm.npz")
     h = z["height_mm"].astype(np.float64); conf = z["confidence"]; seen = z["views_seen"]
@@ -137,7 +151,7 @@ def build_surface(d: str | Path, name: str, min_views: int = 6, prune_above_mm: 
     # ... and not where the views disagree on what is there, at the table's border: the floor
     # seen past an edge the rectangle overshot. A patch of disagreement INSIDE the table stays
     # (a glossy sheet, an object's side): a hole in the table would be worse than a blur.
-    cut_cells = 0
+    cut_cells = given_back_cells = 0
     if "tex_spread" in z.files:
         sp = cv2.resize(z["tex_spread"].astype(np.float32) / 255.0, (Wg, Hg), interpolation=cv2.INTER_AREA)
         bad = cv2.morphologyEx((sp > 0.10).astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
@@ -151,6 +165,8 @@ def build_surface(d: str | Path, name: str, min_views: int = 6, prune_above_mm: 
         area = np.bincount(labb.ravel(), minlength=nb)
         touching = touching[area[touching] < MAX_BORDER_CUT_SHARE * valid.sum()]
         cut = np.isin(labb, touching)
+        given_back = between_table(valid & ~cut, cut, ang)
+        cut &= ~given_back; given_back_cells = int(given_back.sum())
         cut_cells = int(cut.sum()); valid = valid & ~cut
     h = np.where(valid, np.maximum(h, 0.0), 0.0)
     # raised cells must be SUPPORTED: measured on the cell table, an object's cells have a vote
@@ -242,7 +258,7 @@ def build_surface(d: str | Path, name: str, min_views: int = 6, prune_above_mm: 
             "size_mm": [x1 - x0, y1 - y0], "vertices": int(len(V)), "faces": int(len(Fc)),
             "valid_area_m2": float(valid.sum() * r * r * 1e-6), "free_area_m2": float(free.sum() * r * r * 1e-6),
             "height_p50_p99_max_mm": [float(np.percentile(h[valid], q)) for q in (50, 99, 100)],
-            "unsupported_raised_cells_dropped": dropped, "border_cells_cut_for_view_disagreement": cut_cells, "boards_marked_not_free": sorted((al.get("board_outlines_mm") or {})),
+            "unsupported_raised_cells_dropped": dropped, "border_cells_cut_for_view_disagreement": cut_cells, "border_cells_given_back": given_back_cells, "boards_marked_not_free": sorted((al.get("board_outlines_mm") or {})),
             "table_plane": {"offset_from_board_mm": float(coef[2]), "tilt_deg": tilt, "fit_rms_mm": rms, "cells": n_fit},
             "texture_px": [int(rgb.shape[1]), int(rgb.shape[0])],
             "sha256": {"surface.npz": sha("surface.npz"), "surface.png": sha("surface.png")}}

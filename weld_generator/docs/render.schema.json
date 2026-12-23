@@ -89,7 +89,7 @@
             "metal_sets",
             "key_light_from_above"
           ],
-          "description": "look renders only (render/look.py, 1.3.0): the metal library's hash; draws.textures then holds that library's set, tile_mm, lightness and a primed part's primer"
+          "description": "look renders only (render/look.py, 1.3.0): the metal library's hash; draws.textures then holds that library's stock, tile_mm, lightness (relative to clean steel) and roughness"
         }
       }
     },
@@ -181,7 +181,7 @@
               "mean_level",
               "saturated_fraction"
             ],
-            "description": "look renders only: the gain (stops) applied to the linear image before the tone curve, the mean grey level it aimed for and the one it reached"
+            "description": "look renders only: the gain (stops) applied to the linear image before the tone curve, the mean grey level it aimed for and the one it reached; drawn_level is the drawn aim, lower than target_level where the view was exposed longer for its parts, and part_level the median grey level of the parts (null: none in view)"
           }
         }
       }
