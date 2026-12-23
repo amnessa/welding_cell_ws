@@ -6,7 +6,9 @@ Three statements, each a number with a threshold (`dataset_plan.md` Phase 8, "Ga
   primitives. p99 < 0.25 mm (the D34 budget); the pilot measured 0.001 mm max.
 * **coverage**: a tier-1 cloud point that `visible_from_cam` calls visible lands on a depth
   pixel that agrees with it, and vice versa, after the sensor profile's blind zone and
-  frustum are applied to the render the way tier 1 applies them to the cloud.
+  frustum are applied to the render the way tier 1 applies them to the cloud. The agreement counts
+  the points hidden in both, most of the cloud, so a mask without a part can still reach 0.90 (it did,
+  2026-12-23); the recall of the points tier 1 sees is therefore held too.
 * **object ids**: the renderer's id buffer agrees with the nearest tier-1 point's object_id
   on workpiece pixels.
 
@@ -22,7 +24,7 @@ from ..camera import in_frustum, project
 from .conventions import LABEL_ENV, LABEL_NONE, backproject, object_label
 
 #: thresholds; a report passes when every one holds
-THRESHOLDS = {"residual_p99_mm": 0.25, "coverage_agreement": 0.90, "object_agreement": 0.98}
+THRESHOLDS = {"residual_p99_mm": 0.25, "coverage_agreement": 0.90, "coverage_recall": 0.80, "object_agreement": 0.98}
 
 
 def point_triangle_distance(p: np.ndarray, a: np.ndarray, b: np.ndarray, c: np.ndarray) -> np.ndarray:
@@ -260,6 +262,7 @@ def twin_gate(scene: dict, cloud: dict, meshes, depth_mm: np.ndarray, valid: np.
     }
     report["pass"] = bool(report["residual_p99_mm"] < THRESHOLDS["residual_p99_mm"]
                           and report["coverage"]["agreement"] >= THRESHOLDS["coverage_agreement"]
+                          and report["coverage"]["recall_of_tier1_visible"] >= THRESHOLDS["coverage_recall"]
                           and report["objects"]["agreement"] >= THRESHOLDS["object_agreement"])
     return report
 

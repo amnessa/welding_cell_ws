@@ -541,6 +541,14 @@ level of the parts) and `drawn_level` (below `target_level` where the view was e
 its parts were too dark). The key light's
 `azimuth_deg` turns about the vertical in these renders (about the world's y axis in the earlier ones).
 
+**The distance option (render schema 1.4.0, 2026-12-23).** A config with a `depth_range:` block
+(`configs/render/lab_v3_range.yaml`, rule `range-0.1`) keeps the workpieces out of the sensor's blind
+zone in the drawn views. Each of those carries `nearest_part_mm`, the depth of the nearest workpiece
+vertex (at least the profile's `min_z_mm` plus `margin_mm`), and, where the camera was moved back for
+it, `standoff_before_range_mm`, the distance the framing asked for; a retried view that was moved back also
+carries `min_seam_px`, the seam length asked of it. View 0 stays the tier-1 camera. `train_v1` holds
+both kinds: 1.3.0 for its `stereo_good` scenes, 1.4.0 for the others.
+
 **Drawn views and the retry stream (`view-retry-1`, 2026-12-17).** Views 1..N-1 are drawn
 in order from one stream, each until a primary seam is visible enough (`drawn_views` in the
 render config), at most `max_attempts` times. A view still not drawn then is drawn the same

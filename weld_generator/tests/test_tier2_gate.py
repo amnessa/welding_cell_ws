@@ -83,6 +83,16 @@ def test_wrong_id_buffer_fails_the_object_statement():
     assert not r["pass"] and r["objects"]["agreement"] == 0.0
 
 
+def test_a_mask_without_a_part_fails_though_most_points_are_hidden_in_both():
+    slab, T = _slab(), _camera()
+    scene, cloud, depth, valid, mask = _analytic_view(slab, T)
+    n = 20 * len(cloud["xyz"])                      # a cloud that is mostly hidden from the camera, as a scene's is
+    cloud = {k: np.concatenate([v, np.repeat(v[:1], n, axis=0)]) for k, v in cloud.items()}
+    cloud["visible_from_cam"][-n:] = False
+    r = twin_gate(scene, cloud, [slab.mesh()], depth, valid, np.zeros_like(mask))
+    assert r["workpiece_pixels"] == 0 and r["coverage"]["agreement"] > 0.90 and not r["pass"]
+
+
 def test_hidden_points_are_counted_as_disagreement():
     slab, T = _slab(), _camera()
     scene, cloud, depth, valid, mask = _analytic_view(slab, T)

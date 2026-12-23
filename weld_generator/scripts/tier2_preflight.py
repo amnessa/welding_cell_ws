@@ -34,7 +34,7 @@ from weldgen.geom import from_object  # noqa: E402
 from weldgen.render.clutter import place_clutter  # noqa: E402
 from weldgen.render.config import (SURFACE_SEED_DROP, base_config, load_backgrounds, load_clutter_assets, load_render_assets,  # noqa: E402
                                    load_render_config, render_id)
-from weldgen.render.draws import draw_appearance, draw_views, primary_seams, render_rng, retry_rng  # noqa: E402
+from weldgen.render.draws import draw_appearance, draw_views, near_limit, primary_seams, render_rng, retry_rng  # noqa: E402
 from weldgen.render.look import load_metal_sets  # noqa: E402
 from weldgen.render.surface import load_surfaces, place_surface  # noqa: E402
 
@@ -48,7 +48,7 @@ def context(config: str) -> dict:
     ca = load_clutter_assets(cfg, ROOT); surfaces = load_surfaces(cfg, ROOT)
     look = cfg.get("look"); sets = load_metal_sets(cfg, ROOT)
     rid = render_id(cfg, bgs, assets, ca, surfaces, sets); bcfg = base_config(cfg)
-    layered = bool(cfg.get("clutter") or cfg.get("surface") or look)
+    layered = bool(cfg.get("clutter") or cfg.get("surface") or look or cfg.get("depth_range"))
     return {"cfg": cfg, "bgs": bgs, "assets": assets, "clutter_assets": ca, "surfaces": surfaces, "metal_assets": sets if look else assets,
             "metal_cfg": {**cfg["materials"], "look": look} if look else cfg["materials"], "rid": rid, "bcfg": bcfg,
             "base_rid": render_id(bcfg, bgs, assets) if layered else rid,
@@ -66,7 +66,8 @@ def preflight(sd: str) -> dict:
     parts = [from_object(o) for o in scene["objects"]]; meshes = [p.mesh() for p in parts]
     rng = render_rng(sid, g["base_rid"]); draw_appearance(rng, g["bcfg"], scene, g["bgs"], g["assets"])
     seams = primary_seams(scene, npz)
-    views = draw_views(rng, g["bcfg"], scene, seams, parts, None, retry=lambda k: retry_rng(sid, g["base_rid"], k))
+    views = draw_views(rng, g["bcfg"], scene, seams, parts, None, retry=lambda k: retry_rng(sid, g["base_rid"], k),
+                       near_mm=near_limit(cfg, scene))
     row = {"scene": f"{sd.parent.name}/{sd.name}", "render_id": g["rid"], "views": sum(v["view_kind"] != "undrawable" for v in views),
            "views_wanted": len(views)}
     surf = None
@@ -94,6 +95,11 @@ def emitted(corpus: pathlib.Path) -> list[pathlib.Path]:
     return out
 
 
+def profile_of(sd) -> str:
+    """The sensor profile of a scene folder."""
+    return json.loads((pathlib.Path(sd) / "scene.json").read_text())["noise_model"]["profile"]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("corpus"); ap.add_argument("--config", required=True); ap.add_argument("--out", required=True)
@@ -101,9 +107,12 @@ def main() -> int:
     ap.add_argument("--no-clutter", action="store_true", help="views and surface only")
     ap.add_argument("--sample", type=int, default=0, help="only this many scenes, drawn at random (always the same ones)")
     ap.add_argument("--scenes", nargs="*", default=None, help="<joint type>/<scene id> (default: every emitted scene)")
+    ap.add_argument("--profile", default=None, help="only the scenes of this sensor profile")
     args = ap.parse_args()
     corpus = pathlib.Path(args.corpus); out = pathlib.Path(args.out); rid = context(args.config)["rid"]
     dirs = [corpus / s for s in args.scenes] if args.scenes else emitted(corpus)
+    if args.profile:
+        dirs = [d for d in dirs if profile_of(d) == args.profile]
     if args.sample:
         dirs = random.Random(1).sample(dirs, min(args.sample, len(dirs)))
     rows = {}

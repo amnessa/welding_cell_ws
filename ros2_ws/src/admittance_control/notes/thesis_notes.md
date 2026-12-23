@@ -29,6 +29,19 @@ below 400 mm. In a sample of 43 of its scenes, 71 % of the views have valid dept
 the parts. It concerns 1026 of the 4200 scenes. The clean depth is stored and complete, so only the
 validity mask is useless there. Every check had passed: they test the clean depth.
 
+**Evidence: the repair, the same day.** The cell's own rule was used: the D435 is blind under 28 cm and is used
+from 30 cm.
+
+- Starting the distance at the sensor's minimum would not have been enough. It is measured to the point the
+  camera aims at, and the parts reach towards the camera: in a test on 86 scenes, 45 % of the views would
+  still have had more than half of the parts blind. The rule is now on the nearest point of the parts.
+- The D435 scenes had it too, milder: some point under 30 cm in 69 % of the drawn views, half of the parts blind
+  in 21 %. Both groups were rendered again, 2495 scenes in about five hours.
+- Depth on the parts in the drawn views, median: `stereo_poor` 99 %, `d435` 98 %. The first view of a scene is the
+  benchmark's own camera and stays: 35 % and 86 %.
+- Counting the result found 2 frames of 42,000 with an empty object mask. One was a first view, and the twin gate
+  had passed it with not one part pixel: its agreement also counts the points that neither tier sees.
+
 **Evidence: the name.** The camera is a D435; the noise profile was called `d435i`. The scene ids hash
 that name, so a plain rename would have renamed 2129 scenes. The hash keeps the old spelling, and no id moved
 (checked on all 28 presets and all 5880 scenes).
@@ -60,7 +73,11 @@ strata" (there is one), and thickness and gap ranges "from the standards" (most 
    cloud showed the blind sensor. The gates tested the depth, nobody had tested what the mask left over.
 3. *A name inside an identifier is not a label.* Separate the two, or a spelling correction becomes a
    regeneration.
-4. *Show a scale, then render.* The rejected render cost hours of machine time; picking values from a scale of example images took one message.
+4. *An agreement score needs something to agree on.* Where most points are hidden in both, two empty answers agree
+   to 0.91. Ask for the recall of what should be seen as well.
+5. *Put a limit on the quantity that matters.* The sensor's minimum was a limit on the camera's distance to its aim;
+   what counts is the nearest point of the part.
+6. *Show a scale, then render.* The rejected render cost hours of machine time; picking values from a scale of example images took one message.
 
 ---
 

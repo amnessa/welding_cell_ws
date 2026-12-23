@@ -25,6 +25,15 @@ within a rule the order above stays append-only.
        before, and the views after a retried one too; only views that were `undrawable`
        change. train_v1 had 24 such views of 36 000 (short seams on a large plate, where one
        attempt in a few hundred succeeds), all in plate scenes.
+
+`depth_range:` (option block, rule `range-0.1`, user 2026-12-23) draws nothing: it moves a drawn
+camera back along its own line of sight until the nearest point of the workpieces is
+`margin_mm` beyond the sensor profile's blind zone (`near_limit`). Without it every view starts
+300 mm from the AIM point whatever the sensor, which left half of the part or more unmeasurable in
+88 % of the `stereo_poor` views and 21 % of the `d435` ones. The margin is the user's own practice
+with the D435: blind under 280 mm, used from 300 mm. View 0 is the tier-1 camera and never moves.
+From further away a short seam covers fewer pixels: a view the main stream cannot draw for that
+reason is retried (draw 9) with `min_seam_px` scaled by the distance ratio of its move.
 """
 
 from __future__ import annotations
@@ -46,6 +55,8 @@ def render_rng(scene_id: str, render_id: str) -> np.random.Generator:
 #: Draw 9: the retry stream of a view the main stream could not draw.
 RETRY_RULE = "view-retry-1"
 RETRY_ATTEMPTS = 2000
+#: The `depth_range:` option block: the drawn cameras stand clear of the sensor's blind zone.
+RANGE_RULE = "range-0.1"
 
 
 def retry_rng(scene_id: str, render_id: str, view: int) -> np.random.Generator:
@@ -127,27 +138,49 @@ def seam_visibility(T, K, W, H, parts, seams: dict) -> tuple[float, int]:
     return best_f, best_px
 
 
-def _try_view(rng, k, dv, centre, span, K, fx, W, H, parts, seams, cam) -> dict | None:
+def near_limit(cfg: dict, scene: dict) -> float | None:
+    """Least depth (mm) the `depth_range:` block allows any point of the workpieces in a drawn view."""
+    block = cfg.get("depth_range")
+    if not block:
+        return None
+    if block.get("rule") != RANGE_RULE:
+        raise ValueError(f"depth_range rule {block.get('rule')!r} is not {RANGE_RULE!r}")
+    return float(scene["noise_model"]["min_z_mm"]) + float(block["margin_mm"])
+
+
+def _try_view(rng, k, dv, centre, span, K, fx, W, H, parts, seams, cam, near=None, scale_px=False) -> dict | None:
     """One attempt of draw 8 (or 9) for view `k`: the drawn view, or None if it fails the rules."""
     aim = centre + rng.uniform(-1.0, 1.0, 3) * float(dv["aim_jitter_frac"]) * span
     el, az, roll, fr = _u(rng, dv["elevation_deg"]), _u(rng, (0.0, 360.0)), _u(rng, dv["roll_deg"]), _u(rng, dv["framing_frac"])
     standoff = float(np.clip(standoff_for_framing(span, fr, fx, W, H), *dv["standoff_mm"]))
     T = sample_pose(aim, standoff, el, az, roll)
+    extra, min_px = {}, int(dv["min_seam_px"])
+    if near is not None:      # (least depth, workpiece vertices): back along the line of sight, same direction and aim
+        near_mm, P = near
+        nearest = standoff + float(((P - aim) @ T[:3, 2]).min())
+        if nearest < near_mm:
+            extra = {"standoff_before_range_mm": standoff}
+            standoff += near_mm - nearest; nearest = near_mm
+            T = sample_pose(aim, standoff, el, az, roll)
+            if scale_px:
+                min_px = int(np.ceil(min_px * extra["standoff_before_range_mm"] / standoff)); extra["min_seam_px"] = min_px
+        extra["nearest_part_mm"] = nearest
     f, px = seam_visibility(T, K, W, H, parts, seams)
-    if f >= float(dv["min_visible_fraction"]) and px >= int(dv["min_seam_px"]):
+    if f >= float(dv["min_visible_fraction"]) and px >= min_px:
         return {"view": k, "view_kind": "drawn", "K": cam["K"], "T_world_cam": T.tolist(),
                 "width": W, "height": H, "elevation_deg": el, "azimuth_deg": az, "roll_deg": roll,
-                "framing_frac": fr, "standoff_mm": standoff, "aim_mm": aim.tolist(),
+                "framing_frac": fr, "standoff_mm": standoff, **extra, "aim_mm": aim.tolist(),
                 "best_primary_visible": f, "best_primary_seam_px": px}
     return None
 
 
 def draw_views(rng: np.random.Generator, cfg: dict, scene: dict, seams: dict, parts,
-               n_views: int | None = None, retry=None) -> list[dict]:
+               n_views: int | None = None, retry=None, near_mm: float | None = None) -> list[dict]:
     """View 0 = the tier-1 camera verbatim; views 1..N-1 drawn with the training ranges.
 
     `retry(k)` -> the generator of draw 9 for view k (`retry_rng` bound to the scene and the
     render id); None draws no retries, as renders made before `view-retry-1` did.
+    `near_mm` (`near_limit`) keeps every point of the workpieces at least that deep in the drawn views.
     """
     cam = scene["camera"]; K = np.asarray(cam["K"], float); W, H = int(cam["width"]), int(cam["height"])
     dv = cfg["drawn_views"]; n_views = int(cfg["views"] if n_views is None else n_views)
@@ -160,18 +193,22 @@ def draw_views(rng: np.random.Generator, cfg: dict, scene: dict, seams: dict, pa
     centre = (np.mean([p.mean(0) for p, _ in seams.values()], 0) if seams
               else np.mean([np.asarray(o["T_world_part"], float)[:3, 3] for o in scene["objects"]], 0))
     fx = float(K[0, 0])
+    near = None
+    if near_mm is not None:
+        wp = {o["id"] for o in scene["objects"] if o["role"] == "workpiece"}
+        near = (float(near_mm), np.vstack([np.asarray(p.mesh().vertices, float) for p in parts if p.id in wp]))
     n_main = int(dv["max_attempts"])
     for k in range(1, n_views):
         chosen = None
         for attempt in range(1, n_main + 1):
-            chosen = _try_view(rng, k, dv, centre, span, K, fx, W, H, parts, seams, cam)
+            chosen = _try_view(rng, k, dv, centre, span, K, fx, W, H, parts, seams, cam, near)
             if chosen is not None:
                 chosen["attempts"] = attempt
                 break
         if chosen is None and retry is not None and seams:
             rr = retry(k)
             for attempt in range(1, RETRY_ATTEMPTS + 1):
-                chosen = _try_view(rr, k, dv, centre, span, K, fx, W, H, parts, seams, cam)
+                chosen = _try_view(rr, k, dv, centre, span, K, fx, W, H, parts, seams, cam, near, scale_px=True)
                 if chosen is not None:
                     chosen.update(attempts=n_main, draw_stream="retry", retry_rule=RETRY_RULE,
                                   retry_attempts=attempt)

@@ -34,7 +34,7 @@ same camera, with the whole seam in green. Top: a curved stiffener on the worksh
 <li>Every one of the 4,200 rendered scenes has 4 to 12 added objects, at most two of the same: tools, containers, offcuts of
 plate, pipe and box profile, and welding magnets. They never touch the parts.</li>
 <li>Each has its own mask, so a method can be scored with the clutter known or unknown.</li>
-<li>Clutter is in view in 99 % of the frames and covers 9 % of the image in the median frame. It hides little of the
+<li>Clutter is in view in 99 % of the frames and covers 8 % of the image in the median frame. It hides little of the
 seam: 0.2 % of the seam points that would otherwise be visible (every sixth scene, 7,000 frames).</li>
 <li>The scenes stand on four laboratory tables reconstructed to scale from video, in place of the flat bench photographs.</li>
 </ul>
@@ -81,11 +81,13 @@ angle between the parts runs from 61° to 142° over the stratum, and changes by
 at an angle and set on a plate was added with it (61° to 119°). The claim in the report stands: among the sets that could be
 obtained, no other has a rectangular hollow section on a curved surface.</p>
 
-<h2>A limit found while making the figure</h2>
-<p>One scene in four (1,026 of 4,200) uses the <code>stereo_poor</code> sensor profile, which cannot measure closer than 400 mm. The rendered
-views were placed from 300 mm on without regard to this. In a sample of 43 of these scenes, 80 % of the views stand closer than
-400 mm, and 71 % have valid depth on less than a tenth of the parts. The stored depth itself is complete and exact; only the
-validity mask is empty. Until those views are redrawn, use the depth without that mask, or leave these scenes out of tests
-that depend on it.</p>
+<h2>A limit found while making the figure, and removed</h2>
+<p>The rendered views were first placed without regard to the sensor's minimum distance. Seven in ten views of the
+<code>stereo_poor</code> profile (1,026 of 4,200 scenes) had valid depth on less than a tenth of the parts, and the
+<code>d435</code> profile (1,469 scenes) had a milder form of it. Both groups were rendered again on 2026-12-23. In the nine drawn
+views of these scenes the nearest point of the parts is now always beyond that distance: 300 mm for <code>d435</code>, 420 mm for
+<code>stereo_poor</code>. The validity mask covers 98 to 99 % of the parts in the median view.</p>
+<p>The first view of each scene is the camera of the analytic benchmark and was not moved. There the mask covers a median 86 % of the
+parts for <code>d435</code> and 35 % for <code>stereo_poor</code>. Leave that view out of tests that depend on the mask.</p>
 </body>
 </html>

@@ -33,7 +33,7 @@ SURFACE_PATH_KEYS = ("surfaces_manifest",)
 #: path keys of the `look:` block (render/look.py), likewise; the metal library's hash is inside
 LOOK_PATH_KEYS = ("metal_sets_manifest",)
 #: the option blocks a config may carry on top of a base config
-OPTION_BLOCKS = ("clutter", "surface", "look")
+OPTION_BLOCKS = ("clutter", "surface", "look", "depth_range")
 
 
 def _deep_merge(base: dict, over: dict) -> dict:
@@ -57,7 +57,7 @@ def load_render_config(path: str | Path) -> dict[str, Any]:
 
 
 def base_config(cfg: dict[str, Any], drop: tuple[str, ...] = OPTION_BLOCKS) -> dict[str, Any]:
-    """The config without its option blocks (`clutter:`, `surface:`, `look:`): the render they are
+    """The config without its option blocks (`clutter:`, `surface:`, `look:`, `depth_range:`): the render they are
     added to, whose id seeds the appearance and camera draws. `drop=SURFACE_SEED_DROP` keeps the
     surface: the id that seeds the surface placement, shared by a surface render, its cluttered one
     and the one with the look option."""
@@ -65,7 +65,7 @@ def base_config(cfg: dict[str, Any], drop: tuple[str, ...] = OPTION_BLOCKS) -> d
 
 
 #: what is dropped for the id that seeds the surface placement
-SURFACE_SEED_DROP = ("clutter", "look")
+SURFACE_SEED_DROP = ("clutter", "look", "depth_range")
 
 
 def load_clutter_assets(cfg: dict[str, Any], root: str | Path) -> dict[str, Any] | None:

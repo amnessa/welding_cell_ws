@@ -502,19 +502,20 @@ the exterior points, and the noisy cloud at $k=1$}{The sensor model.}
 parts stand on one of four laboratory tables, reconstructed to scale from video, under lighting from
 panoramas of workshops and of the laboratory, among 4 to 12 other objects, at most two of a kind,
 which never touch the parts. The training set has 4200 scenes, 300 per stratum, with ten views each,
-42\,000 frames. A released script (\texttt{fuse\_views.py}) fuses a scene's views into one labelled
+42\,000 frames. The first view is the camera of the first tier; the other nine are drawn. In the drawn views
+of the d435 and stereo\_poor scenes no point of the parts is nearer than the profile's minimum depth plus 20~mm (300 and 420~mm). A released script (\texttt{fuse\_views.py}) fuses a scene's views into one labelled
 cloud from the stored camera poses. A twin gate ties the two tiers together: the rendered clean depth
 of the first view, back-projected, must land on the parts' surface meshes (99th-percentile
-residual under 0.25~mm) and agree with the analytic visibility (coverage $\ge0.90$, object identity
-$\ge0.98$). The gate also served as an independent check of the first tier: it found three
+residual under 0.25~mm) and agree with the analytic visibility (coverage $\ge0.90$, recall of the
+visible points $\ge0.80$, object identity $\ge0.98$). The gate also served as an independent check of the first tier: it found three
 ray-test defects in the analytic visibility (sampled containment stepping through thin tube
 walls, a mesh cache keyed before re-posing, and exit crossings counted as occluders), which
 were fixed and the benchmark regenerated before its results were computed.
 \TODO{State precisely (C\_weldset \S2.7): the rendered corpus is train\_v1 (its own seeds), not the
 benchmark corpus; one material reflectance (bronze) is
-interpolated; mask widths are nominal. In the scenes with the stereo\_poor profile (1026 of 4200) the
-rendered views stand closer than its 400~mm minimum depth in about 80\,\% of the cases, so the validity
-mask is empty on the parts there: say so, or redraw them. Gate statistics per stratum: DESKTOP.}
+interpolated; mask widths are nominal. The first view keeps the first tier's camera, so its validity mask covers only a
+median 35\,\% of the parts for stereo\_poor and 86\,\% for d435 (98 to 99\,\% in the drawn views): say so.
+Gate statistics per stratum: DESKTOP.}
 \SRC{weldgen/camera.py, sampling.py, visibility.py, noise.py, weldgen/render/;
 PARAMETERS.md \S4; phase8\_plan.md.}
 

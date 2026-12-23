@@ -41,7 +41,7 @@ from weldgen.geom import from_object  # noqa: E402
 from weldgen.render.clutter import place_clutter  # noqa: E402
 from weldgen.render.config import (SURFACE_SEED_DROP, base_config, hashable_config, load_backgrounds, load_clutter_assets,  # noqa: E402
                                    load_render_assets, load_render_config, render_id)
-from weldgen.render.draws import draw_appearance, draw_views, primary_seams, render_rng, retry_rng  # noqa: E402
+from weldgen.render.draws import draw_appearance, draw_views, near_limit, primary_seams, render_rng, retry_rng  # noqa: E402
 from weldgen.render.gate import format_report, twin_gate  # noqa: E402
 from weldgen.render.surface import load_surfaces, place_surface  # noqa: E402
 from weldgen.render.masks import seam_and_tack_masks  # noqa: E402
@@ -80,7 +80,7 @@ def main() -> int:
     look = cfg.get("look"); metal_sets = load_metal_sets(cfg, ROOT)
     rid = render_id(cfg, bgs, assets, clutter_assets, surfaces, metal_sets)
     hcfg = hashable_config(cfg, bgs, assets, clutter_assets, surfaces, metal_sets)
-    layered = bool(ccfg or scfg or look); bcfg = base_config(cfg); base_rid = render_id(bcfg, bgs, assets) if layered else rid
+    layered = bool(ccfg or scfg or look or cfg.get("depth_range")); bcfg = base_config(cfg); base_rid = render_id(bcfg, bgs, assets) if layered else rid
     # the metals of the clutter's offcuts come from the same library as the parts'
     metal_assets, metal_cfg = (metal_sets, {**cfg["materials"], "look": look}) if look else (assets, cfg["materials"])
     # the surface is placed from the id of the config with the surface and without the clutter
@@ -107,7 +107,7 @@ def main() -> int:
     if look:      # above this roughness the renderer replaces traced reflections by an approximation: a visible edge on the metal
         import carb
         carb.settings.get_settings().set("/rtx/reflections/maxRoughness", float(look["reflection_max_roughness"]))
-    from weldgen.render.replicator import Renderer
+    from weldgen.render.replicator import LabelsMissing, Renderer
     from weldgen.render.usd_stage import CAMERA_PATH, build_stage, clear_stage
 
     renderer, n_fail, n_other = None, 0, 0
@@ -127,7 +127,7 @@ def main() -> int:
         draws = draw_appearance(rng, bcfg, scene, bgs, assets)
         seams = primary_seams(scene, seams_npz)
         views = draw_views(rng, bcfg, scene, seams, parts, args.views,
-                           retry=lambda k, sid=scene["scene_id"]: retry_rng(sid, base_rid, k))
+                           retry=lambda k, sid=scene["scene_id"]: retry_rng(sid, base_rid, k), near_mm=near_limit(cfg, scene))
         finish = restock(render_rng(scene["scene_id"], base_rid + "|look"), look, metal_sets, draws) if look else None
         targets = draw_targets(render_rng(scene["scene_id"], base_rid + "|exposure"), look, len(views)) if look else None
         surf = None
@@ -161,12 +161,17 @@ def main() -> int:
         cam = scene["camera"]; W, H = cam["width"], cam["height"]
         if renderer is None or (renderer.width, renderer.height) != (W, H):
             renderer = Renderer(CAMERA_PATH, W, H, int(cfg["rt_subframes"]), linear=bool(look))
-        entries, gate = [], None
+        entries, gate, broken = [], None, None
         for v in views:
             if v["view_kind"] == "undrawable":
                 entries.append(v); continue
             h.set_camera(v["K"], v["T_world_cam"], W, H)
-            out = renderer.render(h.label_by_path, extra_labels=h.clutter_by_path if ccfg else None)
+            try:
+                out = renderer.render(h.label_by_path, extra_labels=h.clutter_by_path if ccfg else None)
+            except LabelsMissing as e:
+                broken = f"view {v['view']}: {e}"; break
+            if out["retakes"]:
+                print(f"   view {v['view']}: id buffer empty, frame taken again ({out['retakes']}x)", flush=True)
             if look:      # the camera's auto-exposure, on the linear image
                 out["rgb"], v["exposure"] = auto_expose(out["linear"], targets[v["view"]], (out["mask_object"] > 0) & (out["mask_object"] < 254),
                                                             look["exposure"]["part_min_level"], look["exposure"]["level"][1])
@@ -185,6 +190,9 @@ def main() -> int:
                                                             "sensor": {"profile": scene["noise_model"].get("profile"), "rule": "D16 deterministic validity; realisation via render.sensor.realise",
                                                                        "realisation_seed": int(scene["noise_model"]["seed"]) + int(v["view"])}},
                                       sensor_valid=sv, mask_clutter=out.get("mask_clutter")))
+        if broken:                         # not a render: without its digest the scene counts as still to do
+            (sd / "render.sha256").unlink(missing_ok=True); n_fail += 1
+            print(f"{sd.parent.name}/{sd.name}: NO LABELS, {broken} - skipped", flush=True); continue
         meta = {"render_id": rid, **({"base_render_id": base_rid} if layered else {}),
                 "scene_id": scene["scene_id"], "backend": {"name": "isaac_replicator", "kit": kit_ver},
                 "draws": draws, "twin_gate": gate,

@@ -310,7 +310,7 @@ scene validates against it.
 | `out/bench6b` | 300 | Phase 6b family-balanced corpus (60 per class, families balanced within class) |
 | **`out/bench_phase4`** | **840** | **the Phase 4 run corpus: 60 per family, 14 families**, D28 PASS 0,34, D34 PASS (rerun 2026-12-19), mps + tacks applied |
 | `out/bench_phase4_fx` | 840 | its fixture twins, one per scene: 761 from the first draw + 79 plate twins completed on 2026-12-22 (`make_fixture_twins.py --complete`: same geometry; the camera drawn again in 66, the assembly turned over in 12, its pose on the table drawn again in 1; index rows carry `completed`). Saddle `contact_mode: "line"` |
-| `out/train_v1` | 4200 | tier 2: 300 per family, 14 families, renders inside the scene folders (the full render of 2026-12-23, id `5b8beac9`, see below) |
+| `out/train_v1` | 4200 | tier 2: 300 per family, 14 families, renders inside the scene folders (the full render of 2026-12-23: id `5b8beac9` for the `stereo_good` scenes, `da4dc881` for the others, see below) |
 | `out/train_v1_lab_v1_renders` | 3170 | render files only: the photo-on-a-plane renders (id `b1cec5a0`) of 2026-09 and 2026-12-17/18, which the submitted ICRA paper describes |
 | `out/*_pre_limits` | | the scenes the regeneration of 2026-12-17/19 retired, kept beside the three corpora |
 | `out/annotation` | 20 | the Phase 5 export + scores |
@@ -342,19 +342,40 @@ roughness. It changes colour only: cameras and part depth are those of `lab_v2_s
 A first full render with `look-0.1` (id `b81ffa26`, 2026-12-22: brighter than the cell's real parts, shiny,
 one scene in five painted) was rejected and is overwritten. **Done 2026-12-23** (id `5b8beac9`): 4200 of 4200 scenes,
 42 000 frames, every twin gate passed, every image read back; 7 h of rendering with 3 processes and 1 h of reading.
-The parts' median level is 30 / 73 / 143 (p5 / p50 / p95; the cell's real parts 23 / 65 / 123); it is above 200 in
-0.4 % of the views (120 scenes: a flat plate that mirrors the light) and below 20 in 0.5 %. Before the render, `scripts/tier2_preflight.py` ran every scene's
+The parts' median level is 30 / 73 / 149 (p5 / p50 / p95; the cell's real parts 23 / 65 / 123); it is above 200 in
+0.6 % of the views (164 scenes: a flat plate that mirrors the light) and below 20 in 0.7 % (counted again on the set
+as it is now, after the distance rule below). Before the render, `scripts/tier2_preflight.py` ran every scene's
 draws without the renderer, and `scripts/tier2_audit.py` says afterwards which scene is missing,
 short of a view, or damaged. Driver, logs and `start.sh` / `stop.sh` / `status.sh`:
 `out/tier2_surface_clutter_2026-12-22/`.
 
-**Known limit of the rendered views: `stereo_poor` inside its blind zone** (found 2026-12-23).
-`render/draws.py` clips every view's standoff to 300 to 1200 mm, whatever the profile, while tier 1 starts at
-the profile's own `min_z_mm` (400 mm for `stereo_poor`). In a sample of 43 `stereo_poor` scenes, 80 % of the views stand
-closer than 400 mm and 71 % have valid depth on under a tenth of the parts (`d435`: 15 %, `stereo_good`: 0 %;
-1026 of the 4200 scenes are `stereo_poor`). `depth.png` is the clean ray cast and is complete, so nothing is lost:
-train on it without `depth_valid.png`, or derive the validity from another profile. A fix (start the standoff at
-`min_z_mm`) changes the draws, so the render id, and needs those scenes rendered again.
+**The camera distance follows the sensor (`lab_v3_range`, rule `range-0.1`, 2026-12-23).** The first pass clipped every
+view's standoff to 300 to 1200 mm whatever the profile, and measured it to the aim point, not to the parts: `stereo_poor`
+(blind under 400 mm) had depth on under a tenth of the parts in 71 % of its views, and `d435` had a point of the parts
+nearer than 300 mm in 69 % of the drawn ones. With a `depth_range:` block (`render/draws.py`) the nearest vertex of the
+workpieces is at least the profile's `min_z_mm` + 20 mm away in every drawn view: 300 mm for `d435`, as the camera is used in
+the cell, 420 mm for `stereo_poor`. The camera keeps its direction, aim and framing draw and only moves back. The 1026
+`stereo_poor` and 1469 `d435` scenes were rendered again with `configs/render/lab_v3_range.yaml` (id `da4dc881`: same
+metal, light and table, clutter drawn anew); the 1705 `stereo_good` scenes keep `5b8beac9`. **A reader that filters by
+render id must accept both.** Share of the parts with valid depth, every tenth to twenty-fourth scene of a profile:
+
+| Profile | Drawn views 1 to 9: median / 5 % / views under half | View 0: median / views under half |
+|---|---|---|
+| `d435` | 0.98 / 0.88 / 0.6 % (steep surfaces, not range) | 0.86 / 30 % |
+| `stereo_good` (not redrawn) | 0.98 / 0.82 / 0.3 % | 0.98 / 0 % |
+| `stereo_poor` | 0.99 / 0.89 / 0 % | 0.35 / 60 % |
+
+View 0 is the tier-1 camera, which the twin gate compares, and does not move: leave it out of `depth_valid.png` tests on
+`d435` and `stereo_poor`. The `stereo_poor` parts are small, a median 3 % of the image.
+
+**An empty object mask, now and then (found and repaired 2026-12-23).** In 2 of the 42 000 frames Isaac returned colour and
+depth but an empty id buffer, so `mask_object.png` and `mask_clutter.png` were blank; one was a view 0, and the twin gate
+passed it, because its agreement counts the points hidden in both tiers. Now the capture takes such a frame again
+(`render/replicator.py::whole_frame`), the gate also asks for 0.80 of the points tier 1 sees (every other scene has 0.87 or
+more), and `tier2_audit.py` refuses a view without a part. Both scenes were rendered again.
+Audit of the whole set: `scripts/tier2_audit.py out/train_v1 --config configs/render/lab_v3.yaml --config-for
+stereo_poor=configs/render/lab_v3_range.yaml --config-for d435=configs/render/lab_v3_range.yaml`.
+Drivers and logs: `out/tier2_range_2026-12-23/`, `out/tier2_range_d435_2026-12-23/`.
 
 Builders: `scripts/make_bench6b.py [--per-family N]`, `scripts/make_fixture_twins.py`,
 `scripts/rebuild_stratum.py` (regenerate one stratum in place, retiring the old ids),

@@ -191,7 +191,8 @@ right for the depth noise formula; it is not the K of a real frame.
 | Alloy base reflectance | seven alloys | lit: Real-Time Rendering 4e, Table 9.2 |
 | Surface conditions, roughness jitter | five sets, 0.85 to 1.15 | ours (CC0 ambientCG sets) |
 | Drawn views | elevation 25 to 70°, framing 0.5 to 1.0, aim jitter 0.35, roll ±10°, standoff 300 to 1200 mm | ours |
-| View kept if | a primary seam at least 10 % visible and 100 px long, 40 tries | ours |
+| Nearest part point in a drawn view (`range-0.1`) | profile min-Z + 20 mm: `d435` 300, `stereo_good` 220, `stereo_poor` 420 mm; the 1200 mm cap still holds for the draw, the camera only moves back from it. Not applied to the `stereo_good` scenes of `train_v1` (`docs/MANUAL.md` §7) | min-Z from the profile; the margin from the use of the D435 in the cell (28 cm blind, used from 30 cm) |
+| View kept if | a primary seam at least 10 % visible and 100 px long, 40 tries; for a view moved back by the rule above, a retry scales the 100 px with the distance | ours |
 | Lighting | dome exposure 0.6 to 1.5, key 100 to 600 at 30 to 70° | ours |
 | Mask widths | seam 2 mm, tack 3 mm | ours |
 | Depth quantum | 0.05 mm | ours |
@@ -388,7 +389,8 @@ Left:
    every scene id; the id function keeps the old spelling instead, and no id changed.
 3. ~~**The regeneration itself**~~. Done 2026-12-17/19 for the scenes, the fixture twins
    and the seven-method table; `train_v1` was then rendered again as a whole on the
-   reconstructed tables (done 2026-12-23, 4200 scenes, 42 000 frames). `bench_phase4` holds
+   reconstructed tables (done 2026-12-23, 4200 scenes, 42 000 frames; its `d435` and `stereo_poor`
+   scenes a second time the same day, for the camera distance). `bench_phase4` holds
    840 scenes (300 rebuilt, 120 new, 420 relabelled), its twins 761 (840 since 2026-12-22), `train_v1` 4200 (1500
    rebuilt, 600 new, 2100 relabelled); all verify, and `bench_phase4` passes the D28 gate
    at 0.34 and the D34 gate. The retired scenes are in `out/*_pre_limits`. What was planned:

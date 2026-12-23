@@ -801,8 +801,9 @@ truth disagree only where one is wrong.
 
 **`train_v1`**: 14 strata × 300 scenes under base seed 3 000 000 (no seed shared with the
 benchmark), 10 views each = 42 000 frames, rendered on four reconstructed lab tables with 4 to
-12 added objects per scene (2026-12-23, `docs/MANUAL.md` §7; the set of September was 12 strata,
-36 000 frames on bench photos). `scripts/fuse_views.py` fuses a scene's views into one labelled
+12 added objects per scene, the `d435` and `stereo_poor` drawn views clear of the sensor's blind
+zone (2026-12-23, `docs/MANUAL.md` §7; the set of September was 12 strata, 36 000 frames on bench
+photos). `scripts/fuse_views.py` fuses a scene's views into one labelled
 cloud. The benchmark corpus stays held out.
 Not done yet: the tier-1 vs tier-2 analysis notebook (`16_tier2.ipynb`), and any learned
 detector trained on the renders.

@@ -895,7 +895,7 @@ desktop). What was done and with which numbers: `thesis_notes.md` (entry of 2026
 
 What is still open from them:
 
-- [x] **Render tier 2** (done 2026-12-23, render id `5b8beac9`). All 4200 scenes from the start, on the four reconstructed lab tables with clutter, 4 to 12
+- [x] **Render tier 2** (done 2026-12-23, render ids `5b8beac9` and `da4dc881`). All 4200 scenes from the start, on the four reconstructed lab tables with clutter, 4 to 12
   objects, at most two of the same (the professor agreed to the background and the clutter). A first full render
   (2026-12-22) was rejected: too bright, too shiny, painted parts. The new look (`configs/render/lab_v3.yaml`, rule
   `look-0.2`, ranges picked 2026-12-23) was approved on 2026-12-23 and rendered the same day
@@ -918,9 +918,14 @@ What is still open from them:
   readings rewritten. From one view the seam finder beats the best of the seven on 8 of the 14 strata.
 - [x] **The profile is named `d435`** (2026-12-23, schema 2.6.0). No scene id, render id or camera moved: the id
   still hashes the old spelling (`weldgen/hashing.py`).
-- [ ] **`stereo_poor` renders inside its blind zone** (found 2026-12-23): its views start at 300 mm, the sensor at
-  400 mm, so 71 % of them have almost no valid depth on the parts (1026 of the 4200 scenes; `docs/MANUAL.md` section 7).
-  Decide: train without `depth_valid.png` on them, or fix the draw and render those scenes again.
+- [x] **The rendered cameras stood inside the sensor's blind zone** (found and fixed 2026-12-23). The nearest point of
+  the parts is now at least the sensor's minimum plus 20 mm away in the nine drawn views: 300 mm for `d435`, as in
+  the cell. The 1469 `d435` and 1026 `stereo_poor` scenes were rendered again (id `da4dc881`); the 1705 `stereo_good`
+  scenes were fine and keep `5b8beac9`. A data loader must accept both ids.
+  - View 0 is the tier-1 camera and did not move: on `stereo_poor` it has depth on a median 35 % of the parts, on
+    `d435` 86 %. Leave it out where the validity mask matters.
+  - The same check found 2 frames with an empty object mask; repaired, and the capture, the gate and the audit
+    now look for it (`weld_generator/docs/MANUAL.md` section 7).
 - [ ] **Small decision:** measure the small 4x4 board at the cell table with a caliper (it reads
   about 3 % short there and on the workshop bench).
 - [ ] **For the cell** (laptop): `scan_primitives.DRAW_RANGES` has no rows for the three box-profile

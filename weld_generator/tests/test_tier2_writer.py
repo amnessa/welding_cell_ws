@@ -279,6 +279,23 @@ def test_id_buffer_lookup_spans_declared_ids_not_only_visible_ones():
     assert out.tolist() == [[0, 1, 1], [LABEL_ENV, LABEL_ENV, 0]]
 
 
+def test_a_frame_with_an_empty_id_buffer_is_taken_again():
+    """2026-12-23: 2 of 42 000 frames had colour and depth but no label at all, and were stored so."""
+    import pytest
+    from weldgen.render.replicator import MAX_RETAKES, LabelsMissing, whole_frame
+    valid = np.ones((8, 10), bool); valid[0] = False                 # a row of sky: no depth, no label, and no fault
+    good = np.where(valid, LABEL_ENV, 0).astype(np.uint8); good[3, 3:6] = 1
+    frames = [np.zeros_like(good), np.zeros_like(good), good]
+    out = whole_frame(lambda f=iter(frames): {"mask_object": next(f), "valid": valid})
+    assert out["retakes"] == 2 and (out["mask_object"] == good).all()
+    assert whole_frame(lambda: {"mask_object": good, "valid": valid})["retakes"] == 0
+    assert whole_frame(lambda: {"mask_object": good * 0, "valid": valid & False})["retakes"] == 0, "nothing in view: nothing to label"
+    shots = []
+    with pytest.raises(LabelsMissing):
+        whole_frame(lambda: shots.append(1) or {"mask_object": good * 0, "valid": valid})
+    assert len(shots) == MAX_RETAKES + 1
+
+
 # ---------------------------------------------------------------- view-retry-1 (draw 9)
 
 def test_a_view_the_main_stream_cannot_draw_is_drawn_from_its_own_stream():

@@ -3,8 +3,10 @@
 stored renders themselves - nothing is rendered here.
 
 `compare_<joint type>_<scene>.jpg`: a row per view (0, 1, 3, 5, 7) with the earlier lab_v1 render
-(photo on a plane, `out/train_v1_lab_v1_renders/`) on the left, the same camera in the current render
-in the middle, and the current render with its labels on the right: seam green, clutter orange.
+(photo on a plane, `out/train_v1_lab_v1_renders/`) on the left, the same view in the current render
+in the middle, and the current render with its labels on the right: seam green, clutter orange. The
+camera is the same in both, except in views 1 to 9 of the `d435` and `stereo_poor` scenes: there it looks
+the same way from further back (the distance rule of `configs/render/lab_v3_range.yaml`).
 `overview.jpg`: view 1 of two scenes of each of the 14 families.
 
 Run with the reconstruction venv (it has OpenCV):

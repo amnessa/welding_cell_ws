@@ -1,0 +1,10 @@
+# lab_v3 with the camera distance bound to the sensor (render/draws.py, rule range-0.1, user 2026-12-23):
+# in the drawn views no point of the workpieces is nearer than the profile's blind zone plus the margin.
+# Cameras keep their direction, aim and framing draw and only move back; metal, light, table and exposure
+# draws are those of lab_v3. In train_v1 the `stereo_poor` and `d435` scenes are rendered with this config
+# and the `stereo_good` ones, which lose almost no depth to their blind zone, with lab_v3
+# (scripts/tier2_audit.py --config-for stereo_poor=<this file> --config-for d435=<this file>).
+extends: lab_v3.yaml
+depth_range:
+  rule: range-0.1
+  margin_mm: 20.0            # (user) the D435 is blind under 280 mm and is used from 300 mm
