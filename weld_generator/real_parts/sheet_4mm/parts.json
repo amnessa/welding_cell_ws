@@ -1,0 +1,93 @@
+{
+ "_comment": "Phase 9 plates for the 4 mm 304 sheet (2026-12-28). mm; seam edge = the first edge, (0,0) to (L,0). at = [x, y, turn in degrees] on the sheet.",
+ "sheet_mm": [500, 400],
+ "thickness_mm": 4.0,
+ "min_gap_mm": 7.0,
+ "min_edge_mm": 9.5,
+ "parts": {
+  "P1": {
+   "shape": "quad",
+   "vertices": [
+    [0, 0],
+    [225, 0],
+    [152, 59],
+    [-11, 70]
+   ],
+   "at": [264.0, 280.0, 171.07]
+  },
+  "P2": {
+   "shape": "pentagon",
+   "vertices": [
+    [0, 0],
+    [160, 0],
+    [183, 61],
+    [66, 130],
+    [-9, 95]
+   ],
+   "at": [240.0, 10.0, 0.0]
+  },
+  "P3": {
+   "shape": "triangle",
+   "vertices": [
+    [0, 0],
+    [180, 0],
+    [48, 135]
+   ],
+   "at": [166.0, 142.0, 180.0]
+  },
+  "T1": {
+   "shape": "trapezoid",
+   "vertices": [
+    [0, 0],
+    [130, 0],
+    [68, 95],
+    [30, 95]
+   ],
+   "at": [186.0, 288.0, 0.0]
+  },
+  "T2": {
+   "shape": "parallelogram",
+   "vertices": [
+    [0, 0],
+    [140, 0],
+    [105, 115],
+    [-35, 115]
+   ],
+   "at": [10.0, 180.0, 0.0]
+  },
+  "T3": {
+   "shape": "quad",
+   "vertices": [
+    [0, 0],
+    [165, 0],
+    [116, 68],
+    [27, 105]
+   ],
+   "at": [318.0, 98.0, 194.42]
+  },
+  "R150": {
+   "shape": "arc band",
+   "r_inner": 150,
+   "r_outer": 200,
+   "angle_deg": 43,
+   "at": [336.0, 206.0, 180.0]
+  },
+  "R200": {
+   "shape": "arc band",
+   "r_inner": 200,
+   "r_outer": 250,
+   "angle_deg": 43,
+   "at": [10.0, 306.0, 0.0]
+  },
+  "BASE": {
+   "shape": "rectangle",
+   "vertices": [
+    [0, 0],
+    [220, 0],
+    [220, 160],
+    [0, 160]
+   ],
+   "at": [10.0, 10.0, 0.0]
+  }
+ }
+}

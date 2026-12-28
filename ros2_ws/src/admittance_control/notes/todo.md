@@ -935,6 +935,12 @@ What is still open from them:
 
 ## OPEN — parts, data, paper
 
+- [ ] **The 4 mm plates (2026-12-28).** Files in `weld_generator/real_parts/sheet_4mm/`, reasons in the plan's
+  block of the same day. Order: cut the nest in 0.8 or 1 mm sheet first, measure it, register each plate once
+  (P3 against T3 above all); then a test cut in a corner of the 4 mm sheet; then the nest. After that: measured
+  thickness into `parts.json`, meshes into the cell's `models/`, the configuration changes listed in the plan.
+  Plate-joint seams from meshes (butt, edge, lap, corner) are still missing in the cell.
+
 - **Phase 9 real subset** (the metal arrived 2026-10-27; build plan
   `weld_generator/notes/phase9_real_set_plan.md`, everything cut by hand since 2026-11-05, a
   Turkish cut list beside it): `label_real_scan.py`, the view planner (`multiview.py` can

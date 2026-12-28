@@ -1,5 +1,24 @@
 # Phase 9 — the real test set, as it will be built (2026-10-27)
 
+**2026-12-28: the 4 mm 304 sheet is here (two pieces, 500 x 400 mm); proposed cut, not cut yet.**
+The user: B1 and B2 are too big to cut again, only ONE of the two sheets is used, P3 and T3 grow by 50 %,
+and P1 or T3 changes because they have nearly the same shape. Cutting files, CAD meshes and outlines:
+`real_parts/sheet_4mm/` (from `scripts/make_phase9_sheets.py`; replaces the table under "Sheet parts").
+
+- How alike two outlines are = shared area / joint area at the best turn, shift and flip. With only P3 and
+  T3 enlarged, P1, P3, T1 and T3 are all one size: P3-T1 0.88, T1-T3 0.87, P1-T1 0.87, P3-T3 0.85, P1-T3 0.81.
+- So P1 AND T1 are redrawn, from `layouts.sample_outline`: P1 (0,0) (225,0) (152,59) (-11,70);
+  T1 (0,0) (130,0) (68,95) (30,95). Worst pair now P3-T3 0.85 (P2-T2 0.79, T1-T3 0.73). T3 at +25 % instead
+  of +50 % would bring P3-T3 to 0.64.
+- T2's depth 100 -> 115: two stacked plates count as an edge joint only if their far edges differ by at
+  least 2t = 8 mm (`class_ambiguity`); T1, T2, T3 are now 95, 115, 105 deep.
+- All eight parts and a base plate of 220 x 160 fit on the one sheet (gaps 9 mm, border 10 mm).
+- Every plate is 4 mm now, so P and T plates may be mixed in every joint; the edge joint's range is 1-12 mm.
+- To change in `phase9_configurations.json` once the parts are cut: base_plate_b1 -> the new base (and
+  whether it is still held); `edge ... shift5` -> shift 10 (5 mm is under the 8 mm rule); `lap P1 ov60` ->
+  ov40 (60 is 0.86 of the new depth, the range is 0.15-0.60); `T_line P2 a110` -> a100 (the range is now
+  70-100 deg); the edge entries' "2 mm or less" note goes; the arc pair no longer has a 1.2 mm kerf gap.
+
 *The metal has arrived, and this plan turns `phase9_plan.md` (2026-09-21) into a two-week build.
 Its rules stay:*
 - *a test set only;*

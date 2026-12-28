@@ -81,6 +81,46 @@ strata" (there is one), and thickness and gap ranges "from the standards" (most 
 
 ---
 
+## 2026-12-28: The held 0.8 mm base in all 16 recordings that stand on it
+
+**What happened.** The new 4 mm base (220 x 160) raised the question whether the profile configurations have to
+be recorded again. B2 (200 x 200 x 0.8) is unchanged, and the six saddle configurations use no sheet. So the
+question is how well the held one-view pose of B2 fits the sheet the planned views measured.
+
+**Evidence.** Measured surface against the model's top face, planned views only, robust plane fit. Height error:
+-1.9 to +0.6 mm in 15 of 16 recordings, tilt error 0.19 to 0.93 deg. One outlier: T_circle E101, +4.5 mm (corners
++2.9 to +6.2 mm). The single views of one recording disagree by 1.5 to 4.2 mm, so about 1 mm is the limit of
+what this check can tell.
+
+**What we learned.** Nothing has to be recorded again for this: height and tilt can be corrected offline from
+the stored views. E101 is the one to look at first after the correction.
+
+---
+
+## 2026-12-28: Making small plates bigger made four plates look alike
+
+**What happened.** For the 4 mm sheet, P3 and T3 were to grow by 50 % and one of P1 and T3 to change, because
+their shapes were nearly the same. Scoring all pairs before cutting showed a second effect: size had been what
+told the small plates from the large ones.
+
+**Evidence.** Likeness = shared area / joint area of two outlines at the best turn, shift and flip.
+
+| pair | before | P3, T3 +50 % | new P1, T1, T2 |
+|---|---|---|---|
+| P1-T3 | 0.37 | 0.81 | 0.60 |
+| P1-T1 | 0.87 | 0.87 | 0.49 |
+| P3-T1 | 0.46 | 0.88 | 0.67 |
+| T1-T3 | 0.41 | 0.87 | 0.73 |
+| P3-T3 | 0.84 | 0.85 | 0.85 |
+
+The new P1 and T1 are draws of the generator's own outline sampler, the least alike of 700. Not tested yet:
+how this score relates to what the PPF classifier confuses.
+
+**What we learned.** Look-alikes can be measured on the drawing, before anything is cut. A set of parts has to be
+judged pair by pair after every change, not part by part.
+
+---
+
 ## 2026-12-21: The generator's fix list: a limit that was ours, a regeneration in parts, and what it moved
 
 **What happened.** The edge joint's `t <= 2 mm` cap was written as a standard's limit and was the

@@ -1155,10 +1155,61 @@
      "max": 5.695444116327053e-14
     }
    }
+  },
+  "base_plate_4mm": {
+   "primitive": "slab",
+   "dims_mm": [
+    220.0,
+    160.0,
+    4.0
+   ],
+   "T_cad_prim": [
+    [
+     1.0,
+     -1.2246467991473532e-16,
+     0.0,
+     110.0
+    ],
+    [
+     -1.2246467991473532e-16,
+     -1.0,
+     0.0,
+     80.0
+    ],
+    [
+     -0.0,
+     0.0,
+     -1.0,
+     2.0
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "approx": "envelope",
+   "max_dev_mm": 110.0,
+   "envelope_deficit": 0.0,
+   "family": "a CAD plate (the registry's own derivation)",
+   "mesh_sha1": "18478727885756bc8be1e216b7efc1586939d44f",
+   "fit": {
+    "scan_to_primitive_mm": {
+     "p50": 5.329070518200751e-15,
+     "p95": 2.0097183471152322e-14,
+     "max": 5.904883742358415e-14
+    },
+    "primitive_to_scan_mm": {
+     "p50": 7.105427357601002e-15,
+     "p95": 1.4213831725687862e-14,
+     "max": 1.4215434731334095e-14
+    }
+   }
   }
  },
  "version": 1,
  "units": "mm",
- "written": "2026-12-16 14:51:50",
+ "written": "2026-12-28 15:07:53",
  "note": "Generator primitives FITTED to the scanned parts, for the synthetic twins and the range flags (admittance_control/scan_primitives.py). Not the cell's registry: the cell computes on the scans. wall_mm is the scanning software's thickening; an end marked scan_cut was not scanned."
 }

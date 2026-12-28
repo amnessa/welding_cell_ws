@@ -5,12 +5,15 @@
   "group 'profiles' comes first: profile on base B2 and profile on the run pipe. group 'plates' is LAST: it waits",
   "for the 4 mm sheet; its model files (P1-P3, T1-T3, R150, R200, base_plate_b1) must be those of the NEW parts before",
   "it is recorded. Record one group only with:  run_phase9_capture.sh --group plates",
-  "A part with \"hold\": true is HELD at its saved pose during the refinement (the 0.8 mm base sheet: the depth camera cannot tell it from the table, 2026-12-14). Remove it once the base is the 4 mm plate.",
+  "A part with \"hold\": true is HELD at its saved pose during the refinement. It was used for the 0.8 mm base sheet, which the depth camera cannot tell from the table (2026-12-14); no part has it now.",
   "2026-12-16 (the user): NO GAP IS SET BY HAND. Shims and set gaps or offsets cannot be placed reliably, so every",
   "configuration is 'parts touching as placed' and the fit-up of the real set is whatever the placement gave,",
   "measured by the cell at the refined poses (real.json: seams[].fitup_mm). Removed: the 20 '__shim1' profile",
   "configurations and 10 plate configurations that differed only by a set gap or offset; two plate ones kept",
-  "with gap 0 (T_line P1 a75, butt P1+P3). Angles, overlaps and shifts stay: they are placements."
+  "with gap 0 (T_line P1 a75, butt P1+P3). Angles, overlaps and shifts stay: they are placements.",
+  "2026-12-28 (the user): ONE base for everything, base_plate_4mm (220 x 160 x 4 mm, weld_generator/real_parts/sheet_4mm).",
+  "The 16 profile-on-sheet recordings made on base_plate_b2 (0.8 mm) were deleted to be recorded again on it, and the base",
+  "is no longer held. If the first run refuses the base's correction, give it \"hold\": true again."
  ],
  "configurations": [
   {
@@ -20,9 +23,8 @@
    "stratum": "T_circle",
    "parts": [
     {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
+     "model": "base_plate_4mm.ply",
+     "role": "base"
     },
     {
      "model": "S42_20k.ply",
@@ -43,9 +45,8 @@
    "stratum": "T_circle",
    "parts": [
     {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
+     "model": "base_plate_4mm.ply",
+     "role": "base"
     },
     {
      "model": "E60_20k.ply",
@@ -65,9 +66,8 @@
    "stratum": "T_circle",
    "parts": [
     {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
+     "model": "base_plate_4mm.ply",
+     "role": "base"
     },
     {
      "model": "E76_20k.ply",
@@ -87,9 +87,8 @@
    "stratum": "T_circle",
    "parts": [
     {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
+     "model": "base_plate_4mm.ply",
+     "role": "base"
     },
     {
      "model": "E101_20k.ply",
@@ -109,9 +108,8 @@
    "stratum": "T_ellipse",
    "parts": [
     {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
+     "model": "base_plate_4mm.ply",
+     "role": "base"
     },
     {
      "model": "E60_20k.ply",
@@ -131,9 +129,8 @@
    "stratum": "T_ellipse",
    "parts": [
     {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
+     "model": "base_plate_4mm.ply",
+     "role": "base"
     },
     {
      "model": "E76_20k.ply",
@@ -153,9 +150,8 @@
    "stratum": "T_ellipse",
    "parts": [
     {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
+     "model": "base_plate_4mm.ply",
+     "role": "base"
     },
     {
      "model": "E101_20k.ply",
@@ -240,9 +236,8 @@
    "stratum": "T_rounded_rect",
    "parts": [
     {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
+     "model": "base_plate_4mm.ply",
+     "role": "base"
     },
     {
      "model": "RF60T_20k.ply",
@@ -262,9 +257,8 @@
    "stratum": "T_rounded_rect",
    "parts": [
     {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
+     "model": "base_plate_4mm.ply",
+     "role": "base"
     },
     {
      "model": "RR80_20k.ply",
@@ -284,9 +278,8 @@
    "stratum": "T_rounded_rect",
    "parts": [
     {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
+     "model": "base_plate_4mm.ply",
+     "role": "base"
     },
     {
      "model": "RM50_20k.ply",
@@ -307,9 +300,8 @@
    "stratum": "T_rounded_rect_cut",
    "parts": [
     {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
+     "model": "base_plate_4mm.ply",
+     "role": "base"
     },
     {
      "model": "RF60_20k.ply",
@@ -330,9 +322,8 @@
    "stratum": "T_rounded_rect_cut",
    "parts": [
     {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
+     "model": "base_plate_4mm.ply",
+     "role": "base"
     },
     {
      "model": "RR80_20k.ply",
@@ -353,9 +344,8 @@
    "stratum": "T_rounded_rect_cut",
    "parts": [
     {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
+     "model": "base_plate_4mm.ply",
+     "role": "base"
     },
     {
      "model": "RM50_20k.ply",
@@ -442,9 +432,8 @@
    "stratum": "T_swept_path",
    "parts": [
     {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
+     "model": "base_plate_4mm.ply",
+     "role": "base"
     },
     {
      "model": "ARC101_170_20k.ply",
@@ -464,9 +453,8 @@
    "stratum": "T_swept_path",
    "parts": [
     {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
+     "model": "base_plate_4mm.ply",
+     "role": "base"
     },
     {
      "model": "ARC101_150_20k.ply",
@@ -486,9 +474,8 @@
    "stratum": "T_swept_path",
    "parts": [
     {
-     "model": "base_plate_b2.ply",
-     "role": "base",
-     "hold": true
+     "model": "base_plate_4mm.ply",
+     "role": "base"
     },
     {
      "model": "ARC76_170_20k.ply",
@@ -509,13 +496,13 @@
    "stratum": "T_line",
    "parts": [
     {
-     "model": "base_plate_b1.ply",
+     "model": "base_plate_4mm.ply",
      "role": "base"
     },
     {
      "model": "P1_20k.ply",
      "role": "member",
-     "placement": "standing on B1 on its seam edge, at a yaw to B1's edges"
+     "placement": "standing on the base on its seam edge, at a yaw to the base's edges"
     }
    ],
    "fitup": {
@@ -531,13 +518,13 @@
    "stratum": "T_line",
    "parts": [
     {
-     "model": "base_plate_b1.ply",
+     "model": "base_plate_4mm.ply",
      "role": "base"
     },
     {
      "model": "P1_20k.ply",
      "role": "member",
-     "placement": "standing on B1 on its seam edge, at a yaw to B1's edges"
+     "placement": "standing on the base on its seam edge, at a yaw to the base's edges"
     }
    ],
    "fitup": {
@@ -553,13 +540,13 @@
    "stratum": "T_line",
    "parts": [
     {
-     "model": "base_plate_b1.ply",
+     "model": "base_plate_4mm.ply",
      "role": "base"
     },
     {
      "model": "P2_20k.ply",
      "role": "member",
-     "placement": "standing on B1 on its seam edge, at a yaw to B1's edges"
+     "placement": "standing on the base on its seam edge, at a yaw to the base's edges"
     }
    ],
    "fitup": {
@@ -575,13 +562,13 @@
    "stratum": "T_line",
    "parts": [
     {
-     "model": "base_plate_b1.ply",
+     "model": "base_plate_4mm.ply",
      "role": "base"
     },
     {
      "model": "P2_20k.ply",
      "role": "member",
-     "placement": "standing on B1 on its seam edge, at a yaw to B1's edges"
+     "placement": "standing on the base on its seam edge, at a yaw to the base's edges"
     }
    ],
    "fitup": {
@@ -597,13 +584,13 @@
    "stratum": "T_line",
    "parts": [
     {
-     "model": "base_plate_b1.ply",
+     "model": "base_plate_4mm.ply",
      "role": "base"
     },
     {
      "model": "P3_20k.ply",
      "role": "member",
-     "placement": "standing on B1 on its seam edge, at a yaw to B1's edges"
+     "placement": "standing on the base on its seam edge, at a yaw to the base's edges"
     }
    ],
    "fitup": {
@@ -784,13 +771,13 @@
    "stratum": "lap_line",
    "parts": [
     {
-     "model": "base_plate_b1.ply",
+     "model": "base_plate_4mm.ply",
      "role": "base"
     },
     {
      "model": "P1_20k.ply",
      "role": "member",
-     "placement": "lying on B1 by its overlap, hanging over B1's edge on a spacer, at a yaw"
+     "placement": "lying on the base by its overlap, hanging over the base's edge on a spacer, at a yaw"
     }
    ],
    "fitup": {
@@ -806,13 +793,13 @@
    "stratum": "lap_line",
    "parts": [
     {
-     "model": "base_plate_b1.ply",
+     "model": "base_plate_4mm.ply",
      "role": "base"
     },
     {
      "model": "P1_20k.ply",
      "role": "member",
-     "placement": "lying on B1 by its overlap, hanging over B1's edge on a spacer, at a yaw"
+     "placement": "lying on the base by its overlap, hanging over the base's edge on a spacer, at a yaw"
     }
    ],
    "fitup": {
@@ -828,13 +815,13 @@
    "stratum": "lap_line",
    "parts": [
     {
-     "model": "base_plate_b1.ply",
+     "model": "base_plate_4mm.ply",
      "role": "base"
     },
     {
      "model": "P2_20k.ply",
      "role": "member",
-     "placement": "lying on B1 by its overlap, hanging over B1's edge on a spacer, at a yaw"
+     "placement": "lying on the base by its overlap, hanging over the base's edge on a spacer, at a yaw"
     }
    ],
    "fitup": {
@@ -850,13 +837,13 @@
    "stratum": "lap_line",
    "parts": [
     {
-     "model": "base_plate_b1.ply",
+     "model": "base_plate_4mm.ply",
      "role": "base"
     },
     {
      "model": "P3_20k.ply",
      "role": "member",
-     "placement": "lying on B1 by its overlap, hanging over B1's edge on a spacer, at a yaw"
+     "placement": "lying on the base by its overlap, hanging over the base's edge on a spacer, at a yaw"
     }
    ],
    "fitup": {
