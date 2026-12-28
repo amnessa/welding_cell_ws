@@ -113,11 +113,24 @@ told the small plates from the large ones.
 | T1-T3 | 0.41 | 0.87 | 0.73 |
 | P3-T3 | 0.84 | 0.85 | 0.85 |
 
-The new P1 and T1 are draws of the generator's own outline sampler, the least alike of 700. Not tested yet:
-how this score relates to what the PPF classifier confuses.
+The new P1 and T1 are draws of the generator's own outline sampler, the least alike of 700.
+
+The cell's PPF classifier on simulated depth images (`ppf_tablesim.py`, 0.6 m, 4 mm plates lying flat, 9 models in
+the library, 8 views per plate, two seeds):
+
+| part set | P1 | P2 | P3 | T1 | T2 | T3 | all |
+|---|---|---|---|---|---|---|---|
+| only P3, T3 enlarged | 5 | 6 | 3 | 1 | 1 | 2 | 18 of 48 |
+| the new set | 8 | 6 | 4 | 7 | 6 | 5 | 36 of 48 |
+| the new set, T3 at +25 % | 8 | 6 | 7 | 6 | 6 | 3 | 36 of 48 |
+
+Matching the segmented outline (laid on the plane fitted to the points) against each CAD outline: 108 of 108 for the
+new set, 36 each with the exact mask, 4 px too large and 4 px too small. Simulation only: no reflections, no real masks.
 
 **What we learned.** Look-alikes can be measured on the drawing, before anything is cut. A set of parts has to be
-judged pair by pair after every change, not part by part.
+judged pair by pair after every change, not part by part. The outline score found the right problem but not the right
+fix for T3: it promised a gain from +25 % that the classifier did not show. And a flat plate gives PPF little but
+its outline, so the outline itself is the better feature for it.
 
 ---
 

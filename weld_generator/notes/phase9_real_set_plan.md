@@ -1,6 +1,9 @@
 # Phase 9 — the real test set, as it will be built (2026-10-27)
 
 **2026-12-28: the 4 mm 304 sheet is here (two pieces, 500 x 400 mm); proposed cut, not cut yet.**
+The user: one cut, everything at once; a part that does not match its CAD is 3D-scanned. `test_square.dxf` (30 mm,
+in the scrap area) is cut first. One base for all: `base_plate_4mm` (220 x 160); the 16 profile recordings on B2
+were deleted to be recorded again on it (raw captures kept in the cell's `foundationpose_results/multiview`).
 The user: B1 and B2 are too big to cut again, only ONE of the two sheets is used, P3 and T3 grow by 50 %,
 and P1 or T3 changes because they have nearly the same shape. Cutting files, CAD meshes and outlines:
 `real_parts/sheet_4mm/` (from `scripts/make_phase9_sheets.py`; replaces the table under "Sheet parts").
@@ -8,8 +11,9 @@ and P1 or T3 changes because they have nearly the same shape. Cutting files, CAD
 - How alike two outlines are = shared area / joint area at the best turn, shift and flip. With only P3 and
   T3 enlarged, P1, P3, T1 and T3 are all one size: P3-T1 0.88, T1-T3 0.87, P1-T1 0.87, P3-T3 0.85, P1-T3 0.81.
 - So P1 AND T1 are redrawn, from `layouts.sample_outline`: P1 (0,0) (225,0) (152,59) (-11,70);
-  T1 (0,0) (130,0) (68,95) (30,95). Worst pair now P3-T3 0.85 (P2-T2 0.79, T1-T3 0.73). T3 at +25 % instead
-  of +50 % would bring P3-T3 to 0.64.
+  T1 (0,0) (130,0) (68,95) (30,95). Worst pair now P3-T3 0.85 (P2-T2 0.79, T1-T3 0.73). T3 stays at +50 %:
+  the cell's own PPF in `ppf_tablesim.py` (0.6 m, 8 views per plate) gets 18 of 48 right with only P3 and T3
+  enlarged, 36 of 48 with this set, and also 36 of 48 with T3 at +25 %. P3 and T3 are the pair it still mixes up.
 - T2's depth 100 -> 115: two stacked plates count as an edge joint only if their far edges differ by at
   least 2t = 8 mm (`class_ambiguity`); T1, T2, T3 are now 95, 115, 105 deep.
 - All eight parts and a base plate of 220 x 160 fit on the one sheet (gaps 9 mm, border 10 mm).

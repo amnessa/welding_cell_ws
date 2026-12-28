@@ -9,6 +9,8 @@ the sheet. Written beside it:
     nest.dxf, nest.svg      all parts on the sheet, true size, cut lines only
     parts/<name>.dxf, .svg  one part each
     models/<name>.ply       the part as a closed mesh (mm), its bottom face on z = 0
+    test_square.dxf, .svg   one square in the scrap area, on the same sheet frame: cut it FIRST, alone,
+                            and measure it (does the laser get through, is the kerf offset right)
     nest_preview.png        the sheet with names (never cut this one: a name burnt into a part
                             would be visible to the camera and give the part away)
 
@@ -128,6 +130,12 @@ def main():
     assert edge >= d["min_edge_mm"] and min(gaps)[0] >= d["min_gap_mm"], (edge, min(gaps))
     for sub in ("parts", "models"):
         (DIR / sub).mkdir(exist_ok=True)
+    x, y, a = d["test_square"]                               # lower left corner, side
+    test = [(x, y, 0.0), (x + a, y, 0.0), (x + a, y + a, 0.0), (x, y + a, 0.0)]
+    clear = min(float(np.linalg.norm(p[:, None] - dense(test)[None], axis=2).min()) for p in pts.values())
+    assert clear >= d["min_gap_mm"] and min(x, y, W - x - a, H - y - a) >= d["min_edge_mm"], f"the test square is {clear:.1f} mm from a part"
+    dxf(DIR / "test_square.dxf", [test])
+    svg(DIR / "test_square.svg", [test], W, H)
     dxf(DIR / "nest.dxf", nest.values())
     svg(DIR / "nest.svg", nest.values(), W, H)
     for n, o in base.items():
@@ -147,6 +155,8 @@ def main():
             ax.plot(*s.T, color="#c0392b", lw=3)
         w = p.max(0) - p.min(0)
         ax.text(*(p.mean(0)), n, ha="center", va="center", fontsize=13)
+    ax.add_patch(plt.Rectangle((x, y), a, a, fc="none", ec="#c0392b", ls="--"))
+    ax.text(x + a / 2, y + a / 2, "test", ha="center", va="center", fontsize=8, color="#c0392b")
     ax.set(xlim=(-5, W + 5), ylim=(-5, H + 5), aspect="equal", xlabel="mm", ylabel="mm",
            title=f"{W:g} x {H:g} mm sheet, {d['thickness_mm']:g} mm (red = seam edge)")
     fig.savefig(DIR / "nest_preview.png", dpi=110, bbox_inches="tight")
