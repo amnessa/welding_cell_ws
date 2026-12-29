@@ -13,7 +13,8 @@ CURRENT code, the way the cell would have made it:
 
   1. the refinement replayed on the capture's planned views, as `refine_pose` runs it (the
      configuration's held parts held, the camera offset estimated and recorded, not taken out);
-  2. the seams and tacks from the meshes at the refined poses (`mesh_seams`, the tack rule);
+  2. the seams and tacks at the refined poses, as the node picks them: two exact plates by their
+     joint (`plate_joints`), everything else from the meshes (`mesh_seams`); then the tack rule;
   3. `phase9_record.add`, as after a capture, with the note it had plus where it came from.
 
 Nothing is captured and the robot is not used. The capture folder is not changed: the new
@@ -41,6 +42,7 @@ import phase9_record as rec  # noqa: E402
 from admittance_control import mesh_seams as ms  # noqa: E402
 from admittance_control import multiview_capture as mc  # noqa: E402
 from admittance_control import multiview_refine as mr  # noqa: E402
+from admittance_control import plate_joints as pj  # noqa: E402
 from admittance_control import seam_from_registration as sfr  # noqa: E402
 
 
@@ -63,20 +65,32 @@ def rebuild(c: dict, old: dict, results_root: Path, out: Path, models: Path, dry
     hold = tuple(p["model"] for p in c["parts"] if p.get("hold"))
     used = old["capture"].get("views_used_for_refinement")
     kinds = ("planned",) if used is not None and len(used) < len(cap.views) else None
-    cfg = mr.RefineConfig(hold=hold, online_selfcal=False, online_selfcal_min_mm=float("inf"))
+    # stand_on_plate: as run_phase9_capture.sh sets it, the parts of these configurations touch
+    cfg = mr.RefineConfig(hold=hold, online_selfcal=False, online_selfcal_min_mm=float("inf"), stand_on_plate=True)
     t0 = time.time()
     rp = mc.refine_capture(cap, models, cfg, kinds=kinds)
     report = mc.format_replay(rp)
     objects = [(r.name, r.T) for r in rp.results]          # a refused part: r.T is its pose as registered
-    parts = ms.placed_meshes(objects, models, pose_units="m")
-    access = ms.default_access(pose_tol_mm=10.0)
-    seams = ms.compute_seams(parts, access)
-    tacks = sfr.compute_tacks(None, seams, scene_id=c["id"], objects=ms.scene_objects(parts))
+    exact = pj.exact_entries(models, [n for n, _ in objects])
+    more, registered = {}, objects
+    if exact is not None and len(objects) == 2:
+        method = "plates"
+        q = pj.seams_of(objects, exact)
+        seams, access, objects = q["seams"], q["access"], q["objects"]
+        tacks = sfr.compute_tacks(q["parts"], seams, scene_id=c["id"])
+        more = {"joint": q["joint"],
+                "objects_registered": [{"model": n, "pose_static": np.asarray(T, float).tolist()} for n, T in registered]}
+    else:
+        method = "mesh"
+        parts = ms.placed_meshes(objects, models, pose_units="m")
+        access = ms.default_access(pose_tol_mm=10.0)
+        seams = ms.compute_seams(parts, access)
+        tacks = sfr.compute_tacks(None, seams, scene_id=c["id"], objects=ms.scene_objects(parts))
     summary = {"id": c["id"], "capture": stamp, "seconds": round(time.time() - t0, 1),
                "parts": [{"model": r.name, "accepted": r.accepted, "held": r.held, "turned": r.turned,
                           "settled": r.settled} for r in rp.results],
                "seams": [(s["role"], s["weldable"], s["reject_reason"], s["closed"], round(s["length_mm"], 1),
-                          [round(v, 1) for v in next(iter(s["fitup_mm"].values()))]) for s in seams],
+                          [round(v, 1) for v in next(iter(s["fitup_mm"].values()))] if s["fitup_mm"] else None) for s in seams],
                "tacks": len(tacks["tacks"]), "tacks_before": len(old["tacks"]["list"])}
     if dry_run:
         return summary
@@ -91,10 +105,10 @@ def rebuild(c: dict, old: dict, results_root: Path, out: Path, models: Path, dry
         views_used = [int(r.meta.get("k", i)) for i, r in enumerate(rp.raw_views or cap.views)]
         mc.save_result(capture, rp.results, rp.diag, report, views_used)
         (results / "welding_seams.json").write_text(json.dumps({
-            "method": "mesh", "registry": None, "access": access, "frame": cap.assembly.get("static_frame", "base_link"),
+            "method": method, "registry": None, "access": access, "frame": cap.assembly.get("static_frame", "base_link"),
             "units": "mm", "objects": [{"model": n, "pose_static": np.asarray(T, float).tolist()} for n, T in objects],
-            "seams": seams}, indent=1))
-        (results / "welding_tacks.json").write_text(json.dumps({"method": "mesh", "units": "mm", **tacks}, indent=1))
+            **more, "seams": seams}, indent=1))
+        (results / "welding_tacks.json").write_text(json.dumps({"method": method, "units": "mm", **tacks}, indent=1))
         xyz, _, _ = sfr.seams_points_m(seams, weldable_only=True)
         np.save(results / "welding_points.npy", xyz)
         try:

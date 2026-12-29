@@ -1,0 +1,117 @@
+"""Flat plates placed by their outline in the views' height map (admittance_control/plate_outline.py),
+through the whole replay (multiview_capture.refine_capture). No ROS.
+
+Claims: a plate partly hidden under another ends within 2.5 mm / 2 deg of where it is, from a start
+several millimetres off (point matching alone left it up to 19 mm off, and accepted it); the plate on
+top is recognised whichever way the one-view heights came out; a set-up on a block works; a plate
+registered on its other face is turned; a wrong plate is reported instead of placed; a plate that leans is not called level; an assembly with
+a scanned part does not come here.
+"""
+from __future__ import annotations
+
+import pathlib
+import sys
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import plate_scenes as ps  # noqa: E402
+
+pytest.importorskip("open3d")
+from admittance_control import multiview_capture as mc  # noqa: E402
+from admittance_control import plate_outline as po  # noqa: E402
+
+CONFIGS = ps.configs()
+
+
+def run(tmp_path, cid, seed, start=None, **kw):
+    objects = ps.world(CONFIGS[cid])
+    rng = np.random.default_rng(100 + seed)
+    start = start or [ps.jittered(T, rng, 2.5, 1.2) for _, T in objects]
+    return ps.refine(ps.capture(tmp_path, objects, start, seed, **kw)), objects
+
+
+@pytest.mark.parametrize("cid,top", [("lap_line__P2__ov40", "P2.ply"), ("edge_line__T1+T2__flush", "T1.ply")])
+def test_a_plate_hidden_under_another_stays_where_it_is(tmp_path, cid, top):
+    rp, objects = run(tmp_path, cid, 1)
+    assert rp.diag.plates["on_top"] == top
+    for r, (_, T) in zip(rp.results, objects):
+        assert r.accepted, r.reason
+        side, spin = ps.in_plane_error(ps.mm(r.T), T)
+        assert side < 2.5 and spin < 2.0
+        assert "level" in r.settled and "NOT level" not in r.settled
+    assert "PLACED BY" not in mc.format_replay(rp)
+
+
+def test_which_plate_is_on_top_does_not_come_from_the_saved_heights(tmp_path):
+    objects = ps.world(CONFIGS["edge_line__T2+T3__flush"])
+    start = [ps.tr(1.0, -2.0, 5.0) @ objects[0][1], ps.tr(-1.0, 1.5, -4.0) @ objects[1][1]]        # saved the wrong way round
+    rp, _ = run(tmp_path, "edge_line__T2+T3__flush", 2, start)
+    assert rp.diag.plates["on_top"] == "T3.ply"
+
+
+def test_a_setup_raised_on_a_block(tmp_path):
+    rp, objects = run(tmp_path, "butt_line_square__P1+P2__gap0", 3, block_mm=50.0)
+    assert rp.diag.plates["raised"]
+    for r, (_, T) in zip(rp.results, objects):
+        assert r.accepted, r.reason
+        assert ps.in_plane_error(ps.mm(r.T), T)[0] < 2.5
+        assert abs(ps.mm(r.T)[2, 3] - T[2, 3]) < 3.0
+
+
+def turned_over(name):
+    """Half a turn about the axis across the seam edge through the plate's middle: the outlines overlay
+    as well as they can, which is how a registration ends up on the wrong face."""
+    from admittance_control.plate_joints import exact_entries
+    o = np.asarray(exact_entries(ps.MODELS, [name])["parts"][name[:-4]]["outline_uv"], float)
+    m = float(o[:, 0].mean()) + ps.L[name[:2]] / 2
+    return ps.tr(m, 0, 4) @ np.diag([-1.0, 1.0, -1.0, 1.0]) @ ps.tr(-m, 0, 0)
+
+
+@pytest.mark.parametrize("cid,k", [("butt_line_square__P1+P2__gap0", 0), ("edge_line__T1+T2__flush", 1), ("edge_line__T1+T2__flush", 0)])
+def test_a_plate_registered_on_its_other_face_is_turned(tmp_path, cid, k):
+    objects = ps.world(CONFIGS[cid])
+    rng = np.random.default_rng(9)
+    start = [ps.jittered(T, rng, 2.0, 1.0) for _, T in objects]
+    start[k] = start[k] @ turned_over(objects[k][0])
+    rp, _ = run(tmp_path, cid, 4, start)
+    for i, (r, (_, T)) in enumerate(zip(rp.results, objects)):
+        assert r.accepted, r.reason
+        assert bool(r.turned) == (i == k)
+        mm, deg = ps.in_plane_error(ps.mm(r.T), T, objects[i][0])
+        assert mm < 2.5 and deg < 1.5
+    assert "TURNED" in mc.format_replay(rp)
+
+
+def test_only_t2_is_its_own_half_turn():
+    assert [n for n in ("P1", "P2", "P3", "T1", "T2", "T3") if ps.half_turn(n + ".ply") is not None] == ["T2"]
+
+
+def test_a_wrong_plate_is_reported(tmp_path):
+    objects = ps.world(CONFIGS["butt_line_square__P2+P3__gap0"])          # the camera sees P2 and P3 ...
+    cap = mc.load_capture(ps.capture(tmp_path, objects, [T for _, T in objects], 7))
+    cap.assembly["objects"][1]["model"] = "T1.ply"                          # ... and T1 was registered for P3
+    rp = mc.refine_capture(cap, ps.MODELS)
+    assert "T1.ply" in rp.diag.plates["why"] and "WARNING: PLATES NOT PLACED" in mc.format_replay(rp)
+
+
+def test_a_leaning_plate_is_not_called_level(tmp_path):
+    name, T = ps.world(CONFIGS["butt_line_square__P1+P2__gap0"])[0]
+    T = T @ ps.rx(1.7)                                                       # P1 alone, its far side 2 mm up
+    rp = ps.refine(ps.capture(tmp_path, [(name, T)], [ps.tr(2, -2, 0) @ T], 5))
+    r = rp.results[0]
+    assert "NOT level" in r.settled
+    assert np.degrees(np.arccos(np.clip(ps.mm(r.T)[:3, 2] @ T[:3, 2], -1, 1))) < 0.8
+
+
+def test_a_strip_beside_the_plates_does_not_pull_them(tmp_path):
+    c = (ps.W @ [235, 60, 0, 1.0])[:3]                                           # a 4 mm spacer 20 mm from the base's side
+    rp, objects = run(tmp_path, "lap_line__P3__ov40", 6, extra=[((c[0] - 8, c[1] - 25, ps.TABLE_Z), (c[0] + 8, c[1] + 25, ps.TABLE_Z + 4))])
+    for r, (_, T) in zip(rp.results, objects):
+        assert r.accepted and ps.in_plane_error(ps.mm(r.T), T)[0] < 2.5
+
+
+def test_an_assembly_with_a_scanned_part_is_left_alone():
+    assert po.locator_for([], ["BASE.ply", "S42_20k.ply"], ps.MODELS, (0.0, 0.0, 0.0)) is None
+    assert po.locator_for([], ["P1.ply", "P2.ply"], ps.MODELS, None) is None         # and without a table plane

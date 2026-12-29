@@ -1173,6 +1173,12 @@ class IcpPoseRefinerNode(Node):
         # seams of the whole assembly come from the placed meshes instead (mesh_seams.py)
         missing = [n for n, _ in objects if Path(n).stem not in (registry.get('parts') or {})]
         if missing:
+            # two plates that are exactly their drawings meet edge to edge or face to face too:
+            # their joint is recognised and the plates are put in contact (plate_joints.py)
+            from admittance_control import plate_joints
+            exact = plate_joints.exact_entries(Path(reg_path).parent, [n for n, _ in objects])
+            if exact is not None and len(objects) == 2:
+                return self._welding_seams_plates(objects, exact)
             return self._welding_seams_mesh(objects, Path(reg_path).parent, missing)
         # a CAD replaced after the registry was built: its entry describes another part
         # (2026-10-15: the new plate kept the old plate's entry, turned 90 deg, no seam)
@@ -1200,7 +1206,7 @@ class IcpPoseRefinerNode(Node):
         meshes (`mesh_seams`: a member's wall, continued, meeting the base's surface), judged
         by the generator's rule and written in mode A's format, so the tacks, the reach
         report, the marking and the Phase 9 recorder read them unchanged. Covers a member
-        standing on a surface; butt, edge, lap and corner joints of plates give no seam."""
+        standing on a surface; two flat plates go to `_welding_seams_plates`."""
         from admittance_control import mesh_seams as ms
         from admittance_control import seam_from_registration as sfr
         wg = str(self.get_parameter('weldgen_path').value) or None
@@ -1215,9 +1221,58 @@ class IcpPoseRefinerNode(Node):
             lambda: sfr.compute_tacks(None, seams, scene_id=str(self._save_dir), weldgen_path=wg,
                                       objects=ms.scene_objects(parts)))
 
-    def _emit_seams(self, seams, objects, access, method, reg_path, label, extra, tacks_fn):
+    def _welding_seams_plates(self, objects, exact):
+        """The seams of two flat plates that are exactly their drawings (`plate_joints`): which
+        joint the registered poses make, the smallest motion that brings the plates into the
+        contact this joint has, then the generator's rule with the table as its fixture. The
+        poses in contact are saved like a settled spin: the seam lies on the parts, and
+        reachability and marking use the same poses. The registered poses stay beside them, so a
+        second call starts from the registration again and not from its own result."""
+        from admittance_control import plate_joints as pj
+        from admittance_control import seam_from_registration as sfr
+        registered = []
+        for o, (name, T) in zip(self._saved, objects):
+            c = (o.get('pose_stats') or {}).get('plate_contact') or {}
+            again = c and np.allclose(np.asarray(c['pose_contact'], float), T, atol=1e-9)
+            registered.append((name, np.asarray(c['pose_registered'], float) if again else T))
+        try:
+            r = pj.seams_of(registered, exact, pose_units='m',
+                            density_per_mm=float(self.get_parameter('weld_seam_density_per_mm').value))
+        except pj.PlateJointError as exc:       # nothing is computed from poses that make no joint
+            return False, f'plate seams: {exc}. Register the parts again; no seam is computed.'
+        moved = []
+        for i, ((name, T_reg), (_, T_new)) in enumerate(zip(registered, r['objects'])):
+            moved.append(float(np.linalg.norm(T_new[:3, 3] - T_reg[:3, 3]) * 1000.0))
+            self._saved[i].setdefault('pose_stats', {})['plate_contact'] = {
+                'joint': r['joint']['type'], 'pose_registered': np.asarray(T_reg, float).tolist(),
+                'pose_contact': np.asarray(T_new, float).tolist()}
+        self._move_saved({i: T for i, (_, T) in enumerate(r['objects'])}, objects)
+        note = self._persist_sepc()
+        self.get_logger().info(f"plates: {pj.describe(r['joint'])}. {note}")
+        weg = str(self.get_parameter('weldgen_path').value) or None
+        return self._emit_seams(
+            r['seams'], r['objects'], r['access'], 'plates', None, 'plate seams',
+            f" ({pj.describe(r['joint'])})",
+            lambda: sfr.compute_tacks(r['parts'], r['seams'], scene_id=str(self._save_dir), weldgen_path=weg),
+            more={'joint': r['joint'],
+                  'objects_registered': [{'model': n, 'pose_static': np.asarray(T, float).tolist()} for n, T in registered]})
+
+    def _move_saved(self, poses, objects):
+        """Give saved parts new poses `{index: 4x4, m}`: pose_static and their SEPC points."""
+        counts = [int(o.get('n_points', 0)) for o in self._saved]
+        starts = np.concatenate([[0], np.cumsum(counts)]).astype(int)
+        for i, T_new in poses.items():
+            S = np.asarray(T_new, float) @ np.linalg.inv(np.asarray(objects[i][1], float))
+            self._saved[i]['pose_static'] = np.asarray(T_new, float).tolist()
+            if self._sepc is not None and sum(counts) == len(self._sepc):
+                sl = slice(starts[i], starts[i + 1])
+                self._sepc[sl] = self._sepc[sl] @ S[:3, :3].T + S[:3, 3]
+        if self._sepc is not None:
+            self._sepc_tree = _cKDTree(self._sepc) if _cKDTree is not None else None
+
+    def _emit_seams(self, seams, objects, access, method, reg_path, label, extra, tacks_fn, more=None):
         """Publish the weldable seams and their tacks and write welding_seams.json /
-        welding_tacks.json (every candidate, negatives included)."""
+        welding_tacks.json (every candidate, negatives included; `more`: extra top-level keys)."""
         from admittance_control import seam_from_registration as sfr
         xyz, rgb, _ = sfr.seams_points_m(seams, weldable_only=True)
         header = self._make_header(self._static_frame, self.get_clock().now().to_msg())
@@ -1229,7 +1284,7 @@ class IcpPoseRefinerNode(Node):
                 'method': method, 'registry': reg_path,
                 'access': access, 'frame': self._static_frame, 'units': 'mm',
                 'objects': [{'model': n, 'pose_static': T.tolist()} for n, T in objects],
-                'seams': seams}, indent=1))
+                **(more or {}), 'seams': seams}, indent=1))
         except Exception as exc:  # noqa: BLE001 - persistence is best-effort
             note += f' (warning: could not write welding_seams.json: {exc})'
         summary = sfr.summarize(seams) + extra

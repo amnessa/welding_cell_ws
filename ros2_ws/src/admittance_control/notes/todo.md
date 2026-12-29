@@ -805,8 +805,8 @@ measured gap pick the first tack.
   - [ ] 2026-12-16, a full tier-1 `scene.json` for a real configuration (the plan's `label_real_scan.py`): the
     ingredients are there (primitives, poses, the twin's closed-form seams, the camera poses); the scene writer
     on the generator's side is not.
-  - [ ] 2026-12-16, mesh seams for plate joints: butt, edge, lap and corner joints (a seam that is not a wall
-    meeting a face) give NO seam yet. Needed before the 33 plate configurations (the 4 mm sheet).
+  - [x] 2026-12-16, seams for plate joints (butt, edge, lap, corner): done 2026-12-29 from the exact shapes, see
+    "Seams between plates" below.
   - [ ] 2026-12-16, the twin check's threshold (0.7) comes from one pipe in four captures (saved right: 5.7 and
     6.2; saved upside down: 0.54 and 0.51). Watch the `TURNED:` lines and `twin_scores` on S60, E60, RF60 and
     the mitred profiles. The turn is found in 15 deg steps about the axis; the rest counts against the 10 deg
@@ -940,9 +940,27 @@ What is still open from them:
   configuration list has the new names and the plan's changes.
 - [ ] **Before the first recording on the 4 mm base:** build and restart (the installed models folder had none of the new
   files), rebuild the recognition library with them and without the 0.8 mm ones. In the first run the base must be
-  `ACCEPTED`. Measure the plates' thickness.
-- [ ] **Seams between plates from the meshes** (corner, butt, lap, edge, arc butt: 18 configurations). T line works
-  offline already (5 configurations, two fillets each). The plates have no fitted primitive either, so no twin.
+  `ACCEPTED`. The thickness is 4 mm on all parts (measured 2026-12-29).
+- [x] **Seams between plates (2026-12-29).** All 23 plate configurations give seams: `plate_joints.py` (the joint, the
+  contact, the generator's rule) and `plate_outline.py` (places flat plates by their outline in the refinement). For
+  two exact 4 mm plates only; everything else is as before (three profile captures replayed: identical).
+- [ ] **HELD FOR 2026-12-30 (the user, leaving the lab on 12-29): rebuild the recordings of 2026-12-29 (and the saddles).**
+  Ask before starting. First back up the 19 folders of `weld_generator/out/real_set`; first mark the two
+  unscored parts (next item) and correct E101's "45 deg" in the configuration list (the scan measures 36). Their poses had the pipe up to 9 mm inside the plate
+  (the table under the base was lost when it stopped being held; fixed 2026-12-29, see the thesis notes). The raw views
+  are fine: `scripts/phase9_rebuild.py --all`, no robot. RF60's three recordings also get one closed seam instead of pieces.
+- [x] **Mitred parts beyond the torch limit: left out of the scoring (the user, 2026-12-29).** E101 tilted (cut 36.6 deg)
+  and RM50 mitred (30.4 deg) have no weldable seam, and the generator keeps no such scene (`NoVisibleSeams`), so there is
+  nothing to score them against. The scored set is 43 of the 45; the two recordings stay on disk as unscored extras.
+  - The torch cone stays 30 deg half angle at 15 mm ("ours", `docs/LIMITS.md`). A 26 deg cone would pass both, but it
+    changes the weldable verdicts of tier 1 and tier 2, which are rendered and evaluated (about 3 days to redo).
+  - Cuts of the others, on the scans: E76 19.8, RF60 19.4, RR80 14.6, E60 30.25 (just inside, stays scored).
+  - [ ] Mark the two `scored: false`, with the reason, in the configuration list and the recordings, and have the
+    evaluation skip them (with the held rebuild above).
+  - [ ] T_ellipse and T_rounded_rect_cut keep TWO scored parts each, under the plan's own rule of three. Say so in the paper.
+- [ ] **Check the plate method on the bench.** So far it has only seen simulated captures. In the first run of each
+  joint: `joint recognised` names the right joint, the refinement says `placed by its outline` with 90 % or more, and
+  the masks lie on the visible joint. Needs a BUILD, not only a restart (two new modules; the capture script checks).
 - [ ] **Recognising the flat plates by their outline (2026-12-28).** In simulation PPF names 36 of 48 plate views
   right; matching the segmented outline, laid on the fitted plane, against each CAD outline names 108 of 108 right,
   also with the mask 4 px too large or too small (smallest lead then 0.00 to 0.01, for T3 and P3). A prototype only:

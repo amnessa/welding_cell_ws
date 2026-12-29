@@ -12,6 +12,132 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-12-29: The table under the base disappeared, and pipes sank into the plate
+
+**What happened.** RM50 standing on its 30 deg mitre gave no seam and no tacks. Looking for the reason showed three
+separate things: that joint really is at the limit of the torch rule, the refined poses of 9 of the 13 recordings on
+the new 4 mm base had the pipe 3 to 9 mm inside or below the plate, and the seam extractor broke at sharp corners.
+
+**The sunk pipes: a change with a hidden side effect.** The refinement treated a part as resting on the table only
+when it was HELD at its saved pose. The 0.8 mm base was held, so it had the table under it. The 4 mm base can be
+measured and was no longer held, and the table went with the hold. A 4 mm plate judged alone shows at most 2 mm of
+overlap, and a point past its middle is pushed out at the BOTTOM. The usual quality number did not show it: depth
+against the models read 1.4 to 1.9 mm in those records, as in the good ones.
+
+**Evidence.** The measured upper edge of the seven upright pipes stood 1 to 5 mm below the height of a pipe standing on
+the plate; the poses had it up to 9 mm too low. Replaying the captures with the table back:
+
+| Recording | Foot against the plate, before | After | Fit error (rmse), before | After |
+|---|---|---|---|---|
+| S42 upright | -6.4 mm | 0.0 mm | 1.89 mm | 1.72 mm |
+| E60 upright | -8.8 mm | -0.3 mm | 1.30 mm | 1.21 mm |
+| E76 upright | -8.0 mm | +0.3 mm | 1.55 mm | 1.44 mm |
+| E101 upright | -4.4 mm | +0.5 mm | 1.06 mm | 0.86 mm |
+| E60 tilted | -4.0 mm | +0.9 mm | 1.70 mm | 1.62 mm |
+| E76 tilted | -3.4 mm | +0.6 mm | 1.67 mm | 1.57 mm |
+| E101 tilted | -5.3 mm | +0.2 mm | 1.18 mm | 0.90 mm |
+| RF60T upright | -3.4 mm | +0.4 mm | 1.73 mm | 1.63 mm |
+| RM50 upright (floated) | +6.4 mm | touching | 1.56 mm | 1.56 mm |
+
+The seam labels moved much less than the pipes, 0.3 to 1.4 mm (median, per recording), because the seam is the wall
+continued to the plate, whatever height the pipe has.
+
+**RM50 floated instead.** Nothing in the fit pulls a pipe down, and its height hangs on a 2 mm rim. The photos and the
+measured upper edge both had it on the plate. When the parts are known to touch, a floating part is now lowered until it
+touches (`stand_on_plate`), in height only.
+
+**Why the lean is not corrected.** Turning RM50's cut flat onto the plate (2.5 deg) makes the seam weldable, so it was
+tempting. Checked against the colour photos, forcing the pipes flat made the outline fit worse for most of them (S42:
+2.9 to 4.3 px). Fitted to the photo edges alone, RM50 still sat 1.7 deg off flat. Neither sensor is good to better than
+1 to 2 deg here, and the ends of scanned pipes are partly the scanning software's. The lean stays as measured.
+
+**The joint at the limit.** The torch rule needs about 60 deg on the leaning side. RM50 was cut at 30.4 deg, so flat on
+the plate it would have 59.6 to 60.1 deg; the refined pose has 57.6. The verdict (18 % of the seam blocked) hangs on a
+degree nobody can measure here. E60 at 30 deg sits on the same edge, and came out weldable.
+
+**Decision (the user, 2026-12-29): the two joints that no torch reaches are not scored.** E101's cut measures 36.6 deg and
+RM50's 30.4. The generator throws away every scene without a weldable seam, so the synthetic tiers hold none, and a
+method cannot be scored on the difference. The scored real set is 43 of 45 configurations. The limit is the torch cone
+(30 deg half angle at 15 mm, our own number, not a standard's): 26 deg would pass both, but would change the verdicts of
+the finished tiers. Lesson: check a part's cut angle against the generator's limits BEFORE cutting it, and take the cone
+from a real torch's data sheet, not from a round number.
+
+**The extractor.** (1) RF60's scanned corners turn 50 to 73 deg between neighbouring seam points, about the 60 deg that
+pieces of one seam may turn: its seam came out in two or three pieces in three recordings. Pieces are now joined when
+they lie on one wall, face the same way and close a loop. (2) The check that a wall continues 12 mm up walked in a
+straight line; on a leaning round pipe the surface curves away, it read 11.6 mm, and a whole seam was dropped. All 19
+recordings now give exactly one closed outside seam and one closed inner one.
+
+**What we learned.** A switch that does two things (hold the part, and know what is under it) breaks the second when the
+first is turned off. A quality number averaged over the image can miss a part that is 9 mm out along a direction where
+little is seen; the fit-up along the seam showed it at once, and the recorder now warns on it. And a correction that
+gives the wanted result still needs an independent check: the photos refused the convenient one.
+
+---
+
+## 2026-12-29: Seams between plates, and a hidden plate that point matching pushes sideways
+
+**What happened.** The seam extraction for scanned parts continues a wall down to a surface. That covers a plate
+standing on another one, not corner, butt, lap and edge joints. Eighteen of the 23 plate configurations gave no
+seam. The new method was easy to verify with exact poses; simulating the whole chain then showed that the poses
+themselves were the problem.
+
+**The method.** The cut plates are exactly their drawings, so the generator's own shapes and rules apply. The
+registered poses only decide which joint it is. The plates are then brought into the contact that joint has, and the
+generator's rule gives the seams, the refused candidates and the tacks, with the table as a fixture. The record
+keeps the pose before and after the contact step (`plate_joints.py`).
+
+**Evidence: with exact poses.** All 23 configurations: the right joint, the seam within 0.01 mm of hand-written weld
+lines (1.3 mm on the open side of a tilted T, by construction). With 1 mm and 0.4 deg of pose noise, 40 draws each,
+the joint is always right and the seam moves about 1 mm (95 %: 1.4 to 2.7 mm).
+
+**Evidence: with simulated captures** (five views, noise like the bench camera's, one-view errors of 2.5 mm and
+1.2 deg per axis; 69 runs, three per configuration). Sideways error of the refined plates, largest of the runs:
+
+| Joint | Point matching | With the outline step |
+|---|---|---|
+| T | 3.3 mm | 1.4 mm |
+| Corner | 5.2 mm | 1.2 mm |
+| Butt, straight | 5.4 mm | 1.5 mm |
+| Butt, arc | 7.8 mm | 0.9 mm |
+| Lap | 8.6 mm | 1.5 mm |
+| Edge | 16.0 mm | 2.1 mm |
+| Joint named correctly | 68 of 69 | 69 of 69 |
+| Both plates accepted | 65 of 69 | 69 of 69 |
+
+The seams then lie 0.8 to 1.5 mm (median) from the truth, 3.5 mm at worst, on a T. About 1 mm of it is the camera
+bias put into the simulation.
+
+**Why point matching fails here.** Measured points beside an edge pull the plate outwards. Normally the opposite edge
+pulls back by as much. When the other plate hides that edge, nothing does, and the plate slides 7 to 19 mm. The
+refinement still ACCEPTED it: the fit is good everywhere the plate is visible.
+
+**The repair.** All views are merged into one height map over the table. The outlines are laid where the 4 mm and 8 mm
+steps fit best, trying each plate as the upper one (`plate_outline.py`).
+
+**Evidence: a plate registered on its other face.** 24 simulated scenes. Turning a plate that lies as registered costs
+1.0 to 1.56 times as much as leaving it; for one on its wrong face the ratio is 0.82 or less. The limit is 0.93, and
+all 15 wrong faces were found and turned, none of the others.
+
+**Evidence: which plate on top.** With the smaller plate underneath it is hidden almost completely and no method can
+place it. In the edge joints the smaller plate goes on top, and the lower one is registered before it is covered.
+
+**Limits.**
+
+- Simulated only. No plate capture from the cell has been through it.
+- A look-alike plate is caught only when its outline differs enough: T1 for P3 is reported, P3 for T3 is not.
+- A plate placed by its outline is set level when it is within 1.5 mm and 1.2 deg of level, so the gap between two such
+  plates is not a measurement. On a T, the reported fit-up is the registration's error, not a gap in the metal.
+
+**What we learned.** A good fit score says the visible part fits. It says nothing about the direction that only the
+hidden part would fix. This is the third case after the pipe saved end for end and the spin of a cut pipe, and the
+answer has the same form each time: find evidence that does depend on that direction.
+
+A mistake of mine worth keeping: the check of T2 reported a pose "58 mm wrong" that was right. T2 is a parallelogram,
+and half a turn puts it onto itself. An error measure needs to know the part's symmetry, exactly like the method.
+
+---
+
 ## 2026-12-29: The 4 mm plates are cut, and a renamed file that nothing would have reported
 
 **What happened.** The plates came out of the laser and were measured. Their CAD files went into the cell's
@@ -21,7 +147,7 @@ models folder as `BASE`, `P1`-`P3`, `T1`-`T3`, `R150`, `R200`; the 0.8 mm scans 
 (50 nominal). Measured with a tape measure and a cheap caliper. A wrong kerf setting would make every outer size
 wrong in the same direction; here one is over and one is under, so part of it is probably the measuring tools. At
 0.1 to 0.15 mm per side it is far below the registration (1 to 2 mm), so the CAD files stay the models.
-Not measured yet: the thickness, and the P and T plates.
+The thickness is 4 mm on all parts (measured by the user the same day), as in the CAD.
 
 **Evidence: the seams, offline.** P1 (90 and 75 deg), P2 (90 and 100 deg) and P3 (90 deg) standing on the base:
 two open weldable fillets each, 158 to 223 mm long (seam edges 225, 160 and 180 mm), 4 to 6 tacks.

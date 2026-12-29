@@ -7,7 +7,7 @@
   "2026-12-29: the 4 mm plates are cut and their models are the cut files (BASE, P1-P3, T1-T3, R150, R200 .ply, from",
   "weld_generator/real_parts/sheet_4mm); the 0.8 mm scans are in models/08mm_parts. Changed for the new outlines:",
   "T_line P2 110 -> 100 deg, lap P1 overlap 60 -> 40, edge shift 5 -> 10, the arc pair touches (no kerf gap).",
-  "Seams from the meshes exist for T_line; butt, lap, edge and corner between plates have none yet (2026-12-29).",
+  "Seams (2026-12-29): two exact plates by plate_joints.py (T, corner, butt, lap, edge, arc butt), everything else from the meshes (mesh_seams.py). Edge joints: the smaller plate goes ON TOP, else the lower one is hidden and its refinement is refused.",
   "A part with \"hold\": true is HELD at its saved pose during the refinement. It was used for the 0.8 mm base sheet, which the depth camera cannot tell from the table (2026-12-14); no part has it now.",
   "2026-12-16 (the user): NO GAP IS SET BY HAND. Shims and set gaps or offsets cannot be placed reliably, so every",
   "configuration is 'parts touching as placed' and the fit-up of the real set is whatever the placement gave,",
@@ -610,11 +610,13 @@
    "parts": [
     {
      "model": "P1.ply",
-     "role": "flat (on a spacer of its own thickness)"
+     "role": "flat",
+     "placement": "lying on the table"
     },
     {
      "model": "P2.ply",
-     "role": "standing, its bottom edge level with the flat plate's top face"
+     "role": "standing",
+     "placement": "standing on a 4 mm spacer right beside the flat plate, its seam edge along the flat plate's seam edge and level with its top face; upright"
     }
    ],
    "fitup": {
@@ -631,11 +633,13 @@
    "parts": [
     {
      "model": "P1.ply",
-     "role": "flat (on a spacer of its own thickness)"
+     "role": "flat",
+     "placement": "lying on the table"
     },
     {
      "model": "P2.ply",
-     "role": "standing, its bottom edge level with the flat plate's top face"
+     "role": "standing",
+     "placement": "standing on a 4 mm spacer right beside the flat plate, its seam edge along the flat plate's seam edge and level with its top face; leaning over the flat plate"
     }
    ],
    "fitup": {
@@ -652,11 +656,13 @@
    "parts": [
     {
      "model": "P2.ply",
-     "role": "flat (on a spacer of its own thickness)"
+     "role": "flat",
+     "placement": "lying on the table"
     },
     {
      "model": "P3.ply",
-     "role": "standing, its bottom edge level with the flat plate's top face"
+     "role": "standing",
+     "placement": "standing on a 4 mm spacer right beside the flat plate, its seam edge along the flat plate's seam edge and level with its top face; upright"
     }
    ],
    "fitup": {
@@ -673,11 +679,13 @@
    "parts": [
     {
      "model": "P2.ply",
-     "role": "flat (on a spacer of its own thickness)"
+     "role": "flat",
+     "placement": "lying on the table"
     },
     {
      "model": "P3.ply",
-     "role": "standing, its bottom edge level with the flat plate's top face"
+     "role": "standing",
+     "placement": "standing on a 4 mm spacer right beside the flat plate, its seam edge along the flat plate's seam edge and level with its top face; leaning away from the flat plate"
     }
    ],
    "fitup": {
@@ -694,11 +702,13 @@
    "parts": [
     {
      "model": "P1.ply",
-     "role": "flat (on a spacer of its own thickness)"
+     "role": "flat",
+     "placement": "lying on the table"
     },
     {
      "model": "P3.ply",
-     "role": "standing, its bottom edge level with the flat plate's top face"
+     "role": "standing",
+     "placement": "standing on a 4 mm spacer right beside the flat plate, its seam edge along the flat plate's seam edge and level with its top face; upright"
     }
    ],
    "fitup": {
@@ -715,11 +725,13 @@
    "parts": [
     {
      "model": "P1.ply",
-     "role": "flat"
+     "role": "flat",
+     "placement": "lying on the table, seam edge against the other plate's seam edge"
     },
     {
      "model": "P2.ply",
-     "role": "flat, seam edge to seam edge"
+     "role": "flat",
+     "placement": "lying on the table, seam edge against the other plate's seam edge"
     }
    ],
    "fitup": {
@@ -735,11 +747,13 @@
    "parts": [
     {
      "model": "P2.ply",
-     "role": "flat"
+     "role": "flat",
+     "placement": "lying on the table, seam edge against the other plate's seam edge"
     },
     {
      "model": "P3.ply",
-     "role": "flat, seam edge to seam edge"
+     "role": "flat",
+     "placement": "lying on the table, seam edge against the other plate's seam edge"
     }
    ],
    "fitup": {
@@ -755,11 +769,13 @@
    "parts": [
     {
      "model": "P1.ply",
-     "role": "flat"
+     "role": "flat",
+     "placement": "lying on the table, seam edge against the other plate's seam edge"
     },
     {
      "model": "P3.ply",
-     "role": "flat, seam edge to seam edge"
+     "role": "flat",
+     "placement": "lying on the table, seam edge against the other plate's seam edge"
     }
    ],
    "fitup": {
@@ -862,13 +878,14 @@
    "stratum": "edge_line",
    "parts": [
     {
-     "model": "T1.ply",
-     "role": "face to face"
+     "model": "T2.ply",
+     "role": "underneath",
+     "placement": "lying on the table; register and save it BEFORE the other plate covers it"
     },
     {
-     "model": "T2.ply",
-     "role": "face to face, seam edges flush",
-     "placement": "seam edges level, and one pair of ends flush"
+     "model": "T1.ply",
+     "role": "on top",
+     "placement": "lying on the other plate, not flipped over, seam edges level, and one pair of ends flush"
     }
    ],
    "fitup": {
@@ -884,13 +901,14 @@
    "stratum": "edge_line",
    "parts": [
     {
-     "model": "T1.ply",
-     "role": "face to face"
+     "model": "T2.ply",
+     "role": "underneath",
+     "placement": "lying on the table; register and save it BEFORE the other plate covers it"
     },
     {
-     "model": "T2.ply",
-     "role": "face to face, seam edges flush",
-     "placement": "seam edges level; one end sticks out 10 mm past the other plate's end"
+     "model": "T1.ply",
+     "role": "on top",
+     "placement": "lying on the other plate, not flipped over, seam edges level; one end sticks out 10 mm past the other plate's end"
     }
    ],
    "fitup": {
@@ -907,12 +925,13 @@
    "parts": [
     {
      "model": "T2.ply",
-     "role": "face to face"
+     "role": "underneath",
+     "placement": "lying on the table; register and save it BEFORE the other plate covers it"
     },
     {
      "model": "T3.ply",
-     "role": "face to face, seam edges flush",
-     "placement": "seam edges level, and one pair of ends flush"
+     "role": "on top",
+     "placement": "lying on the other plate, not flipped over, seam edges level, and one pair of ends flush"
     }
    ],
    "fitup": {
@@ -929,12 +948,13 @@
    "parts": [
     {
      "model": "T2.ply",
-     "role": "face to face"
+     "role": "underneath",
+     "placement": "lying on the table; register and save it BEFORE the other plate covers it"
     },
     {
      "model": "T3.ply",
-     "role": "face to face, seam edges flush",
-     "placement": "seam edges level; one end sticks out 10 mm past the other plate's end"
+     "role": "on top",
+     "placement": "lying on the other plate, not flipped over, seam edges level; one end sticks out 10 mm past the other plate's end"
     }
    ],
    "fitup": {
@@ -950,13 +970,14 @@
    "stratum": "edge_line",
    "parts": [
     {
-     "model": "T1.ply",
-     "role": "face to face"
+     "model": "T3.ply",
+     "role": "underneath",
+     "placement": "lying on the table; register and save it BEFORE the other plate covers it"
     },
     {
-     "model": "T3.ply",
-     "role": "face to face, seam edges flush",
-     "placement": "seam edges level, and one pair of ends flush"
+     "model": "T1.ply",
+     "role": "on top",
+     "placement": "lying on the other plate, not flipped over, seam edges level, and one pair of ends flush"
     }
    ],
    "fitup": {

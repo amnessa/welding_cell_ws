@@ -73,6 +73,8 @@ OLD_VIEWS="$(getp mv_n_views)"; OLD_RANDOM="$(getp mv_n_random_views)"; OLD_REFI
 ros2 param get /icp_pose_refiner mv_hold_parts >/dev/null 2>&1 \
   || stop "the ICP node has no mv_hold_parts (added 2026-12-14): restart the perception launch"
 OLD_HOLD="$(getp mv_hold_parts)"
+OLD_STAND="$(getp mv_stand_on_plate)"
+[ -n "$OLD_STAND" ] || stop "the ICP node has no mv_stand_on_plate (added 2026-12-29, with the table under the base): restart the perception launch"
 [ -n "$OLD_REFINE" ] || stop "the ICP node has no mv_refine_views (added 2026-12-14): restart the perception launch"
 [ -n "$(getp mv_random_distance_range_m)" ] || stop "the ICP node has no mv_random_distance_range_m (added 2026-12-14): restart the perception launch"
 # the node reads the INSTALLED models folder; a part that is not in it is silently replaced by the start model
@@ -82,6 +84,12 @@ if [ -d "$MODELS" ]; then
   ABSENT="$("${REC[@]}" models | while read -r m; do [ -e "$MODELS/$m" ] || printf '%s ' "$m"; done)"
   [ -z "$ABSENT" ] || stop "the cell's models folder ($MODELS) does not have: $ABSENT
    Build (colcon build --packages-select admittance_control --symlink-install), then restart the perception launch."
+  # the modules refine_pose and welding_points load for flat plates: added 2026-12-29, installed by a build only
+  for m in plate_outline plate_joints; do
+    ls "$MODELS"/../../../lib/python*/site-packages/admittance_control/$m.py >/dev/null 2>&1 \
+      || stop "the module $m.py is not installed: refine_pose would fail after taking its views.
+   Build (colcon build --packages-select admittance_control --symlink-install), then restart the perception launch."
+  done
 fi
 ros2 param get /icp_pose_refiner mv_dry_run 2>/dev/null | grep -qi true \
   && stop "the ICP node runs with mv_dry_run:=true: it would plan the views and not move. Set it to false first."
@@ -91,6 +99,7 @@ restore() {
   ros2 param set /icp_pose_refiner mv_n_random_views "${OLD_RANDOM:-0}" >/dev/null 2>&1
   ros2 param set /icp_pose_refiner mv_refine_views "${OLD_REFINE:-all}" >/dev/null 2>&1
   ros2 param set /icp_pose_refiner mv_hold_parts "'${OLD_HOLD}'" >/dev/null 2>&1
+  ros2 param set /icp_pose_refiner mv_stand_on_plate "${OLD_STAND:-false}" >/dev/null 2>&1
   echo "   the node's view settings are back to ${OLD_VIEWS:-5} planned + ${OLD_RANDOM:-0} random, refined from '${OLD_REFINE:-all}'"
 }
 trap restore EXIT
@@ -126,6 +135,7 @@ while true; do
   ros2 param set /icp_pose_refiner mv_n_views "$PLANNED" >/dev/null || stop "could not set mv_n_views"
   ros2 param set /icp_pose_refiner mv_n_random_views "$RANDOM_VIEWS" >/dev/null || stop "could not set mv_n_random_views"
   ros2 param set /icp_pose_refiner mv_refine_views planned >/dev/null || stop "could not set mv_refine_views"
+  ros2 param set /icp_pose_refiner mv_stand_on_plate true >/dev/null || stop "could not set mv_stand_on_plate"   # every configuration: the parts touch
   HOLD="$("${REC[@]}" hold "$ID")"
   ros2 param set /icp_pose_refiner mv_hold_parts "'${HOLD}'" >/dev/null || stop "could not set mv_hold_parts"
   [ -z "$HOLD" ] || echo "   held at its saved pose: $HOLD"

@@ -70,6 +70,10 @@ LOCAL_FLOOR_MM = 8.0                  # the wall's end is looked for this far ro
 LOOP_GAP_MM, LOOP_GAP_FRACTION = 7.5, 0.05
 CONTINUE_MM = 3.0                     # the base's surface continues this far on both sides of the wall
 RAY_START_MM = 0.5                    # the torch cone starts this far off the seam (a mesh is not exact)
+CORNER_COS = -0.2                     # a profile's corner turns at most this much between two pieces (100 deg)
+#: the walk UP the wall may leave its surface by this much: it goes straight, and a leaning pipe's
+#: wall curves away from it (E60 at 30 deg: read as ending 11.6 mm up, 12 needed, 2026-12-29)
+WALL_BOW_MM = 1.0
 NEAR_MISS = 2.0                       # as curved_seams.NEAR_MISS
 
 
@@ -220,11 +224,11 @@ def _sheets(p: np.ndarray, n: np.ndarray) -> np.ndarray:
     return connected_components(g, directed=False)[1]
 
 
-def _drop_per_sheet(x0: np.ndarray, A: PlacedMesh, bp: np.ndarray, bn: np.ndarray, iters: int = ITERATIONS):
+def _drop_per_sheet(x0: np.ndarray, A: PlacedMesh, bp: np.ndarray, bn: np.ndarray, lab: np.ndarray,
+                    iters: int = ITERATIONS):
     """`_drop` for every start point with the band points of its own wall surface only
-    (start point i belongs to band point i)."""
+    (start point i belongs to band point i; `lab` from `_sheets`)."""
     from scipy.spatial import cKDTree
-    lab = _sheets(bp, bn)
     x, k, off = x0.copy(), np.arange(len(bp)), np.full(len(bp), np.inf)
     for c in np.unique(lab):
         m = np.flatnonzero(lab == c)
@@ -264,6 +268,58 @@ def _clusters(x: np.ndarray, nb: np.ndarray, na: np.ndarray) -> list[np.ndarray]
             g = coo_matrix((np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), shape=(len(x), len(x)))
             _, lab = connected_components(g, directed=False)
     return [np.flatnonzero(lab == c) for c in np.unique(lab) if (lab == c).sum() >= MIN_POINTS]
+
+
+def _join_corners(comps: list[np.ndarray], x: np.ndarray, nb: np.ndarray, na: np.ndarray, sheet: np.ndarray,
+                  gauge_mm: float) -> list[np.ndarray]:
+    """Pieces of ONE loop round a hollow profile, broken at corners too sharp for `_clusters`,
+    joined. RF60's scan turns 50 to 73 deg from one seam point to the next at its corners, about
+    the 60 deg `_clusters` allows: its outside seam came out in 2 or 3 pieces in three of its four
+    captures (2026-12-29), where RF50, RM50 and RR80 came out closed.
+
+    Joined only when the pieces lie on one wall surface (`_sheets`), all facing away from the loop's
+    middle or all towards it, meet within JOIN_MM turning
+    at most a square corner, together go ALL the way round (`_loop_order`), and the loop is much wider
+    than the wall is thick: the side and the end face of a solid stiffener stay two seams, as in
+    the closed-form method."""
+    from scipy.spatial import cKDTree
+    if len(comps) < 2:
+        return comps
+    trees = [cKDTree(x[c]) for c in comps]
+    own = [int(np.bincount(sheet[c]).argmax()) for c in comps]
+    group = list(range(len(comps)))
+    for a in range(len(comps)):
+        for b in range(a + 1, len(comps)):
+            if own[a] != own[b]:
+                continue
+            near = [(i, j) for i, js in enumerate(trees[a].query_ball_tree(trees[b], JOIN_MM)) for j in js]
+            if not near:
+                continue
+            i, j = np.asarray(near).T
+            i, j = comps[a][i], comps[b][j]
+            if np.any((np.einsum("ij,ij->i", nb[i], nb[j]) > CORNER_COS) & (np.einsum("ij,ij->i", na[i], na[j]) > 0.5)):
+                ga, gb = group[a], group[b]
+                group = [ga if g == gb else g for g in group]
+    out = []
+    for g in dict.fromkeys(group):
+        every = [c for c, h in zip(comps, group) if h == g]
+        mid = x[np.concatenate(every)].mean(axis=0)
+        # the outside and the bore can hang together over a burr at the cut end: apart again by the
+        # way they face, away from the loop's middle or towards it (RR80, 2026-12-29: 418 mm, both in one)
+        outward = [float(np.median(np.einsum("ij,ij->i", nb[c], x[c] - mid))) > 0.0 for c in every]
+        for way in (True, False):
+            mine = [c for c, o in zip(every, outward) if o == way]
+            if not mine:
+                continue
+            both = np.concatenate(mine)
+            if len(mine) > 1 and _loop_order(x[both]) is not None:
+                p = x[both] - x[both].mean(axis=0)
+                U = np.linalg.svd(p, full_matrices=False)[2]
+                if float(min(np.ptp(p @ U[0]), np.ptp(p @ U[1]))) > 3.0 * gauge_mm:
+                    out.append(both)
+                    continue
+            out += mine
+    return out
 
 
 def _loop_order(pts: np.ndarray) -> Optional[tuple[np.ndarray, float]]:
@@ -519,7 +575,8 @@ def pair_seams(A: PlacedMesh, B: PlacedMesh, scene_all, access: dict[str, Any], 
         return []
     bp, bn = bp_all[band], bn_all[band]
     lo = float(np.max(lo_pt[band]))
-    x, k, off = _drop_per_sheet(cA[band], A, bp, bn)
+    sheet = _sheets(bp, bn)
+    x, k, off = _drop_per_sheet(cA[band], A, bp, bn, sheet)
     good = (off < ON_BOTH_MM) & (np.linalg.norm(x - bp[k], axis=1) < lo + BAND_HI_MM + tol)
     x, k = x[good], k[good]
     if len(x) < MIN_POINTS:
@@ -529,7 +586,7 @@ def pair_seams(A: PlacedMesh, B: PlacedMesh, scene_all, access: dict[str, Any], 
     a_pts, _ = A.samples()
     a_tree = A.tree()
     out = []
-    for comp in _clusters(x, bn[k], na):
+    for comp in _join_corners(_clusters(x, bn[k], na), x, bn[k], na, sheet[k], B.gauge_mm):
         s, closed, total = _order(x[comp])
         if total < float(access["min_seam_length_mm"]):
             continue
@@ -573,7 +630,7 @@ def pair_seams(A: PlacedMesh, B: PlacedMesh, scene_all, access: dict[str, Any], 
                 a_, b_ = sd[i, j - 1], sd[i, j]
                 gap[i] = grid[j] - 0.25 * (-b_) / max(a_ - b_, 1e-9)
             j = start
-            while j < len(grid) - 1 and inside[i, j + 1]:
+            while j < len(grid) - 1 and sd[i, j + 1] < WALL_BOW_MM:
                 j += 1
             support[i] = grid[j]
         if not closed and len(pts) > 8:                         # an open seam ends on the member's corner,

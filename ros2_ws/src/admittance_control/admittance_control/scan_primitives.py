@@ -32,7 +32,7 @@ Box profiles and plates follow.
 """
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 
 import numpy as np
 
@@ -380,7 +380,7 @@ DRAW_RANGES: dict[str, list[tuple[str, str, float, float, str]]] = {
                  ("base", "thickness_mm", 4.0, 12.0, "constructors._plate_for")],
     "T_ellipse": [("member", "r_outer_mm", 30.0, 70.0, "d29._config_3"),
                   ("member", "wall_mm", 3.0, 8.0, "constructors._wall_for"),
-                  ("member", "mitre_tilt_deg", 10.0, 40.0, "d29._config_3"),
+                  ("member", "mitre_tilt_deg", 10.0, 30.0, "d29._config_3; 40 until 2026-12-17"),
                   ("base", "thickness_mm", 4.0, 12.0, "constructors._plate_for")],
     # the arc's radius is drawn from max(30, span / pi) up: `flags` takes that row from the span
     "T_swept_path": [("member", "band_mm", 4.0, 10.0, "constructors.build_config_6"),
@@ -414,6 +414,43 @@ def measured(entry: dict[str, Any]) -> dict[str, float]:
         out["run_radius_mm"] = float(base["saddle"]["run_radius_mm"])
         out["branch_tilt_deg"] = abs(float(base["saddle"]["branch_tilt_deg"]))
     return out
+
+
+#: The generator's name (weldgen/limits.py DRAW_LIMITS) of the plate strata.
+PLATE_STRATA = {"T_line": "T/line", "corner_line": "corner/line", "lap_line": "lap/line", "edge_line": "edge/line",
+                "butt_line_square": "butt/line_square", "butt_arc": "butt/arc"}
+
+
+def plate_flags(stratum: str, entries: Sequence[Optional[dict[str, Any]]], joint: dict[str, Any]) -> list[str]:
+    """What of a pair of exact plates lies outside what the generator draws for `stratum`, by the
+    generator's own table (`weldgen.limits`), the plates touching (gap 0)."""
+    from .seam_from_registration import import_weldgen
+    import_weldgen()
+    from weldgen import limits
+    key = PLATE_STRATA.get(stratum)
+    if key is None or any(e is None for e in entries):
+        return []
+    size = []
+    for e in entries:
+        if e["primitive"] == "swept_slab":
+            m = measured(e)
+            size.append({"thickness_mm": m["height_mm"], "band_width_mm": m["band_mm"], "span_mm": m["span_mm"]})
+        elif e["primitive"] == "slab":
+            size.append({"thickness_mm": float(min(e["dims_mm"])), "length_mm": float(max(e["dims_mm"][:2])), "width_mm": float(min(e["dims_mm"][:2]))})
+        else:                                       # its seam edge is edge 0, lying on v = 0
+            o = np.asarray(e["outline_uv"], float)
+            size.append({"thickness_mm": float(e["thickness_mm"]), "length_mm": float(np.linalg.norm(o[1] - o[0])), "width_mm": float(np.ptp(o[:, 1]))})
+    have: dict[str, Any] = {k: [s[k] for s in size] for k in size[0]}
+    have["root_gap_mm"] = 0.0
+    if joint["type"] in ("T", "corner"):
+        have["included_angle_deg"] = float(joint["angle_deg"])
+    if joint["type"] == "lap":
+        have["stack_offset_frac"] = float(joint["overlap_mm"]) / min(s["width_mm"] for s in size)
+    if joint.get("arc"):
+        r = [measured(e)["arc_radius_mm"] for e in entries]
+        have["radius_mm"] = 0.5 * sum(r)            # the common edge, midway between the two mid-lines
+    known = {q for q, *_ in limits.DRAW_LIMITS[key]}
+    return limits.violations(key, {k: v for k, v in have.items() if k in known}, tol=1e-3)
 
 
 def flags(stratum: str, member: Optional[dict[str, Any]], base: Optional[dict[str, Any]] = None) -> list[str]:

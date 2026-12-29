@@ -299,10 +299,14 @@ def test_lap_joint_parallel_faces():
         res_n, _ = mr.refine_assembly(parts, views, loose, use_ownership=False, per_view=False)
         if dz == -3.0:                                       # no swap even without ownership
             assert abs(_centre_err_mm(up, res_n[1].T, truth[1])[2]) < 0.5
-    # with the rule the 6 mm error is out of reach (4 mm matching): not corrected
+    # with the rule the 6 mm error is out of the camera points' reach (4 mm matching): not corrected
     parts = [_with_pose(lo, truth[0]), _with_pose(up, _move(truth[1], mm=(0, 0, -6.0)))]
-    res_r, _ = mr.refine_assembly(parts, views, rule, per_view=False)
+    alone = mr.RefineConfig(parallel_gap_rule=True, flat_plate_mm=0.0)
+    res_r, _ = mr.refine_assembly(parts, views, alone, per_view=False)
     assert _centre_err_mm(up, res_r[1].T, truth[1])[2] < -5.0
+    # the contact corrects it, since the lower plate has the table under it (`_on_the_table`, 2026-12-29)
+    res_t, _ = mr.refine_assembly(parts, views, rule, per_view=False)
+    assert abs(_centre_err_mm(up, res_t[1].T, truth[1])[2]) < 0.5
 
 
 # ---------------------------------------------------------------- acceptance (D7) --------

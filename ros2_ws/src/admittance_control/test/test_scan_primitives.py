@@ -93,11 +93,13 @@ def test_the_scanned_pipe_s42_fits_a_saddle_tube():
     assert dev["scan_to_primitive_mm"]["p95"] < 0.5 and dev["scan_to_primitive_mm"]["max"] < 1.5
 
 
-def test_the_scanned_pipe_e101_is_a_mitre_inside_the_range():
+def test_the_scanned_pipe_e101_is_a_mitre_beyond_the_range():
     e, _ = scanned("E101_20k")
     assert e["base_end"] == "plane" and sp.measured(e)["mitre_tilt_deg"] == pytest.approx(36.0, abs=1.0)
     base = {"primitive": "slab", "dims_mm": [200.0, 200.0, 6.0]}
-    assert not [f for f in sp.flags("T_ellipse", e, base) if "mitre" in f or "r_outer" in f or "base" in f]
+    # the generator draws 10 to 30 deg since 2026-12-17 (to 40 before), so its 36 deg is flagged
+    flags = [f for f in sp.flags("T_ellipse", e, base) if "mitre" in f or "r_outer" in f or "base" in f]
+    assert len(flags) == 1 and "mitre_tilt_deg 36.0 is outside the generator's 10 to 30" in flags[0]
 
 
 def test_flags_name_what_is_outside_the_draws():

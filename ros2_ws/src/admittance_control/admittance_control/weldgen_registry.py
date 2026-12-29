@@ -556,6 +556,100 @@ def derive_extrusion(mesh, tol_mm: float = 0.05) -> dict[str, Any]:
             "fit_resid_mm": float(np.abs(s.fun).max())}
 
 
+def derive_plate(mesh, tol_mm: float = 0.05) -> dict[str, Any]:
+    """An exact entry for a flat plate cut from a drawing: a `slab` (rectangle), a `prism`
+    (convex polygon) or a `swept_slab` (arc band), or `{"primitive": None, "reason": ...}`.
+
+    The outline is read off one cap. A prism's edge 0 (the seam edge, on local v = 0) is the
+    one the drawing puts on the CAD's x axis, starting at the origin (the convention of
+    weld_generator/real_parts/sheet_4mm); without such an edge it is the longest."""
+    box = derive_box(mesh, tol_mm)
+    if box.get("primitive"):
+        return box
+    v, n = np.asarray(mesh.vertices, float), np.asarray(mesh.face_normals, float)
+    area = np.asarray(mesh.area_faces, float)
+    flip = np.where(n[np.arange(len(n)), np.argmax(np.abs(n), axis=1)] < 0, -1.0, 1.0)[:, None]
+    dirs, inv = np.unique(np.round(n * flip, 3), axis=0, return_inverse=True)      # the caps: the direction with the most area
+    axis = _unit(dirs[int(np.argmax(np.bincount(inv.ravel(), weights=area)))])
+    k = int(np.argmax(np.abs(axis)))
+    axis = axis if axis[k] > 0 else -axis
+    h = v @ axis
+    lo, hi = float(h.min()), float(h.max())
+    if np.minimum(np.abs(h - lo), np.abs(h - hi)).max() > tol_mm:
+        on = np.abs(n @ axis)
+        if not np.all((on > 1 - 1e-4) | (on < 0.05)):           # small triangles in float32: 0.02 is noise
+            return {"primitive": None, "reason": "not a flat plate: faces neither along nor across one axis"}
+    loops = _boundary_loops(np.asarray(mesh.faces)[n @ axis > 0.999])
+    if len(loops) != 1:
+        return {"primitive": None, "reason": f"the cap has {len(loops)} outlines, not one"}
+    ex = np.eye(3)[(k + 1) % 3] if k == 2 else _cad_hint(axis)     # an xy drawing keeps its own x and y
+    F = _frame(axis, ex, np.zeros(3))[:3, :3]
+    xy = (v[loops[0]] @ F)[:, :2]
+    if _polygon_area(xy) < 0:
+        xy = xy[::-1]
+    t = hi - lo
+    base = {"approx": "exact", "exact": True, "thickness_mm": t}
+    # corners: where the outline turns; an arc is a run of small equal turns
+    a, b = xy - np.roll(xy, 1, axis=0), np.roll(xy, -1, axis=0) - xy
+    turn = np.degrees(np.arctan2(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0], (a * b).sum(1)))
+    c = np.where(np.abs(turn) > 0.02)[0]
+    if len(c) <= 12:
+        o = xy[c]
+        if np.any(turn[c] < 0):
+            return {"primitive": None, "reason": "the outline is not convex"}
+        d = np.roll(o, -1, axis=0) - o
+        L = np.linalg.norm(d, axis=1)
+        o3 = np.column_stack([o, np.zeros(len(o))]) @ F.T            # in the CAD frame
+        d3 = np.roll(o3, -1, axis=0) - o3
+        on_x = (np.linalg.norm(o3 - (o3 @ axis)[:, None] * axis, axis=1) < tol_mm) & (np.abs(d3[:, 0] - L) < tol_mm)
+        i = int(np.where(on_x)[0][0]) if on_x.any() else int(np.argmax(L))
+        o = np.roll(o, -i, axis=0)
+        u = d[i] / L[i]
+        w2 = np.array([-u[1], u[0]])
+        mid = o[0] + 0.5 * L[i] * u
+        loc = np.column_stack([(o - mid) @ u, (o - mid) @ w2])
+        T = np.eye(4)
+        T[:3, 0], T[:3, 1], T[:3, 2] = F[:, :2] @ u, F[:, :2] @ w2, axis
+        T[:3, 3] = F[:, :2] @ mid + 0.5 * (lo + hi) * axis
+        return {"primitive": "prism", "outline_uv": loc.tolist(), "outline_shape": f"polygon{len(o)}",
+                "dims_mm": [float(np.ptp(loc[:, 0])), float(np.ptp(loc[:, 1])), t], "T_cad_prim": T.tolist(), **base}
+    # an arc band: every outline vertex on one of two concentric arcs, or on the two radial ends
+    big = np.where(np.abs(turn) > 45.0)[0]
+    if len(big) != 4:
+        return {"primitive": None, "reason": f"an outline with {len(c)} corners and {len(big)} sharp ones"}
+    runs = [xy[np.arange(big[j], big[j] + (big[(j + 1) % 4] - big[j]) % len(xy) + 1) % len(xy)] for j in range(4)]
+    bent = [r for r in runs if len(r) > 2 and abs(_polygon_area(r)) > 1.0]
+    if len(bent) != 2:
+        return {"primitive": None, "reason": "the outline is no arc band"}
+    # the drawing's corners lie on the arc; points added along a chord lie inside it
+    vert = [r[np.r_[True, np.abs(np.degrees(np.arctan2(*_cross_dot(r)))) > 0.02, True]] for r in bent]
+    c1, c2 = _circle_fit(vert[0]), _circle_fit(vert[1])
+    ctr = 0.5 * (c1 + c2)
+    r1, r2 = (np.linalg.norm(q - ctr, axis=1) for q in vert)
+    off = max(np.ptp(r1), np.ptp(r2), float(np.linalg.norm(c1 - c2)))
+    if off > 2 * tol_mm:
+        return {"primitive": None, "reason": f"the two long edges are {off:.2f} mm off concentric arcs"}
+    ri, ro = sorted((float(r1.mean()), float(r2.mean())))
+    outer = vert[0] if r1.mean() > r2.mean() else vert[1]
+    m = _unit(outer.mean(0) - ctr)
+    ang = np.arctan2(m[0] * (outer - ctr)[:, 1] - m[1] * (outer - ctr)[:, 0], (outer - ctr) @ m)
+    T = np.eye(4)
+    T[:3, 0], T[:3, 1], T[:3, 2] = F[:, :2] @ m, F[:, :2] @ np.array([-m[1], m[0]]), axis
+    T[:3, 3] = F[:, :2] @ ctr + 0.5 * (lo + hi) * axis
+    rm = 0.5 * (ri + ro)
+    # the spine runs counter-clockwise, whose left side is towards the centre: +offset = inwards
+    return {"primitive": "swept_slab", "shape": "arc_band", "T_cad_prim": T.tolist(),
+            "params": {"spine": {"kind": "arc", "center_mm": [0.0, 0.0, 0.0], "u_dir": [1.0, 0.0, 0.0],
+                                 "v_dir": [0.0, 1.0, 0.0], "radius_mm": rm, "t0": float(ang.min()), "t1": float(ang.max())},
+                       "offset_lo_mm": -(ro - rm), "offset_hi_mm": rm - ri, "z0_mm": -0.5 * t, "z1_mm": 0.5 * t}, **base}
+
+
+def _cross_dot(r: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(cross, dot) of consecutive steps at a polyline's inner points: `atan2` of them is the turn."""
+    a, b = r[1:-1] - r[:-2], r[2:] - r[1:-1]
+    return a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0], (a * b).sum(1)
+
+
 def derive_entry(mesh, tol_mm: float = 0.05) -> dict[str, Any]:
     """The first primitive that verifies: slab, then tube, then extrusion. The reasons
     of all three are kept when none does."""

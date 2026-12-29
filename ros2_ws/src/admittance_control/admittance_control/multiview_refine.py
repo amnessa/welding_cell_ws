@@ -138,6 +138,20 @@ class RefineConfig:
     # came out of the fit turned 16 deg THROUGH the table, fitness 0.19, and took the pipe's
     # good correction down with it). Its saved pose - flat on the table - was the right one.
     hold: tuple = ()
+    # a flat plate lying down has the TABLE under it, held or not (`_on_the_table`): solid
+    # downwards for the overlap rule. Until 2026-12-29 only a held part was; the day the 4 mm base
+    # was no longer held, 9 of 13 captures put the pipe 3 to 9 mm into or below it (a 4 mm plate
+    # judged alone shows at most 2 mm of overlap, and past its middle it pushes OUT AT THE BOTTOM)
+    flat_plate_mm: float = 15.0           # at most this thick, and a fifth of its narrower side
+    flat_plate_tilt_deg: float = 10.0
+    # the parts are known to TOUCH (Phase 9: no gap is set by hand): a part standing on a flat
+    # plate that comes out of the fit floating over it is lowered along the plate's normal until it
+    # touches (`stand_on_plate`). Its height hangs on a thin upper rim: RM50 on its square end came
+    # out 6.1 mm above the plate, its measured upper edge and the photos had it on the plate
+    # (2026-12-29). Height only; the lean stays as measured. OFF by default: elsewhere a gap must
+    # be measured and warned about (the user's call of 2026-10-02)
+    stand_on_plate: bool = False
+    stand_max_mm: float = 10.0            # a larger gap is not a height error of the fit: left alone
     # twin check (2026-12-16): a part whose model has a near-symmetry (part_shapes.MeshShape.
     # near_symmetries: a pipe with one cut end, turned end for end) may have been SAVED as its
     # twin - one view cannot tell, and neither can the fit quality here (S42: fitness 0.52
@@ -163,6 +177,14 @@ class RefineConfig:
     settle_fit_mm: float = 2.0
     settle_min_gain_mm: float = 1.0
     settle_reach_mm: float = 15.0          # the cut end stands on a part whose surface it is this near (median)
+    # flat plates that are exactly their drawings (2026-12-29, plate_outline.py): their place ON the
+    # table comes from their outline in the views' height map, not from point matching. Only when
+    # refine_assembly is given a locator (every part such a plate).
+    plate_outline: bool = True
+    # ... and then plates that touch may come out of the fit this much into each other: the noise of
+    # two poses, which the contact step (plate_joints.settle) takes out. A warning, not a refusal;
+    # refusing kept the one-view poses, further off (3 of 69 simulated runs)
+    plate_overlap_mm: float = 3.0
 
 
 @dataclass
@@ -216,6 +238,7 @@ class AssemblyDiag:
     extrinsic_cond: float = float("nan")             # smallest / largest eigenvalue of the information
     extrinsic_rms_mm: float = float("nan")           # point-to-plane RMS with d taken out
     applied_d_mm: Optional[np.ndarray] = None        # online self-calibration: d taken out of the views
+    plates: Optional[dict] = None                    # plate_outline.Locator.info: what the outlines said
     residual_d_mm: Optional[np.ndarray] = None       # ... and what the corrected views still say
 
 
@@ -302,6 +325,64 @@ def box_of(part: Part, T: np.ndarray, filled: bool = False) -> dict[str, Any]:
         half[k] = out["half"][k] + SUPPORT_DEPTH_M / 2.0
         out["support"] = {"centre": out["centre"] + out["R"][:, k] * down * SUPPORT_DEPTH_M / 2.0,
                           "R": out["R"], "half": half}
+    return out
+
+
+def _on_the_table(parts: Sequence[Part], poses: Sequence[np.ndarray], cfg: RefineConfig) -> list[Part]:
+    """The parts with `support` set on those that have the table under them: the held ones, and
+    every flat plate lying down that lies on no other plate (see RefineConfig.flat_plate_mm)."""
+    flat = {}
+    for i, p in enumerate(parts):
+        ext = np.ptp(p.verts, axis=0)
+        k = int(np.argmin(ext))
+        T = np.asarray(poses[i], float)
+        if ext[k] * 1000.0 <= cfg.flat_plate_mm and ext[k] <= 0.2 * np.sort(ext)[1] \
+                and abs(T[2, k]) >= np.cos(np.radians(cfg.flat_plate_tilt_deg)):
+            flat[i] = (k, T[:3, :3] @ ((p.verts.min(0) + p.verts.max(0)) / 2) + T[:3, 3])
+
+    def lies_on(i: int, j: int) -> bool:
+        """Plate i's footprint is over plate j's, and i is the higher one."""
+        k, cj = flat[j]
+        x = (posed(parts[i], np.asarray(poses[i], float))[0] - cj) @ np.asarray(poses[j], float)[:3, :3]
+        half = np.ptp(parts[j].verts, axis=0) / 2
+        side = [a for a in range(3) if a != k]
+        return flat[i][1][2] > cj[2] + 0.001 and float(np.all(np.abs(x[:, side]) < half[side], axis=1).mean()) > 0.02
+
+    return [dataclasses.replace(p, support=True) if not p.support and (
+                p.name in cfg.hold or (i in flat and not any(lies_on(i, j) for j in flat if j != i))) else p
+            for i, p in enumerate(parts)]
+
+
+def stand_on_plate(parts: Sequence[Part], poses: Sequence[np.ndarray], cfg: RefineConfig,
+                   only: Sequence[int]) -> dict[int, dict[str, Any]]:
+    """{index: {"D": 4x4 to apply on the left of its pose (metres), "note"}} for the parts that float
+    over the flat plate they stand on (see RefineConfig.stand_on_plate)."""
+    out: dict[int, dict[str, Any]] = {}
+    marked = _on_the_table(parts, poses, cfg)
+    for i in only:
+        if marked[i].support:
+            continue
+        v = parts[i].verts @ np.asarray(poses[i], float)[:3, :3].T + np.asarray(poses[i], float)[:3, 3]
+        for j, q in enumerate(marked):
+            ext = np.ptp(q.verts, axis=0)
+            k = int(np.argmin(ext))
+            if j == i or not q.support or ext[k] * 1000.0 > cfg.flat_plate_mm:
+                continue
+            bx = box_of(q, poses[j])
+            up = bx["R"][:, k] * (np.sign(bx["R"][2, k]) or 1.0)
+            loc = (v - bx["centre"]) @ bx["R"]
+            over = np.all(np.abs(np.delete(loc, k, axis=1)) < np.delete(bx["half"], k), axis=1)
+            if not over.any():
+                continue
+            low = float(((v[over] - bx["centre"]) @ up).min() - bx["half"][k])
+            # its lowest point over the plate is its foot (a part leaning out past the plate's edge
+            # and down beside it does not stand on it)
+            if low <= cfg.penetration_tol_m or low * 1000.0 > cfg.stand_max_mm or \
+                    float(((v - bx["centre"]) @ up).min() - bx["half"][k]) < low - 0.001:
+                continue
+            out[i] = {"D": _T(np.eye(3), -low * up), "base": q.name, "mm": low * 1000.0,
+                      "note": f"lowered {low * 1000.0:.1f} mm until it touches {q.name} (it floated; the parts are known to touch)"}
+            break
     return out
 
 
@@ -691,7 +772,7 @@ def resolve_twins(parts: Sequence[Part], views: Sequence[View], cfg: RefineConfi
         classes = parts[i].shape.near_symmetries()
         if not classes:
             continue
-        marked = [dataclasses.replace(p, support=True) if p.name in cfg.hold and not p.support else p for p in out]
+        marked = _on_the_table(out, [q.T_saved for q in out], cfg)
         p = marked[i]
         poses = [np.asarray(q.T_saved, float).copy() for q in marked]
         nbrs = _neighbours(marked, poses, i)
@@ -814,7 +895,7 @@ def settle_cut(parts: Sequence[Part], poses: Sequence[np.ndarray], cfg: RefineCo
     end stands on}, whether a turn was worth taking or not."""
     out: dict[int, dict[str, Any]] = {}
     stands = {} if stands is None else stands
-    marked = [dataclasses.replace(p, support=True) if p.name in cfg.hold and not p.support else p for p in parts]
+    marked = _on_the_table(parts, poses, cfg)
     for i, p in enumerate(marked):
         if (only is not None and i not in only) or p.name in cfg.hold:
             continue
@@ -875,10 +956,11 @@ def settle_cut(parts: Sequence[Part], poses: Sequence[np.ndarray], cfg: RefineCo
 def refine_assembly(parts: Sequence[Part], views: Sequence[View], cfg: Optional[RefineConfig] = None,
                     use_ownership: bool = True, per_view: bool = True,
                     rng: Optional[np.random.Generator] = None,
-                    _inner: bool = False) -> tuple[list[PartResult], AssemblyDiag]:
+                    _inner: bool = False, plates=None) -> tuple[list[PartResult], AssemblyDiag]:
     """Refine every part against all views (D5), take the per-view diagnostics (D6) and
     judge the result (D7), after the twin check (`resolve_twins`). `use_ownership=False` is
-    for the tests: every part sees every point."""
+    for the tests: every part sees every point. `plates`: a `plate_outline.Locator` for an
+    assembly of flat plates."""
     cfg = cfg or RefineConfig()
     rng = rng or np.random.default_rng(0)
     found: dict[int, dict] = {}
@@ -896,12 +978,43 @@ def refine_assembly(parts: Sequence[Part], views: Sequence[View], cfg: Optional[
             settled.setdefault(i, []).append("before refining: " + st["note"])
         parts = [dataclasses.replace(p, stands_on=parts[stands[i]].name) if i in stands else p
                  for i, p in enumerate(parts)]
-    results, diag = _refine_assembly(parts, views, cfg, use_ownership, per_view, rng, _inner)
+    laid = plates.locate([p.T_saved for p in parts]) if plates is not None and cfg.plate_outline and not _inner else {}
+    if laid:
+        # these plates are placed; the point matching still runs over them, for its diagnostics and
+        # for a plate standing on them
+        parts = [dataclasses.replace(p, T_saved=laid[i]["T"]) if i in laid and p.name not in cfg.hold else p
+                 for i, p in enumerate(parts)]
+        for i, st in laid.items():
+            settled.setdefault(i, []).append(st["note"])
+            if st["turned"] and parts[i].name not in cfg.hold:
+                found[i] = {"note": st["turned"], "scores": []}
+    results, diag = _refine_assembly(parts, views, cfg, use_ownership, per_view, rng, _inner,
+                                     plates=(plates, set(laid)) if laid else None)
+    for i in laid:
+        # the limits judge the WHOLE correction, the outline's part included
+        r = results[i]
+        start = laid[i]["start"] if laid[i]["start"] is not None else registered[i]
+        mm, deg = pose_delta(start, r.T_attempt if r.T_attempt is not None else r.T, parts[i].pts.mean(0))
+        r.correction_mm, r.correction_deg = mm, deg
+        if r.accepted and not r.held and (mm > cfg.max_correction_mm or deg > cfg.max_correction_deg):
+            r.accepted = False
+            r.reason = (f"correction too large: {mm:.1f} mm / {deg:.2f} deg from the registered pose, over "
+                        f"{cfg.max_correction_mm:g} mm / {cfg.max_correction_deg:g} deg")
     if cfg.settle_cut and not _inner:
         # after refining: once more at the refined poses (the axis is better known now)
         acc = [i for i, r in enumerate(results) if r.accepted and not r.held]
         for i, st in settle_cut(parts, [r.T for r in results], cfg, only=acc).items():
             results[i].T = results[i].T @ st["M"]
+            settled.setdefault(i, []).append("after refining: " + st["note"])
+    if cfg.stand_on_plate and not _inner:
+        acc = [i for i, r in enumerate(results) if r.accepted and not r.held and i not in laid]
+        for i, st in stand_on_plate(parts, [r.T for r in results], cfg, acc).items():
+            r, T = results[i], st["D"] @ results[i].T
+            mm, deg = pose_delta(np.asarray(parts[i].T_saved, float), T, parts[i].pts.mean(0))
+            if mm > cfg.max_correction_mm:
+                r.warnings.append(f"floats {st['mm']:.1f} mm over {st['base']}: not lowered, the correction would be {mm:.1f} mm")
+                continue
+            r.T, r.correction_mm, r.correction_deg = T, mm, deg
             settled.setdefault(i, []).append("after refining: " + st["note"])
     for i, f in found.items():
         r = results[i]
@@ -921,10 +1034,10 @@ def refine_assembly(parts: Sequence[Part], views: Sequence[View], cfg: Optional[
 def _refine_assembly(parts: Sequence[Part], views: Sequence[View], cfg: Optional[RefineConfig] = None,
                      use_ownership: bool = True, per_view: bool = True,
                      rng: Optional[np.random.Generator] = None,
-                     _inner: bool = False) -> tuple[list[PartResult], AssemblyDiag]:
+                     _inner: bool = False, plates=None) -> tuple[list[PartResult], AssemblyDiag]:
     cfg = cfg or RefineConfig()
     rng = rng or np.random.default_rng(0)
-    parts = [dataclasses.replace(p, support=True) if p.name in cfg.hold and not p.support else p for p in parts]
+    parts = _on_the_table(parts, [p.T_saved for p in parts], cfg)
     pts, nrm, w, lab = _stack(views)
     poses = [np.asarray(p.T_saved, float).copy() for p in parts]
     view_dirs = np.array([v.R_cam[:, 2] for v in views if v.R_cam is not None])
@@ -945,6 +1058,9 @@ def _refine_assembly(parts: Sequence[Part], views: Sequence[View], cfg: Optional
             contacts = contact_samples(parts[i], poses[i], nbrs, cfg, rng)
             T_new, info = refine_part(parts[i], poses[i], parts[i].T_saved, pts[mine], nrm[mine], w[mine],
                                       nbrs, contacts, cfg, max_corr)
+            if plates is not None and i in plates[1]:       # a flat plate stays where its outline put it
+                T_new = np.asarray(parts[i].T_saved, float).copy()
+                info["penetration"] = penetration_mm(parts, [T_new if j == i else q for j, q in enumerate(poses)], i, cfg) / 1000
             dmm, ddeg = pose_delta(poses[i], T_new, parts[i].pts.mean(0))
             moved = max(moved[0], dmm), max(moved[1], ddeg)
             poses[i], infos[i] = T_new, info
@@ -1020,14 +1136,14 @@ def _refine_assembly(parts: Sequence[Part], views: Sequence[View], cfg: Optional
                             f"online_selfcal, or self-calibrate the extrinsic first")
                 r.T = r.T_saved.copy()
             return results, diag
-    judge(results, parts, cfg)
-    _fallback(results, parts, pts, nrm, w, owner, use_ownership, order, cfg, max_corr, rng)
+    judge(results, parts, cfg, plates[1] if plates is not None else ())
+    _fallback(results, parts, pts, nrm, w, owner, use_ownership, order, cfg, max_corr, rng, plates)
     fitup_warnings(results, parts, cfg)
     return results, diag
 
 
 def _fallback(results, parts, pts, nrm, w, owner, use_ownership, order, cfg: RefineConfig,
-              max_corr: float, rng) -> None:
+              max_corr: float, rng, plates=None) -> None:
     """D7 fallback: a rejected part keeps its saved pose; every accepted part is refined
     once more against it (so no accepted part was fitted next to a pose that is no longer
     there), and an accepted part whose pose relative to a held one still changed beyond
@@ -1047,6 +1163,9 @@ def _fallback(results, parts, pts, nrm, w, owner, use_ownership, order, cfg: Ref
         contacts = contact_samples(parts[i], r.T, nbrs, cfg, rng)
         r.T, info = refine_part(parts[i], r.T, parts[i].T_saved, pts[mine], nrm[mine], w[mine],
                                 nbrs, contacts, cfg, max_corr)
+        if plates is not None and i in plates[1]:
+            r.T = np.asarray(parts[i].T_saved, float).copy()
+            info["penetration"] = penetration_mm(parts, [r.T if j == i else r_.T for j, r_ in enumerate(results)], i, cfg) / 1000
         r.correction_mm, r.correction_deg = pose_delta(parts[i].T_saved, r.T, parts[i].pts.mean(0))
         r.max_penetration_mm = info["penetration"] * 1000
         r.gaps_mm = {k: (v[0] * 1000, v[1] * 1000) for k, v in info.get("gaps", {}).items()}
@@ -1281,7 +1400,8 @@ def _tube_spin_deg(part: Part, T0: np.ndarray, T1: np.ndarray) -> Optional[tuple
     return swing, twist
 
 
-def judge(results: Sequence[PartResult], parts: Sequence[Part], cfg: RefineConfig) -> None:
+def judge(results: Sequence[PartResult], parts: Sequence[Part], cfg: RefineConfig,
+          placed: Sequence[int] = ()) -> None:
     """D7: reject a part's refinement (keep its saved pose) when the correction is too
     large, the fit too thin, it overlaps a neighbour MORE than the saved assembly did, or
     the pose between two touching parts changed beyond `max_relative_*` along a direction
@@ -1296,6 +1416,9 @@ def judge(results: Sequence[PartResult], parts: Sequence[Part], cfg: RefineConfi
         (`_tube_spin_deg`): the spin does not move the seam."""
     saved_poses = [np.asarray(r.T_saved, float) for r in results]
     saved_pen = [penetration_mm(parts, saved_poses, i, cfg) for i in range(len(parts))]
+    # `placed`: flat plates that `plate_outline` put where their outline fits (at least 85 % of the
+    # visible top at the right height). That is their evidence, not the share of the model with a
+    # matched point: a plate lying under another shows a rim (fitness 0.19 against the 0.2 limit)
     for i, r in enumerate(results):
         if r.held:
             r.warnings.append("held at its saved pose (hold): not refined, not judged")
@@ -1321,10 +1444,13 @@ def judge(results: Sequence[PartResult], parts: Sequence[Part], cfg: RefineConfi
                 over.append(f"its turn of {deg:.2f} deg is over the {cfg.max_correction_deg:g} deg limit")
             why.append("correction too large: " + " and ".join(over)
                        + " (max_correction_mm / max_correction_deg; 'mv_' in front on the ICP node)")
-        if r.fitness < cfg.min_fitness:
+        if r.fitness < cfg.min_fitness and i not in placed:
             why.append(f"fitness {r.fitness:.2f} < {cfg.min_fitness:g}")
         if r.max_penetration_mm > cfg.max_penetration_mm:
-            if r.max_penetration_mm > saved_pen[i] + 0.2:
+            if len(placed) and r.max_penetration_mm <= cfg.plate_overlap_mm:
+                r.warnings.append(f"overlaps the other plate by {r.max_penetration_mm:.1f} mm: pose noise of two "
+                                  "plates that touch, taken out when welding_points brings them into contact")
+            elif r.max_penetration_mm > saved_pen[i] + 0.2:
                 why.append(f"overlaps a neighbour by {r.max_penetration_mm:.1f} mm, more than the "
                            f"saved {saved_pen[i]:.1f} mm")
             else:

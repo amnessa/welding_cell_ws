@@ -125,6 +125,8 @@ def save_result(out_dir: str | Path, results: Sequence[Any], diag: Any, report: 
            "camera_offset_d_mm": vec(getattr(diag, "extrinsic_d_mm", None)),
            "camera_offset_applied_mm": vec(getattr(diag, "applied_d_mm", None)),
            "views_used": None if views_used is None else [int(k) for k in views_used],
+           # flat plates placed by their outline in the height map (plate_outline.py); None: not that kind of assembly
+           "plate_outline": getattr(diag, "plates", None),
            "parts": [{"model": r.name, "accepted": bool(r.accepted), "held": bool(getattr(r, "held", False)),
                       "reason": str(r.reason),
                       "pose_start": np.asarray(r.T_saved, float).tolist(),
@@ -323,7 +325,11 @@ def refine_capture(cap: Capture, models_dir: str | Path, rcfg=None, pcfg: Option
         v = preprocess_view(raw, parts, pcfg, plane)
         views.append(v)
         counts.append((int(np.isfinite(raw.xyz).all(2).sum()), len(v.pts)))
-    results, diag = refine_assembly(parts, views, rcfg)
+    from .plate_outline import locator_for
+    plates = locator_for(used, [p.name for p in parts], models_dir, plane)      # None unless all are exact plates
+    results, diag = refine_assembly(parts, views, rcfg, plates=plates)
+    if plates is not None:
+        diag.plates = plates.info
     return Replay(cap, parts, views, counts, results, diag, used)
 
 
@@ -346,6 +352,12 @@ def format_replay(rp: Replay) -> str:
     d = rp.diag
     lines.append(f"  rounds {d.rounds_run}, matching distance {d.max_corr_m * 1000:.0f} mm, "
                  f"smallest parallel-face gap {d.parallel_gap_m * 1000:.1f} mm")
+    pl = getattr(d, "plates", None)
+    if pl is not None and pl.get("why") and pl.get("flat"):
+        lines.append(f"  WARNING: PLATES NOT PLACED BY THEIR OUTLINE - {pl['why']}. Point matching alone can move a flat "
+                     f"plate 10 mm and more sideways and still be accepted: check the masks, or register it again")
+    elif pl is not None and pl.get("on_top"):
+        lines.append(f"  plates: {pl['on_top']} lies on top (from the height map)")
     notes = {p.name: p.shape_note for p in rp.parts if p.shape_note}
     for r in rp.results:
         if getattr(r, "held", False):

@@ -92,3 +92,47 @@ def test_a_held_sheet_is_solid_downwards():
     assert mr.penetration_mm(held, [sheet.T_saved, up], 1, cfg) == 0.0
     beside = mr._T(np.eye(3), np.array([0.250, 0.090, -0.006]))                    # past the sheet's edge: not its business
     assert mr.penetration_mm(held, [sheet.T_saved, beside], 1, cfg) == 0.0
+
+
+def _slab_and_block(block_z, slab_t=0.004, slab_T=None):
+    """A 4 mm plate with its top on z = 0 and a 60 mm tall block standing (or not) on it."""
+    T = mr._T(np.eye(3), np.array([0.0, 0.0, -slab_t])) if slab_T is None else slab_T
+    slab = tt._box_part("slab", (0.220, 0.160, slab_t), T, seed=1)
+    block = tt._box_part("block", (0.040, 0.040, 0.060), mr._T(np.eye(3), np.array([0.090, 0.060, block_z])), seed=2)
+    return [slab, block], [slab.T_saved, block.T_saved]
+
+
+def test_a_free_plate_lying_down_has_the_table_under_it():
+    """2026-12-29: the 4 mm base was no longer HELD and lost the table; pipes went through it."""
+    cfg = mr.RefineConfig()
+    parts, poses = _slab_and_block(-0.006)
+    assert [p.support for p in mr._on_the_table(parts, poses, cfg)] == [True, False]
+    marked = mr._on_the_table(parts, poses, cfg)
+    assert mr.penetration_mm(parts, poses, 1, cfg) < 2.1                           # alone: half the plate at most
+    assert mr.penetration_mm(marked, poses, 1, cfg) == pytest.approx(6.0, abs=0.3)
+    # upside down it is the same plate; standing on its edge it is not on the table
+    over = np.diag([1.0, -1.0, -1.0])
+    parts, poses = _slab_and_block(-0.006, slab_T=mr._T(over, np.array([0.0, 0.160, 0.0])))
+    assert mr.penetration_mm(mr._on_the_table(parts, poses, cfg), poses, 1, cfg) == pytest.approx(6.0, abs=0.3)
+    up = np.array([[1.0, 0, 0], [0, 0, -1.0], [0, 1.0, 0]])
+    parts, poses = _slab_and_block(0.0, slab_T=mr._T(up, np.array([0.0, 0.0, 0.0])))
+    assert not any(p.support for p in mr._on_the_table(parts, poses, cfg))
+
+
+def test_of_two_stacked_plates_only_the_lower_one_is_on_the_table():
+    lower = tt._box_part("lower", (0.220, 0.160, 0.004), mr._T(np.eye(3), np.array([0.0, 0.0, -0.004])), seed=1)
+    upper = tt._box_part("upper", (0.220, 0.160, 0.004), mr._T(np.eye(3), np.array([0.120, 0.0, 0.0])), seed=2)
+    beside = tt._box_part("beside", (0.100, 0.100, 0.004), mr._T(np.eye(3), np.array([-0.110, 0.0, -0.004])), seed=3)
+    parts = [upper, lower, beside]
+    assert [p.support for p in mr._on_the_table(parts, [p.T_saved for p in parts], mr.RefineConfig())] == [False, True, True]
+
+
+def test_a_floating_part_is_lowered_onto_its_plate_and_only_then():
+    cfg = mr.RefineConfig(stand_on_plate=True)
+    parts, poses = _slab_and_block(0.0061)
+    st = mr.stand_on_plate(parts, poses, cfg, [1])
+    assert st[1]["mm"] == pytest.approx(6.1, abs=0.01)
+    assert (st[1]["D"] @ poses[1])[2, 3] == pytest.approx(0.0, abs=1e-6)
+    for z in (0.0003, -0.002, 0.012):                                             # touching, sunk, not a height error
+        parts, poses = _slab_and_block(z)
+        assert mr.stand_on_plate(parts, poses, cfg, [1]) == {}

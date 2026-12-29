@@ -1,0 +1,154 @@
+{
+ "time": "2026-12-29 16:21:39",
+ "camera_offset_d_mm": [
+  -0.009913942877359872,
+  -0.2104481282948563,
+  0.0022482105132517233
+ ],
+ "camera_offset_applied_mm": null,
+ "views_used": [
+  1,
+  2,
+  3,
+  4,
+  6
+ ],
+ "plate_outline": null,
+ "parts": [
+  {
+   "model": "BASE.ply",
+   "accepted": true,
+   "held": false,
+   "reason": "",
+   "pose_start": [
+    [
+     0.04367445340656573,
+     0.9990344458399273,
+     0.004766355520335303,
+     -0.5960690198939489
+    ],
+    [
+     -0.9986795405102764,
+     0.04378712202184283,
+     -0.02686751404998398,
+     0.3318887775357435
+    ],
+    [
+     -0.027050277000790744,
+     -0.003586637750430606,
+     0.9996276399459086,
+     -0.09373533203354678
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "turned": "",
+   "settled": "",
+   "pose_registered": null,
+   "pose_refined": [
+    [
+     0.04705197417373816,
+     0.9985809173675785,
+     0.024945203861240963,
+     -0.601250110781214
+    ],
+    [
+     -0.9985356682906121,
+     0.04768789316452001,
+     -0.02554180880343305,
+     0.3345130353832556
+    ],
+    [
+     -0.02669514708286163,
+     -0.023706883280059765,
+     0.9993624731834636,
+     -0.09200231287284483
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "correction_mm": 5.641192923628217,
+   "correction_deg": 1.1748035622575608,
+   "fitness": 0.452,
+   "rmse_mm": 1.3375364800426202,
+   "view_spread_mm": 1.7064269998082078,
+   "not_measured": []
+  },
+  {
+   "model": "RR80_20k.ply",
+   "accepted": true,
+   "held": false,
+   "reason": "",
+   "pose_start": [
+    [
+     -0.2588715143481198,
+     -0.5326991046086954,
+     0.8057401584929255,
+     -0.2144647265477542
+    ],
+    [
+     0.9533117501900668,
+     -0.27520260516587836,
+     0.12433918553483014,
+     0.2668720130815827
+    ],
+    [
+     0.15550641790184247,
+     0.800309433943526,
+     0.5790704308910358,
+     0.151692210308554
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "turned": "",
+   "settled": "",
+   "pose_registered": null,
+   "pose_refined": [
+    [
+     -0.2715001195349567,
+     -0.5164350619541332,
+     0.8121468536397426,
+     -0.211127252154451
+    ],
+    [
+     0.9482321587532241,
+     -0.2879851532524206,
+     0.13386681669622272,
+     0.2672633761732658
+    ],
+    [
+     0.16475271833479646,
+     0.806448620986241,
+     0.5678883371849482,
+     0.14573993663178825
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "correction_mm": 4.118483947855186,
+   "correction_deg": 1.2768619010810316,
+   "fitness": 0.6275,
+   "rmse_mm": 1.277463178978047,
+   "view_spread_mm": 0.3315823175182838,
+   "not_measured": []
+  }
+ ],
+ "report": "capture 20261229-162109: 5 views, taken 2026-12-29 16:21:12\n  refined from 5 of the capture's 10 views (planned only); the others are kept as a record\n  view 1: az 210 el 45 roll 270, 911791 valid pixels -> 9391 points near the parts\n  view 2: az 120 el 60 roll 180, 898794 valid pixels -> 9959 points near the parts\n  view 3: az 60 el 45 roll 90, 814414 valid pixels -> 9530 points near the parts\n  view 4: az 270 el 45 roll 270, 868958 valid pixels -> 6886 points near the parts\n  view 6: az 0 el 45 roll 180, 870005 valid pixels -> 7064 points near the parts\n  rounds 2, matching distance 10 mm, smallest parallel-face gap 36.2 mm\n  BASE.ply: ACCEPTED\n     correction 5.64 mm / 1.17 deg; fitness 0.45, rmse 1.34 mm; 21477 points owned; overlap 0.00 mm; single views spread 1.71 mm\n  RR80_20k.ply: ACCEPTED\n     correction 4.12 mm / 1.28 deg; fitness 0.63, rmse 1.28 mm; 13391 points owned; overlap 0.00 mm; single views spread 0.33 mm\n     resting on BASE.ply: gap +0.2 .. +2.0 mm along the contact (ISO 5817 no. 617 limit 0.4 mm)\n     WARNING: fit-up gap to BASE.ply up to 2.0 mm exceeds the ISO 5817 no. 617 level C fillet limit 0.4 mm (t 2.0 mm, the thinner member's gauge; a = 0.7 t)\n  extrinsic translation error d = [-0.01, -0.21, 0.0] mm (camera frame; std per direction 0.10, 0.07, 0.04 mm; fit rms 1.32 mm)"
+}

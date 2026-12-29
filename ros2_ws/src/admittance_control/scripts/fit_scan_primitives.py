@@ -25,6 +25,8 @@ import sys
 import time
 from pathlib import Path
 
+import numpy as np
+
 PKG = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PKG))
 
@@ -39,7 +41,7 @@ FAMILIES = [
     (r"^base_plate_", "cad", "a CAD plate (the registry's own derivation)"),
     (r"^ARC\d+_", "arc", "an arc band cut from a pipe"),
     (r"^(RF|RM|RR)\d+", None, "a box profile with cut ends: not fitted yet (the generator has no such primitive)"),
-    (r"^BASE$|^(P|T)\d$|^R(150|200)$", "cad", "a plate cut from its CAD file (weld_generator/real_parts/sheet_4mm)"),
+    (r"^BASE$|^(P|T)\d$|^R(150|200)$", "plate", "a plate cut from its CAD file (weld_generator/real_parts/sheet_4mm)"),
     (r"^(P|T)\d_20k$|^R(150|200)_20k$", None, "a sheet part: 0.8 mm, replaced by the 4 mm plates"),
 ]
 
@@ -57,8 +59,10 @@ def fit_one(path: Path) -> dict:
     sha = hashlib.sha1(path.read_bytes()).hexdigest()
     if kind is None:
         return {"primitive": None, "reason": what, "mesh_sha1": sha}
-    entry = {"tube": sp.fit_tube, "arc": sp.fit_arc_band, "cad": wr.derive_entry}[kind](mesh)
+    entry = {"tube": sp.fit_tube, "arc": sp.fit_arc_band, "cad": wr.derive_entry, "plate": wr.derive_plate}[kind](mesh)
     entry["family"], entry["mesh_sha1"] = what, sha
+    if kind == "plate" and entry.get("primitive") is not None:
+        entry["exact"] = True                  # the drawing itself: plate_joints.py may compute on it
     if entry.get("primitive") is not None:
         dev = sp.deviation(entry, mesh)
         entry.setdefault("fit", {}).update(dev)
@@ -71,6 +75,10 @@ def line(stem: str, e: dict) -> str:
     f = e.get("fit", {})
     a, b = f["scan_to_primitive_mm"], f["primitive_to_scan_mm"]
     head = f"{stem:16s} {e['primitive']:6s} scan->prim {a['p50']:.2f}/{a['p95']:.2f}/{a['max']:.2f}  prim->scan {b['p50']:.2f}/{b['p95']:.2f}/{b['max']:.2f} mm  "
+    if e.get("exact") and e.get("shape") == "arc_band":
+        q, sp_ = e["params"], e["params"]["spine"]
+        return head + (f"arc plate: radii {sp_['radius_mm'] - q['offset_hi_mm']:.2f} and {sp_['radius_mm'] - q['offset_lo_mm']:.2f}, "
+                       f"{np.degrees(sp_['t1'] - sp_['t0']):.1f} deg, {e['thickness_mm']:.2f} thick")
     if e.get("shape") == "arc_band":
         m, ed = sp.measured(e), f["edges"]
         return head + (f"arc: r_outer {f['r_outer_mm']:.2f}, {f['arc_deg']:.1f} deg, span {m['span_mm']:.1f}, height {m['height_mm']:.1f}, "

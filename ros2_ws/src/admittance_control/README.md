@@ -870,7 +870,19 @@ its rays cast against the meshes; the output is mode A's (`welding_seams.json` w
 the Phase 9 recorder read it unchanged. Checked against the closed form on the five
 3D-print experiments (same seams and verdicts, median 0.03 mm or less, worst 0.34 mm) and
 on four captures of the scanned pipe S42 (one weldable closed seam, radius 21.16 to
-21.19 mm against 21.2). Not covered: butt, edge, lap and corner joints of plates.
+21.19 mm against 21.2). Joints between two plates are covered by the next paragraph.
+
+**Two plates that are exactly their drawing (2026-12-29).** For two parts marked `"exact": true`
+in `models/phase9_primitives.json` (the cut 4 mm plates), `~/welding_points` names the joint the
+registered poses make (T, corner, butt, lap, edge, arc butt), brings the plates into contact and
+applies the generator's rule to the exact shapes, the table as fixture
+(`admittance_control/plate_joints.py`; `"method": "plates"`). `welding_seams.json` keeps the
+registered poses beside the ones in contact, and a second call starts from the registered ones.
+Before that, `refine_pose` places plates that lie flat by their outline in a height map of all
+views (`plate_outline.py`): point matching slides a plate that another one half hides. The reply
+says `placed by its outline`, names the upper plate, and turns a plate that was registered on its
+other face. When the outlines do not explain what is seen it says `PLATES NOT PLACED BY THEIR
+OUTLINE` and the point matching stands. Checked on simulated captures only so far.
 
 **The scanned parts as generator primitives (2026-12-16).** For the synthetic twins and the
 range flags only, `scripts/fit_scan_primitives.py` fits the generator's primitives to the
@@ -890,6 +902,12 @@ from the one-view poses, and once more after. The reply says `SETTLED: turned ..
 The part it stands on is judged FILLED when that is a pipe, so it cannot sink through the
 pipe's wall unseen. A folder recorded with older code is made again from its own capture with
 `scripts/phase9_rebuild.py <id> | --all` (no robot; `--out` to compare first).
+
+**What is under a flat plate, and parts that touch (2026-12-29).** A flat plate lying down has the
+table under it: another part cannot sink through it, whether the plate is held or not. With
+`mv_stand_on_plate` (off; `run_phase9_capture.sh` switches it on for its runs, where the parts
+always touch), a part that comes out of the fit floating over the plate it stands on is lowered
+until it touches: `SETTLED: ... lowered 6.1 mm`. Height only; its lean stays as measured.
 
 **The twin check (`mv_twin_check`, on).** A part whose model nearly maps onto itself when
 turned (a pipe with one square and one cut end, turned end for end) can be SAVED as that

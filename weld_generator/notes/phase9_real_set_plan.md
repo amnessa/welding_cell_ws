@@ -1,7 +1,21 @@
 # Phase 9 — the real test set, as it will be built (2026-10-27)
 
 **2026-12-29: cut.** Base +0.3 mm in both lengths, arc bands 49.8 mm wide: the CAD files are the models, the base
-is called `BASE`, and the changes listed below are in `phase9_configurations.json`.
+is called `BASE`, and the changes listed below are in `phase9_configurations.json`. Thickness 4 mm on all parts.
+
+**2026-12-29: 43 of the 45 configurations are scored (the user).** `T_ellipse__E101__rest` (cut 36.6 deg) and
+`T_rounded_rect_cut__RM50__rest` (30.4 deg) are recorded but left out: on the leaning side the 30 deg torch cone does not
+fit, so they have no weldable seam, and the synthetic tiers hold no such scene. The cone is not changed, because tier 1
+and tier 2 are finished with it. Their two strata keep two scored parts each, one under the rule of three below.
+
+**2026-12-29: all 23 plate configurations have seams now** (simulated captures only; first bench run open).
+
+- Edge joints: the SMALLER plate goes on top (T1 on T2, T3 on T2, T1 on T3). Register and save the lower one before the
+  other covers it.
+- Corner joints: the flat plate lies on the table, the standing one on a 4 mm spacer beside it, level with its top face.
+- Lap joints: the overhang rests on a 4 mm spacer.
+- The parts are exactly their primitives, so their seams are the closed form itself: no separate twin.
+- The arc butt is flagged (root gap 0; the generator draws 0.3 to 2 mm).
 
 **2026-12-28: the 4 mm 304 sheet is here (two pieces, 500 x 400 mm).**
 The user: one cut, everything at once; a part that does not match its CAD is 3D-scanned. `test_square.dxf` (30 mm,

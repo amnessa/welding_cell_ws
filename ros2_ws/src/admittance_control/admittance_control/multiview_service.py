@@ -123,6 +123,9 @@ PARAMS: dict[str, Any] = {
     "max_relative_mm": 2.0,
     "max_relative_deg": 1.0,
     "resting_contact": False,
+    # the parts are known to TOUCH: one that comes out floating over the flat plate it stands on is
+    # lowered onto it (RefineConfig.stand_on_plate). run_phase9_capture.sh switches it on for its runs
+    "stand_on_plate": False,
     "quality_level": "C",
     "voxel_m": 0.003,
 }
@@ -176,6 +179,7 @@ class MultiviewRefiner:
                                max_relative_mm=float(self.p("max_relative_mm")),
                                max_relative_deg=float(self.p("max_relative_deg")),
                                resting_contact=bool(self.p("resting_contact")),
+                               stand_on_plate=bool(self.p("stand_on_plate")),
                                hold=tuple(x.strip() for x in str(self.p("hold_parts")).split(",") if x.strip()),
                                twin_check=bool(self.p("twin_check")),
                                settle_cut=bool(self.p("settle_cut")),

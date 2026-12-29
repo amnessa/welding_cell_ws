@@ -108,6 +108,8 @@ install(
     admittance_control/seam_from_registration.py
     admittance_control/curved_seams.py
     admittance_control/mesh_seams.py
+    admittance_control/plate_joints.py
+    admittance_control/plate_outline.py
     admittance_control/scan_primitives.py
     admittance_control/part_shapes.py
     admittance_control/camera_aim.py

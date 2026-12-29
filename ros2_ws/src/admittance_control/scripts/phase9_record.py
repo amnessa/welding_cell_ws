@@ -196,7 +196,9 @@ def cell_seams(results: Path, objects: list[dict], since: float = 0.0):
                                 f"source/welding_points_fallback.npy; scattered by millimetres, not drawn into the masks)")
         return None, None, "no welding_seams.json: welding_points was not called"
     doc = json.loads(fs.read_text())
-    theirs = doc.get("objects") or []
+    # two exact plates (plate_joints): the seams were computed at the poses IN CONTACT ("objects"),
+    # starting from the refined ones ("objects_registered") - those are the ones to compare
+    theirs = doc.get("objects_registered") or doc.get("objects") or []
     if [o["model"] for o in theirs] != [o["model"] for o in objects]:
         return None, None, "welding_seams.json is of other parts"
     for a, b in zip(theirs, objects):
@@ -205,11 +207,24 @@ def cell_seams(results: Path, objects: list[dict], since: float = 0.0):
     tacks = json.loads(ft.read_text()) if ft.is_file() else None
     how = doc.get("method", "?")
     reg = ("from the placed meshes, the parts having no registry entry: mesh_seams.py" if how == "mesh" else
+           "two plates that are exactly their CAD, brought into contact: plate_joints.py" if how == "plates" else
            "with a registry entry for the parts" if doc.get("registry") else "without the part registry")
     return doc, tacks, f"the cell's welding_points, method '{how}' ({reg})"
 
 
-def twin_of(objects: list[dict], stratum: str, models_dir: Path, cell_seams_: list[dict], pose_tol_mm: float):
+def adopt_contact(objects: list[dict], doc: dict) -> None:
+    """Give the parts the poses the seams were computed at (`plate_joints`: the plates in contact), so
+    the models, the masks and the seams agree; the refined pose stays beside it."""
+    for o, c in zip(objects, doc["objects"]):
+        refined, T = to_mm(np.asarray(o["pose_m"], float)), to_mm(np.asarray(c["pose_static"], float))
+        o["T_world_part_refined"] = refined.tolist()
+        o["T_world_part"] = T.tolist()
+        o["pose_m"] = np.asarray(c["pose_static"], float).tolist()
+        o["pose_is"] += ", then brought into contact with the other plate (T_world_part_refined is before)"
+
+
+def twin_of(objects: list[dict], stratum: str, models_dir: Path, cell_seams_: list[dict], pose_tol_mm: float,
+            joint: dict | None = None):
     """The parts as FITTED PRIMITIVES (models/phase9_primitives.json, scripts/fit_scan_primitives.py):
     (per-object primitive records, the range flags of this pair, the twin block, the twin's seams).
 
@@ -234,6 +249,9 @@ def twin_of(objects: list[dict], stratum: str, models_dir: Path, cell_seams_: li
         records.append({"primitive": None, "why": why} if e is None else
                        {"primitive": e["primitive"], "params": e.get("params"), "dims_mm": e.get("dims_mm"),
                         "T_part_primitive": e["T_cad_prim"], "fit": e.get("fit"), "measured": sp.measured(e)})
+    if joint is not None:                          # exact plates: the seams ARE the closed form already
+        return (records, sp.plate_flags(stratum, entries, joint),
+                {"available": False, "why": "not needed: the parts are exactly their primitives, the seams are the closed form"}, None)
     by_role = {o.get("role"): e for o, e in zip(objects, entries)}
     flags = sp.flags(stratum, by_role.get("member"), by_role.get("base"))
     if any(e is None for e in entries):
@@ -306,7 +324,7 @@ def add(c: dict, capture: Path, out: Path, results: Path, models_dir: Path, meas
     # ---- the parts: models, poses, the noiseless cloud at the refined poses
     role = {p["model"]: p for p in c["parts"]}
     rng = np.random.default_rng(0)
-    objects, meshes, cloud = [], [], {"xyz": [], "normals": [], "object_id": []}
+    objects, meshes, loaded, cloud = [], [], [], {"xyz": [], "normals": [], "object_id": []}
     for i, (oc, r) in enumerate(zip(cap.assembly["objects"], res["parts"])):
         src = find_model(oc["model"], models_dir)
         shutil.copy2(src, run / "cad" / src.name)
@@ -315,12 +333,7 @@ def add(c: dict, capture: Path, out: Path, results: Path, models_dir: Path, meas
         start = np.asarray(oc["pose_static"], float)
         refined = np.asarray(r["pose_refined"], float) if r["accepted"] else None
         T = to_mm(refined if refined is not None else start)
-        vw = v @ T[:3, :3].T + T[:3, 3]
-        meshes.append((vw, tri))
-        p, n = sample_mesh_surface(v, f, 40000, rng, return_normals=True)
-        cloud["xyz"].append(p @ T[:3, :3].T + T[:3, 3])
-        cloud["normals"].append(n @ T[:3, :3].T)
-        cloud["object_id"].append(np.full(len(p), i, np.uint8))
+        loaded.append((v, f, tri))
         stats = dict(oc.get("pose_stats") or {})
         icp = dict(stats.get("icp_refine") or {})
         tracker = icp.pop("pose_static_tracker", None)
@@ -340,21 +353,31 @@ def add(c: dict, capture: Path, out: Path, results: Path, models_dir: Path, meas
             "refinement": {k: r.get(k) for k in ("accepted", "held", "reason", "turned", "settled", "correction_mm", "correction_deg",
                                                  "fitness", "rmse_mm", "view_spread_mm", "not_measured")},
             "single_view_registration": {**stats, "icp_refine": icp}})
+    # ---- the cell's seams and tacks; two exact plates: the poses in contact go with them
+    seams_doc, tacks_doc, seam_source = cell_seams(results, objects, (capture / "capture.json").stat().st_mtime)
+    joint = (seams_doc or {}).get("joint")
+    if joint is not None:
+        adopt_contact(objects, seams_doc)
+    for i, (o, (v, f, tri)) in enumerate(zip(objects, loaded)):
+        T = np.asarray(o["T_world_part"], float)
+        meshes.append((v @ T[:3, :3].T + T[:3, 3], tri))
+        p, n = sample_mesh_surface(v, f, 40000, rng, return_normals=True)
+        cloud["xyz"].append(p @ T[:3, :3].T + T[:3, 3])
+        cloud["normals"].append(n @ T[:3, :3].T)
+        cloud["object_id"].append(np.full(len(p), i, np.uint8))
     np.savez_compressed(run / "cloud.npz", xyz=np.vstack(cloud["xyz"]).astype(np.float32),
                         normals=np.vstack(cloud["normals"]).astype(np.float32), object_id=np.concatenate(cloud["object_id"]))
     scene = ray_scene(meshes)
     allv = np.vstack([m[0] for m in meshes])
     lo, hi = allv.min(0) - 100.0, allv.max(0) + 100.0
 
-    # ---- the cell's seams and tacks
-    seams_doc, tacks_doc, seam_source = cell_seams(results, objects, (capture / "capture.json").stat().st_mtime)
     seams = [s for s in (seams_doc or {}).get("seams", [])]
     tacks = (tacks_doc or {}).get("tacks", []) if seams_doc else []
     arrays = {s["id"]: seam_arrays(s) for s in seams if s.get("polyline_mm")}
 
     # ---- the parts as fitted primitives: the range flags and the twin's seams
     prim_records, ext_flags, twin, twin_seams = twin_of(
-        objects, c["stratum"], models_dir, seams, float(((seams_doc or {}).get("access") or {}).get("pose_tol_mm", 10.0)))
+        objects, c["stratum"], models_dir, seams, float(((seams_doc or {}).get("access") or {}).get("pose_tol_mm", 10.0)), joint)
     for o, rec in zip(objects, prim_records):
         o["primitive"] = rec
     if twin_seams is not None:
@@ -487,6 +510,9 @@ def add(c: dict, capture: Path, out: Path, results: Path, models_dir: Path, meas
         # primitives; the "note" of the configuration is the planned value, this is the measured one)
         "extension_flags": ext_flags,
         "twin": twin,
+        # two exact plates: the joint the cell recognised from the poses, and how far the plates were
+        # from touching at their refined poses (the fit-up of the seams is that opening, along the seam)
+        "joint_recognised": joint,
         "capture": {"stamp": capture.name, "time": cap.meta.get("time"), "views": len(views),
                     "views_used_for_refinement": sorted(used), "extrinsic_sha1": cap.meta.get("extrinsic_sha1"),
                     "camera_offset_estimated_mm": res.get("camera_offset_d_mm"),
@@ -495,7 +521,8 @@ def add(c: dict, capture: Path, out: Path, results: Path, models_dir: Path, meas
         "objects": [{k: v for k, v in o.items() if k != "pose_m"} for o in objects],
         "seams": {"source": seam_source, "file": "seams.npz" if arrays else None,
                   "list": [{k: s.get(k) for k in ("id", "seam_class", "role", "closed", "weldable", "reject_reason", "length_mm",
-                                                  "dihedral_deg", "dihedral_deg_range", "separation_mm", "fitup_mm")}
+                                                  "dihedral_deg", "dihedral_deg_range", "separation_mm", "fitup_mm",
+                                                  "matches_joint_type")}
                            | {"array": f"seam_{s['id']}" if s["id"] in arrays else None} for s in seams]},
         "tacks": {"rule_version": (tacks_doc or {}).get("rule_version"),
                   "list": [{k: t.get(k) for k in ("id", "seam_id", "order", "arclength_mm", "tack_length_mm", "point_mm", "approach")}
@@ -519,6 +546,21 @@ def add(c: dict, capture: Path, out: Path, results: Path, models_dir: Path, meas
                                     f"refined, moved {r['correction_mm']:.1f} mm, fitness {r['fitness']:.2f}, rmse {r['rmse_mm']:.2f} mm"
                                     if r["accepted"] else f"NOT REFINED ({r['reason']})"))
     print(f"  seams: {len([s for s in seams if s.get('weldable')])} weldable of {len(seams)}, tacks: {len(tacks)}  [{seam_source}]")
+    for s in seams:                                          # the whole seam says so: a pose is wrong (9 of 13, 2026-12-29)
+        for part, (lo, hi) in (s.get("fitup_mm") or {}).items():
+            if s.get("role") == "weld" and (hi < -2.0 or lo > 2.0):
+                print(f"    WARNING: along ALL of seam {s['id']} part {part} is {'INSIDE the other by' if hi < 0 else 'off the other by'} "
+                      f"{min(abs(lo), abs(hi)):.1f} to {max(abs(lo), abs(hi)):.1f} mm: its pose is wrong, look before recording more")
+    for s in seams:                                          # why an outside seam got no tacks (a bore never does)
+        if s.get("reject_reason") == "bisector_blocked" and s.get("dihedral_deg_range"):
+            print(f"    seam {s['id']} ({s['length_mm']:.0f} mm) was FOUND but is not weldable: along {100 * (1 - (s.get('clear_fraction') or 0)):.0f} % "
+                  f"of it the torch does not fit - the part leans to {s['dihedral_deg_range'][0]:.1f} deg over the other, the torch "
+                  f"cone needs about 60. No tacks, no seam mask: a rejected seam, as in the synthetic tiers")
+    if joint is not None:
+        print(f"  joint recognised: {joint['type']}, the plates brought into contact over {joint['closed_mm']:.1f} mm / {joint['closed_deg']:.1f} deg")
+        if joint["type"] != c["joint"]:
+            print(f"  WARNING: this configuration is a {c['joint']} joint. The parts were placed or registered as something else:\n"
+                  f"           look at the masks, and record it again (--force)")
     if twin.get("available"):
         for t in twin["seams"]:
             m = t.get("scan_seam")

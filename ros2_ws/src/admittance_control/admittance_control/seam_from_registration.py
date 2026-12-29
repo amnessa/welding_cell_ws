@@ -496,7 +496,9 @@ def compute_tacks(parts, seams: Sequence[dict[str, Any]], scene_id: str = "cell"
         if not s_["weldable"] or len(s_["polyline_mm"]) < 2:
             continue
         key = f"seam_{s_['id']}"
-        scene_seams.append({"id": s_["id"], "weldable": True, "matches_joint_type": True,
+        scene_seams.append({"id": s_["id"], "weldable": True,
+                            # only plate_joints.py says otherwise: a seam off the joint's class gets no tacks
+                            "matches_joint_type": bool(s_.get("matches_joint_type", True)),
                             "closed": bool(s_.get("closed", False)),
                             "length_mm": s_["length_mm"],
                             "seam_class": s_["seam_class"], "sampled": {"array": key}})

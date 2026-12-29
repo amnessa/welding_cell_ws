@@ -114,3 +114,60 @@ def test_the_tack_rule_reads_mesh_seams():
     P = np.asarray(seams[0]["polyline_mm"], float)
     assert max(np.linalg.norm(P - np.asarray(t["point_mm"]), axis=1).min() for t in tacks["tacks"]) < 0.6
     json.dumps({"seams": seams, **tacks})                                     # what the node writes
+
+
+def _bar(outer, wall, corner, height, lean_deg):
+    """A profile (hollow when `wall` is given) with rounded corners, its foot cut flat on z = 0 and
+    leaning towards +x: vertices and triangles (mm)."""
+    def ring(w, h, c):
+        out = []
+        for q, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+            for a in np.radians(90 * q + np.linspace(0, 90, 4)):
+                out.append((sx * (w / 2 - c) + c * np.cos(a), sy * (h / 2 - c) + c * np.sin(a)))
+        return np.asarray(out)
+    w, h = outer
+    a = np.radians(lean_deg)
+
+    def at(r, z):                                    # the section r at height z along the (leaning) axis
+        if z == 0.0:                                 # the mitre: along the walls to the plane z = 0
+            return np.column_stack([r[:, 0] / np.cos(a), r[:, 1], np.zeros(len(r))])
+        return np.column_stack([r[:, 0] * np.cos(a) + z * np.sin(a), r[:, 1], -r[:, 0] * np.sin(a) + z * np.cos(a)])
+    o = ring(w, h, corner)
+    n = len(o)
+    f, quad = [], lambda p, q, r, t: [(p, q, r), (p, r, t)]
+    if wall:
+        i = ring(w - 2 * wall, h - 2 * wall, 0.2)
+        v = np.vstack([at(o, 0.0), at(o, height), at(i, 0.0), at(i, height)])
+        for k in range(n):
+            j = (k + 1) % n
+            f += quad(k, j, n + j, n + k) + quad(2 * n + j, 2 * n + k, 3 * n + k, 3 * n + j)       # outside, bore
+            f += quad(j, k, 2 * n + k, 2 * n + j) + quad(n + k, n + j, 3 * n + j, 3 * n + k)       # foot, top
+    else:
+        v = np.vstack([at(o, 0.0), at(o, height)])
+        for k in range(n):
+            f += quad(k, (k + 1) % n, n + (k + 1) % n, n + k)
+        f += [(0, k + 1, k) for k in range(1, n - 1)] + [(n, n + k, n + k + 1) for k in range(1, n - 1)]
+    return v, f
+
+
+def _on_plate(v, f):
+    x, y = 110.0, 80.0
+    pv = np.array([(-x, -y, -4), (x, -y, -4), (x, y, -4), (-x, y, -4), (-x, -y, 0), (x, -y, 0), (x, y, 0), (-x, y, 0)], float)
+    pf = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    return [ms.PlacedMesh("A", "plate", pv, pf), ms.PlacedMesh("B", "bar", v, f)]
+
+
+@pytest.mark.parametrize("lean", [0.0, 20.0])
+def test_a_box_profile_with_sharp_corners_gives_one_closed_seam(lean):
+    """RF60's scan (2026-12-29): its corners turn 50 to 73 deg between neighbouring seam points,
+    and the seam round it came out in two or three open pieces."""
+    seams = [s for s in ms.compute_seams(_on_plate(*_bar((60.0, 60.0), 2.0, 1.0, 90.0, lean))) if s["role"] == "weld"]
+    assert [(s["closed"], s["weldable"]) for s in seams] == [(True, True)]
+    c = 1.0 / np.cos(np.radians(lean))
+    assert seams[0]["length_mm"] == pytest.approx(2 * 60.0 + 2 * 60.0 * c, abs=6.0)
+
+
+def test_the_faces_of_a_solid_bar_stay_separate_seams():
+    """The side and end of a solid stiffener are two seams, as in the closed form."""
+    seams = [s for s in ms.compute_seams(_on_plate(*_bar((60.0, 12.0), None, 0.2, 90.0, 0.0))) if s["weldable"]]
+    assert len(seams) >= 2 and not any(s["closed"] for s in seams)
