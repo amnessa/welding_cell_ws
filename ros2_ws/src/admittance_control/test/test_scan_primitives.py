@@ -155,7 +155,7 @@ def test_an_arc_band_is_recovered_from_its_mesh():
     assert dev["scan_to_primitive_mm"]["max"] < 0.3 and dev["primitive_to_scan_mm"]["max"] < 0.3
 
 
-def stand_on_base(member_stem, lib, base="base_plate_b2"):
+def stand_on_base(member_stem, lib, base="BASE"):
     """Poses (m): the base as its CAD is; the member's primitive with +z along the base's
     thin axis and its z = 0 edge on the base's top face."""
     bv = np.asarray(wr._load_mesh(MODELS / f"{base}.ply").vertices, float)

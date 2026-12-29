@@ -1156,7 +1156,7 @@
     }
    }
   },
-  "base_plate_4mm": {
+  "BASE": {
    "primitive": "slab",
    "dims_mm": [
     220.0,

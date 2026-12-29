@@ -7,6 +7,7 @@ out like the generator's tiers. No robot motion, no ROS.
     python3 scripts/phase9_record.py show <id>                 # what to place for it
     python3 scripts/phase9_record.py check <id>                # are exactly its parts saved in the cell?
     python3 scripts/phase9_record.py add <id> [--capture DIR] [--note ".."]
+    python3 scripts/phase9_record.py models                    # the model files the list uses
     python3 scripts/phase9_record.py --group plates list       # one group of the list only
 
 `add` is what `run_phase9_capture.sh` calls after refine_pose and welding_points. It writes
@@ -575,6 +576,7 @@ def main() -> int:
     sub.add_parser("next").add_argument("--skip", default="", help="ids to pass over, comma separated")
     sub.add_parser("show").add_argument("id")
     sub.add_parser("hold", help="the models this configuration holds at their saved pose, comma separated").add_argument("id")
+    sub.add_parser("models", help="the model files the configurations use, one per line")
     ch = sub.add_parser("check", help="does the saved assembly hold this configuration's parts?")
     ch.add_argument("id")
     ch.add_argument("--results", default=str(RESULTS))
@@ -602,6 +604,9 @@ def main() -> int:
                 print(f"{c['joint']} / {stratum}: {done} of {sum(x['stratum'] == stratum for x in cs)} recorded")
             print(f"  [{'x' if recorded(out, c) else ' '}] {c['id']}")
         print(f"{sum(recorded(out, c) for c in cs)} of {len(cs)} recorded in {out}")
+        return 0
+    if args.cmd == "models":
+        print("\n".join(sorted({p["model"] for c in cs for p in c["parts"]})))
         return 0
     if args.cmd == "next":
         skip = set(filter(None, args.skip.split(",")))

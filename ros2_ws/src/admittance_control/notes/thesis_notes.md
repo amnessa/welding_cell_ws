@@ -12,6 +12,31 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-12-29: The 4 mm plates are cut, and a renamed file that nothing would have reported
+
+**What happened.** The plates came out of the laser and were measured. Their CAD files went into the cell's
+models folder as `BASE`, `P1`-`P3`, `T1`-`T3`, `R150`, `R200`; the 0.8 mm scans moved to `models/08mm_parts`.
+
+**Evidence: the cut.** Base: 0.3 mm over in both lengths (220 x 160 nominal). Width of both arc bands: 49.8 mm
+(50 nominal). Measured with a tape measure and a cheap caliper. A wrong kerf setting would make every outer size
+wrong in the same direction; here one is over and one is under, so part of it is probably the measuring tools. At
+0.1 to 0.15 mm per side it is far below the registration (1 to 2 mm), so the CAD files stay the models.
+Not measured yet: the thickness, and the P and T plates.
+
+**Evidence: the seams, offline.** P1 (90 and 75 deg), P2 (90 and 100 deg) and P3 (90 deg) standing on the base:
+two open weldable fillets each, 158 to 223 mm long (seam edges 225, 160 and 180 mm), 4 to 6 tacks.
+
+**Evidence: the rename.** The configuration list and the fitted base shape still used `base_plate_4mm`. The node
+reads the installed copy of the models folder, which had none of the nine new files. It does not stop for a part it
+does not have: it loads its start model (an arc) instead. Four tests failed and two skipped without a word, because
+they looked for the 0.8 mm base in its old place.
+
+**What we learned.** A part's file name is its identity in five places: the recognition library, the installed
+models, the configuration list, the fitted shapes and the tests. The capture script now compares the list with the
+folder the node really reads, and stops before the first part is placed.
+
+---
+
 ## 2026-12-23: The rendered set is complete, the camera gets its real name, and the two own extractors on the new benchmark
 
 **What happened.** Tier 2 was rendered from the start on the reconstructed tables with clutter. Then

@@ -39,7 +39,8 @@ FAMILIES = [
     (r"^base_plate_", "cad", "a CAD plate (the registry's own derivation)"),
     (r"^ARC\d+_", "arc", "an arc band cut from a pipe"),
     (r"^(RF|RM|RR)\d+", None, "a box profile with cut ends: not fitted yet (the generator has no such primitive)"),
-    (r"^(P|T)\d_20k$|^R(150|200)_20k$", None, "a sheet part: waits for the 4 mm sheet's models"),
+    (r"^BASE$|^(P|T)\d$|^R(150|200)$", "cad", "a plate cut from its CAD file (weld_generator/real_parts/sheet_4mm)"),
+    (r"^(P|T)\d_20k$|^R(150|200)_20k$", None, "a sheet part: 0.8 mm, replaced by the 4 mm plates"),
 ]
 
 

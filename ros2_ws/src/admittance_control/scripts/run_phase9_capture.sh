@@ -19,8 +19,8 @@
 #     6. asks whether the saved parts are forgotten (new parts next) or kept (only the fit-up changes:
 #        then nothing has to be registered again, the next refinement starts from these poses)
 #
-#   The list has two groups: the profile configurations first, the plate ones (waiting for the 4 mm
-#   sheet) last. --group plates offers the plate ones only.
+#   The list has two groups: the profile configurations first, the plate ones last. --group plates
+#   offers the plate ones only.
 #
 #   Options:
 #     --config ID     record this configuration only
@@ -75,6 +75,14 @@ ros2 param get /icp_pose_refiner mv_hold_parts >/dev/null 2>&1 \
 OLD_HOLD="$(getp mv_hold_parts)"
 [ -n "$OLD_REFINE" ] || stop "the ICP node has no mv_refine_views (added 2026-12-14): restart the perception launch"
 [ -n "$(getp mv_random_distance_range_m)" ] || stop "the ICP node has no mv_random_distance_range_m (added 2026-12-14): restart the perception launch"
+# the node reads the INSTALLED models folder; a part that is not in it is silently replaced by the start model
+MODELS="$(getp model_dir)"; START="$(getp model_path)"
+[ -n "$MODELS" ] || [ -z "$START" ] || MODELS="$(dirname "$START")"
+if [ -d "$MODELS" ]; then
+  ABSENT="$("${REC[@]}" models | while read -r m; do [ -e "$MODELS/$m" ] || printf '%s ' "$m"; done)"
+  [ -z "$ABSENT" ] || stop "the cell's models folder ($MODELS) does not have: $ABSENT
+   Build (colcon build --packages-select admittance_control --symlink-install), then restart the perception launch."
+fi
 ros2 param get /icp_pose_refiner mv_dry_run 2>/dev/null | grep -qi true \
   && stop "the ICP node runs with mv_dry_run:=true: it would plan the views and not move. Set it to false first."
 

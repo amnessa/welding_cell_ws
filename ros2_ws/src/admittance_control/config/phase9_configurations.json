@@ -2,18 +2,21 @@
  "_comment": [
   "Phase 9, the real test set: the configurations to record, in the order the capture script offers them.",
   "From weld_generator/notes/phase9_real_set_plan.md (table 'The configurations').",
-  "group 'profiles' comes first: profile on base B2 and profile on the run pipe. group 'plates' is LAST: it waits",
-  "for the 4 mm sheet; its model files (P1-P3, T1-T3, R150, R200, base_plate_b1) must be those of the NEW parts before",
-  "it is recorded. Record one group only with:  run_phase9_capture.sh --group plates",
+  "group 'profiles' comes first: profile on the 4 mm base and profile on the run pipe. group 'plates' is LAST.",
+  "Record one group only with:  run_phase9_capture.sh --group plates",
+  "2026-12-29: the 4 mm plates are cut and their models are the cut files (BASE, P1-P3, T1-T3, R150, R200 .ply, from",
+  "weld_generator/real_parts/sheet_4mm); the 0.8 mm scans are in models/08mm_parts. Changed for the new outlines:",
+  "T_line P2 110 -> 100 deg, lap P1 overlap 60 -> 40, edge shift 5 -> 10, the arc pair touches (no kerf gap).",
+  "Seams from the meshes exist for T_line; butt, lap, edge and corner between plates have none yet (2026-12-29).",
   "A part with \"hold\": true is HELD at its saved pose during the refinement. It was used for the 0.8 mm base sheet, which the depth camera cannot tell from the table (2026-12-14); no part has it now.",
   "2026-12-16 (the user): NO GAP IS SET BY HAND. Shims and set gaps or offsets cannot be placed reliably, so every",
   "configuration is 'parts touching as placed' and the fit-up of the real set is whatever the placement gave,",
   "measured by the cell at the refined poses (real.json: seams[].fitup_mm). Removed: the 20 '__shim1' profile",
   "configurations and 10 plate configurations that differed only by a set gap or offset; two plate ones kept",
   "with gap 0 (T_line P1 a75, butt P1+P3). Angles, overlaps and shifts stay: they are placements.",
-  "2026-12-28 (the user): ONE base for everything, base_plate_4mm (220 x 160 x 4 mm, weld_generator/real_parts/sheet_4mm).",
-  "The 16 profile-on-sheet recordings made on base_plate_b2 (0.8 mm) were deleted to be recorded again on it, and the base",
-  "is no longer held. If the first run refuses the base's correction, give it \"hold\": true again."
+  "2026-12-28 (the user): ONE base for everything, BASE (220 x 160 x 4 mm). The 16 profile-on-sheet recordings made on",
+  "base_plate_b2 (0.8 mm) were deleted to be recorded again on it, and the base is no longer held. If the first run",
+  "refuses the base's correction, give it \"hold\": true again."
  ],
  "configurations": [
   {
@@ -23,7 +26,7 @@
    "stratum": "T_circle",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
@@ -45,7 +48,7 @@
    "stratum": "T_circle",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
@@ -66,7 +69,7 @@
    "stratum": "T_circle",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
@@ -87,7 +90,7 @@
    "stratum": "T_circle",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
@@ -108,7 +111,7 @@
    "stratum": "T_ellipse",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
@@ -129,7 +132,7 @@
    "stratum": "T_ellipse",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
@@ -150,7 +153,7 @@
    "stratum": "T_ellipse",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
@@ -236,7 +239,7 @@
    "stratum": "T_rounded_rect",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
@@ -257,7 +260,7 @@
    "stratum": "T_rounded_rect",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
@@ -278,7 +281,7 @@
    "stratum": "T_rounded_rect",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
@@ -300,7 +303,7 @@
    "stratum": "T_rounded_rect_cut",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
@@ -322,7 +325,7 @@
    "stratum": "T_rounded_rect_cut",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
@@ -344,7 +347,7 @@
    "stratum": "T_rounded_rect_cut",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
@@ -432,7 +435,7 @@
    "stratum": "T_swept_path",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
@@ -453,7 +456,7 @@
    "stratum": "T_swept_path",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
@@ -474,7 +477,7 @@
    "stratum": "T_swept_path",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
@@ -496,11 +499,11 @@
    "stratum": "T_line",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
-     "model": "P1_20k.ply",
+     "model": "P1.ply",
      "role": "member",
      "placement": "standing on the base on its seam edge, at a yaw to the base's edges"
     }
@@ -518,11 +521,11 @@
    "stratum": "T_line",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
-     "model": "P1_20k.ply",
+     "model": "P1.ply",
      "role": "member",
      "placement": "standing on the base on its seam edge, at a yaw to the base's edges"
     }
@@ -540,11 +543,11 @@
    "stratum": "T_line",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
-     "model": "P2_20k.ply",
+     "model": "P2.ply",
      "role": "member",
      "placement": "standing on the base on its seam edge, at a yaw to the base's edges"
     }
@@ -556,23 +559,23 @@
    }
   },
   {
-   "id": "T_line__P2__a110_gap0",
+   "id": "T_line__P2__a100_gap0",
    "group": "plates",
    "joint": "T",
    "stratum": "T_line",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
-     "model": "P2_20k.ply",
+     "model": "P2.ply",
      "role": "member",
      "placement": "standing on the base on its seam edge, at a yaw to the base's edges"
     }
    ],
    "fitup": {
-    "angle_deg": 110,
+    "angle_deg": 100,
     "gap_mm": 0.0,
     "how": "touching as placed; no gap is set by hand"
    }
@@ -584,11 +587,11 @@
    "stratum": "T_line",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
-     "model": "P3_20k.ply",
+     "model": "P3.ply",
      "role": "member",
      "placement": "standing on the base on its seam edge, at a yaw to the base's edges"
     }
@@ -606,11 +609,11 @@
    "stratum": "corner_line",
    "parts": [
     {
-     "model": "P1_20k.ply",
+     "model": "P1.ply",
      "role": "flat (on a spacer of its own thickness)"
     },
     {
-     "model": "P2_20k.ply",
+     "model": "P2.ply",
      "role": "standing, its bottom edge level with the flat plate's top face"
     }
    ],
@@ -627,11 +630,11 @@
    "stratum": "corner_line",
    "parts": [
     {
-     "model": "P1_20k.ply",
+     "model": "P1.ply",
      "role": "flat (on a spacer of its own thickness)"
     },
     {
-     "model": "P2_20k.ply",
+     "model": "P2.ply",
      "role": "standing, its bottom edge level with the flat plate's top face"
     }
    ],
@@ -648,11 +651,11 @@
    "stratum": "corner_line",
    "parts": [
     {
-     "model": "P2_20k.ply",
+     "model": "P2.ply",
      "role": "flat (on a spacer of its own thickness)"
     },
     {
-     "model": "P3_20k.ply",
+     "model": "P3.ply",
      "role": "standing, its bottom edge level with the flat plate's top face"
     }
    ],
@@ -669,11 +672,11 @@
    "stratum": "corner_line",
    "parts": [
     {
-     "model": "P2_20k.ply",
+     "model": "P2.ply",
      "role": "flat (on a spacer of its own thickness)"
     },
     {
-     "model": "P3_20k.ply",
+     "model": "P3.ply",
      "role": "standing, its bottom edge level with the flat plate's top face"
     }
    ],
@@ -690,11 +693,11 @@
    "stratum": "corner_line",
    "parts": [
     {
-     "model": "P1_20k.ply",
+     "model": "P1.ply",
      "role": "flat (on a spacer of its own thickness)"
     },
     {
-     "model": "P3_20k.ply",
+     "model": "P3.ply",
      "role": "standing, its bottom edge level with the flat plate's top face"
     }
    ],
@@ -711,11 +714,11 @@
    "stratum": "butt_line_square",
    "parts": [
     {
-     "model": "P1_20k.ply",
+     "model": "P1.ply",
      "role": "flat"
     },
     {
-     "model": "P2_20k.ply",
+     "model": "P2.ply",
      "role": "flat, seam edge to seam edge"
     }
    ],
@@ -731,11 +734,11 @@
    "stratum": "butt_line_square",
    "parts": [
     {
-     "model": "P2_20k.ply",
+     "model": "P2.ply",
      "role": "flat"
     },
     {
-     "model": "P3_20k.ply",
+     "model": "P3.ply",
      "role": "flat, seam edge to seam edge"
     }
    ],
@@ -751,11 +754,11 @@
    "stratum": "butt_line_square",
    "parts": [
     {
-     "model": "P1_20k.ply",
+     "model": "P1.ply",
      "role": "flat"
     },
     {
-     "model": "P3_20k.ply",
+     "model": "P3.ply",
      "role": "flat, seam edge to seam edge"
     }
    ],
@@ -771,11 +774,11 @@
    "stratum": "lap_line",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
-     "model": "P1_20k.ply",
+     "model": "P1.ply",
      "role": "member",
      "placement": "lying on the base by its overlap, hanging over the base's edge on a spacer, at a yaw"
     }
@@ -787,23 +790,23 @@
    }
   },
   {
-   "id": "lap_line__P1__ov60",
+   "id": "lap_line__P1__ov40",
    "group": "plates",
    "joint": "lap",
    "stratum": "lap_line",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
-     "model": "P1_20k.ply",
+     "model": "P1.ply",
      "role": "member",
      "placement": "lying on the base by its overlap, hanging over the base's edge on a spacer, at a yaw"
     }
    ],
    "fitup": {
-    "overlap_mm": 60,
+    "overlap_mm": 40,
     "gap_mm": 0.0,
     "how": "touching as placed; no gap is set by hand"
    }
@@ -815,11 +818,11 @@
    "stratum": "lap_line",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
-     "model": "P2_20k.ply",
+     "model": "P2.ply",
      "role": "member",
      "placement": "lying on the base by its overlap, hanging over the base's edge on a spacer, at a yaw"
     }
@@ -837,11 +840,11 @@
    "stratum": "lap_line",
    "parts": [
     {
-     "model": "base_plate_4mm.ply",
+     "model": "BASE.ply",
      "role": "base"
     },
     {
-     "model": "P3_20k.ply",
+     "model": "P3.ply",
      "role": "member",
      "placement": "lying on the base by its overlap, hanging over the base's edge on a spacer, at a yaw"
     }
@@ -859,42 +862,42 @@
    "stratum": "edge_line",
    "parts": [
     {
-     "model": "T1_20k.ply",
+     "model": "T1.ply",
      "role": "face to face"
     },
     {
-     "model": "T2_20k.ply",
-     "role": "face to face, seam edges flush"
+     "model": "T2.ply",
+     "role": "face to face, seam edges flush",
+     "placement": "seam edges level, and one pair of ends flush"
     }
    ],
    "fitup": {
     "gap_mm": 0.0,
     "shift_mm": 0,
     "how": "touching as placed; no gap is set by hand"
-   },
-   "note": "the generator makes edge joints at 2 mm or less: with 4 mm plates this is a flagged extension"
+   }
   },
   {
-   "id": "edge_line__T1+T2__shift5",
+   "id": "edge_line__T1+T2__shift10",
    "group": "plates",
    "joint": "edge",
    "stratum": "edge_line",
    "parts": [
     {
-     "model": "T1_20k.ply",
+     "model": "T1.ply",
      "role": "face to face"
     },
     {
-     "model": "T2_20k.ply",
-     "role": "face to face, seam edges flush"
+     "model": "T2.ply",
+     "role": "face to face, seam edges flush",
+     "placement": "seam edges level; one end sticks out 10 mm past the other plate's end"
     }
    ],
    "fitup": {
     "gap_mm": 0.0,
-    "shift_mm": 5,
+    "shift_mm": 10,
     "how": "touching as placed; no gap is set by hand"
-   },
-   "note": "the generator makes edge joints at 2 mm or less: with 4 mm plates this is a flagged extension"
+   }
   },
   {
    "id": "edge_line__T2+T3__flush",
@@ -903,42 +906,42 @@
    "stratum": "edge_line",
    "parts": [
     {
-     "model": "T2_20k.ply",
+     "model": "T2.ply",
      "role": "face to face"
     },
     {
-     "model": "T3_20k.ply",
-     "role": "face to face, seam edges flush"
+     "model": "T3.ply",
+     "role": "face to face, seam edges flush",
+     "placement": "seam edges level, and one pair of ends flush"
     }
    ],
    "fitup": {
     "gap_mm": 0.0,
     "shift_mm": 0,
     "how": "touching as placed; no gap is set by hand"
-   },
-   "note": "the generator makes edge joints at 2 mm or less: with 4 mm plates this is a flagged extension"
+   }
   },
   {
-   "id": "edge_line__T2+T3__shift5",
+   "id": "edge_line__T2+T3__shift10",
    "group": "plates",
    "joint": "edge",
    "stratum": "edge_line",
    "parts": [
     {
-     "model": "T2_20k.ply",
+     "model": "T2.ply",
      "role": "face to face"
     },
     {
-     "model": "T3_20k.ply",
-     "role": "face to face, seam edges flush"
+     "model": "T3.ply",
+     "role": "face to face, seam edges flush",
+     "placement": "seam edges level; one end sticks out 10 mm past the other plate's end"
     }
    ],
    "fitup": {
     "gap_mm": 0.0,
-    "shift_mm": 5,
+    "shift_mm": 10,
     "how": "touching as placed; no gap is set by hand"
-   },
-   "note": "the generator makes edge joints at 2 mm or less: with 4 mm plates this is a flagged extension"
+   }
   },
   {
    "id": "edge_line__T1+T3__flush",
@@ -947,41 +950,41 @@
    "stratum": "edge_line",
    "parts": [
     {
-     "model": "T1_20k.ply",
+     "model": "T1.ply",
      "role": "face to face"
     },
     {
-     "model": "T3_20k.ply",
-     "role": "face to face, seam edges flush"
+     "model": "T3.ply",
+     "role": "face to face, seam edges flush",
+     "placement": "seam edges level, and one pair of ends flush"
     }
    ],
    "fitup": {
     "gap_mm": 0.0,
     "shift_mm": 0,
     "how": "touching as placed; no gap is set by hand"
-   },
-   "note": "the generator makes edge joints at 2 mm or less: with 4 mm plates this is a flagged extension"
+   }
   },
   {
-   "id": "butt_arc__R150+R200__kerf",
+   "id": "butt_arc__R150+R200__gap0",
    "group": "plates",
    "joint": "butt",
    "stratum": "butt_arc",
    "parts": [
     {
-     "model": "R150_20k.ply",
+     "model": "R150.ply",
      "role": "flat (the inner band)"
     },
     {
-     "model": "R200_20k.ply",
+     "model": "R200.ply",
      "role": "flat (the outer band)"
     }
    ],
    "fitup": {
-    "gap_mm": 1.2,
-    "how": "concentric: the gap is the cut's kerf"
+    "gap_mm": 0.0,
+    "how": "touching along the 200 mm arc; no gap is set by hand"
    },
-   "note": "one geometry only: outside the held-out-geometry split"
+   "note": "one geometry only: outside the held-out-geometry split; touching is below the generator's arc gap of 0.3-2.0 mm (extension)"
   }
  ]
 }

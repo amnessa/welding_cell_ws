@@ -1,6 +1,9 @@
 # Phase 9 — the real test set, as it will be built (2026-10-27)
 
-**2026-12-28: the 4 mm 304 sheet is here (two pieces, 500 x 400 mm); proposed cut, not cut yet.**
+**2026-12-29: cut.** Base +0.3 mm in both lengths, arc bands 49.8 mm wide: the CAD files are the models, the base
+is called `BASE`, and the changes listed below are in `phase9_configurations.json`.
+
+**2026-12-28: the 4 mm 304 sheet is here (two pieces, 500 x 400 mm).**
 The user: one cut, everything at once; a part that does not match its CAD is 3D-scanned. `test_square.dxf` (30 mm,
 in the scrap area) is cut first. One base for all: `base_plate_4mm` (220 x 160); the 16 profile recordings on B2
 were deleted to be recorded again on it (raw captures kept in the cell's `foundationpose_results/multiview`).
@@ -18,7 +21,7 @@ and P1 or T3 changes because they have nearly the same shape. Cutting files, CAD
   least 2t = 8 mm (`class_ambiguity`); T1, T2, T3 are now 95, 115, 105 deep.
 - All eight parts and a base plate of 220 x 160 fit on the one sheet (gaps 9 mm, border 10 mm).
 - Every plate is 4 mm now, so P and T plates may be mixed in every joint; the edge joint's range is 1-12 mm.
-- To change in `phase9_configurations.json` once the parts are cut: base_plate_b1 -> the new base (and
+- Changed in `phase9_configurations.json` on 2026-12-29: base_plate_b1 -> the new base (and
   whether it is still held); `edge ... shift5` -> shift 10 (5 mm is under the 8 mm rule); `lap P1 ov60` ->
   ov40 (60 is 0.86 of the new depth, the range is 0.15-0.60); `T_line P2 a110` -> a100 (the range is now
   70-100 deg); the edge entries' "2 mm or less" note goes; the arc pair no longer has a 1.2 mm kerf gap.

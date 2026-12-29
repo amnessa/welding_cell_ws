@@ -68,7 +68,7 @@ def test_the_meshes_give_the_closed_form_seams(exp):
 
 # base_plate_b2 (held) and S42 as refined from capture 20261214-165445 (static frame, metres)
 S42_ON_B2 = [
-    ("base_plate_b2.ply", np.array(
+    ("08mm_parts/base_plate_b2.ply", np.array(
     [[0.705489597, -0.025173099, 0.708273071, -0.509821260],
      [-0.707838487, 0.024809656, 0.705938494, 0.209541516],
      [-0.035342671, -0.999375203, -0.000315535, -0.097353443],

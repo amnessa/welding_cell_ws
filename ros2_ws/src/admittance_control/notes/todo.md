@@ -935,10 +935,14 @@ What is still open from them:
 
 ## OPEN — parts, data, paper
 
-- [ ] **The 4 mm plates (2026-12-28).** Files in `weld_generator/real_parts/sheet_4mm/`, reasons in the plan's
-  block of the same day. One cut (the user): `test_square.dxf` first, then the nest. Compare each part with its CAD;
-  scan the ones that differ. Then: meshes into the cell's `models/`, the thin-sheet models out of it, the
-  configuration changes listed in the plan. Plate-joint seams from meshes (butt, edge, lap, corner) are still missing.
+- [x] **The 4 mm plates (2026-12-28, cut 2026-12-29).** Base +0.3 mm in both lengths, arc bands 49.8 of 50 mm: the
+  CAD files stay the models (`models/BASE, P1-P3, T1-T3, R150, R200`; the 0.8 mm scans are in `models/08mm_parts`). The
+  configuration list has the new names and the plan's changes.
+- [ ] **Before the first recording on the 4 mm base:** build and restart (the installed models folder had none of the new
+  files), rebuild the recognition library with them and without the 0.8 mm ones. In the first run the base must be
+  `ACCEPTED`. Measure the plates' thickness.
+- [ ] **Seams between plates from the meshes** (corner, butt, lap, edge, arc butt: 18 configurations). T line works
+  offline already (5 configurations, two fillets each). The plates have no fitted primitive either, so no twin.
 - [ ] **Recognising the flat plates by their outline (2026-12-28).** In simulation PPF names 36 of 48 plate views
   right; matching the segmented outline, laid on the fitted plane, against each CAD outline names 108 of 108 right,
   also with the mask 4 px too large or too small (smallest lead then 0.00 to 0.01, for T3 and P3). A prototype only:
