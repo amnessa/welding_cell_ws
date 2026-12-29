@@ -958,6 +958,16 @@ What is still open from them:
   - [ ] Mark the two `scored: false`, with the reason, in the configuration list and the recordings, and have the
     evaluation skip them (with the held rebuild above).
   - [ ] T_ellipse and T_rounded_rect_cut keep TWO scored parts each, under the plan's own rule of three. Say so in the paper.
+  - [ ] **The user's idea (2026-12-29, to decide): keep the reachable stretch of the seam and place tacks on it.** Checked:
+    - Right for the robot: E101 keeps one 299 mm piece of 362 (6 tacks), RM50 one 220 mm piece of 316 (5 tacks), with the
+      open-seam tack rule as it is, t 2 mm.
+    - Not the generator's rule, which rejects a seam under 95 % clear as a whole. 20 of 720 `bench_phase4` scenes (the
+      laptop's September copy) hold such a seam: 16 inner seams of pipes, 4 concave sides of stiffeners, 41 to 94 % clear.
+      In all 20 another seam is weldable; a scene with none was never kept. So trimming ONLY where the scene would be
+      dropped contradicts no stored label, but the tiers then have no example of it.
+    - RM50's cut-off is loose: 69 % of its loop has 60 deg between the faces, 93 % has 58 (the pose is good to 1-2 deg).
+      E101's is firm (299 against 310 mm).
+    - Proposal: a separate label (`reachable` per point, partial seam, tacks), reported as its own group, not in the 43.
 - [ ] **Check the plate method on the bench.** So far it has only seen simulated captures. In the first run of each
   joint: `joint recognised` names the right joint, the refinement says `placed by its outline` with 90 % or more, and
   the masks lie on the visible joint. Needs a BUILD, not only a restart (two new modules; the capture script checks).
