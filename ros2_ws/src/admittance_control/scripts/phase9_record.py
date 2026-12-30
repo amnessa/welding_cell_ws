@@ -533,7 +533,9 @@ def add(c: dict, capture: Path, out: Path, results: Path, models_dir: Path, meas
         "home": home or None, "views": views,
         "qa": {"depth_minus_model_median_abs_mm": None if not qa else {"median_over_views": float(np.median(qa)), "worst_view": float(np.max(qa))},
                "all_parts_refined": all(o["refinement"]["accepted"] for o in objects),
-               "held_parts": [o["model"] for o in objects if o["refinement"].get("held")]},
+               "held_parts": [o["model"] for o in objects if o["refinement"].get("held")],
+               # the flat exact plates laid by their outline: the share of the visible top at the right height, or why not
+               "plates_by_outline": {k: v for k, v in (res.get("plate_outline") or {}).items() if k in ("agree", "why", "raised", "on_top")} or None},
     }
     (run / "real.json").write_text(json.dumps(doc, indent=1))
     write_index(out)
@@ -556,8 +558,12 @@ def add(c: dict, capture: Path, out: Path, results: Path, models_dir: Path, meas
             print(f"    seam {s['id']} ({s['length_mm']:.0f} mm) was FOUND but is not weldable: along {100 * (1 - (s.get('clear_fraction') or 0)):.0f} % "
                   f"of it the torch does not fit - the part leans to {s['dihedral_deg_range'][0]:.1f} deg over the other, the torch "
                   f"cone needs about 60. No tacks, no seam mask: a rejected seam, as in the synthetic tiers")
+    laid = res.get("plate_outline") or {}
+    if laid.get("why") and laid.get("flat"):                 # said in refine_pose's report too, but that scrolls away
+        print(f"  WARNING: {', '.join(laid['flat'])} was NOT placed by its outline ({laid['why']}).\n"
+              f"           It may lie beside the real plate: look at the masks, or register it and record again (--force)")
     if joint is not None:
-        print(f"  joint recognised: {joint['type']}, the plates brought into contact over {joint['closed_mm']:.1f} mm / {joint['closed_deg']:.1f} deg")
+        print(f"  joint recognised: {joint['type']}{'' if 'on_top' not in joint else ' (standing on the flat plate)' if joint['on_top'] else ' (standing beside the flat plate)'}, the plates brought into contact over {joint['closed_mm']:.1f} mm / {joint['closed_deg']:.1f} deg")
         if joint["type"] != c["joint"]:
             print(f"  WARNING: this configuration is a {c['joint']} joint. The parts were placed or registered as something else:\n"
                   f"           look at the masks, and record it again (--force)")

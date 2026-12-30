@@ -16,7 +16,9 @@
   "with gap 0 (T_line P1 a75, butt P1+P3). Angles, overlaps and shifts stay: they are placements.",
   "2026-12-28 (the user): ONE base for everything, BASE (220 x 160 x 4 mm). The 16 profile-on-sheet recordings made on",
   "base_plate_b2 (0.8 mm) were deleted to be recorded again on it, and the base is no longer held. If the first run",
-  "refuses the base's correction, give it \"hold\": true again."
+  "refuses the base's correction, give it \"hold\": true again.",
+  "2026-12-30 (the user): E101 on its mitred end is taken out. Its cut measures 36.6 deg, where the 30 deg torch cone",
+  "does not fit, so it has no weldable seam; the generator keeps no such scene. T_ellipse keeps E60 and E76."
  ],
  "configurations": [
   {
@@ -145,28 +147,6 @@
     "gap_mm": 0.0,
     "how": "resting on the other part, no shim"
    }
-  },
-  {
-   "id": "T_ellipse__E101__rest",
-   "group": "profiles",
-   "joint": "T",
-   "stratum": "T_ellipse",
-   "parts": [
-    {
-     "model": "BASE.ply",
-     "role": "base"
-    },
-    {
-     "model": "E101_20k.ply",
-     "role": "member",
-     "placement": "mitred end down (45 deg)"
-    }
-   ],
-   "fitup": {
-    "gap_mm": 0.0,
-    "how": "resting on the other part, no shim"
-   },
-   "note": "45 deg is above the generator's 10-40 (extension)"
   },
   {
    "id": "T_saddle__S42__rest",
@@ -616,7 +596,7 @@
     {
      "model": "P2.ply",
      "role": "standing",
-     "placement": "standing on a 4 mm spacer right beside the flat plate, its seam edge along the flat plate's seam edge and level with its top face; upright"
+     "placement": "standing ON the flat plate, along one of its edges, its outer face flush with that edge (no spacer); upright"
     }
    ],
    "fitup": {
@@ -639,7 +619,7 @@
     {
      "model": "P2.ply",
      "role": "standing",
-     "placement": "standing on a 4 mm spacer right beside the flat plate, its seam edge along the flat plate's seam edge and level with its top face; leaning over the flat plate"
+     "placement": "standing ON the flat plate, along one of its edges, its outer face flush with that edge (no spacer); leaning over the flat plate"
     }
    ],
    "fitup": {
@@ -662,7 +642,7 @@
     {
      "model": "P3.ply",
      "role": "standing",
-     "placement": "standing on a 4 mm spacer right beside the flat plate, its seam edge along the flat plate's seam edge and level with its top face; upright"
+     "placement": "standing ON the flat plate, along one of its edges, its outer face flush with that edge (no spacer); upright"
     }
    ],
    "fitup": {
@@ -685,7 +665,7 @@
     {
      "model": "P3.ply",
      "role": "standing",
-     "placement": "standing on a 4 mm spacer right beside the flat plate, its seam edge along the flat plate's seam edge and level with its top face; leaning away from the flat plate"
+     "placement": "standing ON the flat plate, along one of its edges, its outer face flush with that edge (no spacer); leaning away from the flat plate"
     }
    ],
    "fitup": {
@@ -708,7 +688,7 @@
     {
      "model": "P3.ply",
      "role": "standing",
-     "placement": "standing on a 4 mm spacer right beside the flat plate, its seam edge along the flat plate's seam edge and level with its top face; upright"
+     "placement": "standing ON the flat plate, along one of its edges, its outer face flush with that edge (no spacer); upright"
     }
    ],
    "fitup": {

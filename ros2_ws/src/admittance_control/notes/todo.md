@@ -944,30 +944,21 @@ What is still open from them:
 - [x] **Seams between plates (2026-12-29).** All 23 plate configurations give seams: `plate_joints.py` (the joint, the
   contact, the generator's rule) and `plate_outline.py` (places flat plates by their outline in the refinement). For
   two exact 4 mm plates only; everything else is as before (three profile captures replayed: identical).
-- [ ] **HELD FOR 2026-12-30 (the user, leaving the lab on 12-29): rebuild the recordings of 2026-12-29 (and the saddles).**
-  Ask before starting. First back up the 19 folders of `weld_generator/out/real_set`; first mark the two
-  unscored parts (next item) and correct E101's "45 deg" in the configuration list (the scan measures 36). Their poses had the pipe up to 9 mm inside the plate
-  (the table under the base was lost when it stopped being held; fixed 2026-12-29, see the thesis notes). The raw views
-  are fine: `scripts/phase9_rebuild.py --all`, no robot. RF60's three recordings also get one closed seam instead of pieces.
-- [x] **Mitred parts beyond the torch limit: left out of the scoring (the user, 2026-12-29).** E101 tilted (cut 36.6 deg)
-  and RM50 mitred (30.4 deg) have no weldable seam, and the generator keeps no such scene (`NoVisibleSeams`), so there is
-  nothing to score them against. The scored set is 43 of the 45; the two recordings stay on disk as unscored extras.
-  - The torch cone stays 30 deg half angle at 15 mm ("ours", `docs/LIMITS.md`). A 26 deg cone would pass both, but it
-    changes the weldable verdicts of tier 1 and tier 2, which are rendered and evaluated (about 3 days to redo).
-  - Cuts of the others, on the scans: E76 19.8, RF60 19.4, RR80 14.6, E60 30.25 (just inside, stays scored).
-  - [ ] Mark the two `scored: false`, with the reason, in the configuration list and the recordings, and have the
-    evaluation skip them (with the held rebuild above).
-  - [ ] T_ellipse and T_rounded_rect_cut keep TWO scored parts each, under the plan's own rule of three. Say so in the paper.
-  - [ ] **The user's idea (2026-12-29, to decide): keep the reachable stretch of the seam and place tacks on it.** Checked:
-    - Right for the robot: E101 keeps one 299 mm piece of 362 (6 tacks), RM50 one 220 mm piece of 316 (5 tacks), with the
-      open-seam tack rule as it is, t 2 mm.
-    - Not the generator's rule, which rejects a seam under 95 % clear as a whole. 20 of 720 `bench_phase4` scenes (the
-      laptop's September copy) hold such a seam: 16 inner seams of pipes, 4 concave sides of stiffeners, 41 to 94 % clear.
-      In all 20 another seam is weldable; a scene with none was never kept. So trimming ONLY where the scene would be
-      dropped contradicts no stored label, but the tiers then have no example of it.
-    - RM50's cut-off is loose: 69 % of its loop has 60 deg between the faces, 93 % has 58 (the pose is good to 1-2 deg).
-      E101's is firm (299 against 310 mm).
-    - Proposal: a separate label (`reachable` per point, partial seam, tacks), reported as its own group, not in the 43.
+- [x] **Recordings of 2026-12-29 and the saddles rebuilt (2026-12-30).** 17 records, each one closed outside seam; pipes no
+  longer in the plate; RF60's three have one seam instead of pieces. E76 upright was also turned 45 deg about its axis (its
+  cut top faced the wrong way; checked against the photos). The records as they were, tilted E101 included:
+  `weld_generator/out/real_set_backup_2026-12-30`. The node's settings at the time are in each record's
+  `source/params_icp_pose_refiner_at_capture.yaml`.
+- [x] **E101 on its mitred end is out of the test set (the user, 2026-12-30)**, list and folder: 36.6 deg, no weldable seam under
+  the 30 deg torch cone, and the generator keeps no such scene. The cone stays (tier 1 and tier 2 are finished with it). 44 left.
+- [x] Mitred RM50 retaken 2026-12-30 13:48: one closed weldable seam, 314.9 mm, 6 tacks.
+- [ ] **Base plate laid by its outline also under pipes and arcs** (found 2026-12-30, thesis notes): `locator_for` wants every part to be an
+  exact plate. Use it for the base alone, leaving out points of what stands on it; add an outline check to the record; then rebuild
+  the 15 pipe/arc recordings on BASE offline. Seams move little or not at all, the base pose and `mask_object` do. Waits on the user's go.
+- [ ] Optional: P1 "75" stood at 81 to 82 deg and P1 "90" at 83: retake P1 "75" leaning more if the angle variety is wanted.
+- [ ] T_ellipse has TWO parts now (E60, E76), under the plan's own rule of three. Say so in the paper.
+- The reachable-stretch idea (2026-12-29) is not needed any more: 20 of 720 benchmark scenes hold a partly reachable seam that the
+  generator rejects as a whole, so trimming would have been a special rule for two recordings.
 - [ ] **Check the plate method on the bench.** So far it has only seen simulated captures. In the first run of each
   joint: `joint recognised` names the right joint, the refinement says `placed by its outline` with 90 % or more, and
   the masks lie on the visible joint. Needs a BUILD, not only a restart (two new modules; the capture script checks).

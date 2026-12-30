@@ -326,7 +326,7 @@ def refine_capture(cap: Capture, models_dir: str | Path, rcfg=None, pcfg: Option
         views.append(v)
         counts.append((int(np.isfinite(raw.xyz).all(2).sum()), len(v.pts)))
     from .plate_outline import locator_for
-    plates = locator_for(used, [p.name for p in parts], models_dir, plane)      # None unless all are exact plates
+    plates = locator_for(used, [p.name for p in parts], models_dir, plane)      # None when none is an exact plate
     results, diag = refine_assembly(parts, views, rcfg, plates=plates)
     if plates is not None:
         diag.plates = plates.info

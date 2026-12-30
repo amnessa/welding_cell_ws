@@ -45,7 +45,13 @@ STACK_MM = 8.0
 #: took 4 of 30 simulated edge joints for laps, 2026-12-29.)
 FLUSH_MM, FLUSH_DEG, FLUSH_SHARE = 10.0, 12.0, 0.6
 #: A standing plate whose edge lies this far inside the other's outline makes a T, else a corner.
-T_INSIDE_MM = 5.0
+#: The generator's T keeps its faces 2 t = 8 mm from the edge (layouts: the clearance c), so its middle is
+#: 10 mm inside; a corner's plate on top has it 2 mm inside. (5 mm took a corner for a T under pose errors.)
+T_INSIDE_MM = 7.0
+#: A corner's standing plate is ON the flat one, its outer face about flush with the rim (its middle
+#: then lies half a thickness, 2 mm, inside the outline: how the real set is placed, 2026-12-30), or
+#: BESIDE it, edge to edge as the generator builds it (2 mm outside). The limit leans to ON.
+ON_TOP_INSIDE_MM = -1.0
 #: Plates further apart than this do not touch at their registered poses.
 APART_MM = 12.0
 MAX_MOVE_MM, MAX_TURN_DEG = 12.0, 8.0
@@ -243,8 +249,12 @@ def joint_of(A, B) -> dict[str, Any]:
     # the flat one is the one lying down
     ins = (ab["inside"] if ab else -np.inf, ba["inside"] if ba else -np.inf)
     b_stands = ins[0] > ins[1] if max(ins) > T_INSIDE_MM or ab is None or ba is None else abs(a.n[2]) >= abs(b.n[2])
-    return {"type": "T" if max(ins) > T_INSIDE_MM else "corner", "standing": 1 if b_stands else 0,
-            "angle_deg": tilt, "contact": ab if b_stands else ba}
+    contact = ab if b_stands else ba
+    out = {"type": "T" if max(ins) > T_INSIDE_MM else "corner", "standing": 1 if b_stands else 0,
+           "angle_deg": tilt, "contact": contact}
+    if out["type"] == "corner":
+        out["on_top"] = bool(contact["inside"] > ON_TOP_INSIDE_MM)
+    return out
 
 
 # ---------------------------------------------------------------- into contact -----------
@@ -282,11 +292,12 @@ def _settle_parallel(A, B, joint) -> np.ndarray:
 
 
 def _settle_standing(F, S, joint) -> np.ndarray:
-    """The motion of the standing plate S that rests its edge on F (T), or puts its inner lower
-    edge on F's upper edge (corner: the plates meet at their edges, S beside F). F stays."""
+    """The motion of the standing plate S that rests its edge on F (a T, and a corner with S on top:
+    where it stands on F is as registered), or puts its inner lower edge on F's upper edge (a corner
+    with S beside F: the plates meet at their edges). F stays."""
     f, s, c = _Plate(F), _Plate(S), joint["contact"]
     nf, e, mid = c["nf"], c["dir"], c["mid"]
-    if joint["type"] == "T":
+    if joint["type"] == "T" or joint.get("on_top"):
         D = _align(e, e - (e @ nf) * nf, mid)
         s = _Plate(_moved(S, D))
         _, p0, p1, _, out, _ = next(x for x in s.edges() if x[0] == c["edge"])
@@ -432,7 +443,7 @@ def compute_seams(A, B, density_per_mm: float = 1.0, min_seam_length_mm: float =
     table, up = _table([A, B])
     # the generator's own settings for parts that touch (scene.py: 2 g + |h| + 0.5 with g = h = 0)
     g = EPS_MM
-    if kind == "T":            # a tilted plate rests on one edge: the other side's opening is part of the joint, and welded
+    if kind == "T" or joint.get("on_top"):            # a tilted plate rests on one edge: the other side's opening is part of the joint, and welded
         S = _Plate(B if joint["standing"] == 1 else A)
         g = max(g, S.t * abs(float(np.cos(np.radians(joint["angle_deg"])))))
     t_min = min(abs(p.gauge_mm) for p in (A, B))
@@ -471,6 +482,14 @@ def compute_seams(A, B, density_per_mm: float = 1.0, min_seam_length_mm: float =
                 "approach": None if c.approach is None else np.asarray(c.approach, float).tolist(),
                 "polyline_mm": sampling.sample_polyline(p0, p1, density_per_mm).astype(float).tolist() if line else [],
                 "matches_joint_type": bool(c.matches_joint_type)})
+    if joint.get("on_top"):
+        # flush with the rim: what a millimetre of pose error leaves outside the plate is a ledge, not a seat for a weld
+        F, S = (_Plate(A), _Plate(B)) if joint["standing"] == 1 else (_Plate(B), _Plate(A))
+        for s in seams:
+            if s["weldable"] and s["p0_mm"] is not None:
+                mid = 0.5 * (np.asarray(s["p0_mm"]) + np.asarray(s["p1_mm"]))
+                if float((mid - S.c) @ S.n) * float((F.centre - S.c) @ S.n) < 0:
+                    s["weldable"], s["reject_reason"] = False, "narrow_ledge"
     for s in seams:
         s["joint_type"] = kind
     seams.sort(key=lambda s: (not s["weldable"], not s["matches_joint_type"], -s["length_mm"]))
@@ -538,4 +557,5 @@ def describe(joint: dict[str, Any]) -> str:
     """One line for the operator."""
     extra = (f" at {joint['angle_deg']:.1f} deg" if joint["type"] in ("T", "corner") else
              f", overlap {joint['overlap_mm']:.1f} mm" if joint["type"] == "lap" else " along the arc" if joint.get("arc") else "")
+    extra += "" if "on_top" not in joint else ", standing on the flat plate" if joint["on_top"] else ", standing beside the flat plate"
     return (f"{joint['type']} joint{extra}; brought into contact over {joint['closed_mm']:.1f} mm / {joint['closed_deg']:.1f} deg")

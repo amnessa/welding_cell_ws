@@ -64,7 +64,7 @@ def test_every_configuration_has_its_joint_and_its_weld(cid):
         for a, b in lines:
             s = min(weld, key=lambda q: off_line(in_assembly(q), a, b).max())
             # the open side of a tilted T is welded over its opening (up to 4 mm x cos): between its two edges
-            tol = 1.5 if c["joint"] == "T" and c["fitup"]["angle_deg"] != 90 else 0.05
+            tol = 1.5 if c["joint"] in ("T", "corner") and c["fitup"]["angle_deg"] != 90 else 0.05
             assert off_line(in_assembly(s), a, b).max() < tol
             assert s["length_mm"] == pytest.approx(np.linalg.norm(np.subtract(b, a)), abs=tol)
             assert s["approach"][2] > 0.2                     # the torch comes from above the table
@@ -76,10 +76,23 @@ def test_every_configuration_has_its_joint_and_its_weld(cid):
         assert r["joint"]["overlap_mm"] == pytest.approx(c["fitup"]["overlap_mm"], abs=1.0)
     entries = pj.exact_entries(ps.MODELS, [p["model"] for p in c["parts"]])["parts"]
     flags = sp.plate_flags(c["stratum"], [entries[p["model"][:-4]] for p in c["parts"]], r["joint"])
-    assert len(flags) == (1 if cid.startswith("butt_arc") else 0), flags
+    assert len(flags) == (1 if cid.startswith(("butt_arc", "corner")) else 0), flags
+    assert r["joint"].get("on_top", False) == (c["joint"] == "corner")
 
 
-@pytest.mark.parametrize("cid", ["T_line__P2__a100_gap0", "corner_line__P2+P3__a110_gap0", "butt_line_square__P1+P2__gap0",
+@pytest.mark.parametrize("cid", [k for k in CONFIGS if k.startswith("corner")])
+def test_a_corner_beside_the_flat_plate_is_the_generators(cid):
+    c = CONFIGS[cid]
+    (a, b), = ps.place(c, beside=True)[1]
+    r = solve(ps.world(c, beside=True))
+    assert r["joint"]["type"] == "corner" and not r["joint"]["on_top"] and r["joint"]["closed_mm"] < 0.05
+    s = min((q for q in r["seams"] if q["weldable"]), key=lambda q: off_line(in_assembly(q), a, b).max())
+    assert off_line(in_assembly(s), a, b).max() < 0.05
+    entries = pj.exact_entries(ps.MODELS, [p["model"] for p in c["parts"]])["parts"]
+    assert sp.plate_flags(c["stratum"], [entries[p["model"][:-4]] for p in c["parts"]], r["joint"]) == []
+
+
+@pytest.mark.parametrize("cid", ["T_line__P2__a100_gap0", "corner_line__P2+P3__a110_gap0", "corner_line__P1+P2__a90_gap0", "butt_line_square__P1+P2__gap0",
                                  "lap_line__P1__ov30", "edge_line__T1+T2__flush", "butt_arc__R150+R200__gap0"])
 def test_pose_errors_change_neither_the_joint_nor_the_weld(cid):
     c = CONFIGS[cid]

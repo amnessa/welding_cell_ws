@@ -4,8 +4,8 @@ through the whole replay (multiview_capture.refine_capture). No ROS.
 Claims: a plate partly hidden under another ends within 2.5 mm / 2 deg of where it is, from a start
 several millimetres off (point matching alone left it up to 19 mm off, and accepted it); the plate on
 top is recognised whichever way the one-view heights came out; a set-up on a block works; a plate
-registered on its other face is turned; a wrong plate is reported instead of placed; a plate that leans is not called level; an assembly with
-a scanned part does not come here.
+registered on its other face is turned; a wrong plate is reported instead of placed; a plate that leans is not called level; the base
+under a scanned pipe is laid too, on the table and on a block, and so is a plate with another standing on its rim.
 """
 from __future__ import annotations
 
@@ -112,6 +112,57 @@ def test_a_strip_beside_the_plates_does_not_pull_them(tmp_path):
         assert r.accepted and ps.in_plane_error(ps.mm(r.T), T)[0] < 2.5
 
 
-def test_an_assembly_with_a_scanned_part_is_left_alone():
-    assert po.locator_for([], ["BASE.ply", "S42_20k.ply"], ps.MODELS, (0.0, 0.0, 0.0)) is None
+def test_clamps_touching_the_plate_do_not_refuse_it(tmp_path):
+    # the bench's fixture: strips as high as the plate that rise at one end, pushed against it from three sides
+    objects = ps.world(CONFIGS["corner_line__P1+P2__a90_gap0"])[:1]
+    extra = []
+    for x, y in ((40, 78), (120, 78), (-40, 30)):
+        c = (ps.W @ [x, y, 0, 1.0])[:3]
+        extra += [((c[0] - 9, c[1] - 9, ps.TABLE_Z), (c[0] + 60, c[1] + 9, ps.TABLE_Z + 5)),
+                  ((c[0] + 40, c[1] - 9, ps.TABLE_Z), (c[0] + 60, c[1] + 9, ps.TABLE_Z + 20))]
+    rng = np.random.default_rng(5)
+    rp = ps.refine(ps.capture(tmp_path, objects, [ps.jittered(objects[0][1], rng, 2.0, 1.0)], 9, extra=extra))
+    r = rp.results[0]
+    assert r.accepted and "placed by its outline" in r.settled, rp.diag.plates
+    assert ps.in_plane_error(ps.mm(r.T), objects[0][1])[0] < 2.5
+
+
+def standing_mesh(name, x, y):
+    """A scanned part upright on the base at (x, y): its longest box axis up, its lowest point on the top face."""
+    from admittance_control.assembly_mesh import load_ply_mesh
+    V = np.asarray(load_ply_mesh(ps.MODELS / name)[0], float)
+    c = V.mean(0)
+    axes = np.linalg.svd(V - c, full_matrices=False)[2]
+    R = np.eye(4)
+    R[:3, :3] = np.array([axes[1], np.cross(axes[0], axes[1]), axes[0]])
+    P = (V - c) @ R[:3, :3].T
+    return ps.W @ ps.tr(x - (P[:, 0].min() + P[:, 0].max()) / 2, y - (P[:, 1].min() + P[:, 1].max()) / 2, 4 - P[:, 2].min()) @ R @ ps.tr(*-c)
+
+
+@pytest.mark.parametrize("pipe,block_mm", [("S42_20k.ply", 0.0), ("E101_20k.ply", 50.0), ("RM50_20k.ply", 50.0)])
+def test_the_base_under_a_scanned_part_is_laid(tmp_path, pipe, block_mm):
+    objects = [("BASE.ply", ps.W), (pipe, standing_mesh(pipe, 120, 75))]
+    rng = np.random.default_rng(12)
+    start = [ps.W @ ps.tr(110, 80, 0) @ ps.rz(3.0) @ ps.tr(-110 + 9, -80 - 7, 1.5), ps.jittered(objects[1][1], rng, 1.5, 0.6)]
+    rp = ps.refine(ps.capture(tmp_path, objects, start, 8, block_mm=block_mm))
+    r = rp.results[0]
+    assert r.accepted and "placed by its outline" in r.settled, rp.diag.plates
+    D = np.linalg.inv(ps.W) @ ps.mm(r.T)
+    e = (D @ [110, 80, 2, 1.0])[:3] - [110, 80, 2]
+    assert np.hypot(*e[:2]) < 2.5 and abs(np.degrees(np.arctan2(D[1, 0], D[0, 0]))) < 1.0
+    assert "NOT PLACED" not in mc.format_replay(rp)
+
+
+def test_a_plate_with_another_standing_on_its_rim_is_laid(tmp_path):
+    rp, objects = run(tmp_path, "corner_line__P1+P2__a90_gap0", 11)
+    assert all(r.accepted for r in rp.results) and "placed by its outline" in rp.results[0].settled, rp.diag.plates
+    assert ps.in_plane_error(ps.mm(rp.results[0].T), objects[0][1])[0] < 2.5
+    from admittance_control import plate_joints as pj
+    names = [n for n, _ in objects]
+    j = pj.seams_of([(r.name, r.T) for r in rp.results], pj.exact_entries(ps.MODELS, names))["joint"]
+    assert j["type"] == "corner" and j["on_top"]
+
+
+def test_without_an_exact_plate_there_is_nothing_to_lay():
+    assert po.locator_for([], ["R101_20k.ply", "S42_20k.ply"], ps.MODELS, (0.0, 0.0, 0.0)) is None
     assert po.locator_for([], ["P1.ply", "P2.ply"], ps.MODELS, None) is None         # and without a table plane

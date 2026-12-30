@@ -960,7 +960,7 @@ def refine_assembly(parts: Sequence[Part], views: Sequence[View], cfg: Optional[
     """Refine every part against all views (D5), take the per-view diagnostics (D6) and
     judge the result (D7), after the twin check (`resolve_twins`). `use_ownership=False` is
     for the tests: every part sees every point. `plates`: a `plate_outline.Locator` for an
-    assembly of flat plates."""
+    assembly with flat plates that are exactly their drawings."""
     cfg = cfg or RefineConfig()
     rng = rng or np.random.default_rng(0)
     found: dict[int, dict] = {}
@@ -1059,7 +1059,8 @@ def _refine_assembly(parts: Sequence[Part], views: Sequence[View], cfg: Optional
             T_new, info = refine_part(parts[i], poses[i], parts[i].T_saved, pts[mine], nrm[mine], w[mine],
                                       nbrs, contacts, cfg, max_corr)
             if plates is not None and i in plates[1]:       # a flat plate stays where its outline put it
-                T_new = np.asarray(parts[i].T_saved, float).copy()
+                T_laid = np.asarray(parts[i].T_saved, float)
+                T_new = T_laid.copy() if plates[0].all_plates else plates[0].in_plane(i, T_laid, T_new)
                 info["penetration"] = penetration_mm(parts, [T_new if j == i else q for j, q in enumerate(poses)], i, cfg) / 1000
             dmm, ddeg = pose_delta(poses[i], T_new, parts[i].pts.mean(0))
             moved = max(moved[0], dmm), max(moved[1], ddeg)
@@ -1136,7 +1137,7 @@ def _refine_assembly(parts: Sequence[Part], views: Sequence[View], cfg: Optional
                             f"online_selfcal, or self-calibrate the extrinsic first")
                 r.T = r.T_saved.copy()
             return results, diag
-    judge(results, parts, cfg, plates[1] if plates is not None else ())
+    judge(results, parts, cfg, plates[1] if plates is not None else (), plates is not None and plates[0].all_plates)
     _fallback(results, parts, pts, nrm, w, owner, use_ownership, order, cfg, max_corr, rng, plates)
     fitup_warnings(results, parts, cfg)
     return results, diag
@@ -1401,7 +1402,7 @@ def _tube_spin_deg(part: Part, T0: np.ndarray, T1: np.ndarray) -> Optional[tuple
 
 
 def judge(results: Sequence[PartResult], parts: Sequence[Part], cfg: RefineConfig,
-          placed: Sequence[int] = ()) -> None:
+          placed: Sequence[int] = (), all_plates: bool = False) -> None:
     """D7: reject a part's refinement (keep its saved pose) when the correction is too
     large, the fit too thin, it overlaps a neighbour MORE than the saved assembly did, or
     the pose between two touching parts changed beyond `max_relative_*` along a direction
@@ -1447,7 +1448,7 @@ def judge(results: Sequence[PartResult], parts: Sequence[Part], cfg: RefineConfi
         if r.fitness < cfg.min_fitness and i not in placed:
             why.append(f"fitness {r.fitness:.2f} < {cfg.min_fitness:g}")
         if r.max_penetration_mm > cfg.max_penetration_mm:
-            if len(placed) and r.max_penetration_mm <= cfg.plate_overlap_mm:
+            if len(placed) and all_plates and r.max_penetration_mm <= cfg.plate_overlap_mm:
                 r.warnings.append(f"overlaps the other plate by {r.max_penetration_mm:.1f} mm: pose noise of two "
                                   "plates that touch, taken out when welding_points brings them into contact")
             elif r.max_penetration_mm > saved_pen[i] + 0.2:

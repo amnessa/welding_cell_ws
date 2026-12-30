@@ -43,7 +43,7 @@ def configs() -> dict:
     return {c["id"]: c for c in d if c["group"] == "plates"}
 
 
-def place(c: dict):
+def place(c: dict, beside: bool = False):
     """(CAD poses in the assembly frame, the main weld lines [(p0, p1)] written down by hand; the arc: "arc")."""
     n, f, kind = [p["model"][:-4] for p in c["parts"]], c["fitup"], c["stratum"]
     if kind == "T_line":
@@ -66,8 +66,17 @@ def place(c: dict):
         return [tr(0, 150, 0), tr(0, 200, 0)], "arc"
     la, lb = L[n[0]], L[n[1]]
     if kind == "corner_line":
-        sh = (la - lb) / 2
-        T = tr(sh, 0, 4) @ rx(f["angle_deg"])
+        sh, R = (la - lb) / 2, rx(f["angle_deg"])
+        if beside:                                                          # edge to edge, as the generator builds it
+            return [np.eye(4), tr(sh, 0, 4) @ R], [((max(0, sh), 0, 4), (min(la, sh + lb), 0, 4))]
+        # on the flat plate, the outer face's foot on the rim: the weld is where the inner face meets the top
+        P = [R[:3, :3] @ [0, 0, z] for z in (0, 4)]                         # the inner (z = 0) and the outer foot
+        T = tr(sh, -P[1][1], 4 - min(P[0][2], P[1][2])) @ R
+        up = R[:3, :3] @ [0, 1, 0]
+        q = (T @ [0, 0, 0, 1])[:3]
+        y = float((q - up * (q[2] - 4) / up[2])[1])
+        lo, hi = chord(n[0], y)                                              # the flat plate's sides are slanted
+        return [np.eye(4), T], [((max(lo, sh), y, 4), (min(hi, sh + lb), y, 4))]
     elif kind == "butt_line_square":
         sh = 20
         T = tr(lb + sh, 0, 0) @ rz(180)
@@ -77,9 +86,19 @@ def place(c: dict):
     return [np.eye(4), T], [((max(0, sh), 0, 4), (min(la, sh + lb), 0, 4))]
 
 
-def world(c: dict):
+def chord(name: str, y: float) -> tuple[float, float]:
+    """The x where the line at height y crosses a plate's outline, in its CAD frame."""
+    from admittance_control.plate_joints import exact_entries
+    e = exact_entries(MODELS, [name + ".ply"])["parts"][name]
+    M, o = np.asarray(e["T_cad_prim"], float), np.asarray(e["outline_uv"], float)
+    P = np.column_stack([o, np.zeros(len(o))]) @ M[:3, :3].T + M[:3, 3]
+    x = [a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0]) for a, b in zip(P, np.roll(P, -1, axis=0)) if (a[1] - y) * (b[1] - y) < 0]
+    return min(x), max(x)
+
+
+def world(c: dict, beside: bool = False):
     """[(model name, CAD -> world pose, mm)] of a configuration."""
-    return [(p["model"], W @ T) for p, T in zip(c["parts"], place(c)[0])]
+    return [(p["model"], W @ T) for p, T in zip(c["parts"], place(c, beside)[0])]
 
 
 def jittered(T: np.ndarray, rng, mm: float, deg: float) -> np.ndarray:

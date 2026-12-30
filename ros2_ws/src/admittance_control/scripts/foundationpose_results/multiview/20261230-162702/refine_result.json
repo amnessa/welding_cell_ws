@@ -1,0 +1,195 @@
+{
+ "time": "2026-12-30 16:27:41",
+ "camera_offset_d_mm": [
+  0.031809379559468616,
+  0.08164580417912187,
+  0.4728887644274175
+ ],
+ "camera_offset_applied_mm": null,
+ "views_used": [
+  1,
+  4,
+  5,
+  6,
+  7
+ ],
+ "plate_outline": {
+  "flat": [
+   "BASE.ply"
+  ],
+  "flips": {
+   "BASE.ply": 1.0
+  },
+  "cells": 65510,
+  "raised": false,
+  "cost_by_order": {
+   "None": 7807
+  },
+  "on_top": null,
+  "agree": {
+   "BASE.ply": 0.884
+  }
+ },
+ "parts": [
+  {
+   "model": "BASE.ply",
+   "accepted": true,
+   "held": false,
+   "reason": "",
+   "pose_start": [
+    [
+     0.7109879853105469,
+     0.7028648493753383,
+     -0.021842350071176214,
+     -0.6697288740625622
+    ],
+    [
+     0.70319935332764,
+     -0.7105252744396059,
+     0.025777972420488685,
+     0.2141532423839852
+    ],
+    [
+     0.0025988889238004074,
+     -0.03368735512184072,
+     -0.9994290409435058,
+     -0.0899547642147251
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "turned": "",
+   "settled": "placed by its outline: moved 1.4 mm, turned -0.1 deg, level on the table (88 % of its visible top at the right height)",
+   "pose_registered": [
+    [
+     0.7105442866891335,
+     0.703647844588818,
+     0.0025548892227241944,
+     -0.6684435944976239
+    ],
+    [
+     0.7024427398705005,
+     -0.7095308379899808,
+     0.05603737274765694,
+     0.2135894930536261
+    ],
+    [
+     0.041243349241480494,
+     -0.03802237166124058,
+     -0.9984254030204756,
+     -0.09473659604276596
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "pose_refined": [
+    [
+     0.7109879853105469,
+     0.7028648493753383,
+     -0.021842350071176214,
+     -0.6697288740625622
+    ],
+    [
+     0.70319935332764,
+     -0.7105252744396059,
+     0.025777972420488685,
+     0.2141532423839852
+    ],
+    [
+     0.0025988889238004074,
+     -0.03368735512184072,
+     -0.9994290409435058,
+     -0.0899547642147251
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "correction_mm": 1.6615795024416025,
+   "correction_deg": 2.2289470671766356,
+   "fitness": 0.50025,
+   "rmse_mm": 0.7111266916573928,
+   "view_spread_mm": 1.588851149954226,
+   "not_measured": []
+  },
+  {
+   "model": "P2.ply",
+   "accepted": true,
+   "held": false,
+   "reason": "",
+   "pose_start": [
+    [
+     0.85945164385046,
+     0.026712814038955483,
+     -0.5105186553387274,
+     -0.601292666268791
+    ],
+    [
+     -0.5091053445082835,
+     -0.04595100086909478,
+     -0.8594767325019513,
+     0.2813700339374924
+    ],
+    [
+     -0.04641788530129254,
+     0.9985864665041525,
+     -0.025893026839429085,
+     -0.09892255423931107
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "turned": "",
+   "settled": "",
+   "pose_registered": null,
+   "pose_refined": [
+    [
+     0.8608158687847423,
+     0.0051830619468216455,
+     -0.5088901413048059,
+     -0.5981111839245427
+    ],
+    [
+     -0.5072990294352695,
+     -0.07092207197109789,
+     -0.858846758415819,
+     0.28704237767004603
+    ],
+    [
+     -0.040542999178697664,
+     0.9974683932717785,
+     -0.058421482704689026,
+     -0.08896632775200933
+    ],
+    [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ]
+   ],
+   "correction_mm": 11.406755560911094,
+   "correction_deg": 1.8956687467102047,
+   "fitness": 0.7765,
+   "rmse_mm": 0.770226753507471,
+   "view_spread_mm": 1.8042640946681343,
+   "not_measured": []
+  }
+ ],
+ "report": "capture 20261230-162702: 5 views, taken 2026-12-30 16:27:05\n  refined from 5 of the capture's 10 views (planned only); the others are kept as a record\n  view 1: az 30 el 45 roll 180, 869782 valid pixels -> 7086 points near the parts\n  view 4: az 270 el 45 roll 270, 897785 valid pixels -> 7526 points near the parts\n  view 5: az 210 el 45 roll 270, 882009 valid pixels -> 8003 points near the parts\n  view 6: az 150 el 60 roll 180, 884832 valid pixels -> 8540 points near the parts\n  view 7: az 90 el 45 roll 180, 873399 valid pixels -> 8257 points near the parts\n  rounds 2, matching distance 10 mm, smallest parallel-face gap 83.6 mm\n  BASE.ply: ACCEPTED\n     SETTLED: placed by its outline: moved 1.4 mm, turned -0.1 deg, level on the table (88 % of its visible top at the right height)\n     correction 1.66 mm / 2.23 deg; fitness 0.50, rmse 0.71 mm; 19574 points owned; overlap 0.73 mm; single views spread 1.59 mm\n  P2.ply: ACCEPTED\n     correction 11.41 mm / 1.90 deg; fitness 0.78, rmse 0.77 mm; 13551 points owned; overlap 0.84 mm; single views spread 1.80 mm\n     resting on BASE.ply: gap -0.8 .. +0.5 mm along the contact (ISO 5817 no. 617 limit 1.1 mm)\n  extrinsic translation error d = [0.03, 0.08, 0.47] mm (camera frame; std per direction 0.11, 0.06, 0.04 mm; fit rms 0.77 mm)"
+}

@@ -12,6 +12,49 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-12-30: All seams were there, but some base plates lay beside the real one
+
+**What happened.** A check of all 24 recordings (17 rebuilt, 7 new: RM50 mitred again, three arcs, three standing plates). Each has
+a weldable seam, tacks and non-empty masks in every view. Drawn on the photos, though, the base's outline lay beside the real plate in
+some of the pipe and arc recordings.
+
+**Evidence.** Base against the photos (steel/wood colour edge, all views) and against the height map of the stored planned views:
+
+| | sideways | turned |
+|---|---|---|
+| T_circle S42 | 14 to 17 mm | 1 deg |
+| T_rounded_rect_cut RM50 | 2 mm | 4.4 to 5 deg |
+| T_rounded_rect_cut RR80, T_ellipse E76 | about 5 mm | up to 1.8 deg |
+| the other 11 pipe/arc recordings | 0.6 to 4.5 mm | up to 2.6 deg |
+| the 3 standing plates | 0.6 to 1.3 mm | up to 0.2 deg |
+
+Height and tilt of the base are right (within 1.1 mm of the depth), so the seams are not affected: the closest seam point is 14.6 mm
+from a rim. The base's pose and its part of `mask_object` are. Cause: point matching hardly sees a 4 mm plate's place in its own plane,
+and the step that lays a plate by its outline (`plate_outline.py`) only runs when EVERY part is an exact plate. Run on the base
+alone (scratch only) it corrects 10 of 15; the other 5 all stand on the ~50 mm block (8 of the 18 do) and pass too once the pipe's own points
+(more than 3 mm above the base) are left out.
+
+The standing plates' real angles, from plane fits to the depth, agree with the poses to 1 deg: P1 "90" stood at 83 deg on its 163 mm
+edge (not the 225 mm one), P1 "75" at 81 to 82 deg, P2 "90" at 87 to 88 deg.
+
+**What we learned.** The quality number (depth against model, 1.0 to 2.3 mm) cannot see a flat plate shifted in its own plane. The
+outline on the photo can; it belongs in the check of every recording.
+
+## 2026-12-30: The recordings rebuilt from their own images, and one pipe was facing the wrong way
+
+**What happened.** The 17 recordings that stay were made again offline from their stored views with the corrected
+refinement. No robot, no new capture: about 25 s each.
+
+**Evidence.** Every record has exactly one closed, weldable outside seam and no empty mask. The pipes on the plate moved 4 to 8 mm
+up (RM50 upright 6 mm down), the seams 0.3 to 1.4 mm (median). E76 upright also turned 45 deg about its own axis: a round
+pipe on its square end looks the same from the side at any spin, only its cut top shows it. The refinement's check
+for such look-alike poses (points one pose explains and the other does not) gave 1.8 mm against 5.8 mm, and the photos
+agree in all ten views: the new outline follows the cut top, the old one crosses it. The usual quality number did not show it:
+1.49 mm before, 1.39 after.
+
+**What we learned.** Keeping the raw views of every recording made a refinement fault a 5-minute repair instead of a
+second day at the bench. And a wrong spin again hid behind a good fit number, as with S42 upside down and the S76 saddle.
+
 ## 2026-12-29: The table under the base disappeared, and pipes sank into the plate
 
 **What happened.** RM50 standing on its 30 deg mitre gave no seam and no tacks. Looking for the reason showed three
@@ -55,9 +98,9 @@ tempting. Checked against the colour photos, forcing the pipes flat made the out
 the plate it would have 59.6 to 60.1 deg; the refined pose has 57.6. The verdict (18 % of the seam blocked) hangs on a
 degree nobody can measure here. E60 at 30 deg sits on the same edge, and came out weldable.
 
-**Decision (the user, 2026-12-29): the two joints that no torch reaches are not scored.** E101's cut measures 36.6 deg and
-RM50's 30.4. The generator throws away every scene without a weldable seam, so the synthetic tiers hold none, and a
-method cannot be scored on the difference. The scored real set is 43 of 45 configurations. The limit is the torch cone
+**Decision (the user, 2026-12-30): tilted E101 is out of the test set, RM50 is recorded again pressed flat.** E101's cut measures
+36.6 deg and RM50's 30.4. The generator throws away every scene without a weldable seam, so the synthetic tiers hold none,
+and a method cannot be scored on the difference. The list is 44 configurations. The limit is the torch cone
 (30 deg half angle at 15 mm, our own number, not a standard's): 26 deg would pass both, but would change the verdicts of
 the finished tiers. Lesson: check a part's cut angle against the generator's limits BEFORE cutting it, and take the cone
 from a real torch's data sheet, not from a round number.

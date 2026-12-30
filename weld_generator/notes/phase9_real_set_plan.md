@@ -3,10 +3,10 @@
 **2026-12-29: cut.** Base +0.3 mm in both lengths, arc bands 49.8 mm wide: the CAD files are the models, the base
 is called `BASE`, and the changes listed below are in `phase9_configurations.json`. Thickness 4 mm on all parts.
 
-**2026-12-29: 43 of the 45 configurations are scored (the user).** `T_ellipse__E101__rest` (cut 36.6 deg) and
-`T_rounded_rect_cut__RM50__rest` (30.4 deg) are recorded but left out: on the leaning side the 30 deg torch cone does not
-fit, so they have no weldable seam, and the synthetic tiers hold no such scene. The cone is not changed, because tier 1
-and tier 2 are finished with it. Their two strata keep two scored parts each, one under the rule of three below.
+**2026-12-30: 44 configurations (the user).** `T_ellipse__E101__rest` is out of the test set: its cut measures 36.6 deg, the
+30 deg torch cone does not fit on the leaning side, so it has no weldable seam, and the synthetic tiers hold no such
+scene. The cone is not changed, because tier 1 and tier 2 are finished with it. T_ellipse keeps two parts, one under the
+rule of three below. `T_rounded_rect_cut__RM50__rest` (30.4 deg, at the limit) is recorded again, pressed flat.
 
 **2026-12-29: all 23 plate configurations have seams now** (simulated captures only; first bench run open).
 

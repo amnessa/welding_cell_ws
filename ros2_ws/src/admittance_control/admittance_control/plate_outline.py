@@ -17,9 +17,15 @@ the plate below; when not, they are taken as measured. A plate standing on edge 
 A 4 mm plate looks the same from both faces but for its outline, so a one-view pose may have it
 turned over: that is tried too, and the pose is turned when it explains the map clearly better.
 
-`Locator` is made by `multiview_capture.refine_capture` when every part is a plate that is exactly
-its drawing, and used by `multiview_refine.refine_assembly`: `locate` before refining, and the
+`Locator` is made by `multiview_capture.refine_capture` when at least one part is a plate that is
+exactly its drawing, and used by `multiview_refine.refine_assembly`: `locate` before refining, and the
 plates it placed stay there. Millimetres here, metres outside.
+
+2026-12-30: also for the base under a scanned pipe or arc. Until then every part had to be an exact
+plate, and 15 recordings had their base from point matching alone: up to 17 mm sideways and 5 deg
+turned on the photos, with a good fit number. What STANDS on the plates (a pipe, a plate on edge) is
+left out of the height map view by view: averaged in, it made cells beside it look half raised (P1
+under a standing P2: 77 % agreement, refused), and on a block it was taken for the plate itself.
 """
 from __future__ import annotations
 
@@ -95,7 +101,8 @@ class Locator:
     cloud, m, camera frame) and `.T_base_cam`; `plane`: (a, b, c) of the table, m."""
 
     def __init__(self, raws: Sequence[Any], entries: Sequence[dict[str, Any]], names: Sequence[str], plane):
-        self.shapes = [_Outline(e) for e in entries]
+        self.shapes = [_Outline(e) if e is not None else None for e in entries]      # None: a scanned part, not laid
+        self.all_plates = all(e is not None for e in entries)
         self.names = list(names)
         self.plane = np.asarray(plane, float)
         self.points = []
@@ -112,7 +119,8 @@ class Locator:
 
     # -------------------------------------------------- a plate's pose as a place on the table
     def is_flat(self, i: int, T: np.ndarray) -> bool:
-        return abs(float((np.asarray(T, float)[:3, :3] @ self.shapes[i].T[:3, 2])[2])) > np.cos(np.radians(FLAT_DEG))
+        return self.shapes[i] is not None and \
+            abs(float((np.asarray(T, float)[:3, :3] @ self.shapes[i].T[:3, 2])[2])) > np.cos(np.radians(FLAT_DEG))
 
     def _flat(self, i: int, T: np.ndarray) -> np.ndarray:
         """2 x 3 affine, world (x, y) -> the outline's plane, for the plate at `T` (mm) laid flat."""
@@ -140,8 +148,10 @@ class Locator:
         bottoms = [float((poses[i] @ self.shapes[i].T)[2, 3] - self._plane_z(*(poses[i] @ self.shapes[i].T)[:2, 3])
                          - 0.5 * self.shapes[i].t) for i in flat]
         self.raised = min(bottoms) > 15.0
+        standing = len(flat) < len(self.shapes)               # something stands on them, or beside them
+        ceiling = (1 if len(flat) == 1 else 2) * max(self.shapes[i].t for i in flat) + STANDING_MM
         n = np.ceil((hi - lo) / CELL_MM).astype(int)
-        S, C = np.zeros(n[0] * n[1]), np.zeros(n[0] * n[1])
+        S, C, top_seen = np.zeros(n[0] * n[1]), np.zeros(n[0] * n[1]), np.full(n[0] * n[1], -np.inf)
         A = [self._flat(i, poses[i]) for i in flat]
         self._c0, seen_at = 0.5 * (lo + hi), []             # what each view adds to the table plane: [1/100 mm, 1/100 mm, mm]
         for p in self.points:
@@ -155,7 +165,15 @@ class Locator:
                 own = sd < -15.0
                 if own.sum() < 200:
                     continue
-                k = np.array([0.0, 0.0, np.median(h[own]) - self.shapes[flat[0]].t])
+                level = float(np.median(h[own]))
+                if standing:                                  # the plate's top is the densest level near where it was registered
+                    near = own & (np.abs(h - min(bottoms) - self.shapes[flat[0]].t) < 15.0)
+                    if near.sum() < 200:
+                        continue
+                    c, e = np.histogram(h[near], np.arange(h[near].min(), h[near].max() + 1.5, 0.5))
+                    c = np.convolve(c, np.ones(5), "same")
+                    level = float(np.median(h[near & (np.abs(h - e[int(c.argmax())] - 0.25) < 2.5)]))
+                k = np.array([0.0, 0.0, level - self.shapes[flat[0]].t])
                 h = np.maximum(h - k[2], 0.0)
             else:
                 far = (sd > 12.0) & (np.abs(h) < 6.0)
@@ -168,6 +186,14 @@ class Locator:
                         w = far / (1.0 + ((h - B @ k) / 1.5) ** 2)
                     h = h - B @ k
             seen_at.append(k)
+            ij = ((p[:, :2] - lo) / CELL_MM).astype(int)          # the highest a view sees each cell (its mean there)
+            f = ij[:, 0] * n[1] + ij[:, 1]
+            c = np.bincount(f, minlength=len(S))
+            m = np.bincount(f, h, len(S))
+            top_seen[c > 0] = np.maximum(top_seen[c > 0], m[c > 0] / c[c > 0])
+            if standing:                                      # what stands there says nothing about the plates under it
+                low = h < ceiling
+                p, h = p[low], h[low]
             ij = ((p[:, :2] - lo) / CELL_MM).astype(int)
             f = ij[:, 0] * n[1] + ij[:, 1]
             # one vote per view and cell: a near view does not outweigh the others
@@ -178,9 +204,29 @@ class Locator:
             C[seen] += 1
         self.table = np.mean(seen_at, axis=0) if seen_at else np.zeros(3)
         k = np.flatnonzero(C > 0)
+        self._grid = (n, k, top_seen > ceiling)
         x = lo[0] + (k // n[1] + 0.5) * CELL_MM
         y = lo[1] + (k % n[1] + 0.5) * CELL_MM
         return x, y, S[k] / C[k]
+
+    def _not_a_plate(self, loose: np.ndarray) -> np.ndarray:
+        """Which of the `loose` cells (raised, under no outline) belong to something that is not a plate: a
+        patch that rises above the plates, near where it does. The bench's clamps are 3 to 10 mm high for
+        most of their length and 15 to 35 at their ends, and touch the plates: counted as uncovered plate
+        they had a P1 refused that lay right (76 %, 2026-12-30)."""
+        from scipy.ndimage import binary_dilation, distance_transform_edt, label
+        n, k, tall = self._grid
+        if not tall.any() or not loose.any():
+            return np.zeros(len(loose), bool)
+        g = np.zeros(n[0] * n[1], bool)
+        g[k[loose]] = True
+        patch, m = label(g.reshape(n), np.ones((3, 3)))
+        high = tall.reshape(n)
+        with_top = np.zeros(m + 1, bool)
+        with_top[np.unique(patch[binary_dilation(high, np.ones((3, 3)), iterations=2)])] = True
+        with_top[0] = False
+        near = distance_transform_edt(~high) * CELL_MM < NEAR_MM
+        return loose & (with_top[patch] & near).ravel()[k]
 
     # -------------------------------------------------- laying the outlines
     def _cover(self, i: int, A: np.ndarray, x, y) -> np.ndarray:
@@ -285,6 +331,7 @@ class Locator:
                          for i, a, c, u in zip(flat, A, C, q)])
         top = t if order is None else 2 * t
         loose = np.where((np.max(cov, axis=0) < 0.5) & (h > 0.5 * t) & (h < top + STANDING_MM) & (dist.min(0) < NEAR_MM), dist.argmin(0), -1)
+        loose[self._not_a_plate(loose >= 0)] = -1
         for k, i in enumerate(flat):
             level = t if order is None or k != order else 2 * t
             mine = cov[k] > 0.5
@@ -328,7 +375,7 @@ class Locator:
                       "turned": "" if i not in over else "the plate was registered on its other face: turned over, which "
                                                          "fits its outline clearly better",
                       "note": f"placed by its outline: moved {mm:.1f} mm, turned {deg:+.1f} deg, "
-                              + (f"level {'on the table' if level == t else 'on the other plate'}" if is_level else
+                              + ("height and tilt from the points" if not self.all_plates else f"level {'on the table' if level == t else 'on the other plate'}" if is_level else
                                  f"NOT level: {tilt:.1f} deg, {off:+.1f} mm off lying flat (kept as measured)")
                               + f" ({100 * agree:.0f} % of its visible top at the right height)"}
         bad = [f"{self.names[i]} {100 * v['agree']:.0f} %" for i, v in out.items() if v["agree"] < MIN_AGREE]
@@ -347,6 +394,21 @@ class Locator:
         c = (s.T[:3, :3] @ np.append(s.o.mean(0), 0.0) + s.T[:3, 3]) / 1000.0
         out = np.array(T, float)
         out[:3, 3] += T_reg[:3, :3] @ c + T_reg[:3, 3] - (T[:3, :3] @ c + T[:3, 3])
+        return out
+
+    def in_plane(self, i: int, T_laid: np.ndarray, T_fit: np.ndarray) -> np.ndarray:
+        """`T_laid`'s place and heading in the plate's own plane, `T_fit`'s height and tilt (all m). The
+        outline knows the first, the many points on the top face the second. Taking the outline's level for
+        a base on a block turned it by up to 1.4 deg against the depth (2026-12-30)."""
+        s = self.shapes[i]
+        c = np.append(s.o.mean(0), 0.0)
+        L, F = _mm(T_laid), _mm(T_fit)
+        mid = lambda T: T[:3, :3] @ (s.T[:3, :3] @ c + s.T[:3, 3]) + T[:3, 3]                  # noqa: E731
+        n = F[:3, :3] @ s.T[:3, 2]
+        at = mid(L)
+        at = at + (float((mid(F) - at) @ n) / n[2]) * np.array([0.0, 0.0, 1.0])                 # straight up or down onto the fitted plane
+        out = self._lay(i, L, n if n[2] > 0 else -n, at)
+        out[:3, 3] /= 1000.0
         return out
 
     def _over(self, i: int) -> np.ndarray:
@@ -370,10 +432,11 @@ class Locator:
 
 
 def locator_for(raws, names: Sequence[str], models_dir, plane) -> Optional[Locator]:
-    """A `Locator` when every named part is a plate that is exactly its drawing and the table is known."""
+    """A `Locator` when some named part is a plate that is exactly its drawing and the table is known.
+    The other parts are taken as standing on it."""
     from .plate_joints import exact_entries
-    exact = exact_entries(models_dir, names) if plane is not None else None
-    if exact is None:
-        return None
     from pathlib import Path
-    return Locator(raws, [exact["parts"][Path(n).stem] for n in names], names, plane)
+    one = [exact_entries(models_dir, [n]) for n in names] if plane is not None else []
+    if not any(one):
+        return None
+    return Locator(raws, [e["parts"][Path(n).stem] if e else None for e, n in zip(one, names)], names, plane)

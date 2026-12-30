@@ -450,7 +450,11 @@ def plate_flags(stratum: str, entries: Sequence[Optional[dict[str, Any]]], joint
         r = [measured(e)["arc_radius_mm"] for e in entries]
         have["radius_mm"] = 0.5 * sum(r)            # the common edge, midway between the two mid-lines
     known = {q for q, *_ in limits.DRAW_LIMITS[key]}
-    return limits.violations(key, {k: v for k, v in have.items() if k in known}, tol=1e-3)
+    out = limits.violations(key, {k: v for k, v in have.items() if k in known}, tol=1e-3)
+    if joint.get("on_top"):
+        out = [*out, "corner: the standing plate rests ON the flat one, flush with its edge; the generator's stands beside "
+                     "it, edge to edge (layouts._layout_corner). The inside fillet is the same weld, one thickness further in"]
+    return out
 
 
 def flags(stratum: str, member: Optional[dict[str, Any]], base: Optional[dict[str, Any]] = None) -> list[str]:
