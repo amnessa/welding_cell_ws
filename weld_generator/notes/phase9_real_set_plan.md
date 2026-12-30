@@ -12,7 +12,8 @@ rule of three below. `T_rounded_rect_cut__RM50__rest` (30.4 deg, at the limit) i
 
 - Edge joints: the SMALLER plate goes on top (T1 on T2, T3 on T2, T1 on T3). Register and save the lower one before the
   other covers it.
-- Corner joints: the flat plate lies on the table, the standing one on a 4 mm spacer beside it, level with its top face.
+- Corner joints (changed 2026-12-30): the flat plate lies on the table, the standing one stands ON it, its outer face flush with the edge, no spacer.
+  The generator's stands beside it, edge to edge; each record says so in its flags.
 - Lap joints: the overhang rests on a 4 mm spacer.
 - The parts are exactly their primitives, so their seams are the closed form itself: no separate twin.
 - The arc butt is flagged (root gap 0; the generator draws 0.3 to 2 mm).

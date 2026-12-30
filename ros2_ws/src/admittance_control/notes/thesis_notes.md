@@ -12,6 +12,34 @@ the plans under `notes/`; this file keeps the story and the numbers.
 
 ---
 
+## 2026-12-30 (evening): The base under pipes laid by its outline, and a corner that stood ON the plate
+
+**What happened.** Two faults repaired offline, 16 recordings made again from their own images. (1) The outline step now also lays the
+base under a scanned pipe or arc. (2) The first corner (P2 on P1) was placed the natural way, P2 standing ON P1 flush with its edge;
+the instruction asked for "beside it on a 4 mm spacer", which is how the generator builds a corner, and the software assumed it. It moved P2
+out by one plate thickness.
+
+**Evidence.**
+
+| | before | after |
+|---|---|---|
+| base beside the real one, 15 recordings (photos, colour edge) | up to 14-17 mm, up to 5 deg | 0.4 to 1.9 mm, up to 0.8 deg |
+| their weld seams | | moved 0.2 to 0.7 mm (median), tacks unchanged |
+| corner P1+P2: depth against model | 4.2 mm | 1.5 mm |
+| corner P1+P2: seam | on the rim | 4.3 mm further in, where P2's inner face meets P1's top |
+
+Three details mattered. The outline decides only the place IN the plate's plane; taking its "level" as well turned a base on a block by up
+to 1.4 deg against the depth and made the mitred RM50 (at the torch limit) unweldable again. Points of what stands on the plate are left out
+view by view. And the fixture's clamps, 3 to 10 mm high for most of their length, had been counted as uncovered plate: P1 lay right and was
+refused at 76 %; raised patches that somewhere rise above the plate no longer count.
+
+A corner's standing plate is now taken as ON the flat one when its middle is inside the outline (2 mm when flush) and as BESIDE it when outside.
+The inside fillet is the same weld as the generator's, one thickness further in; every such record carries a flag that says so. The outer
+face is flush, so the generator's second (outside) corner weld does not exist here.
+
+**What we learned.** An instruction that needs a spacer will be read as "put it on the corner". It was easier, and more robust, to teach the software the
+natural placement than the operator the generator's. And a check that refuses must know the fixture: a clamp as thick as the plate looks like plate.
+
 ## 2026-12-30: All seams were there, but some base plates lay beside the real one
 
 **What happened.** A check of all 24 recordings (17 rebuilt, 7 new: RM50 mitred again, three arcs, three standing plates). Each has

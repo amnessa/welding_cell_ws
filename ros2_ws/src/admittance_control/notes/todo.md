@@ -952,10 +952,11 @@ What is still open from them:
 - [x] **E101 on its mitred end is out of the test set (the user, 2026-12-30)**, list and folder: 36.6 deg, no weldable seam under
   the 30 deg torch cone, and the generator keeps no such scene. The cone stays (tier 1 and tier 2 are finished with it). 44 left.
 - [x] Mitred RM50 retaken 2026-12-30 13:48: one closed weldable seam, 314.9 mm, 6 tacks.
-- [ ] **Base plate laid by its outline also under pipes and arcs** (found 2026-12-30, thesis notes): `locator_for` wants every part to be an
-  exact plate. Use it for the base alone, leaving out points of what stands on it; add an outline check to the record; then rebuild
-  the 15 pipe/arc recordings on BASE offline. Seams move little or not at all, the base pose and `mask_object` do. Waits on the user's go.
-- [ ] Optional: P1 "75" stood at 81 to 82 deg and P1 "90" at 83: retake P1 "75" leaning more if the angle variety is wanted.
+- [x] Base plate laid by its outline also under pipes and arcs; the 15 recordings and the corner P1+P2 rebuilt offline (2026-12-30 evening). Before:
+  `weld_generator/out/real_set_backup_2026-12-30_evening`. First LIVE run of this code: watch for `placed by its outline` in the output.
+- [ ] Paper: the real set's corners have the standing plate ON the flat one; the generator's stand beside it (flag in each record).
+- [ ] The disk is 95 % full (21 GB free, 2026-12-30); the two real-set backups take about 1.6 GB.
+- The standing plates' angles need not be exact (the user, 2026-12-30): the record holds the measured pose. Do not ask for retakes.
 - [ ] T_ellipse has TWO parts now (E60, E76), under the plan's own rule of three. Say so in the paper.
 - The reachable-stretch idea (2026-12-29) is not needed any more: 20 of 720 benchmark scenes hold a partly reachable seam that the
   generator rejects as a whole, so trimming would have been a special rule for two recordings.
